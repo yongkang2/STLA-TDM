@@ -44,7 +44,7 @@ Get-Content -Encoding utf8 -LiteralPath .\docs\ARCHITECTURE.md
 | 技术设计 | [技术选型](ARCHITECTURE.md#1-技术栈选择和原因) · [目录结构](ARCHITECTURE.md#2-项目目录结构) · [核心模块](ARCHITECTURE.md#3-核心模块说明) · [数据模型](ARCHITECTURE.md#4-数据模型设计) · [代码规范](ARCHITECTURE.md#5-代码规范) |
 | 升级与同步 | [换包升级和本机数据](ARCHITECTURE.md#换包升级与固定-data-目录) · [共享写锁和重试](ARCHITECTURE.md#共享写锁与重试设置) · [共享盘权限](ARCHITECTURE.md#公司共享盘权限与部署前提) |
 | 验收标准 | [首版功能验收](PRD.md#7-首版验收标准) · [共享盘性能与本机占用](PRD.md#71-共享盘性能与本机占用) · [换包升级和共享锁验收](PRD.md#72-换包升级和共享锁验收) |
-| 开发协作 | [项目协作规范](CONTRIBUTING.md) · [文档同步规则](CONTRIBUTING.md#文档与项目变更一起交付) |
+| 开发协作 | [GitHub 分支与互审流程](CONTRIBUTING.md#github-协作流程) · [文档同步规则](CONTRIBUTING.md#文档与项目变更一起交付) |
 
 ## 文档维护
 
