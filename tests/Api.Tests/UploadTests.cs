@@ -7,6 +7,7 @@ using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Experiments;
 using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Uploads;
+using StlaTdm.Api.Storage;
 using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Tests;
@@ -385,7 +386,7 @@ public class UploadTests : IDisposable
         var op = c.Engineer.Services.GetRequiredService<OutboxStore>().List(c.Engineer.AccountId, OutboxStatus.Pending).Single();
         var final = Path.Combine(c.ExperimentDirectory, "upload-" + id);
         UploadPublishHandler.Promote(
-            JsonSerializer.Deserialize<PublishUpload>(op.Payload, Json)!, new PendingPublish(op.OpId, op.Scope, op.TargetId, op.MemberId!, op.Payload),
+            JsonSerializer.Deserialize<PublishUpload>(op.Payload, Json)!, new PendingPublish(op.OpId, op.Scope, op.TargetId, op.MemberId!, c.Engineer.Services.GetRequiredService<StorageContext>().DeviceId, op.AccountId, op.Payload),
             _share.Path, project, Path.Combine(project, "staging", id), final);
         return (id, project, final);
     }
@@ -455,7 +456,7 @@ public class UploadTests : IDisposable
         Directory.CreateDirectory(Path.Combine(project, "intents"));
         Directory.CreateDirectory(staging);
         File.WriteAllText(Path.Combine(staging, "manifest.json"), "{}");
-        var intent = new PublishIntent(id, c.ProjectId, id, "m", UploadActions.Publish, id, "{}", "staging", "final", "digest");
+        var intent = new PublishIntent(id, c.ProjectId, id, "m", "d", "a", UploadActions.Publish, id, "{}", "staging", "final", "digest");
         File.WriteAllText(Path.Combine(project, "intents", id + ".json"), JsonSerializer.Serialize(intent, Json));
         var before = (await new CommitLog(project).ReadAsync()).Records.Count;
 

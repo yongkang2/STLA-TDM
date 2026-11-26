@@ -3,23 +3,24 @@ using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Experiments;
 using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Team;
+using StlaTdm.Api.Storage;
 using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Features.Uploads;
 
 // What one unfinished publish needs, whether the person's own computer or another one finishes it.
-public sealed record PendingPublish(string OpId, string Scope, string TargetId, string MemberId, string Payload);
+public sealed record PendingPublish(string OpId, string Scope, string TargetId, string MemberId, string DeviceId, string LocalAccountId, string Payload);
 
 // Written to the shared drive before the folder moves, so another computer can finish the publish if this one stops.
 // Paths are relative to the shared folder because every computer may reach it under a different drive letter or UNC name.
 public sealed record PublishIntent(
-    string OpId, string Scope, string ItemId, string MemberId, string Action, string TargetId, string Payload,
+    string OpId, string Scope, string ItemId, string MemberId, string DeviceId, string LocalAccountId, string Action, string TargetId, string Payload,
     string StagingPath, string FinalPath, string ManifestDigest);
 
 // Moves a verified staged upload to its permanent place and publishes the receipt. Every step can be repeated:
 // the manifest and intent files are written once, the move is skipped if it already happened, and the receipt
 // is idempotent by operation ID, so an interrupted publish is simply retried (or taken over by another computer).
-public sealed class UploadPublishHandler(CatalogService catalog, RosterStore rosters, UploadStore uploads) : IOperationHandler
+public sealed class UploadPublishHandler(CatalogService catalog, RosterStore rosters, UploadStore uploads, StorageContext storage) : IOperationHandler
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -41,7 +42,8 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
 
     public async Task<PublishOutcome> PublishAsync(OutboxOperation operation, string sharedPath, CancellationToken cancellationToken) =>
         new PublishOutcome.Published(await FinishAsync(
-            new PendingPublish(operation.OpId, operation.Scope, operation.TargetId, operation.MemberId ?? "", operation.Payload), sharedPath, takenOverBy: null));
+            new PendingPublish(operation.OpId, operation.Scope, operation.TargetId, operation.MemberId ?? "", storage.DeviceId, operation.AccountId, operation.Payload),
+            sharedPath, takenOverBy: null));
 
     // Runs (or repeats) the whole publish for `pending.MemberId`. A computer taking over passes its own member as `takenOverBy`;
     // the receipt then keeps the original member as the actor.
@@ -54,9 +56,12 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
         var roster = await SharedIo.RunAsync(() => rosters.ReadRoster(sharedPath))
             ?? throw new CommitConflictException(ErrorCodes.TeamNotFound, "There is no team on this shared folder.");
         var memberId = pending.MemberId;
-        if (!roster.Members.Any(m => m.MemberId == memberId && m.Enabled))
+        // The publish was started by one member on one computer; both must still be approved, wherever it is finished.
+        var approved = roster.Members.Any(m => m.MemberId == memberId && m.Enabled)
+            && roster.Devices.Any(d => d.DeviceId == pending.DeviceId && d.LocalAccountId == pending.LocalAccountId && d.MemberId == memberId && d.ApprovalState == DeviceStates.Approved);
+        if (!approved)
         {
-            throw new CommitConflictException(ErrorCodes.DeviceNotApproved, "The member is no longer enabled.");
+            throw new CommitConflictException(ErrorCodes.DeviceNotApproved, "The member or the computer that started this upload is no longer approved.");
         }
 
         var (experiment, finalDirectory) = replayer.Read(s =>
@@ -113,7 +118,7 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
             Directory.CreateDirectory(Path.GetDirectoryName(manifestPath)!);
             WriteOnce(manifestPath, manifestJson);
             var intent = new PublishIntent(
-                pending.OpId, pending.Scope, p.ItemId, pending.MemberId, UploadActions.Publish, pending.TargetId, pending.Payload,
+                pending.OpId, pending.Scope, p.ItemId, pending.MemberId, pending.DeviceId, pending.LocalAccountId, UploadActions.Publish, pending.TargetId, pending.Payload,
                 Path.GetRelativePath(shared, data), Path.GetRelativePath(shared, finalDirectory), p.ManifestDigest);
             Directory.CreateDirectory(Path.Combine(control, "intents"));
             WriteOnce(IntentPath(control, pending.OpId), JsonSerializer.Serialize(intent, Json));

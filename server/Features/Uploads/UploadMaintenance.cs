@@ -63,7 +63,7 @@ public sealed class UploadMaintenance(CatalogService catalog, UploadPublishHandl
                     closed++;
                     continue;
                 }
-                await publisher.FinishAsync(new PendingPublish(opId, intent.Scope, intent.TargetId, intent.MemberId, intent.Payload), shared, takerMemberId);
+                await publisher.FinishAsync(new PendingPublish(opId, intent.Scope, intent.TargetId, intent.MemberId, intent.DeviceId, intent.LocalAccountId, intent.Payload), shared, takerMemberId);
                 completed++;
             }
             catch (CommitConflictException e)
