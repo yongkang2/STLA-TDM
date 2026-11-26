@@ -15,6 +15,8 @@ public sealed class Computer : IDisposable
     private Computer(string displayName) => DisplayName = displayName;
 
     public string DisplayName { get; }
+    public IServiceProvider Services => _factory.Services;
+    public ApiFactory Factory => _factory;
     public TestBrowser Browser { get; private set; } = null!;
     public string DeviceId => _factory.Services.GetRequiredService<StorageContext>().DeviceId;
     public string AccountId { get; private set; } = "";

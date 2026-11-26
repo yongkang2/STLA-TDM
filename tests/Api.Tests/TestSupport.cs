@@ -50,10 +50,18 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     public MutableTimeProvider Time { get; } = new();
 
+    // Stands in for business modules: publishes through the real commit log unless a test overrides the behavior.
+    public TestOperationHandler Handler { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("Storage:ProfileDir", _profile.Path);
-        builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(Time));
+        builder.UseSetting("Sync:Background", "false");
+        builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(Time);
+            services.AddSingleton<StlaTdm.Api.Features.Sync.IOperationHandler>(Handler);
+        });
     }
 
     protected override void Dispose(bool disposing)

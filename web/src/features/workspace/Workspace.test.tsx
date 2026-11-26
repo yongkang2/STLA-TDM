@@ -18,9 +18,13 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderAt(path: string, options: { sharedPath?: string | null; locale?: Locale } = {}) {
+function renderAt(path: string, options: { sharedPath?: string | null; locale?: Locale; sync?: { pending?: number; conflict?: number } } = {}) {
   localStorage.setItem(localeStorageKey, options.locale ?? 'zh-CN')
-  const api = installFakeApi({ signedInAs: 'ada', ...('sharedPath' in options ? { sharedPath: options.sharedPath } : {}) })
+  const api = installFakeApi({
+    signedInAs: 'ada',
+    ...('sharedPath' in options ? { sharedPath: options.sharedPath } : {}),
+    ...(options.sync ? { sync: options.sync } : {}),
+  })
   render(
     <I18nProvider>
       <MemoryRouter initialEntries={[path]}>
@@ -103,5 +107,19 @@ describe('Shared drive status', () => {
     renderAt('/experiments', { locale: 'en-US' })
 
     expect(await screen.findByRole('button', { name: /Shared drive · Connected/ })).toBeTruthy()
+  })
+
+  it('shows how many saved changes are waiting and syncs them on demand', async () => {
+    renderAt('/experiments', { sync: { pending: 2, conflict: 1 } })
+    const user = userEvent.setup()
+
+    const entry = await screen.findByRole('button', { name: /共享盘 · 已连接 · 2 条待同步/ })
+    await user.click(entry)
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('1 条已保存的改动在处理前无法发布')).toBeTruthy()
+
+    await user.click(within(dialog).getByRole('button', { name: /立即检查/ }))
+
+    expect(await screen.findByRole('button', { name: /^共享盘 · 已连接$/ })).toBeTruthy()
   })
 })

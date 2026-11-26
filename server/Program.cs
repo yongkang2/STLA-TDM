@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using StlaTdm.Api;
 using StlaTdm.Api.Features.Identity;
 using StlaTdm.Api.Features.Team;
+using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Workspace;
 using StlaTdm.Api.Storage;
 using StlaTdm.Api.Storage.Logging;
@@ -17,6 +18,12 @@ builder.Services.AddSingleton(sp => new WorkspaceStore(sp.GetRequiredService<Sto
 builder.Services.AddSingleton(sp => new SharedFolderMonitor(SharedFolderProbe.Run, sp.GetRequiredService<TimeProvider>(), TimeSpan.FromSeconds(10)));
 builder.Services.AddHostedService<SharedFolderMonitorService>();
 builder.Services.AddSingleton<RosterStore>();
+builder.Services.AddSingleton(sp => new OutboxStore(sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton<SyncEngine>(sp => new SyncEngine(
+    sp.GetRequiredService<OutboxStore>(), sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<TeamService>(),
+    sp.GetRequiredService<AccountStore>(), sp.GetServices<IOperationHandler>(), sp.GetRequiredService<StorageContext>().Database,
+    sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SyncEngine>>()));
+builder.Services.AddHostedService<SyncService>();
 builder.Services.AddSingleton(sp => new TeamService(
     sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<RosterStore>(), sp.GetRequiredService<StorageContext>(),
     sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
@@ -43,6 +50,7 @@ app.MapGet("/api/health", () => new HealthResponse("STLA-TDM", AppInfo.Version))
 app.MapIdentity();
 app.MapWorkspace();
 app.MapTeam();
+app.MapSync();
 app.Map("/api/{**path}", () => ApiResults.Error(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "API endpoint not found.")).AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();
 
