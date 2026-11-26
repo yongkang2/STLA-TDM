@@ -8,6 +8,8 @@ namespace StlaTdm.Api.Features.Experiments;
 
 public sealed record RegisterExperimentRequest(string? OpId, string? CategoryId, string? Validity, ExperimentFields? Fields);
 
+public sealed record ImportRequest(string? BatchId, string? CategoryId, List<ImportRow>? Rows);
+
 public sealed record UpdateExperimentRequest(string? OpId, int BaseVersion, ExperimentFields? Fields);
 
 public sealed record ValidityRequest(string? OpId, int BaseVersion, string? Validity);
@@ -31,6 +33,13 @@ public static class ExperimentEndpoints
             {
                 if (r.Fields is null || string.IsNullOrWhiteSpace(r.CategoryId)) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Fields are required.", "fields");
                 return Results.Json(await s.RegisterAsync(account, me, projectId, Op(r.OpId), r.CategoryId, r.Validity, r.Fields), statusCode: 201);
+            }));
+
+        group.MapPost("/import", (string projectId, ImportRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            Run(c, a, t, async (account, me) =>
+            {
+                if (string.IsNullOrWhiteSpace(r.CategoryId) || r.Rows is null) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "A category and rows are required.", "rows");
+                return Results.Json(await s.ImportAsync(account, me, projectId, r.CategoryId, r.BatchId ?? "", r.Rows));
             }));
 
         group.MapPut("/{id}", (string projectId, string id, UpdateExperimentRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>

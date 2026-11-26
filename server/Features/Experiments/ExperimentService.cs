@@ -16,6 +16,13 @@ public sealed record ExperimentView(
 
 public sealed record ExperimentList(List<ExperimentView> Items, bool Stale, int Total, int Page, int PageSize);
 
+// One spreadsheet row to register. Row is the row number in the sheet, so the answer can point at it.
+public sealed record ImportRow(int Row, string? Validity, ExperimentFields? Fields);
+
+public sealed record ImportRowResult(int Row, string Status, string? Id, string? Field, string? Code);
+
+public sealed record ImportResult(int Created, int NotCreated, List<ImportRowResult> Rows);
+
 public sealed class ExperimentException(string code, string message, string? field = null) : Exception(message)
 {
     public string Code { get; } = code;
@@ -182,22 +189,8 @@ public sealed class ExperimentService(
     // Saves the draft and its operation in one transaction, then tries to publish right away.
     private async Task SaveAndSyncAsync(Account account, TeamStatus me, string projectId, string opId, string action, string targetId, int baseVersion, object payload)
     {
-        var json = ChangeStore.Serialize(payload);
-        var operation = new OutboxOperation(
-            opId, account.Id, me.MemberId, projectId, action, targetId, baseVersion, json, OutboxStatus.Pending, 0, null, null, time.GetUtcNow());
-        if (outbox.List(account.Id).All(o => o.OpId != opId))
-        {
-            var draft = action == ExperimentActions.Create ? new Draft(Guid.NewGuid().ToString("D"), account.Id, targetId, "experiment", json) : null;
-            outbox.Enqueue(draft, operation);
-        }
-        try
-        {
-            await engine.RunAsync();
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            // The change stays queued and is retried; the caller sees it as waiting to sync.
-        }
+        Enqueue(account, me, projectId, opId, action, targetId, baseVersion, payload, outbox.List(account.Id).Select(o => o.OpId).ToHashSet());
+        await TryPublishAsync();
 
         var saved = outbox.List(account.Id).First(o => o.OpId == opId);
         if (saved.Status == OutboxStatus.Conflict)
@@ -206,6 +199,117 @@ public sealed class ExperimentService(
         }
     }
 
+    // Saves the draft and its operation in one transaction; `known` holds the operation IDs already queued, so repeating a request adds nothing.
+    private bool Enqueue(Account account, TeamStatus me, string projectId, string opId, string action, string targetId, int baseVersion, object payload, ISet<string> known)
+    {
+        if (!known.Add(opId))
+        {
+            return false;
+        }
+        var json = ChangeStore.Serialize(payload);
+        var operation = new OutboxOperation(
+            opId, account.Id, me.MemberId, projectId, action, targetId, baseVersion, json, OutboxStatus.Pending, 0, null, null, time.GetUtcNow());
+        var draft = action == ExperimentActions.Create ? new Draft(Guid.NewGuid().ToString("D"), account.Id, targetId, "experiment", json) : null;
+        outbox.Enqueue(draft, operation);
+        return true;
+    }
+
+    private async Task TryPublishAsync()
+    {
+        try
+        {
+            await engine.RunAsync();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The change stays queued and is retried; the caller sees it as waiting to sync.
+        }
+    }
+
+    public const int MaxImportRows = 2000;
+
+    // Creates one registration per row, all or nothing per row: a row that fails validation is reported and skipped, the
+    // others are queued like any registration and published in one run. Row operation IDs come from the batch ID and the
+    // row number, so sending the same batch again (after a lost answer) creates nothing twice.
+    public async Task<ImportResult> ImportAsync(Account account, TeamStatus me, string projectId, string categoryId, string batchId, List<ImportRow> rows)
+    {
+        if (!Guid.TryParse(batchId, out var batch)) throw new ExperimentException(ErrorCodes.FieldInvalid, "A batch ID is required.", "batchId");
+        if (rows.Count is 0 or > MaxImportRows) throw new ExperimentException(ErrorCodes.FieldInvalid, $"Send between 1 and {MaxImportRows} rows.", "rows");
+        await RequireOpenCategoryAsync(projectId, categoryId);
+        var active = await ActiveMembersAsync();
+
+        var known = outbox.List(account.Id).Select(o => o.OpId).ToHashSet();
+        var results = new List<ImportRowResult>();
+        var queued = new List<(int Row, string OpId, string Id)>();
+        foreach (var row in rows)
+        {
+            if (row.Fields is null)
+            {
+                results.Add(new ImportRowResult(row.Row, "invalid", null, "fields", ErrorCodes.FieldInvalid));
+                continue;
+            }
+            var fields = ExperimentRules.Normalize(row.Fields);
+            var bad = ExperimentRules.FirstInvalidField(fields)
+                ?? (row.Validity is not null && !Validities.IsKnown(row.Validity) ? "validity" : null)
+                ?? (active is not null && !active.Contains(fields.ExecutorId) ? "executorId" : null);
+            if (bad is not null)
+            {
+                results.Add(new ImportRowResult(row.Row, "invalid", null, bad, ErrorCodes.FieldInvalid));
+                continue;
+            }
+            var opId = ImportOperationId(batch, row.Row);
+            var id = Guid.ParseExact(opId, "N").ToString("D");
+            Enqueue(account, me, projectId, opId, ExperimentActions.Create, id, 0, new CreateExperiment(id, categoryId, me.MemberId!, row.Validity, fields), known);
+            queued.Add((row.Row, opId, id));
+        }
+
+        await TryPublishAsync();
+        var refused = outbox.List(account.Id, OutboxStatus.Conflict).ToDictionary(o => o.OpId, o => o.LastErrorCode);
+        foreach (var (row, opId, id) in queued)
+        {
+            results.Add(refused.TryGetValue(opId, out var code)
+                ? new ImportRowResult(row, "refused", id, null, code)
+                : new ImportRowResult(row, "created", id, null, null));
+        }
+        results.Sort((a, b) => a.Row.CompareTo(b.Row));
+        return new ImportResult(results.Count(r => r.Status == "created"), results.Count(r => r.Status != "created"), results);
+    }
+
+    private static string ImportOperationId(Guid batch, int row)
+    {
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{batch:N}:{row}"));
+        return new Guid(hash.AsSpan(0, 16)).ToString("N");
+    }
+
+    // Checked up front only while the shared drive answers; a queued row is checked again when it is published.
+    private async Task RequireOpenCategoryAsync(string projectId, string categoryId)
+    {
+        try
+        {
+            var shared = Shared();
+            await catalog.RequireOpenProjectAsync(shared, projectId);
+            var replayer = catalog.Project(shared, projectId);
+            await replayer.RefreshAsync();
+            var category = replayer.Read(s => s.Categories.GetValueOrDefault(categoryId))
+                ?? throw new ExperimentException(ErrorCodes.NotFound, "The category does not exist.");
+            if (category.Archived) throw new ExperimentException(ErrorCodes.Archived, "The category is archived.");
+        }
+        catch (SharedFolderException)
+        {
+        }
+    }
+
+    private async Task<HashSet<string>?> ActiveMembersAsync()
+    {
+        try
+        {
+            return (await team.ListMembersAsync()).Members.Where(m => m.Enabled).Select(m => m.MemberId).ToHashSet();
+        }
+        catch (Exception e) when (e is TeamException or SharedFolderException)
+        {
+            return null;
+        }
+    }
     private List<OutboxOperation> PendingOperations(string accountId, string projectId) =>
         outbox.List(accountId, OutboxStatus.Pending, OutboxStatus.Blocked, OutboxStatus.Conflict)
             .Where(o => o.Scope == projectId && o.Action.StartsWith("experiment.", StringComparison.Ordinal))
