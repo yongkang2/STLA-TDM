@@ -4,6 +4,8 @@ import { ApiError, type ApiErrorCode } from './client.ts'
 // Typed so that a missing locale key is a compile error.
 const errorKeys: Record<ApiErrorCode, MessageKey> = {
   'shared-disconnected': 'error.shared-disconnected',
+  'shared-path-invalid': 'error.shared-path-invalid',
+  'shared-permission-denied': 'error.shared-permission-denied',
   forbidden: 'error.forbidden',
   'version-conflict': 'error.version-conflict',
   'name-conflict': 'error.name-conflict',

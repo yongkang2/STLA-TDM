@@ -15,11 +15,30 @@ export interface RecordedCall {
   body: unknown
 }
 
+export interface FakeWorkspace {
+  configured: boolean
+  sharedPath: string | null
+  state: 'notConfigured' | 'checking' | 'connected' | 'disconnected' | 'readOnly'
+  detail: string | null
+  checkedAt: string | null
+  lastConnectedAt: string | null
+}
+
 // A tiny in-memory stand-in for the local service, enforcing the antiforgery header like the real one.
-export function installFakeApi(options: { accounts?: FakeAccount[]; signedInAs?: string } = {}) {
+export function installFakeApi(options: { accounts?: FakeAccount[]; signedInAs?: string; sharedPath?: string | null } = {}) {
   const accounts = [...(options.accounts ?? [{ username: 'ada', displayName: 'Ada', password: 'correct horse', preferredLocale: null }])]
   let signedIn = options.signedInAs
   const calls: RecordedCall[] = []
+  let checkResult: 'up' | 'down' = 'up'
+  const sharedPath = 'sharedPath' in options ? options.sharedPath : 'Z:\\TDM'
+  const workspace: FakeWorkspace = {
+    configured: Boolean(sharedPath),
+    sharedPath: sharedPath ?? null,
+    state: sharedPath ? 'connected' : 'notConfigured',
+    detail: null,
+    checkedAt: sharedPath ? '2026-11-26T08:00:00Z' : null,
+    lastConnectedAt: sharedPath ? '2026-11-26T08:00:00Z' : null,
+  }
 
   const error = (status: number, code: string, field?: string) => Response.json({ code, message: code, field }, { status })
   const info = (a: FakeAccount) => ({ id: a.username, username: a.username, displayName: a.displayName, preferredLocale: a.preferredLocale })
@@ -59,6 +78,20 @@ export function installFakeApi(options: { accounts?: FakeAccount[]; signedInAs?:
       current.preferredLocale = body?.locale as Locale
       return new Response(null, { status: 204 })
     }
+    if (url === '/api/workspace') {
+      if (!current) return error(401, 'unauthenticated')
+      if (method === 'PUT') {
+        const path = String(body?.sharedPath)
+        if (path.includes('bad')) return error(400, 'shared-path-invalid', 'sharedPath')
+        if (path.includes('missing')) return error(409, 'shared-disconnected', 'sharedPath')
+        Object.assign(workspace, { configured: true, sharedPath: path, state: 'connected', checkedAt: '2026-11-26T09:00:00Z', lastConnectedAt: '2026-11-26T09:00:00Z' })
+      }
+      return Response.json(workspace)
+    }
+    if (url === '/api/workspace/check') {
+      Object.assign(workspace, { checkedAt: '2026-11-26T10:00:00Z', ...(checkResult === 'down' ? { state: 'disconnected' } : { state: 'connected' }) })
+      return Response.json(workspace)
+    }
     return error(404, 'not-found')
   }
 
@@ -71,5 +104,12 @@ export function installFakeApi(options: { accounts?: FakeAccount[]; signedInAs?:
   }
 
   vi.stubGlobal('fetch', vi.fn(handle))
-  return { calls, accounts }
+  return {
+    calls,
+    accounts,
+    workspace,
+    setCheckResult: (result: 'up' | 'down') => {
+      checkResult = result
+    },
+  }
 }

@@ -1,0 +1,85 @@
+import { Button, Modal } from 'antd'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
+import { errorMessageKey } from '../../api/errorMessages.ts'
+import type { SharedFolderState } from '../../api/workspace.ts'
+import type { MessageKey } from '../../i18n/messages.ts'
+import { useI18n } from '../../i18n/useI18n.ts'
+import { useWorkspace } from './useWorkspace.ts'
+
+const stateText: Record<SharedFolderState, MessageKey> = {
+  notConfigured: 'shared.state.notConfigured',
+  checking: 'shared.state.checking',
+  connected: 'shared.state.connected',
+  disconnected: 'shared.state.disconnected',
+  readOnly: 'shared.state.readOnly',
+}
+
+// App bar entry that shows the shared-drive state and opens its details and actions.
+export function SharedStatus() {
+  const { t, locale } = useI18n()
+  const { state, checkNow } = useWorkspace()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [failure, setFailure] = useState<string>()
+
+  if (state.status !== 'ready') return null
+  const { workspace } = state
+
+  const format = (value: string | null) =>
+    value ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value)) : t('shared.never')
+
+  const runCheck = async () => {
+    setChecking(true)
+    setFailure(undefined)
+    try {
+      await checkNow()
+    } catch (error) {
+      setFailure(t(errorMessageKey(error)))
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="link-button shared-status" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <span className={`status-dot status-${workspace.state}`} aria-hidden="true" />
+        {t('shared.drive')} · {t(stateText[workspace.state])}
+      </button>
+      <Modal
+        open={open}
+        title={t('shared.drive')}
+        onCancel={() => setOpen(false)}
+        footer={[
+          <Button key="check" onClick={() => void runCheck()} loading={checking} disabled={!workspace.configured}>
+            {t('shared.checkNow')}
+          </Button>,
+          <Button
+            key="change"
+            type="primary"
+            onClick={() => {
+              setOpen(false)
+              void navigate('/setup')
+            }}
+          >
+            {t('shared.change')}
+          </Button>,
+        ]}
+      >
+        <dl className="status-details">
+          <dt>{t('shared.pathLabel')}</dt>
+          <dd>{workspace.sharedPath ?? t('shared.never')}</dd>
+          <dt>{t('shared.status')}</dt>
+          <dd>{t(stateText[workspace.state])}</dd>
+          <dt>{t('shared.lastChecked')}</dt>
+          <dd>{format(workspace.checkedAt)}</dd>
+          <dt>{t('shared.lastConnected')}</dt>
+          <dd>{format(workspace.lastConnectedAt)}</dd>
+        </dl>
+        {failure && <p role="alert" className="field-error">{failure}</p>}
+      </Modal>
+    </>
+  )
+}

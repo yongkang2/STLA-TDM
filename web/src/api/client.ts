@@ -1,5 +1,7 @@
-export type ApiErrorCode =
+﻿export type ApiErrorCode =
   | 'shared-disconnected'
+  | 'shared-path-invalid'
+  | 'shared-permission-denied'
   | 'forbidden'
   | 'version-conflict'
   | 'name-conflict'
@@ -17,6 +19,8 @@ export type ApiErrorCode =
 
 const knownCodes: readonly ApiErrorCode[] = [
   'shared-disconnected',
+  'shared-path-invalid',
+  'shared-permission-denied',
   'forbidden',
   'version-conflict',
   'name-conflict',

@@ -1,10 +1,11 @@
 import { Button, Spin } from 'antd'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
-import type { AuthState } from './authContext.ts'
 
-// Shown while the session is loading, or when the local service cannot be reached.
-export function StatusScreen({ state, retry }: { state: Extract<AuthState, { status: 'loading' | 'error' }>; retry: () => void }) {
+export type LoadingOrError = { status: 'loading' } | { status: 'error'; error: unknown }
+
+// Shown while the session or workspace is loading, or when the local service cannot be reached.
+export function StatusScreen({ state, retry }: { state: LoadingOrError; retry: () => void }) {
   const { t } = useI18n()
 
   if (state.status === 'loading') {
