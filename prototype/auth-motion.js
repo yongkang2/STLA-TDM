@@ -107,4 +107,11 @@ if (drawing) {
   });
   if (!reduced.matches) replayBrandScene();
   window.addEventListener("pagehide", () => cancelAnimationFrame(frame));
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    phase = 1;
+    replay.hidden = reduced.matches;
+    replay.disabled = false;
+    sizeBrandScene();
+  });
 }
