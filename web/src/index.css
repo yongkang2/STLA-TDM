@@ -169,6 +169,57 @@ button.link-button:hover {
   text-align: center;
 }
 
+.shared-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.status-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.status-connected {
+  background: #7fdcaa;
+}
+
+.status-disconnected {
+  background: var(--danger);
+}
+
+.status-readOnly,
+.status-checking {
+  background: #f0c36b;
+}
+
+.status-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem var(--space-md);
+  margin: 0;
+}
+
+.status-details dt {
+  color: var(--muted);
+}
+
+.status-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.setup {
+  max-width: 36rem;
+}
+
+.setup-intro {
+  margin: 0 0 var(--space-lg);
+  color: var(--muted);
+}
+
 .auth-shell {
   position: relative;
   isolation: isolate;

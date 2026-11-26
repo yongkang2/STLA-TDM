@@ -5,6 +5,7 @@ import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
 import { useI18n } from '../i18n/useI18n.ts'
 import { useAuth } from '../features/account/useAuth.ts'
+import { SharedStatus } from '../features/workspace/SharedStatus.tsx'
 import { BrandScene } from './BrandScene.tsx'
 import { ServiceVersion } from './ServiceVersion.tsx'
 
@@ -41,6 +42,7 @@ export function AppShell() {
         </span>
         <span className="app-name">{t('app.title')}</span>
         <div className="header-right">
+          <SharedStatus />
           <LanguageToggle />
           {state.status === 'authenticated' && (
             <>

@@ -4,6 +4,8 @@ namespace StlaTdm.Api;
 public static class ErrorCodes
 {
     public const string SharedDisconnected = "shared-disconnected";
+    public const string SharedPathInvalid = "shared-path-invalid";
+    public const string SharedPermissionDenied = "shared-permission-denied";
     public const string Forbidden = "forbidden";
     public const string VersionConflict = "version-conflict";
     public const string NameConflict = "name-conflict";
