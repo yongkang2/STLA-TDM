@@ -2,6 +2,13 @@
   | 'shared-disconnected'
   | 'shared-path-invalid'
   | 'shared-permission-denied'
+  | 'unsupported-format'
+  | 'roster-corrupt'
+  | 'team-exists'
+  | 'team-not-found'
+  | 'device-not-approved'
+  | 'already-approved'
+  | 'last-admin'
   | 'forbidden'
   | 'version-conflict'
   | 'name-conflict'
@@ -21,6 +28,13 @@ const knownCodes: readonly ApiErrorCode[] = [
   'shared-disconnected',
   'shared-path-invalid',
   'shared-permission-denied',
+  'unsupported-format',
+  'roster-corrupt',
+  'team-exists',
+  'team-not-found',
+  'device-not-approved',
+  'already-approved',
+  'last-admin',
   'forbidden',
   'version-conflict',
   'name-conflict',

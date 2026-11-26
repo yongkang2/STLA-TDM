@@ -5,6 +5,7 @@ import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
 import { useI18n } from '../i18n/useI18n.ts'
 import { useAuth } from '../features/account/useAuth.ts'
+import { useTeam } from '../features/team/useTeam.ts'
 import { SharedStatus } from '../features/workspace/SharedStatus.tsx'
 import { BrandScene } from './BrandScene.tsx'
 import { ServiceVersion } from './ServiceVersion.tsx'
@@ -17,6 +18,10 @@ const navItems: { to: string; label: MessageKey }[] = [
 export function AppShell() {
   const { t } = useI18n()
   const { state, signOut } = useAuth()
+  const { state: team } = useTeam()
+  const items = team.status === 'ready' && team.team.state === 'approved' && team.team.role === 'admin' && !team.team.offline
+    ? [...navItems, { to: '/team', label: 'nav.team' as MessageKey }]
+    : navItems
   const [sidebarHidden, setSidebarHidden] = useState(false)
   const [narrowNavOpen, setNarrowNavOpen] = useState(false)
 
@@ -57,7 +62,7 @@ export function AppShell() {
       <div className={`workspace${sidebarHidden ? ' nav-collapsed' : ''}${narrowNavOpen ? ' narrow-nav-open' : ''}`}>
         <aside id="sidebar" className="sidebar">
           <nav aria-label={t('nav.label')}>
-            {navItems.map((item) => (
+            {items.map((item) => (
               <NavLink key={item.to} to={item.to} className="nav-item" onClick={() => setNarrowNavOpen(false)}>
                 {t(item.label)}
               </NavLink>

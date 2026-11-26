@@ -4,11 +4,13 @@ import { useNavigate } from 'react-router'
 import { ApiError } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { useTeam } from '../team/useTeam.ts'
 import { useWorkspace } from './useWorkspace.ts'
 
 export function SetupPage() {
   const { t } = useI18n()
   const { state, connect } = useWorkspace()
+  const { refresh: refreshTeam } = useTeam()
   const navigate = useNavigate()
   const current = state.status === 'ready' ? state.workspace.sharedPath : null
   const [path, setPath] = useState(current ?? '')
@@ -27,6 +29,7 @@ export function SetupPage() {
     setFormError(undefined)
     try {
       await connect(path.trim())
+      await refreshTeam()
       void navigate('/experiments', { replace: true })
     } catch (error) {
       const message = t(errorMessageKey(error))

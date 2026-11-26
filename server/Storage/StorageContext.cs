@@ -10,17 +10,22 @@ public sealed class StorageContext : IDisposable
 
     private readonly InstanceLock _instanceLock;
 
-    private StorageContext(DataPaths paths, StateDatabase database, string profileId, InstanceLock instanceLock)
+    private StorageContext(DataPaths paths, StateDatabase database, string profileId, string windowsSid, InstanceLock instanceLock)
     {
         Paths = paths;
         Database = database;
         ProfileId = profileId;
+        WindowsSid = windowsSid;
         _instanceLock = instanceLock;
     }
 
     public DataPaths Paths { get; }
     public StateDatabase Database { get; }
     public string ProfileId { get; }
+    public string WindowsSid { get; }
+
+    // One Windows user's profile on one computer is the "device" that the team roster approves.
+    public string DeviceId => ProfileId;
 
     public static StorageContext Open(StorageOptions options, IReadOnlyList<Migration>? migrations = null)
     {
@@ -96,7 +101,7 @@ public sealed class StorageContext : IDisposable
         database.SetMeta("profile_id", profileId);
         WriteProfile(profileFile, new ProfileFile(ProductId, sid, profileId, dataDir));
 
-        return new StorageContext(paths, database, profileId, instanceLock);
+        return new StorageContext(paths, database, profileId, sid, instanceLock);
     }
 
     public void Dispose() => _instanceLock.Dispose();
