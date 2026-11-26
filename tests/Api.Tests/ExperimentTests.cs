@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,7 +62,6 @@ public class ExperimentTests : IDisposable
 
     private static async Task<string?> CodeAsync(HttpResponseMessage response) => (await response.Content.ReadFromJsonAsync<ApiErrorBody>())?.Code;
 
-    private static async Task<string?> FieldAsync(HttpResponseMessage response) => (await response.Content.ReadFromJsonAsync<ApiErrorBody>())?.Field;
 
     public void Dispose()
     {
@@ -107,8 +106,9 @@ public class ExperimentTests : IDisposable
         var response = await s.Engineer.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments", new { opId = Op(), categoryId = s.CategoryId, fields });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(ErrorCodes.FieldInvalid, await CodeAsync(response));
-        Assert.Equal(field, await FieldAsync(response));
+        var error = await response.Content.ReadFromJsonAsync<ApiErrorBody>();
+        Assert.Equal(ErrorCodes.FieldInvalid, error?.Code);
+        Assert.Equal(field, error?.Field);
     }
 
     [Fact]
