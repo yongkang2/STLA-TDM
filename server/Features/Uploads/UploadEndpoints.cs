@@ -16,6 +16,8 @@ public sealed record CompleteUploadRequest(List<ExpectedEntry>? Entries);
 
 public sealed record WithdrawRequest(string? OpId);
 
+public sealed record CleanupRequest(double? MinAgeHours);
+
 public static class UploadEndpoints
 {
     public static void MapUploads(this IEndpointRouteBuilder app)
@@ -68,13 +70,28 @@ public static class UploadEndpoints
 
         app.MapPost("/api/projects/{projectId}/uploads/{itemId}/withdraw", (string projectId, string itemId, WithdrawRequest? r, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
             Run(c, a, t, async (account, me) => Results.Json(await x.WithdrawAsync(account, me, projectId, itemId, r?.OpId))));
+
+        // Any approved computer finishes publishes another computer left unfinished.
+        app.MapPost("/api/projects/{projectId}/takeover", (string projectId, HttpContext c, AccountStore a, TeamService t, UploadMaintenance m) =>
+            Run(c, a, t, async (_, me) => Results.Json(await m.TakeOverAsync(projectId, me.MemberId!))));
+
+        app.MapGet("/api/projects/{projectId}/maintenance", (string projectId, HttpContext c, AccountStore a, TeamService t, UploadMaintenance m) =>
+            Run(c, a, t, async (_, _) => Results.Json(await m.ViewAsync(projectId)), admin: true));
+
+        app.MapPost("/api/projects/{projectId}/maintenance/cleanup", (string projectId, CleanupRequest? r, HttpContext c, AccountStore a, TeamService t, UploadMaintenance m) =>
+            Run(c, a, t, async (_, _) =>
+            {
+                var hours = r?.MinAgeHours ?? 24;
+                if (hours < 0 || hours > 24 * 365) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "The age limit is not valid.", "minAgeHours");
+                return Results.Json(await m.CleanupStagingAsync(projectId, TimeSpan.FromHours(hours)));
+            }, admin: true));
     }
 
-    private static async Task<IResult> Run(HttpContext context, AccountStore accounts, TeamService team, Func<Account, TeamStatus, Task<IResult>> action)
+    private static async Task<IResult> Run(HttpContext context, AccountStore accounts, TeamService team, Func<Account, TeamStatus, Task<IResult>> action, bool admin = false)
     {
         try
         {
-            if (await TeamEndpoints.Deny(context, accounts, team, admin: false) is { } denied) return denied;
+            if (await TeamEndpoints.Deny(context, accounts, team, admin) is { } denied) return denied;
             var account = accounts.FindById(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!)!;
             return await action(account, await team.GetStatusAsync(account));
         }

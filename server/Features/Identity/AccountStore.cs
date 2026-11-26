@@ -44,6 +44,20 @@ public sealed class AccountStore(StateDatabase database, TimeProvider time)
     public void SetPasswordHash(string id, string hash) => Execute(
         "UPDATE local_account SET password_hash = $value WHERE id = $id", id, hash);
 
+    public List<Account> All()
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, username, display_name, password_hash, preferred_locale FROM local_account ORDER BY created_at";
+        using var reader = command.ExecuteReader();
+        var all = new List<Account>();
+        while (reader.Read())
+        {
+            all.Add(new Account(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4)));
+        }
+        return all;
+    }
+
     private Account? Find(string where, string value)
     {
         using var connection = database.OpenConnection();
