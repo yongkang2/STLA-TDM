@@ -123,7 +123,8 @@ function matches(record) {
 }
 
 function downloadLink(item) {
-  return '<a href="' + escape(files.get(item.id)) + '" download="' + escape(item.name.split("/").pop()) + '">下载</a>';
+  const filename = escape(item.name.split("/").pop());
+  return '<a href="' + escape(files.get(item.id)) + '" download="' + filename + '" aria-label="下载 ' + filename + '">下载</a>';
 }
 
 function setFieldError(field, feedback, message) {
@@ -171,13 +172,15 @@ function renderTable() {
       + r.attachments.length + "</td></tr>";
   });
   const invalidRange = !resource && $("date-from").value && $("date-to").value && $("date-from").value > $("date-to").value;
-  setFieldError($("date-to"), $("date-error"), invalidRange ? "结束日期应晚于或等于起始日期" : "");
+  setFieldError($("date-to"), $("date-error"), invalidRange ? "结束日期不能早于起始日期。" : "");
   $("reset-filters").hidden = !rows.length || !(query || dateActive || engineer || $("validity").value);
-  const emptyMessage = invalidRange ? "请更正试验日期范围" : candidates.length ? "没有匹配结果" : "这个分类还没有试验";
+  const emptyMessage = invalidRange ? "请更正试验日期范围"
+    : candidates.length ? (resource ? "没有符合条件的文件" : "没有符合条件的试验")
+    : resource ? "这个车型暂无资源文件" : "这个分类还没有试验";
   $("table-body").innerHTML = rowCells.join("") || '<tr><td class="empty" colspan="' + columns.length + '">'
     + emptyMessage + (candidates.length ? ' <button type="button" id="clear-all">清除筛选</button>' : "") + "</td></tr>";
   $("result-count").textContent = pages > 1
-    ? (start + 1) + "–" + (start + visible.length) + " 项，共 " + rows.length + " 条"
+    ? "第 " + (start + 1) + "–" + (start + visible.length) + " 条，共 " + rows.length + " 条"
     : "共 " + rows.length + " 条";
   $("page-number").textContent = page;
   $("previous").disabled = page === 1;
@@ -212,7 +215,7 @@ function detail(record, invoker) {
   const fileRows = record.attachments.map((item) =>
     '<li class="file-row"><span>' + escape(item.name) + "</span>" + downloadLink(item) + "</li>").join("");
   showPanel(record.name, "<section><dl class='fields'>" + fields + "</dl></section>"
-    + (record.comment ? "<section><h2>Comment</h2><p>" + escape(record.comment) + "</p></section>" : "")
+    + (record.comment ? "<section><h2>试验备注</h2><p>" + escape(record.comment) + "</p></section>" : "")
     + '<section><div class="section-heading"><h2>原件 <span class="neutral">(' + record.attachments.length + ')</span></h2>'
     + '<div class="actions file-controls"><button type="button" class="primary" id="pick-files">选择文件</button>'
     + '<button type="button" id="pick-directory">选择文件夹</button></div></div>'
@@ -239,7 +242,7 @@ function register() {
     + '<label>试验日期<input name="date" type="date" required aria-invalid="false"></label>'
     + '<label>VIN<input name="vin" required maxlength="17" aria-invalid="false"></label>'
     + '<label>执行工程师<select name="engineer">' + engineers.map((name) => "<option>" + name + "</option>").join("") + "</select></label>"
-    + '<label>Comment<textarea name="comment" maxlength="1000"></textarea></label>'
+    + '<label>试验备注（选填）<textarea name="comment" maxlength="1000"></textarea></label>'
     + '<p id="form-error" class="field-error"></p>'
     + '<div class="actions"><button type="button" data-close>取消</button><button class="primary" type="submit">保存登记</button></div></form>', $("register"));
   const form = $("registration");
@@ -268,7 +271,7 @@ function register() {
     dirty = false;
     renderTable();
     detail(record);
-    tell("已登记试验");
+    tell("试验已登记");
   });
 }
 
@@ -278,7 +281,7 @@ function importPreview() {
     date: "2026-11-25", vin: "DEMO0TDM0N000003" + (index + 1), engineer: engineers[index],
     validity: "待判定", comment: "", attachments: []
   }));
-  showPanel("导入 Excel", '<h2>示例表预览</h2><table class="preview-table"><thead><tr><th scope="col">试验名称</th>'
+  showPanel("导入 Excel 示例", '<h2>待导入记录</h2><table class="preview-table"><thead><tr><th scope="col">试验名称</th>'
     + '<th scope="col">执行工程师</th></tr></thead><tbody>' + incoming.map((r) => '<tr><th scope="row">'
     + r.name + "</th><td>" + r.engineer + "</td></tr>").join("") + '</tbody></table>'
     + '<div class="actions"><button type="button" data-close>取消</button>'
@@ -287,7 +290,7 @@ function importPreview() {
     records.push(...incoming);
     renderTable();
     panel.close();
-    tell("已导入 2 条试验");
+    tell("已导入 2 条示例记录");
   }, { once: true });
 }
 
