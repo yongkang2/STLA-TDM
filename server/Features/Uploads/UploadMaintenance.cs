@@ -52,12 +52,9 @@ public sealed class UploadMaintenance(CatalogService catalog, UploadPublishHandl
 
             try
             {
-                var log = await catalog.Project(shared, projectId).Log.ReadAsync();
-                if (log.State == CommitLogState.Corrupt)
-                {
-                    throw new SharedFolderException(ErrorCodes.LogCorrupt, "The publish log is damaged; publishing to this project is paused.");
-                }
-                if (log.Records.Any(r => r.OpId == opId))
+                var replayer = catalog.Project(shared, projectId);
+                await replayer.RefreshAsync();
+                if (replayer.FindReceipt(opId) is not null)
                 {
                     await SharedIo.RunAsync(() => UploadPublishHandler.Close(control, opId, UploadService.StagingRoot(shared, projectId, intent.ItemId)));
                     closed++;

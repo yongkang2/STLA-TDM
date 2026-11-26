@@ -22,11 +22,29 @@ public enum CommitLogState
     TornTail,
     // A record in the middle is damaged or out of sequence. The log is preserved and publishing must pause.
     Corrupt,
+    // The file is shorter than the position a reader holds: it was replaced (for example restored from a backup).
+    Diverged,
+}
+
+// Where a reader stands in a log: the byte offset after the last receipt it applied, and that receipt's sequence number.
+public readonly record struct LogPosition(long Offset, long Seq);
+
+// The receipts decoded from one stretch of the log, with the exact byte offset where each starts and where the stretch ends,
+// so a reader that applies them knows its position without re-measuring anything.
+public sealed class CommitTail(List<CommitRecord> records, List<long> starts, long end) : IReadOnlyList<CommitRecord>
+{
+    public IReadOnlyList<long> Starts => starts;
+    public long End => end;
+    public int Count => records.Count;
+    public CommitRecord this[int index] => records[index];
+    public IEnumerator<CommitRecord> GetEnumerator() => records.GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
 public sealed record CommitLogContents(IReadOnlyList<CommitRecord> Records, CommitLogState State, long ValidLength);
 
-public sealed record CommitDiagnostics(double LockWaitMs, double LockHeldMs, int Retries);
+// BytesRead is what the writer read while holding the log: a position-based append reads only the new tail.
+public sealed record CommitDiagnostics(double LockWaitMs, double LockHeldMs, int Retries, long BytesRead = 0);
 
 public sealed record AppendResult(CommitRecord Record, bool Replayed, CommitDiagnostics Diagnostics);
 
@@ -57,30 +75,37 @@ public static class CommitFormat
         return bytes;
     }
 
-    public static CommitLogContents Decode(byte[] data)
+    public static int EncodedLength(CommitRecord record) => Encode(record).Length;
+
+    public static CommitLogContents Decode(byte[] data) => DecodeFrom(data, 0, 1);
+
+    // Decodes records from data, which starts at byte aseOffset of the log with the receipt numbered irstSeq.
+    // Offsets in the result are absolute positions in the log.
+    public static CommitLogContents DecodeFrom(byte[] data, long baseOffset, long firstSeq)
     {
         var records = new List<CommitRecord>();
+        var starts = new List<long>();
         var offset = 0;
         while (offset < data.Length)
         {
             var remaining = data.Length - offset;
             if (remaining < HeaderLength)
             {
-                return new CommitLogContents(records, CommitLogState.TornTail, offset);
+                return new CommitLogContents(new CommitTail(records, starts, baseOffset + offset), CommitLogState.TornTail, baseOffset + offset);
             }
             if (!data.AsSpan(offset, 4).SequenceEqual(Magic))
             {
-                return new CommitLogContents(records, CommitLogState.Corrupt, offset);
+                return new CommitLogContents(new CommitTail(records, starts, baseOffset + offset), CommitLogState.Corrupt, baseOffset + offset);
             }
             var length = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 4));
             if (length is <= 0 or > MaxPayload)
             {
-                return new CommitLogContents(records, CommitLogState.Corrupt, offset);
+                return new CommitLogContents(new CommitTail(records, starts, baseOffset + offset), CommitLogState.Corrupt, baseOffset + offset);
             }
             var total = HeaderLength + length + ChecksumLength;
             if (remaining < total)
             {
-                return new CommitLogContents(records, CommitLogState.TornTail, offset);
+                return new CommitLogContents(new CommitTail(records, starts, baseOffset + offset), CommitLogState.TornTail, baseOffset + offset);
             }
 
             var payload = data.AsSpan(offset + HeaderLength, length);
@@ -97,15 +122,16 @@ public static class CommitFormat
                     valid = false;
                 }
             }
-            var expectedSeq = records.Count + 1;
+            var expectedSeq = firstSeq + records.Count;
             if (!valid || record is null || record.Seq != expectedSeq)
             {
                 // A bad final record is an interrupted write; a bad record with data after it is real damage.
-                return new CommitLogContents(records, offset + total == data.Length && !(valid && record is not null) ? CommitLogState.TornTail : CommitLogState.Corrupt, offset);
+                return new CommitLogContents(new CommitTail(records, starts, baseOffset + offset), offset + total == data.Length && !(valid && record is not null) ? CommitLogState.TornTail : CommitLogState.Corrupt, baseOffset + offset);
             }
             records.Add(record);
+            starts.Add(baseOffset + offset);
             offset += total;
         }
-        return new CommitLogContents(records, CommitLogState.Ok, offset);
+        return new CommitLogContents(new CommitTail(records, starts, baseOffset + offset), CommitLogState.Ok, baseOffset + offset);
     }
 }

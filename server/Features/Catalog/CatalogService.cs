@@ -199,7 +199,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             prepare?.Invoke();
             return written;
         });
-        await replayer.Log.AppendAsync(opId, action, targetId, digest, actor, receipts =>
+        await replayer.AppendAsync(opId, action, targetId, digest, actor, receipts =>
         {
             replayer.CatchUp(receipts);
             replayer.Read(state =>

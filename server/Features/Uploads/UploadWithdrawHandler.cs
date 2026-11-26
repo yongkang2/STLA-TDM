@@ -27,7 +27,7 @@ public sealed class UploadWithdrawHandler(CatalogService catalog, RosterStore ro
             ?? throw new CommitConflictException(ErrorCodes.DeviceNotApproved, "The member is no longer enabled.");
 
         var digest = await SharedIo.RunAsync(() => replayer.Changes.Write(operation.OpId, operation.Payload));
-        var result = await replayer.Log.AppendAsync(
+        var result = await replayer.AppendAsync(
             operation.OpId, operation.Action, operation.TargetId, digest, memberId,
             receipts =>
             {
