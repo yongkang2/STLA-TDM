@@ -1,0 +1,165 @@
+---
+version: alpha
+name: STLA-TDM
+description: "以 Stellantis 品牌为底色的标定试验台账和车型资源库。"
+colors:
+  primary: "#243882"
+  primary-hover: "#1D2E70"
+  primary-pressed: "#172559"
+  selected: "#E8EDF9"
+  text: "#282B34"
+  text-secondary: "#505050"
+  surface: "#FFFFFF"
+  surface-subtle: "#F6F7FB"
+  divider: "#DCE1EA"
+  control-border: "#838EA2"
+  focus: "#3860C7"
+  success: "#176341"
+  warning: "#825400"
+  danger: "#A12E36"
+typography:
+  ui:
+    fontFamily: "Encode Sans, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, sans-serif"
+  page-title:
+    fontSize: "1.75rem"
+    lineHeight: "2.25rem"
+    fontWeight: 600
+  panel-title:
+    fontSize: "1.25rem"
+    lineHeight: "1.75rem"
+    fontWeight: 600
+  section-title:
+    fontSize: "1rem"
+    lineHeight: "1.5rem"
+    fontWeight: 600
+  body:
+    fontSize: "0.875rem"
+    lineHeight: "1.25rem"
+    fontWeight: 400
+  meta:
+    fontSize: "0.75rem"
+    lineHeight: "1.125rem"
+    fontWeight: 400
+rounded:
+  control: "0.25rem"
+  overlay: "0.5rem"
+spacing:
+  xxs: "0.25rem"
+  xs: "0.5rem"
+  sm: "0.75rem"
+  md: "1rem"
+  lg: "1.5rem"
+  xl: "2rem"
+  app-bar-height: "4rem"
+  navigation-width: "14.5rem"
+  control-height: "2.25rem"
+  table-header-height: "2.5rem"
+  table-row-min-height: "2.75rem"
+  detail-width: "30rem"
+components:
+  primary-button:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.control}"
+  primary-button-hover:
+    backgroundColor: "{colors.primary-hover}"
+    textColor: "{colors.surface}"
+  primary-button-pressed:
+    backgroundColor: "{colors.primary-pressed}"
+    textColor: "{colors.surface}"
+  selected-category:
+    backgroundColor: "{colors.selected}"
+    textColor: "{colors.primary}"
+  detail-drawer:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.overlay}"
+  table-header:
+    backgroundColor: "{colors.surface-subtle}"
+    textColor: "{colors.text}"
+  data-table:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+  table-divider:
+    backgroundColor: "{colors.divider}"
+  search-field:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.control}"
+  control-outline:
+    backgroundColor: "{colors.control-border}"
+  focus-ring:
+    backgroundColor: "{colors.focus}"
+  status-pending:
+    textColor: "{colors.text-secondary}"
+  status-valid:
+    textColor: "{colors.success}"
+  status-warning:
+    textColor: "{colors.warning}"
+  status-invalid:
+    textColor: "{colors.danger}"
+---
+
+# STLA-TDM 前端视觉规范
+
+## Overview
+
+约 50 位标定工程师在 Windows 浏览器中登记试验、查询台账和补传原件。界面采用企业工具的密度，首屏从所选分类直接进入台账。**车型选择、分类树和表格构成一条连续的查找路径**。打开试验后沿用这条路径，按原目录层级浏览附件。[产品需求](docs/PRD.md) · [交互约定](UX-CONTRACT.md)
+
+品牌采用 Stellantis 官网的 **Encode Sans、`#243882` 深蓝、`#282B34` 正文色、`#505050` 次要文字色和白底**。淡灰界面层、各状态颜色和尺寸是 STLA-TDM 的工作区取值。图示使用合成记录。[Stellantis 官网](https://www.stellantis.com/en) · [官网页面样式](https://www.stellantis.com/etc.clientlibs/stellantis-corporate/clientlibs/clientlib-site-page.min.acb18945266d6d08c0f3ee5e660d057e.css)
+
+![STLA-TDM 冬试台账，左侧为车型和分类树，右侧为筛选、试验记录表格和登记操作](docs/assets/experiment-workbench.png)
+
+### Logo
+
+白色应用栏左侧使用用户提供的 [Stellantis 字标](docs/assets/stellantis-wordmark.png)，其右侧以细分隔线隔开应用名 `STLA-TDM`。登录页沿用同一组合。字标桌面参考宽度 144 px，窄屏可缩到 120 px，按比例缩放，保留完整文字与星点，四周至少留 12 px。文档保留原图，界面按字标内容范围等比取景。字标、应用名和标题各出现一次，侧栏留给车型与分类。字标作为图像时提供 `Stellantis` 的文本替代。[官方字标示例](https://www.stellantis.com/en/news/press-releases/2020/november/a-logo-to-express-the-spirit-of-stellantis)
+
+### 主题落地
+
+本文件的 YAML 记录视觉取值。前端初始化时，在 `web/src/app/` 建立一份运行时主题，映射至 Ant Design `ConfigProvider` 与应用样式。品牌默认、悬停及按压状态映射到 `colorPrimary`、`colorPrimaryHover`、`colorPrimaryActive`。文字、底色和边界映射到 `colorText`、`colorTextSecondary`、`colorBgContainer`、`colorBorder`。状态映射到 `colorSuccess`、`colorWarning`、`colorError`。排版和控件高度映射到 `fontFamily`、`fontSize`、`controlHeight`、`borderRadius`，表格密度、选中和焦点样式由同一主题供共享组件使用。开发者改取值时同步核对文档和主题，页面使用语义取值。
+
+## Colors
+
+- 白色呈现台账、表单和品牌。`surface-subtle` 用于分类区、表头和悬停行，`divider` 用于分隔，`control-border` 用于需要辨识的输入边界。
+- 深蓝用于页标题、记录链接、当前位置、主操作。当前分类用淡蓝背景和 2 px 左边线。焦点用 2 px `focus` 且留间距，深色控件补白色间隔。正常文字对比度至少 4.5:1，控件辨识边界和焦点至少 3:1。
+- 有效性显示带文字的小状态点。待判定用次要文字色，有效用 `success`，无效用 `danger`。警告色用于等待同步等需注意的状态。有效性、共享盘连接和文件状态分别显示各自含义。
+- 首版采用浅色主题。高对比模式下使用系统焦点与滚动条颜色，保证文本状态仍能辨识。
+
+## Typography
+
+拉丁字母、VIN、日期和数字使用 **Encode Sans**，中文回退到微软雅黑 UI／微软雅黑。将 Encode Sans 正常字宽的 WOFF2 及许可证随 Windows 发布包分发，由本机服务加载。页面使用固定字阶与行高，尊重浏览器缩放。标题、表头和操作用 600，正文用 400，固定格式的日期与数字优先采用等宽数字特性。VIN 和文件名保留原字符，可查看完整内容。[Encode Sans 字体及许可证](https://github.com/google/fonts/tree/main/ofl/encodesans)
+
+## Layout
+
+- 桌面以 64 px 应用栏和 232 px 分类区固定结构边界。工作区桌面左右留 32 px，窄屏留 16 px。常用间距为 4、8、12、16、24、32 px，信息间距随层级增加。
+- 页面从上到下排列上级路径、当前分类标题和操作、筛选、台账、分页。标题、筛选首项、表格和页脚左边线对齐。车型资源库沿用相同结构，筛选针对文件名。
+- 常用控件高 36 px，表头高 40 px，表格行最小高 44 px，按内容扩展。文件名、日期及 VIN 各自使用稳定的列对齐。详情打开时保留列表位置，桌面抽屉参考宽度 480 px。
+- 视口小于 1200 CSS px 时，将车型与分类收进应用栏可展开导航，详情用独立视图。筛选和操作可换行。表格的横向滚动限定在自身区域，页面纵向自然滚动。页头、加载和错误反馈保留布局。
+
+## Elevation & Depth
+
+白底与淡灰底划分工作区。细分隔线组织列表、侧栏和表单区块。浮层依靠边界、统一阴影和可辨别的遮罩定位，列表与表单采用平面排列。应用样式统一设置滚动条，轨道采用 `surface-subtle`，滑块采用 `control-border`，悬停和按压使用次要与正文文字色。
+
+## Shapes
+
+控件使用 4 px 圆角，浮层使用 8 px 圆角。表格和侧栏保持平直，边框为 1 px。圆点用于状态、文件传输等有实际含义的标记。
+
+## Components
+
+同一操作沿用同一按钮、标签、位置和反馈。一个页面区域保留一个主按钮，次要按钮用描边或文本。表格维持可扫读的平面。记录名称用深蓝与 600 字重标示链接，悬停或键盘聚焦时增加下划线。表单标签总是可见，错误贴近字段。按钮的悬停、焦点、按压、禁用和等待状态要可区分，等待时尺寸稳定。图标沿用 Ant Design 线性图标，常用 16 px，图标按钮有可访问名称，语义含糊时补文字或提示。
+
+### Motion
+
+| 场景 | 动作 |
+| --- | --- |
+| 悬停、按压 | CSS 约 120 ms，保持原位。键盘焦点即时显示。 |
+| 打开桌面详情 | 约 200 ms，`power2.out`，面板从右侧 12 px 移到原位，遮罩同步淡入。关闭约 150 ms。 |
+| 共享盘、待同步与上传进度 | 文本跟随实际状态及时更新。进度根据真实传输推进，等待校验或发布时切换到相应文字。 |
+
+GSAP Core 用于需要协调和中断的详情过渡，入口由共享抽屉提供。只动 `x` 与透明度，避免重排表格。快速开合时取消上一次补间，从当前状态继续。按面板作用域调用 `gsap.matchMedia()`，卸载时用该实例的 `revert()` 清理。`prefers-reduced-motion` 生效时直接切换内容，焦点和操作即时可用。抽屉由同一套过渡驱动，Ant Design 管理键盘、遮罩与焦点。[GSAP 媒体条件与清理](https://gsap.com/docs/v3/GSAP/gsap.matchMedia()/)
+
+## Do's and Don'ts
+
+- 台账用分类层级、区块位置和对齐说明关系。文字为定位、操作、状态和纠错服务。参见[前端开发规范](docs/ARCHITECTURE.md#前端开发规范)。
+- 标题用当前分类或试验名，按钮用「登记试验」「上传文件」「重试失败项」等动词。重要状态信息留在相关对象旁。
+- 品牌表达集中于字标、蓝色和字阶。数据区采用统一中性色、简洁表格和实际数据。
