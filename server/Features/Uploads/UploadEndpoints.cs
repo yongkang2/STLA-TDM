@@ -58,6 +58,8 @@ public static class UploadEndpoints
                     case FilePlan file:
                         return Results.File(await x.OpenAsync(file), "application/octet-stream", file.FileName, enableRangeProcessing: true);
                     case ZipPlan zip:
+                        // ZipArchive writes entry headers synchronously; this is one local request, so blocking its thread is fine.
+                        c.Features.Get<IHttpBodyControlFeature>()!.AllowSynchronousIO = true;
                         return Results.Stream(output => x.WriteZipAsync(zip, output, c.RequestAborted), "application/zip", zip.FileName);
                     default:
                         throw new InvalidOperationException();
