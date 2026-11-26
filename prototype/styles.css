@@ -56,7 +56,8 @@ button.icon { min-width: 2.25rem; font-size: 1.125rem; }
 a { color: var(--primary); text-underline-offset: .2em; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 1.75rem; line-height: 2.25rem; font-weight: 600; color: var(--primary); }
-h2 { font-size: 1rem; font-weight: 600; }
+h2 { font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
+#page-title { min-width: 0; overflow-wrap: anywhere; }
 textarea { resize: none; min-height: 5.5rem; }
 .sr-only {
   position: absolute;
@@ -78,7 +79,7 @@ textarea { resize: none; min-height: 5.5rem; }
 }
 .brand-mark { width: 9rem; height: 2.125rem; position: relative; overflow: hidden; flex: none; }
 .brand-mark img { width: 10.73rem; height: auto; position: absolute; left: -.86rem; top: 50%; transform: translateY(-50%); }
-.app-name { border-left: 1px solid var(--divider); padding-left: 1rem; font-size: 1.0625rem; font-weight: 650; white-space: nowrap; }
+.app-name { border-left: 1px solid var(--divider); padding-left: 1rem; font-size: 1rem; font-weight: 600; white-space: nowrap; }
 .header-right { margin-left: auto; display: flex; align-items: center; gap: 1rem; white-space: nowrap; }
 .account { border-left: 1px solid var(--divider); padding-left: 1rem; font-weight: 600; }
 .nav-toggle { display: none; }
@@ -94,7 +95,8 @@ textarea { resize: none; min-height: 5.5rem; }
 .nav-resource { border-top: 1px solid var(--divider); padding-top: .65rem; margin-top: .8rem; }
 main { min-width: 0; padding: 2rem; }
 .scope-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
-.path { color: var(--muted); font-size: .8125rem; }
+.path { color: var(--muted); font-size: .75rem; line-height: 1.125rem; }
+#page-actions { flex-shrink: 0; }
 button.nav-toggle { color: var(--primary); text-decoration: underline; text-underline-offset: .2em; padding-inline: .25rem; flex: none; }
 .filter-active { color: var(--primary); border-color: var(--primary); }
 .title-row, .pagination, .panel-header, .file-row {
@@ -104,7 +106,7 @@ button.nav-toggle { color: var(--primary); text-decoration: underline; text-unde
   gap: .75rem;
 }
 .actions, .filters, .subfilters, .pager { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-.filters { margin: 1.5rem 0 .75rem; }
+.filters { margin: 1.5rem 0 .5rem; }
 .result-strip { min-height: 1.5rem; margin-bottom: .375rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--muted); }
 .search { position: relative; width: min(19rem, 100%); }
 .search input { width: 100%; padding-inline: 2rem 2.25rem; }
@@ -116,7 +118,7 @@ button.nav-toggle { color: var(--primary); text-decoration: underline; text-unde
 table { width: 100%; min-width: 52rem; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
 thead { background: var(--subtle); border-block: 1px solid var(--divider); }
 th, td { padding: .66rem .85rem; }
-thead th { height: 2.5rem; padding-block: .25rem; font-size: .8125rem; font-weight: 650; white-space: nowrap; }
+thead th { height: 2.5rem; padding-block: .25rem; font-size: .875rem; font-weight: 600; white-space: nowrap; }
 thead button { padding: 0; min-height: 1.75rem; font-weight: inherit; text-align: left; }
 tbody tr { border-bottom: 1px solid var(--divider); }
 tbody tr:hover { background: var(--subtle); }
@@ -156,6 +158,8 @@ dialog::backdrop { background: #1a24404d; overflow: hidden; overscroll-behavior:
 .panel-path { color: var(--muted); font-size: .75rem; margin-bottom: .3rem; }
 .panel-body { padding: 1.5rem; }
 .panel-body section + section { margin-top: 1.5rem; }
+.panel-body section h2 + p { margin-top: .375rem; }
+.panel-body .section-heading { border-top: 1px solid var(--divider); padding-top: 1rem; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 0; }
 .fields div { min-width: 0; }
 .fields dt { color: var(--muted); font-size: .75rem; }
