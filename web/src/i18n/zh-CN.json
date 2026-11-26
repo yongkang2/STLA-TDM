@@ -1,0 +1,8 @@
+{
+  "app.title": "STLA-TDM",
+  "health.ready": "本机服务已就绪 · v{version}",
+  "health.unreachable": "无法连接本机服务",
+  "health.httpError": "本机服务返回 {status}",
+  "locale.switch": "切换语言：{target}",
+  "locale.target": "EN"
+}
