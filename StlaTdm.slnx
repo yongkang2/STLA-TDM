@@ -3,6 +3,9 @@
     <Project Path="server/StlaTdm.Api.csproj" />
   </Folder>
   <Folder Name="/tests/" />
+  <Folder Name="/tools/LoadSimulation/">
+    <Project Path="tools/LoadSimulation/LoadSimulation.csproj" />
+  </Folder>
   <Folder Name="/tests/Api.Tests/">
     <Project Path="tests/Api.Tests/StlaTdm.Api.Tests.csproj" />
   </Folder>
