@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import { getHealth } from '../api/health.ts'
+import { useI18n } from '../i18n/useI18n.ts'
 
 export function ServiceVersion() {
-  const [text, setText] = useState('')
+  const { t } = useI18n()
+  const [version, setVersion] = useState<string>()
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
     getHealth(controller.signal)
-      .then((health) => setText(`v${health.version}`))
+      .then((health) => setVersion(health.version))
       .catch(() => {
         if (!controller.signal.aborted) {
           setFailed(true)
@@ -18,7 +20,11 @@ export function ServiceVersion() {
   }, [])
 
   if (failed) {
-    return <p className="service-status service-status-error" role="status">无法连接本机服务</p>
+    return (
+      <p className="service-status service-status-error" role="status">
+        {t('health.unreachable')}
+      </p>
+    )
   }
-  return <p className="service-status">{text}</p>
+  return <p className="service-status">{version ? t('health.ready', { version }) : ''}</p>
 }

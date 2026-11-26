@@ -18,12 +18,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: 前端安装、检查与构建
+      - name: Front end install, lint, test, and build
         working-directory: web
         run: |
           npm ci
           npm run lint
           npm test
           npm run build
-      - name: 后端构建与测试
+      - name: Back end build and test
         run: dotnet test StlaTdm.slnx

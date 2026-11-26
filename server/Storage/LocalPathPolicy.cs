@@ -1,29 +1,29 @@
 namespace StlaTdm.Api.Storage;
 
-// 数据根必须是独立于程序目录的本地位置；映射盘、UNC 和目录联接都按解析后的目标判断。
+// The data root must be a local location independent of the program directory; mapped drives, UNC paths, and junctions are judged by their resolved target.
 public static class LocalPathPolicy
 {
     public static string Validate(string path)
     {
         if (!Path.IsPathFullyQualified(path))
         {
-            throw Reject("须为绝对路径");
+            throw Reject("it must be an absolute path");
         }
 
         var full = Path.GetFullPath(path);
         if (full.StartsWith(@"\\", StringComparison.Ordinal))
         {
-            throw Reject("须为本机磁盘，不能是网络共享或映射盘");
+            throw Reject("it must be a local disk, not a network share or mapped drive");
         }
 
         var resolved = ResolveLinks(full);
         if (resolved.StartsWith(@"\\", StringComparison.Ordinal) || IsNetworkDrive(resolved) || IsNetworkDrive(full))
         {
-            throw Reject("须为本机磁盘，不能是网络共享或映射盘");
+            throw Reject("it must be a local disk, not a network share or mapped drive");
         }
         if (IsUnder(resolved, AppContext.BaseDirectory))
         {
-            throw Reject("不能位于程序目录内");
+            throw Reject("it cannot be inside the program directory");
         }
         return resolved;
     }
@@ -59,5 +59,5 @@ public static class LocalPathPolicy
     }
 
     private static StorageStartupException Reject(string reason) =>
-        new("data-dir-invalid", $"STLA_TDM_DATA_DIR 指定的数据目录无效：{reason}。");
+        new("data-dir-invalid", $"The data directory given in STLA_TDM_DATA_DIR is invalid: {reason}.");
 }

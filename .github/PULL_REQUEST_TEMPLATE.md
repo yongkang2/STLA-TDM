@@ -1,16 +1,17 @@
-## 改动与验证
+## Changes and Verification
 
-<!-- 简述改动、实际验证结果和环境。 -->
+<!-- Summarize the changes, the actual verification results, and the environment. Write the PR in English. -->
 
-<!-- 调整产品版本号时，写明旧版本 → 新版本及分级理由。存在不兼容变更时，列出受影响的用法和迁移方式。 -->
+<!-- When changing the product version, state old version → new version and the reasoning for the level. For breaking changes, list the affected usages and how to migrate. -->
 
-## 文档核对
+## Documentation Check
 
-- [ ] 已对照实际改动核对 `docs/README.md`、`docs/PRD.md` 和 `docs/ARCHITECTURE.md`，受影响的文档已随本 PR 更新。
+- [ ] Checked `docs/README.md`, `docs/PRD.md`, and `docs/ARCHITECTURE.md` against the actual changes; affected documents are updated in this PR.
+- [ ] New or changed user-visible strings exist in both Chinese and English.
 
-<!-- 列出更新的文档。无需更新时写明原因。功能或权限有变化时附对应验收编号及结果。 -->
+<!-- List the updated documents. If none need updating, explain why. When features or permissions change, include the related acceptance IDs and results. -->
 
-## 合并前核对
+## Pre-merge Check
 
-- [ ] 任务分支已包含最新的 `main`，相关验证已通过。
-- [ ] 另一位协作者已用自己的账号批准 PR 的最新提交。
+- [ ] The task branch includes the latest `main`, and the relevant verification has passed.
+- [ ] The other collaborator has approved the PR's latest commit with their own account.

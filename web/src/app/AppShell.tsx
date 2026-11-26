@@ -1,15 +1,19 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import wordmark from '../assets/stellantis-wordmark-light.png'
+import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
+import type { MessageKey } from '../i18n/messages.ts'
+import { useI18n } from '../i18n/useI18n.ts'
 import { BrandScene } from './BrandScene.tsx'
 import { ServiceVersion } from './ServiceVersion.tsx'
 
-const navItems = [
-  { to: '/experiments', label: '试验台账' },
-  { to: '/resources', label: '车型资源库' },
+const navItems: { to: string; label: MessageKey }[] = [
+  { to: '/experiments', label: 'nav.ledger' },
+  { to: '/resources', label: 'nav.resources' },
 ]
 
 export function AppShell() {
+  const { t } = useI18n()
   const [sidebarHidden, setSidebarHidden] = useState(false)
   const [narrowNavOpen, setNarrowNavOpen] = useState(false)
 
@@ -22,7 +26,7 @@ export function AppShell() {
           className="ghost icon sidebar-toggle"
           aria-controls="sidebar"
           aria-expanded={!sidebarHidden}
-          aria-label={sidebarHidden ? '显示侧栏' : '隐藏侧栏'}
+          aria-label={sidebarHidden ? t('nav.showSidebar') : t('nav.hideSidebar')}
           onClick={() => setSidebarHidden((hidden) => !hidden)}
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -31,16 +35,19 @@ export function AppShell() {
           </svg>
         </button>
         <span className="brand-mark">
-          <img src={wordmark} alt="Stellantis" width={1199} height={848} />
+          <img src={wordmark} alt={t('brand.stellantis')} width={1199} height={848} />
         </span>
-        <span className="app-name">STLA-TDM</span>
+        <span className="app-name">{t('app.title')}</span>
+        <div className="header-right">
+          <LanguageToggle />
+        </div>
       </header>
       <div className={`workspace${sidebarHidden ? ' nav-collapsed' : ''}${narrowNavOpen ? ' narrow-nav-open' : ''}`}>
         <aside id="sidebar" className="sidebar">
-          <nav aria-label="试验与资源">
+          <nav aria-label={t('nav.label')}>
             {navItems.map((item) => (
               <NavLink key={item.to} to={item.to} className="nav-item" onClick={() => setNarrowNavOpen(false)}>
-                {item.label}
+                {t(item.label)}
               </NavLink>
             ))}
           </nav>
@@ -54,7 +61,7 @@ export function AppShell() {
             aria-expanded={narrowNavOpen}
             onClick={() => setNarrowNavOpen((open) => !open)}
           >
-            车型与分类
+            {t('nav.vehicleAndCategory')}
           </button>
           <Outlet />
         </main>

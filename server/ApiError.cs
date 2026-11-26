@@ -1,6 +1,6 @@
 namespace StlaTdm.Api;
 
-// 稳定的错误码，浏览器按码分别处理；新增码须同步 web/src/api/client.ts。
+// Stable error codes: the browser handles each code separately. Keep web/src/api/client.ts in sync when adding one.
 public static class ErrorCodes
 {
     public const string SharedDisconnected = "shared-disconnected";

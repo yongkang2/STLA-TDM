@@ -2,6 +2,8 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { I18nProvider } from '../i18n/I18nProvider.tsx'
+import { localeStorageKey, type Locale } from '../i18n/messages.ts'
 import { App } from './App.tsx'
 
 beforeEach(() => {
@@ -10,16 +12,20 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
-function renderAt(path: string) {
+function renderAt(path: string, locale: Locale = 'zh-CN') {
+  localStorage.setItem(localeStorageKey, locale)
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ product: 'STLA-TDM', version: '9.9.9' }))))
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
+    <I18nProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </I18nProvider>,
   )
 }
 
@@ -29,7 +35,7 @@ describe('App shell', () => {
 
     expect(await screen.findByRole('heading', { name: '试验台账' })).toBeTruthy()
     expect(screen.getByRole('link', { name: '试验台账' }).getAttribute('aria-current')).toBe('page')
-    expect(await screen.findByText('v9.9.9')).toBeTruthy()
+    expect(await screen.findByText('本机服务已就绪 · v9.9.9')).toBeTruthy()
   })
 
   it('navigates to the resource library and moves focus to its heading', async () => {
@@ -57,5 +63,17 @@ describe('App shell', () => {
     renderAt('/nope')
 
     expect(await screen.findByRole('heading', { name: '页面不存在' })).toBeTruthy()
+  })
+
+  it('switches the whole shell to English without reloading', async () => {
+    renderAt('/experiments')
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: '切换语言：English' }))
+
+    expect(await screen.findByRole('heading', { name: 'Test Ledger' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Vehicle Resources' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Hide sidebar' })).toBeTruthy()
+    expect(document.documentElement.lang).toBe('en-US')
   })
 })

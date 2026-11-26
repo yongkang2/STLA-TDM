@@ -1,25 +1,28 @@
 import { Empty } from 'antd'
 import { useEffect, useRef } from 'react'
+import { useI18n } from '../i18n/useI18n.ts'
+import type { MessageKey } from '../i18n/messages.ts'
 
-export function ScopePlaceholder({ title }: { title: string }) {
+export function ScopePlaceholder({ titleKey }: { titleKey: MessageKey }) {
+  const { t } = useI18n()
   const heading = useRef<HTMLHeadingElement>(null)
   const firstRender = useRef(true)
 
-  // 页面切换后把焦点移到标题；首次打开时不抢焦点。
+  // Move focus to the heading after navigation, but not on first load.
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false
       return
     }
     heading.current?.focus()
-  }, [title])
+  }, [titleKey])
 
   return (
     <section>
       <h1 ref={heading} tabIndex={-1}>
-        {title}
+        {t(titleKey)}
       </h1>
-      <Empty description="尚未选择车型。车型与分类功能上线后，从侧栏选择即可在这里查看。" />
+      <Empty description={t('scope.empty')} />
     </section>
   )
 }

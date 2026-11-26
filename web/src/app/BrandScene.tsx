@@ -17,7 +17,7 @@ function seeded(seed: number) {
   }
 }
 
-// 静态星轨：登录页的入场动效在登录功能中另行加入。
+// Still star-orbit scene; the login page's entrance animation is added with the login feature.
 function drawOrbit(g: CanvasRenderingContext2D, w: number, h: number) {
   const size = Math.min(w, h * 1.5) * 0.3
   const ox = w * 0.5

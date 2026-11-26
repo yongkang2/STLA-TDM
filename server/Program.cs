@@ -21,7 +21,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.MapGet("/api/health", () => new HealthResponse("STLA-TDM", AppInfo.Version));
-app.Map("/api/{**path}", () => Results.Json(new ApiErrorBody(ErrorCodes.NotFound, "接口不存在。"), statusCode: StatusCodes.Status404NotFound));
+app.Map("/api/{**path}", () => Results.Json(new ApiErrorBody(ErrorCodes.NotFound, "API endpoint not found."), statusCode: StatusCodes.Status404NotFound));
 app.MapFallbackToFile("index.html");
 
 app.Run();

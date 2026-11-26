@@ -15,12 +15,12 @@ describe('apiFetch', () => {
   })
 
   it('maps a stable server error code and keeps the server message', async () => {
-    stubFetch(Response.json({ code: 'version-conflict', message: '已有新版本' }, { status: 409 }))
+    stubFetch(Response.json({ code: 'version-conflict', message: 'Newer version exists' }, { status: 409 }))
 
     const error = await apiFetch('/api/x').catch((e: unknown) => e)
 
     expect(error).toBeInstanceOf(ApiError)
-    expect(error).toMatchObject({ code: 'version-conflict', status: 409, message: '已有新版本' })
+    expect(error).toMatchObject({ code: 'version-conflict', status: 409, message: 'Newer version exists' })
   })
 
   it('falls back to a default message for unknown codes and non-JSON bodies', async () => {

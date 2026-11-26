@@ -27,7 +27,7 @@ public sealed class RotatingFileLoggerProvider(string directory, long maxBytes =
             }
             catch (IOException)
             {
-                // 日志写入失败不应影响业务请求。
+                // A logging failure must not break the request being served.
             }
         }
     }

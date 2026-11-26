@@ -146,6 +146,10 @@ button.link-button:hover {
   white-space: nowrap;
 }
 
+.header-right {
+  margin-left: auto;
+}
+
 .workspace {
   display: grid;
   grid-template-columns: var(--nav) minmax(0, 1fr);

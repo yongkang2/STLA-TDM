@@ -1,6 +1,6 @@
 import { theme, type ThemeConfig } from 'antd'
 
-// 取值与 DESIGN.md 的 YAML 保持一致。
+// Values mirror the DESIGN.md YAML; keep the two in sync.
 export const tokens = {
   primary: '#3860C7',
   primaryHover: '#2F52AD',

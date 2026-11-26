@@ -7,9 +7,9 @@ export function App() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<Navigate to="/experiments" replace />} />
-        <Route path="experiments" element={<ScopePlaceholder title="试验台账" />} />
-        <Route path="resources" element={<ScopePlaceholder title="车型资源库" />} />
-        <Route path="*" element={<ScopePlaceholder title="页面不存在" />} />
+        <Route path="experiments" element={<ScopePlaceholder titleKey="nav.ledger" />} />
+        <Route path="resources" element={<ScopePlaceholder titleKey="nav.resources" />} />
+        <Route path="*" element={<ScopePlaceholder titleKey="page.notFound" />} />
       </Route>
     </Routes>
   )

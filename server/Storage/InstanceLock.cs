@@ -1,6 +1,6 @@
 namespace StlaTdm.Api.Storage;
 
-// 固定配置目录中的独占句柄；进程退出时由操作系统收回。
+// Exclusive handle in the fixed profile directory; the OS reclaims it when the process exits.
 public sealed class InstanceLock : IDisposable
 {
     private readonly FileStream _handle;
@@ -18,7 +18,7 @@ public sealed class InstanceLock : IDisposable
         {
             throw new StorageStartupException(
                 "instance-running",
-                "STLA-TDM 已在此 Windows 用户下运行。请使用已打开的实例，或先关闭它再启动。");
+                "STLA-TDM is already running for this Windows user. Use the open instance, or close it before starting another.");
         }
     }
 
