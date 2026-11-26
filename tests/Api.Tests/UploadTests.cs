@@ -1,0 +1,255 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using StlaTdm.Api.Features.Catalog;
+using StlaTdm.Api.Features.Experiments;
+using StlaTdm.Api.Features.Sync;
+using StlaTdm.Api.Features.Uploads;
+using StlaTdm.Api.Storage.SharedFolder;
+
+namespace StlaTdm.Api.Tests;
+
+public class UploadTests : IDisposable
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private readonly TempDirectory _share = new();
+    private readonly List<Computer> _computers = [];
+
+    private sealed record Ctx(Computer Admin, Computer Engineer, string ProjectId, string CategoryId, string ExperimentId, string ExperimentDirectory);
+
+    private static string Op() => Guid.NewGuid().ToString("N");
+
+    private async Task<Ctx> SetupAsync()
+    {
+        var admin = await Computer.StartAsync("Admin Ada", _share.Path);
+        _computers.Add(admin);
+        await admin.CreateTeamAsync();
+        var engineer = await Computer.StartAsync("Engineer Eve", _share.Path);
+        _computers.Add(engineer);
+        await engineer.JoinAsync();
+        await admin.ApproveAsync(Assert.Single(await admin.RequestsAsync()));
+        var project = await (await admin.Browser.PostAsync("/api/projects", new { opId = Op(), name = "byd01" })).Content.ReadFromJsonAsync<ProjectView>(Json);
+        var category = await (await admin.Browser.PostAsync($"/api/projects/{project!.Id}/categories", new { opId = Op(), name = "winter" })).Content.ReadFromJsonAsync<NodeView>(Json);
+        var memberId = (await engineer.StatusAsync()).MemberId;
+        var experiment = await (await engineer.Browser.PostAsync($"/api/projects/{project.Id}/experiments", new
+        {
+            opId = Op(), categoryId = category!.Id,
+            fields = new { name = "Cold start", testDate = "2026-03-11", vin = "LVSHCAMB1CE054249", vehicleModel = "BYD Han", executorId = memberId },
+        })).Content.ReadFromJsonAsync<ExperimentView>(Json);
+        var dir = Path.Combine(_share.Path, "byd01", "tests", "winter", $"20260311-{experiment!.Id[..8]}");
+        return new Ctx(admin, engineer, project.Id, category.Id, experiment.Id, dir);
+    }
+
+    private static async Task<string> BeginAsync(Computer by, Ctx c, string name, string kind, string? itemId = null)
+    {
+        var response = await by.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, experimentId = c.ExperimentId, name, kind, comment = "from the car", itemId });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("itemId").GetString()!;
+    }
+
+    private static Task<HttpResponseMessage> Put(Computer by, string itemId, byte[] data, string? path = null) =>
+        by.Browser.PutContentAsync($"/api/uploads/{itemId}/files" + (path is null ? "" : "?path=" + Uri.EscapeDataString(path)), new ByteArrayContent(data));
+
+    private static Task<HttpResponseMessage> Complete(Computer by, string itemId, params (string Path, string Kind, long Size)[] entries) =>
+        by.Browser.PostAsync($"/api/uploads/{itemId}/complete", new { entries = entries.Select(e => new { path = e.Path, kind = e.Kind, size = e.Size }) });
+
+    private static byte[] Bytes(int length, int seed = 1)
+    {
+        var bytes = new byte[length];
+        new Random(seed).NextBytes(bytes);
+        return bytes;
+    }
+
+    private static async Task<string?> CodeAsync(HttpResponseMessage response) => (await response.Content.ReadFromJsonAsync<ApiErrorBody>())?.Code;
+
+    public void Dispose()
+    {
+        foreach (var computer in _computers)
+        {
+            computer.Dispose();
+        }
+        _share.Dispose();
+    }
+
+    [Fact]
+    public async Task A_compressed_file_is_streamed_verified_moved_into_the_tests_folder_and_listed_for_everyone()
+    {
+        var c = await SetupAsync();
+        var data = Bytes(300_000);
+        var id = await BeginAsync(c.Engineer, c, "log.7z", "file");
+
+        Assert.Equal(HttpStatusCode.OK, (await Put(c.Engineer, id, data)).StatusCode);
+        var done = await Complete(c.Engineer, id, ("", "file", data.Length));
+
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        var final = Path.Combine(c.ExperimentDirectory, "upload-" + id, "log.7z");
+        Assert.Equal(data, File.ReadAllBytes(final));
+        Assert.False(Directory.Exists(Path.Combine(_share.Path, ".stla-tdm", "projects", c.ProjectId, "staging", id)));
+        var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(_share.Path, ".stla-tdm", "projects", c.ProjectId, "manifests", id + ".json")));
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(data)), manifest.RootElement.GetProperty("entries")[0].GetProperty("sha256").GetString());
+
+        var items = await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments/{c.ExperimentId}/uploads")).Content.ReadFromJsonAsync<List<UploadItemView>>(Json);
+        var item = Assert.Single(items!);
+        Assert.Equal("Engineer Eve", item.UploadedByName);
+        Assert.Equal("from the car", item.Comment);
+        Assert.Equal(data.Length, item.ByteSize);
+        var list = await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments?categoryId={c.CategoryId}")).Content.ReadFromJsonAsync<ExperimentList>(Json);
+        Assert.Equal(1, Assert.Single(list!.Items).AttachmentCount);
+    }
+
+    [Fact]
+    public async Task A_folder_keeps_its_names_nested_layout_and_empty_directories()
+    {
+        var c = await SetupAsync();
+        var id = await BeginAsync(c.Engineer, c, "raw data", "directory");
+        var b = Bytes(1000, 2);
+        var d = Bytes(5000, 3);
+        await Put(c.Engineer, id, b, "a/b.txt");
+        await Put(c.Engineer, id, d, "a/子目录/d.bin");
+        await c.Engineer.Browser.PostAsync($"/api/uploads/{id}/directories", new { path = "empty folder" });
+
+        var done = await Complete(c.Engineer, id, ("a/b.txt", "file", b.Length), ("a/子目录/d.bin", "file", d.Length), ("empty folder", "directory", 0));
+
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        var root = Path.Combine(c.ExperimentDirectory, "upload-" + id, "raw data");
+        Assert.Equal(b, File.ReadAllBytes(Path.Combine(root, "a", "b.txt")));
+        Assert.Equal(d, File.ReadAllBytes(Path.Combine(root, "a", "子目录", "d.bin")));
+        Assert.True(Directory.Exists(Path.Combine(root, "empty folder")));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(root, "empty folder")));
+    }
+
+    [Fact]
+    public async Task A_missing_or_wrong_sized_item_fails_verification_and_a_retry_publishes_exactly_one_item()
+    {
+        var c = await SetupAsync();
+        var id = await BeginAsync(c.Engineer, c, "set", "directory");
+        var one = Bytes(100, 4);
+        var two = Bytes(200, 5);
+        await Put(c.Engineer, id, one, "one.bin");
+
+        var missing = await Complete(c.Engineer, id, ("one.bin", "file", one.Length), ("two.bin", "file", two.Length));
+        Assert.Equal(HttpStatusCode.Conflict, missing.StatusCode);
+        Assert.Equal(ErrorCodes.UploadIncomplete, await CodeAsync(missing));
+        var wrongSize = await Complete(c.Engineer, id, ("one.bin", "file", 99));
+        Assert.Equal(ErrorCodes.UploadIncomplete, await CodeAsync(wrongSize));
+
+        await Put(c.Engineer, id, two, "two.bin");
+        var done = await Complete(c.Engineer, id, ("one.bin", "file", one.Length), ("two.bin", "file", two.Length));
+
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        var items = await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments/{c.ExperimentId}/uploads")).Content.ReadFromJsonAsync<List<UploadItemView>>(Json);
+        Assert.Single(items!);
+    }
+
+    [Theory]
+    [InlineData("../escape.txt")]
+    [InlineData("a/../../escape.txt")]
+    [InlineData("a\\b.txt")]
+    [InlineData("/absolute.txt")]
+    [InlineData("CON/x.txt")]
+    [InlineData("C:/x.txt")]
+    [InlineData("trailing./x.txt")]
+    public async Task Paths_that_could_escape_or_that_Windows_refuses_are_rejected(string path)
+    {
+        var c = await SetupAsync();
+        var id = await BeginAsync(c.Engineer, c, "set", "directory");
+
+        var response = await Put(c.Engineer, id, [1, 2, 3], path);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(ErrorCodes.PathInvalid, await CodeAsync(response));
+    }
+
+    [Fact]
+    public async Task A_second_upload_with_the_same_name_on_the_same_test_is_refused_and_the_first_stays_intact()
+    {
+        var c = await SetupAsync();
+        var data = Bytes(500, 6);
+        var id = await BeginAsync(c.Engineer, c, "log.zip", "file");
+        await Put(c.Engineer, id, data);
+        await Complete(c.Engineer, id, ("", "file", data.Length));
+
+        var again = await c.Engineer.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, experimentId = c.ExperimentId, name = "LOG.zip", kind = "file" });
+
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.Equal(ErrorCodes.NameConflict, await CodeAsync(again));
+        Assert.Equal(data, File.ReadAllBytes(Path.Combine(c.ExperimentDirectory, "upload-" + id, "log.zip")));
+    }
+
+    [Fact]
+    public async Task A_large_file_is_streamed_without_a_second_copy_on_this_computer()
+    {
+        var c = await SetupAsync();
+        var id = await BeginAsync(c.Engineer, c, "big.zip", "file");
+        var localRoot = c.Engineer.Services.GetRequiredService<StlaTdm.Api.Storage.StorageContext>().Paths.ProfileDir;
+        long Size() => Directory.GetFiles(localRoot, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+        var before = Size();
+        var data = Bytes(12_000_000, 7);
+
+        var response = await c.Engineer.Browser.PutContentAsync($"/api/uploads/{id}/files", new StreamContent(new MemoryStream(data)));
+        await Complete(c.Engineer, id, ("", "file", data.Length));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(data)), Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(c.ExperimentDirectory, "upload-" + id, "big.zip")))));
+        Assert.True(Size() - before < 1_000_000, "the original must not be copied onto this computer");
+    }
+
+    [Fact]
+    public async Task A_publish_interrupted_after_the_move_is_finished_once_by_the_next_run()
+    {
+        var c = await SetupAsync();
+        var data = Bytes(2000, 8);
+        var id = await BeginAsync(c.Engineer, c, "log.7z", "file");
+        await Put(c.Engineer, id, data);
+        var project = Path.Combine(_share.Path, ".stla-tdm", "projects", c.ProjectId);
+        var final = Path.Combine(c.ExperimentDirectory, "upload-" + id);
+
+        HttpResponseMessage done;
+        using (new FileStream(Path.Combine(project, "commits.log"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            done = await Complete(c.Engineer, id, ("", "file", data.Length));
+            Assert.Single(c.Engineer.Services.GetRequiredService<OutboxStore>().List(c.Engineer.AccountId, OutboxStatus.Pending));
+            // Simulate a crash right after the folder was moved but before the receipt was written.
+            Directory.CreateDirectory(Path.GetDirectoryName(final)!);
+            Directory.Move(Path.Combine(project, "staging", id, "data"), final);
+        }
+        var result = await c.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+        Assert.Equal(1, result.Published);
+        Assert.Equal(data, File.ReadAllBytes(Path.Combine(final, "log.7z")));
+        Assert.True(File.Exists(Path.Combine(project, "manifests", id + ".json")));
+        var items = await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments/{c.ExperimentId}/uploads")).Content.ReadFromJsonAsync<List<UploadItemView>>(Json);
+        Assert.Single(items!);
+    }
+
+    [Fact]
+    public async Task Another_persons_session_and_an_unapproved_computer_cannot_use_an_upload()
+    {
+        var c = await SetupAsync();
+        var id = await BeginAsync(c.Engineer, c, "log.7z", "file");
+        var newcomer = await Computer.StartAsync("Newcomer Nia", _share.Path);
+        _computers.Add(newcomer);
+        await newcomer.JoinAsync();
+
+        var stolen = await Put(c.Admin, id, [1]);
+        var denied = await newcomer.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, experimentId = c.ExperimentId, name = "x", kind = "file" });
+
+        Assert.Equal(HttpStatusCode.NotFound, stolen.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+    }
+
+    [Fact]
+    public async Task Nothing_can_be_uploaded_into_an_archived_category()
+    {
+        var c = await SetupAsync();
+        var category = (await (await c.Admin.Browser.GetAsync("/api/catalog")).Content.ReadFromJsonAsync<CatalogView>(Json))!.Projects[0].Categories[0];
+        await c.Admin.Browser.PatchAsync($"/api/projects/{c.ProjectId}/categories/{category.Id}", new { opId = Op(), archived = true, baseVersion = category.Version });
+
+        var response = await c.Engineer.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, experimentId = c.ExperimentId, name = "x.zip", kind = "file" });
+
+        Assert.Equal(ErrorCodes.Archived, await CodeAsync(response));
+    }
+}

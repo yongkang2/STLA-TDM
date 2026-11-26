@@ -51,12 +51,13 @@ public sealed class ExperimentIndex(StateDatabase database)
             command.Transaction = transaction;
             command.CommandText = """
                 INSERT INTO experiment_index (project_id, id, category_id, name, test_date, vin, vehicle_model, executor_id, registered_by,
-                    created_at, updated_at, validity, battery_config, comment, dataset, legacy_url, version)
-                VALUES ($p, $id, $cat, $name, $date, $vin, $model, $exec, $reg, $created, $updated, $validity, $battery, $comment, $dataset, $legacy, $version)
+                    created_at, updated_at, validity, battery_config, comment, dataset, legacy_url, version, directory_name, attachment_count)
+                VALUES ($p, $id, $cat, $name, $date, $vin, $model, $exec, $reg, $created, $updated, $validity, $battery, $comment, $dataset, $legacy, $version, $dir, $attachments)
                 ON CONFLICT(project_id, id) DO UPDATE SET name = excluded.name, test_date = excluded.test_date, vin = excluded.vin,
                     vehicle_model = excluded.vehicle_model, executor_id = excluded.executor_id, updated_at = excluded.updated_at,
                     validity = excluded.validity, battery_config = excluded.battery_config, comment = excluded.comment,
-                    dataset = excluded.dataset, legacy_url = excluded.legacy_url, version = excluded.version
+                    dataset = excluded.dataset, legacy_url = excluded.legacy_url, version = excluded.version,
+                    directory_name = excluded.directory_name, attachment_count = excluded.attachment_count
                 """;
             command.Parameters.AddWithValue("$p", projectId);
             command.Parameters.AddWithValue("$id", e.Id);
@@ -75,6 +76,8 @@ public sealed class ExperimentIndex(StateDatabase database)
             command.Parameters.AddWithValue("$dataset", (object?)e.Dataset ?? DBNull.Value);
             command.Parameters.AddWithValue("$legacy", (object?)e.LegacyUrl ?? DBNull.Value);
             command.Parameters.AddWithValue("$version", e.Version);
+            command.Parameters.AddWithValue("$dir", e.DirectoryName);
+            command.Parameters.AddWithValue("$attachments", e.AttachmentCount);
             command.ExecuteNonQuery();
         }
 
@@ -122,7 +125,7 @@ public sealed class ExperimentIndex(StateDatabase database)
         count.CommandText = $"SELECT COUNT(*) FROM experiment_index WHERE {where}";
         select.CommandText = $"""
             SELECT id, category_id, name, test_date, vin, vehicle_model, executor_id, registered_by, created_at, updated_at, validity,
-                   battery_config, comment, dataset, legacy_url, version
+                   battery_config, comment, dataset, legacy_url, version, directory_name, attachment_count
             FROM experiment_index WHERE {where} ORDER BY test_date DESC, id LIMIT $take OFFSET $skip
             """;
         foreach (var (name, value) in parameters)
@@ -149,7 +152,7 @@ public sealed class ExperimentIndex(StateDatabase database)
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT id, category_id, name, test_date, vin, vehicle_model, executor_id, registered_by, created_at, updated_at, validity,
-                   battery_config, comment, dataset, legacy_url, version
+                   battery_config, comment, dataset, legacy_url, version, directory_name, attachment_count
             FROM experiment_index WHERE project_id = $p AND id = $id
             """;
         command.Parameters.AddWithValue("$p", projectId);
@@ -164,6 +167,6 @@ public sealed class ExperimentIndex(StateDatabase database)
         VehicleModel = r.GetString(5), ExecutorId = r.GetString(6), RegisteredBy = r.GetString(7),
         CreatedAt = DateTimeOffset.Parse(r.GetString(8)), UpdatedAt = DateTimeOffset.Parse(r.GetString(9)), Validity = r.GetString(10),
         BatteryConfig = r.IsDBNull(11) ? null : r.GetString(11), Comment = r.IsDBNull(12) ? null : r.GetString(12),
-        Dataset = r.IsDBNull(13) ? null : r.GetString(13), LegacyUrl = r.IsDBNull(14) ? null : r.GetString(14), Version = r.GetInt32(15),
+        Dataset = r.IsDBNull(13) ? null : r.GetString(13), LegacyUrl = r.IsDBNull(14) ? null : r.GetString(14), Version = r.GetInt32(15), DirectoryName = r.GetString(16), AttachmentCount = r.GetInt32(17),
     };
 }

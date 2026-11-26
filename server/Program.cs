@@ -4,6 +4,7 @@ using StlaTdm.Api;
 using StlaTdm.Api.Features.Identity;
 using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Experiments;
+using StlaTdm.Api.Features.Uploads;
 using StlaTdm.Api.Features.Team;
 using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Workspace;
@@ -24,6 +25,9 @@ builder.Services.AddSingleton<IOperationHandler>(sp => new ExperimentOperationHa
 builder.Services.AddSingleton<IOperationHandler>(sp => new ExperimentOperationHandler(ExperimentActions.Update, sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>()));
 builder.Services.AddSingleton<IOperationHandler>(sp => new ExperimentOperationHandler(ExperimentActions.Validity, sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>()));
 builder.Services.AddSingleton(sp => new ExperimentIndex(sp.GetRequiredService<StorageContext>().Database));
+builder.Services.AddSingleton(sp => new UploadStore(sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton<IOperationHandler>(sp => new UploadPublishHandler(sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>(), sp.GetRequiredService<UploadStore>()));
+builder.Services.AddSingleton<UploadService>();
 builder.Services.AddSingleton<ExperimentService>();
 builder.Services.AddSingleton(sp => new CatalogService(
     sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
@@ -62,6 +66,7 @@ app.MapTeam();
 app.MapSync();
 app.MapCatalog();
 app.MapExperiments();
+app.MapUploads();
 app.Map("/api/{**path}", () => ApiResults.Error(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "API endpoint not found.")).AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();
 

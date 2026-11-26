@@ -40,6 +40,17 @@ public sealed class TestBrowser
 
     public Task<HttpResponseMessage> PatchAsync(string path, object body) => SendAsync(HttpMethod.Patch, path, body, true, null);
 
+    public async Task<HttpResponseMessage> PutContentAsync(string path, HttpContent content)
+    {
+        if (_csrf.Length == 0)
+        {
+            await RefreshSessionAsync();
+        }
+        var request = new HttpRequestMessage(HttpMethod.Put, path) { Content = content };
+        request.Headers.Add(IdentityServices.AntiforgeryHeaderName, _csrf);
+        return await _http.SendAsync(request);
+    }
+
     public async Task<HttpResponseMessage> RegisterAsync(string username, string password = "correct horse", string displayName = "Test User") =>
         await PostAsync("/api/account/register", new { username, displayName, password });
 

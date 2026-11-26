@@ -1,0 +1,109 @@
+using Microsoft.Data.Sqlite;
+using StlaTdm.Api.Storage.Sqlite;
+
+namespace StlaTdm.Api.Features.Uploads;
+
+public sealed record UploadSession(
+    string ItemId, string AccountId, string ProjectId, string ExperimentId, string RootName, string Kind, string? Comment,
+    string State, string? ErrorCode, DateTimeOffset CreatedAt);
+
+public sealed record StagedEntry(string RelPath, string EntryKind, long Size, string? Sha256);
+
+// Local bookkeeping for uploads in progress; the files themselves are streamed straight to the shared drive.
+public sealed class UploadStore(StateDatabase database, TimeProvider time)
+{
+    private string Now() => time.GetUtcNow().ToString("O");
+
+    public void Create(UploadSession s)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO upload_session (item_id, account_id, project_id, experiment_id, root_name, kind, comment, state, created_at, updated_at)
+            VALUES ($id, $account, $project, $experiment, $root, $kind, $comment, 'staging', $at, $at)
+            """;
+        command.Parameters.AddWithValue("$id", s.ItemId);
+        command.Parameters.AddWithValue("$account", s.AccountId);
+        command.Parameters.AddWithValue("$project", s.ProjectId);
+        command.Parameters.AddWithValue("$experiment", s.ExperimentId);
+        command.Parameters.AddWithValue("$root", s.RootName);
+        command.Parameters.AddWithValue("$kind", s.Kind);
+        command.Parameters.AddWithValue("$comment", (object?)s.Comment ?? DBNull.Value);
+        command.Parameters.AddWithValue("$at", Now());
+        command.ExecuteNonQuery();
+    }
+
+    public UploadSession? Get(string itemId)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = Select + " WHERE item_id = $id";
+        command.Parameters.AddWithValue("$id", itemId);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? Read(reader) : null;
+    }
+
+    public List<UploadSession> ForExperiment(string accountId, string projectId, string experimentId)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = Select + " WHERE account_id = $account AND project_id = $project AND experiment_id = $experiment AND state <> 'published' ORDER BY created_at";
+        command.Parameters.AddWithValue("$account", accountId);
+        command.Parameters.AddWithValue("$project", projectId);
+        command.Parameters.AddWithValue("$experiment", experimentId);
+        using var reader = command.ExecuteReader();
+        var result = new List<UploadSession>();
+        while (reader.Read()) result.Add(Read(reader));
+        return result;
+    }
+
+    public void SetState(string itemId, string state, string? errorCode = null)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE upload_session SET state = $state, error_code = $code, updated_at = $at WHERE item_id = $id";
+        command.Parameters.AddWithValue("$id", itemId);
+        command.Parameters.AddWithValue("$state", state);
+        command.Parameters.AddWithValue("$code", (object?)errorCode ?? DBNull.Value);
+        command.Parameters.AddWithValue("$at", Now());
+        command.ExecuteNonQuery();
+    }
+
+    public void UpsertEntry(string itemId, StagedEntry e)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO upload_entry (item_id, rel_path, entry_kind, size, sha256) VALUES ($id, $path, $kind, $size, $sha)
+            ON CONFLICT(item_id, rel_path) DO UPDATE SET entry_kind = excluded.entry_kind, size = excluded.size, sha256 = excluded.sha256
+            """;
+        command.Parameters.AddWithValue("$id", itemId);
+        command.Parameters.AddWithValue("$path", e.RelPath);
+        command.Parameters.AddWithValue("$kind", e.EntryKind);
+        command.Parameters.AddWithValue("$size", e.Size);
+        command.Parameters.AddWithValue("$sha", (object?)e.Sha256 ?? DBNull.Value);
+        command.ExecuteNonQuery();
+    }
+
+    public List<StagedEntry> Entries(string itemId)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT rel_path, entry_kind, size, sha256 FROM upload_entry WHERE item_id = $id ORDER BY rel_path";
+        command.Parameters.AddWithValue("$id", itemId);
+        using var reader = command.ExecuteReader();
+        var result = new List<StagedEntry>();
+        while (reader.Read())
+        {
+            result.Add(new StagedEntry(reader.GetString(0), reader.GetString(1), reader.GetInt64(2), reader.IsDBNull(3) ? null : reader.GetString(3)));
+        }
+        return result;
+    }
+
+    private const string Select =
+        "SELECT item_id, account_id, project_id, experiment_id, root_name, kind, comment, state, error_code, created_at FROM upload_session";
+
+    private static UploadSession Read(SqliteDataReader r) => new(
+        r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5),
+        r.IsDBNull(6) ? null : r.GetString(6), r.GetString(7), r.IsDBNull(8) ? null : r.GetString(8), DateTimeOffset.Parse(r.GetString(9)));
+}
