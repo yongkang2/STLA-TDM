@@ -1,4 +1,4 @@
-﻿export type ApiErrorCode =
+export type ApiErrorCode =
   | 'shared-disconnected'
   | 'shared-path-invalid'
   | 'shared-permission-denied'
@@ -13,6 +13,7 @@
   | 'archived'
   | 'lock-busy'
   | 'log-corrupt'
+  | 'field-invalid'
   | 'forbidden'
   | 'version-conflict'
   | 'name-conflict'
@@ -43,6 +44,7 @@ const knownCodes: readonly ApiErrorCode[] = [
   'archived',
   'lock-busy',
   'log-corrupt',
+  'field-invalid',
   'forbidden',
   'version-conflict',
   'name-conflict',
@@ -133,4 +135,10 @@ export function postJson<T>(path: string, body?: unknown): Promise<T> {
     headers: { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+}
+
+// Every change carries an operation ID, so retrying a request whose answer was lost cannot add a second item.
+export function newOperationId(): string {
+  const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.padEnd(32, '0')
+  return id.replaceAll('-', '').slice(0, 32)
 }

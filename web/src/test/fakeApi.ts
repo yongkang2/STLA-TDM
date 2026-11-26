@@ -72,6 +72,7 @@ export function installFakeApi(
     team?: Partial<FakeTeam>
     sync?: { pending?: number; blocked?: number; conflict?: number; lastSuccessAt?: string | null }
     projects?: FakeProject[]
+    experiments?: Record<string, unknown>[]
   } = {},
 ) {
   const projects = options.projects ?? defaultProjects()
@@ -154,6 +155,47 @@ export function installFakeApi(
     return error(404, 'not-found')
   }
 
+  const experiments: Record<string, unknown>[] = options.experiments ?? []
+
+  const respondExperiments = (url: string, method: string, body: Record<string, unknown> | undefined): Response => {
+    const [path] = url.split('?')
+    const match = /^\/api\/projects\/([^/]+)\/experiments(?:\/([^/]+)(\/validity)?)?$/.exec(path!)
+    if (!match) return error(404, 'not-found')
+    const [, projectId, id, validity] = match
+    const me = team.role === 'admin' ? 'm1' : 'm2'
+    const fieldsOf = (value: unknown) => value as Record<string, string | null>
+    const invalid = (f: Record<string, string | null>) =>
+      (['name', 'testDate', 'vin', 'vehicleModel'] as const).find((k) => !f[k] || String(f[k]).trim() === '') ?? (/^[A-Za-z0-9-]{3,32}$/.test(String(f.vin).trim()) ? null : 'vin')
+
+    if (!id && method === 'GET') return Response.json({ items: experiments, stale: false })
+    if (!id && method === 'POST') {
+      const f = fieldsOf(body?.fields)
+      const bad = invalid(f)
+      if (bad) return error(400, 'field-invalid', bad)
+      const created = {
+        id: `e${experiments.length + 1}`, projectId, categoryId: body?.categoryId, ...f, vin: String(f.vin).trim().toUpperCase(),
+        executorName: 'Ada', registeredBy: me, registeredByName: 'Ada', createdAt: '2026-11-26T08:00:00Z', updatedAt: '2026-11-26T08:00:00Z',
+        validity: 'pending', version: 1, syncState: 'synced', syncError: null,
+      }
+      experiments.push(created)
+      return Response.json(created, { status: 201 })
+    }
+    const target = experiments.find((e) => e.id === id) as Record<string, unknown> | undefined
+    if (!target) return error(404, 'not-found')
+    if (method === 'GET') return Response.json(target)
+    if (validity) {
+      if (team.role !== 'admin' && target.executorId !== me) return error(403, 'forbidden')
+      Object.assign(target, { validity: body?.validity, version: Number(target.version) + 1 })
+      return Response.json(target)
+    }
+    if (target.version !== body?.baseVersion) return error(409, 'version-conflict')
+    const f = fieldsOf(body?.fields)
+    const bad = invalid(f)
+    if (bad) return error(400, 'field-invalid', bad)
+    Object.assign(target, f, { version: Number(target.version) + 1 })
+    return Response.json(target)
+  }
+
   const respondCatalog = (url: string, method: string, body: Record<string, string | boolean | number> | undefined, signed: boolean): Response => {
     if (!signed) return error(401, 'unauthenticated')
     if (team.state !== 'approved') return error(403, 'device-not-approved')
@@ -164,7 +206,8 @@ export function installFakeApi(
       siblings(list, parentId).some((n) => n.name.toLowerCase() === name.toLowerCase())
     const bad = (name: unknown) => typeof name !== 'string' || /[|/\\:*?"<>]/.test(name)
 
-    const route = /^\/api\/projects(?:\/([^/]+)(?:\/(categories|resource-folders)(?:\/([^/]+))?)?)?$/.exec(url)
+    if (url.includes('/experiments')) return respondExperiments(url, method, body)
+    const route = /^\/api\/projects(?:\/([^/]+)(?:\/(categories|resource-folders)(?:\/([^/]+))?)?)?$/.exec(url.split('?')[0]!)
     if (!route) return error(404, 'not-found')
     const [, projectId, kind, itemId] = route
     const project = projects.find((p) => p.id === projectId)
@@ -271,6 +314,7 @@ export function installFakeApi(
     team,
     sync,
     projects,
+    experiments,
     setCheckResult: (result: 'up' | 'down') => {
       checkResult = result
     },

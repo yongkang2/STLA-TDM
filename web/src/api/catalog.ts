@@ -1,4 +1,4 @@
-import { apiFetch, postJson } from './client.ts'
+import { apiFetch, newOperationId, postJson } from './client.ts'
 
 export interface NodeView {
   id: string
@@ -22,12 +22,6 @@ export interface ProjectView {
 export interface Catalog {
   projects: ProjectView[]
   stale: boolean
-}
-
-// Every change carries an operation ID, so retrying a request whose answer was lost cannot add a second item.
-export function newOperationId(): string {
-  const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(16)}${Math.random().toString(16).slice(2)}`.padEnd(32, '0')
-  return id.replaceAll('-', '').slice(0, 32)
 }
 
 export type NodeKind = 'project' | 'category' | 'folder'

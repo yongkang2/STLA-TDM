@@ -1,0 +1,244 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using StlaTdm.Api.Features.Catalog;
+using StlaTdm.Api.Features.Experiments;
+using StlaTdm.Api.Features.Sync;
+
+namespace StlaTdm.Api.Tests;
+
+public class ExperimentTests : IDisposable
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private readonly TempDirectory _share = new();
+    private readonly List<Computer> _computers = [];
+
+    private async Task<Computer> JoinedAsync(string name, Computer? admin)
+    {
+        var computer = await Computer.StartAsync(name, _share.Path);
+        _computers.Add(computer);
+        if (admin is null)
+        {
+            await computer.CreateTeamAsync();
+        }
+        else
+        {
+            await computer.JoinAsync();
+            await admin.ApproveAsync((await admin.RequestsAsync()).Single(r => r.DisplayName == name));
+        }
+        return computer;
+    }
+
+    private sealed record Setup(Computer Admin, Computer Engineer, Computer Other, string ProjectId, string CategoryId, string AdminId, string EngineerId, string OtherId);
+
+    private async Task<Setup> SetupAsync()
+    {
+        var admin = await JoinedAsync("Admin Ada", null);
+        var engineer = await JoinedAsync("Engineer Eve", admin);
+        var other = await JoinedAsync("Other Olga", admin);
+        var project = await (await admin.Browser.PostAsync("/api/projects", new { opId = Op(), name = "byd01" })).Content.ReadFromJsonAsync<ProjectView>(Json);
+        var category = await (await admin.Browser.PostAsync($"/api/projects/{project!.Id}/categories", new { opId = Op(), name = "winter" })).Content.ReadFromJsonAsync<NodeView>(Json);
+        return new Setup(admin, engineer, other, project.Id, category!.Id,
+            (await admin.StatusAsync()).MemberId!, (await engineer.StatusAsync()).MemberId!, (await other.StatusAsync()).MemberId!);
+    }
+
+    private static string Op() => Guid.NewGuid().ToString("N");
+
+    private static object Fields(string executorId, string name = "Cold start", string date = "2026-03-11", string vin = "LVSHCAMB1CE054249", string? comment = null) =>
+        new { name, testDate = date, vin, vehicleModel = "BYD Han", executorId, comment };
+
+    private static Task<HttpResponseMessage> Register(Computer by, Setup s, object fields, string? opId = null) =>
+        by.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments", new { opId = opId ?? Op(), categoryId = s.CategoryId, fields });
+
+    private static async Task<ExperimentView> Created(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<ExperimentView>(Json))!;
+    }
+
+    private static async Task<ExperimentList> ListAsync(Computer by, Setup s) =>
+        (await (await by.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments?categoryId={s.CategoryId}")).Content.ReadFromJsonAsync<ExperimentList>(Json))!;
+
+    private static async Task<string?> CodeAsync(HttpResponseMessage response) => (await response.Content.ReadFromJsonAsync<ApiErrorBody>())?.Code;
+
+    private static async Task<string?> FieldAsync(HttpResponseMessage response) => (await response.Content.ReadFromJsonAsync<ApiErrorBody>())?.Field;
+
+    public void Dispose()
+    {
+        foreach (var computer in _computers)
+        {
+            computer.Dispose();
+        }
+        _share.Dispose();
+    }
+
+    [Fact]
+    public async Task A_registration_is_published_normalized_and_seen_by_a_colleague_without_any_files()
+    {
+        var s = await SetupAsync();
+
+        var created = await Created(await Register(s.Engineer, s, Fields(s.EngineerId, vin: " lvshcamb1ce054249 ", comment: "  first run ")));
+        var seen = Assert.Single((await ListAsync(s.Other, s)).Items);
+
+        Assert.Equal("synced", created.SyncState);
+        Assert.Equal("LVSHCAMB1CE054249", seen.Vin);
+        Assert.Equal("first run", seen.Comment);
+        Assert.Equal(Validities.Pending, seen.Validity);
+        Assert.Equal(s.EngineerId, seen.RegisteredBy);
+        Assert.Equal("Engineer Eve", seen.ExecutorName);
+    }
+
+    [Theory]
+    [InlineData("name", "")]
+    [InlineData("testDate", "2026-13-01")]
+    [InlineData("vin", "x")]
+    [InlineData("vehicleModel", " ")]
+    [InlineData("executorId", "")]
+    public async Task Each_required_field_is_checked_and_named_in_the_error(string field, string value)
+    {
+        var s = await SetupAsync();
+        var fields = new Dictionary<string, object?>
+        {
+            ["name"] = "Cold start", ["testDate"] = "2026-03-11", ["vin"] = "LVSHCAMB1CE054249", ["vehicleModel"] = "BYD Han", ["executorId"] = s.EngineerId,
+        };
+        fields[field] = value;
+
+        var response = await s.Engineer.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments", new { opId = Op(), categoryId = s.CategoryId, fields });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(ErrorCodes.FieldInvalid, await CodeAsync(response));
+        Assert.Equal(field, await FieldAsync(response));
+    }
+
+    [Fact]
+    public async Task The_same_vin_date_and_name_registered_twice_gives_two_independent_records()
+    {
+        var s = await SetupAsync();
+
+        var first = await Created(await Register(s.Engineer, s, Fields(s.EngineerId)));
+        var second = await Created(await Register(s.Engineer, s, Fields(s.EngineerId)));
+
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(2, (await ListAsync(s.Engineer, s)).Items.Count);
+    }
+
+    [Fact]
+    public async Task Retrying_a_registration_with_the_same_operation_never_adds_a_second_record()
+    {
+        var s = await SetupAsync();
+        var op = Op();
+
+        await Created(await Register(s.Engineer, s, Fields(s.EngineerId), op));
+        await Created(await Register(s.Engineer, s, Fields(s.EngineerId), op));
+
+        Assert.Single((await ListAsync(s.Engineer, s)).Items);
+    }
+
+    [Fact]
+    public async Task Registering_for_a_colleague_records_both_people_and_only_the_executor_or_an_administrator_can_judge()
+    {
+        var s = await SetupAsync();
+        var created = await Created(await Register(s.Other, s, Fields(s.EngineerId)));
+        Assert.Equal(s.OtherId, created.RegisteredBy);
+        Assert.Equal(s.EngineerId, created.ExecutorId);
+        string Url(string id) => $"/api/projects/{s.ProjectId}/experiments/{id}/validity";
+
+        var denied = await s.Other.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 1, validity = "valid" });
+        var judged = await s.Engineer.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 1, validity = "valid" });
+        var reversed = await s.Admin.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 2, validity = "invalid" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, judged.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, reversed.StatusCode);
+        Assert.Equal(Validities.Invalid, Assert.Single((await ListAsync(s.Other, s)).Items).Validity);
+    }
+
+    [Fact]
+    public async Task The_registrant_the_executor_and_an_administrator_can_edit_but_nobody_else()
+    {
+        var s = await SetupAsync();
+        var created = await Created(await Register(s.Engineer, s, Fields(s.EngineerId)));
+        string Url() => $"/api/projects/{s.ProjectId}/experiments/{created.Id}";
+
+        var stranger = await s.Other.Browser.PutAsync(Url(), new { opId = Op(), baseVersion = 1, fields = Fields(s.EngineerId, "Hacked") });
+        var admin = await s.Admin.Browser.PutAsync(Url(), new { opId = Op(), baseVersion = 1, fields = Fields(s.EngineerId, "Renamed by admin", comment: "checked") });
+
+        Assert.Equal(HttpStatusCode.Forbidden, stranger.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
+        var item = Assert.Single((await ListAsync(s.Engineer, s)).Items);
+        Assert.Equal("Renamed by admin", item.Name);
+        Assert.Equal(2, item.Version);
+    }
+
+    [Fact]
+    public async Task Two_edits_from_the_same_version_conflict_and_the_published_value_stays()
+    {
+        var s = await SetupAsync();
+        var created = await Created(await Register(s.Engineer, s, Fields(s.EngineerId)));
+        string Url() => $"/api/projects/{s.ProjectId}/experiments/{created.Id}";
+
+        var first = await s.Engineer.Browser.PutAsync(Url(), new { opId = Op(), baseVersion = 1, fields = Fields(s.EngineerId, "First") });
+        var second = await s.Admin.Browser.PutAsync(Url(), new { opId = Op(), baseVersion = 1, fields = Fields(s.EngineerId, "Second") });
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal(ErrorCodes.VersionConflict, await CodeAsync(second));
+        Assert.Equal("First", Assert.Single((await ListAsync(s.Admin, s)).Items).Name);
+    }
+
+    [Fact]
+    public async Task A_registration_saved_while_offline_is_listed_as_waiting_and_published_once_when_the_drive_returns()
+    {
+        var s = await SetupAsync();
+        await ListAsync(s.Engineer, s);
+        var hidden = _share.Path + "-offline";
+        Directory.Move(_share.Path, hidden);
+
+        var saved = await Created(await Register(s.Engineer, s, Fields(s.EngineerId, comment: "field note")));
+        var offlineList = await ListAsync(s.Engineer, s);
+        Directory.Move(hidden, _share.Path);
+        await s.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+        await s.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+
+        Assert.Equal("pending", saved.SyncState);
+        Assert.True(offlineList.Stale);
+        Assert.Equal("field note", Assert.Single(offlineList.Items).Comment);
+        var after = await ListAsync(s.Other, s);
+        Assert.Equal("field note", Assert.Single(after.Items).Comment);
+        Assert.Equal("synced", Assert.Single((await ListAsync(s.Engineer, s)).Items).SyncState);
+    }
+
+    [Fact]
+    public async Task An_offline_registration_into_a_category_archived_meanwhile_is_set_aside_but_kept()
+    {
+        var s = await SetupAsync();
+        await ListAsync(s.Engineer, s);
+        var hidden = _share.Path + "-offline";
+        Directory.Move(_share.Path, hidden);
+        await Created(await Register(s.Engineer, s, Fields(s.EngineerId)));
+        Directory.Move(hidden, _share.Path);
+        var category = (await (await s.Admin.Browser.GetAsync("/api/catalog")).Content.ReadFromJsonAsync<CatalogView>(Json))!.Projects[0].Categories[0];
+        await s.Admin.Browser.PatchAsync($"/api/projects/{s.ProjectId}/categories/{category.Id}", new { opId = Op(), archived = true, baseVersion = category.Version });
+
+        await s.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+
+        var operation = Assert.Single(s.Engineer.Services.GetRequiredService<OutboxStore>().List(s.Engineer.AccountId, OutboxStatus.Conflict));
+        Assert.Equal(ErrorCodes.Archived, operation.LastErrorCode);
+        Assert.Equal(1, s.Engineer.Services.GetRequiredService<OutboxStore>().DraftCount(s.Engineer.AccountId));
+        Assert.Empty((await ListAsync(s.Other, s)).Items);
+    }
+
+    [Fact]
+    public async Task A_computer_that_is_not_approved_cannot_list_or_register()
+    {
+        var admin = await JoinedAsync("Admin Ada", null);
+        var newcomer = await Computer.StartAsync("Newcomer Nia", _share.Path);
+        _computers.Add(newcomer);
+        await newcomer.JoinAsync();
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await newcomer.Browser.GetAsync("/api/projects/x/experiments")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await newcomer.Browser.PostAsync("/api/projects/x/experiments", new { })).StatusCode);
+        Assert.NotNull(admin);
+    }
+}

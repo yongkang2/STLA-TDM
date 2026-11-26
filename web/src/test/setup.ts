@@ -25,3 +25,8 @@ if (typeof window !== 'undefined' && !('ResizeObserver' in window)) {
   Object.defineProperty(window, 'ResizeObserver', { writable: true, value: ResizeObserverStub })
   Object.defineProperty(globalThis, 'ResizeObserver', { writable: true, value: ResizeObserverStub })
 }
+
+// Ant Design is heavy in jsdom; the full suite runs files in parallel, so allow slow renders.
+import { configure } from '@testing-library/react'
+
+configure({ asyncUtilTimeout: 8000 })

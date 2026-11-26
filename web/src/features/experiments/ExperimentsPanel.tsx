@@ -1,0 +1,153 @@
+import { Alert, Button, Table } from 'antd'
+import { useEffect, useState } from 'react'
+import { errorMessageKey } from '../../api/errorMessages.ts'
+import {
+  listExperiments,
+  registerExperiment,
+  setValidity,
+  updateExperiment,
+  type Experiment,
+  type ExperimentFields,
+  type SyncState,
+  type Validity,
+} from '../../api/experiments.ts'
+import { getMembers, type MemberView } from '../../api/team.ts'
+import type { MessageKey } from '../../i18n/messages.ts'
+import { useI18n } from '../../i18n/useI18n.ts'
+import { useTeam } from '../team/useTeam.ts'
+import { ExperimentDrawer } from './ExperimentDrawer.tsx'
+import { ExperimentForm } from './ExperimentForm.tsx'
+import { validityText } from './validity.ts'
+
+const pollIntervalMs = 20_000
+
+// The tests of one category: list, registration, details, edits, and the validity judgement.
+export function ExperimentsPanel({ projectId, categoryId, canRegister }: { projectId: string; categoryId: string; canRegister: boolean }) {
+  const { t } = useI18n()
+  const { state: team } = useTeam()
+  const me = team.status === 'ready' ? team.team : undefined
+  const [items, setItems] = useState<Experiment[]>([])
+  const [stale, setStale] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [failure, setFailure] = useState<string>()
+  const [members, setMembers] = useState<MemberView[]>([])
+  const [reloadKey, setReloadKey] = useState(0)
+  const [openId, setOpenId] = useState<string>()
+  const [form, setForm] = useState<{ mode: 'create' | 'edit' }>()
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const load = () =>
+      listExperiments(projectId, categoryId, controller.signal)
+        .then((list) => {
+          setItems(list.items)
+          setStale(list.stale)
+          setFailure(undefined)
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) setFailure(t(errorMessageKey(error)))
+        })
+        .finally(() => setLoading(false))
+
+    void load()
+    const timer = window.setInterval(() => void load(), pollIntervalMs)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+    }
+  }, [projectId, categoryId, reloadKey, t])
+
+  useEffect(() => {
+    getMembers()
+      .then((roster) => setMembers(roster.members))
+      .catch(() => undefined)
+  }, [])
+
+  const reload = () => setReloadKey((key) => key + 1)
+  const open = items.find((e) => e.id === openId)
+  const isAdmin = me?.role === 'admin'
+  const canEdit = open !== undefined && (isAdmin || me?.memberId === open.registeredBy || me?.memberId === open.executorId)
+  const canJudge = open !== undefined && (isAdmin || me?.memberId === open.executorId)
+
+  const syncText = (state: SyncState) => (state === 'synced' ? undefined : t(`ledger.sync.${state}` as MessageKey))
+
+  return (
+    <div>
+      <div className="title-row">
+        {canRegister && (
+          <Button type="primary" onClick={() => setForm({ mode: 'create' })}>
+            {t('ledger.register')}
+          </Button>
+        )}
+      </div>
+      {stale && <Alert type="warning" showIcon title={t('ledger.staleNote')} style={{ margin: '12px 0' }} />}
+      {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ margin: '12px 0' }} />}
+      <Table<Experiment>
+        rowKey="id"
+        loading={loading}
+        dataSource={items}
+        pagination={{ pageSize: 25, hideOnSinglePage: true }}
+        locale={{ emptyText: t('catalog.noTestsYet') }}
+        columns={[
+          {
+            title: t('ledger.col.name'),
+            dataIndex: 'name',
+            render: (name: string, row) => (
+              <button type="button" className="link-button" onClick={() => setOpenId(row.id)}>
+                {name}
+              </button>
+            ),
+          },
+          { title: t('ledger.col.date'), dataIndex: 'testDate' },
+          { title: t('ledger.col.vin'), dataIndex: 'vin' },
+          { title: t('ledger.col.model'), dataIndex: 'vehicleModel' },
+          { title: t('ledger.col.executor'), dataIndex: 'executorName' },
+          {
+            title: t('ledger.col.validity'),
+            dataIndex: 'validity',
+            render: (validity: Validity) => (
+              <span>
+                <span className={`status-dot validity-${validity}`} aria-hidden="true" /> {t(validityText[validity])}
+              </span>
+            ),
+          },
+          {
+            title: t('ledger.col.sync'),
+            dataIndex: 'syncState',
+            render: (state: SyncState) => syncText(state),
+          },
+        ]}
+      />
+
+      <ExperimentDrawer
+        experiment={open}
+        canEdit={canEdit}
+        canJudge={canJudge}
+        onClose={() => setOpenId(undefined)}
+        onEdit={() => setForm({ mode: 'edit' })}
+        onJudge={async (validity) => {
+          if (!open) return
+          await setValidity(projectId, open.id, open.version, validity)
+          reload()
+        }}
+      />
+      <ExperimentForm
+        open={form !== undefined}
+        mode={form?.mode ?? 'create'}
+        initial={form?.mode === 'edit' ? open : undefined}
+        members={members}
+        defaultExecutorId={me?.memberId ?? null}
+        onClose={() => setForm(undefined)}
+        onSubmit={async (fields: ExperimentFields) => {
+          if (form?.mode === 'edit' && open) {
+            await updateExperiment(projectId, open.id, open.version, fields)
+          } else {
+            const created = await registerExperiment(projectId, categoryId, fields)
+            setOpenId(created.id)
+          }
+          reload()
+        }}
+      />
+    </div>
+  )
+}

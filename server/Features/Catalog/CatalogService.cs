@@ -23,7 +23,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         return _catalogs.GetOrAdd(dir, d => new ScopeReplayer<CatalogState>(d, () => new CatalogState(), CatalogReducers.ApplyCatalog, shared));
     }
 
-    private ScopeReplayer<ProjectScopeState> Project(string shared, string projectId)
+    public ScopeReplayer<ProjectScopeState> Project(string shared, string projectId)
     {
         var dir = CommitLog.ProjectDirectory(shared, projectId);
         return _projects.GetOrAdd(dir, d => new ScopeReplayer<ProjectScopeState>(d, () => new ProjectScopeState(), CatalogReducers.ApplyProject, shared));
@@ -173,7 +173,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         }, null);
     }
 
-    private async Task<Node> RequireOpenProjectAsync(string shared, string projectId)
+    public async Task<Node> RequireOpenProjectAsync(string shared, string projectId)
     {
         var catalog = Catalog(shared);
         await catalog.RefreshAsync();
