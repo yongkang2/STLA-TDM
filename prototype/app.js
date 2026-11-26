@@ -134,6 +134,11 @@ function setFieldError(field, feedback, message) {
   else field.removeAttribute("aria-describedby");
 }
 
+function validityStatus(value) {
+  const tone = value === "有效" ? "good" : value === "无效" ? "bad" : "neutral";
+  return '<span class="status ' + tone + '">' + escape(value) + "</span>";
+}
+
 function renderTable() {
   const dateActive = Boolean($("date-from").value || $("date-to").value);
   const engineer = $("engineer").value;
@@ -164,16 +169,15 @@ function renderTable() {
       return '<tr><th scope="row">' + escape(r.name) + "</th><td>" + escape(r.folder) + "</td><td>"
         + escape(r.engineer) + "</td><td>" + escape(r.date) + "</td><td>" + downloadLink(r) + "</td></tr>";
     }
-    const tone = r.validity === "有效" ? "good" : r.validity === "无效" ? "bad" : "neutral";
     return '<tr><th scope="row"><a href="#record" data-record="' + escape(r.id) + '">' + escape(r.name)
       + "</a></th><td>" + escape(r.date) + "</td>"
       + [r.vin, r.vehicle, r.engineer].map((value) => '<td class="wide-column">' + escape(value) + "</td>").join("")
-      + '<td><span class="status ' + tone + '">' + r.validity + '</span></td><td class="wide-column">'
+      + "<td>" + validityStatus(r.validity) + '</td><td class="wide-column">'
       + r.attachments.length + "</td></tr>";
   });
   const invalidRange = !resource && $("date-from").value && $("date-to").value && $("date-from").value > $("date-to").value;
   setFieldError($("date-to"), $("date-error"), invalidRange ? "结束日期不能早于起始日期。" : "");
-  $("reset-filters").hidden = !rows.length || !(query || dateActive || engineer || $("validity").value);
+  $("reset-filters").hidden = !rows.length || !(dateActive || engineer || $("validity").value);
   const emptyMessage = invalidRange ? "请更正试验日期范围"
     : candidates.length ? (resource ? "没有符合条件的文件" : "没有符合条件的试验")
     : resource ? "这个车型暂无资源文件" : "这个分类还没有试验";
@@ -211,7 +215,10 @@ function detail(record, invoker) {
     ["试验日期", record.date], ["执行工程师", record.engineer],
     ["VIN", record.vin], ["车型", record.vehicle], ["有效性", record.validity]
   ];
-  const fields = entries.map(([label, value]) => "<div><dt>" + label + "</dt><dd>" + escape(value) + "</dd></div>").join("");
+  const fields = entries.map(([label, value]) => {
+    const content = label === "有效性" ? validityStatus(value) : escape(value);
+    return "<div><dt>" + label + "</dt><dd>" + content + "</dd></div>";
+  }).join("");
   const fileRows = record.attachments.map((item) =>
     '<li class="file-row"><span>' + escape(item.name) + "</span>" + downloadLink(item) + "</li>").join("");
   showPanel(record.name, "<section><dl class='fields'>" + fields + "</dl></section>"

@@ -116,7 +116,7 @@ components:
 
 ### 主题落地
 
-本文件的 YAML 记录视觉取值。前端初始化时，在 `web/src/app/` 建立一份运行时主题，映射至 Ant Design `ConfigProvider` 与应用样式。品牌默认、悬停及按压状态映射到 `colorPrimary`、`colorPrimaryHover`、`colorPrimaryActive`。文字、底色和边界映射到 `colorText`、`colorTextSecondary`、`colorBgContainer`、`colorBorder`。状态映射到 `colorSuccess`、`colorWarning`、`colorError`。排版和控件高度映射到 `fontFamily`、`fontSize`、`controlHeight`、`borderRadius`，表格密度、选中和焦点样式由同一主题供共享组件使用。开发者改取值时同步核对文档和主题，页面使用语义取值。
+本文件的 YAML 记录视觉取值。静态原型将常用间距、控件高度、表格密度、抽屉宽度和动效集中在 `prototype/styles.css` 的 `:root`。台账与详情共用有效性样式，抽屉和确认框共用品牌色派生的阴影与遮罩。前端初始化时，在 `web/src/app/` 建立一份运行时主题，映射至 Ant Design `ConfigProvider` 与应用样式。品牌默认、悬停及按压状态映射到 `colorPrimary`、`colorPrimaryHover`、`colorPrimaryActive`。文字、底色和边界映射到 `colorText`、`colorTextSecondary`、`colorBgContainer`、`colorBorder`。状态映射到 `colorSuccess`、`colorWarning`、`colorError`。排版和控件高度映射到 `fontFamily`、`fontSize`、`controlHeight`、`borderRadius`，表格密度、选中和焦点样式由同一主题供共享组件使用。开发者改取值时同步核对文档和主题，页面使用语义取值。
 
 ## Colors
 
@@ -132,7 +132,7 @@ components:
 ## Layout
 
 - 桌面以 64 px 应用栏和 232 px 分类区固定结构边界。工作区桌面左右留 32 px，窄屏留 16 px。常用间距为 4、8、12、16、24、32 px，信息间距随层级增加。
-- 页面从上到下排列上级路径、当前分类标题和操作、筛选、台账、分页。标题、筛选首项、表格和页脚左边线对齐。车型资源库沿用相同结构，筛选针对文件名。
+- 页面从上到下排列上级路径、当前分类标题和操作、筛选、结果数、台账、分页。标题、筛选首项、表格和页脚左边线对齐。车型资源库沿用相同结构，筛选针对文件名。
 - 常用控件高 36 px，表头高 40 px，表格行最小高 44 px，按内容扩展。文件名、日期及 VIN 各自使用稳定的列对齐。详情打开时保留列表位置，桌面抽屉参考宽度 480 px。
 - Windows 电脑优先保留左侧分类和台账全列。1024 至 1199 CSS px 使用 192 px 侧栏与 24 px 主区边距。视口小于 1024 CSS px 时，车型与分类收进可展开导航，详情用独立视图。筛选和操作可换行。表格的横向滚动限定在自身区域，页面纵向自然滚动。页头、加载和错误反馈保留布局。
 
