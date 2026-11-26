@@ -61,7 +61,7 @@ STLA-TDM/
    └─ CONTRIBUTING.md          Development collaboration and documentation maintenance rules
 ```
 
-The front-end `npm run build` outputs the pages to `server/wwwroot/` (ignored, not committed), which the local service hosts; unknown paths fall back to `index.html`. The `server/appsettings.json` Kestrel configuration pins the service address to `127.0.0.1:5180`, and `AllowedHosts` only admits loopback host names. The product version is maintained only in `Directory.Build.props`.
+The front-end `npm run build` outputs the pages to `server/wwwroot/` (ignored, not committed), which the local service hosts; unknown non-`/api` paths fall back to `index.html`, while unknown `/api/*` paths return a JSON `not-found` error. The `server/appsettings.json` Kestrel configuration pins the service address to `127.0.0.1:5180`, and `AllowedHosts` only admits loopback host names. The product version is maintained only in `Directory.Build.props`.
 
 For example, to change "who can determine validity", a developer edits the business rules in `server/Features/Experiments/` and adds permission test cases in `tests/Api.Tests/`. To adjust the list filter component, they go to `web/src/features/experiments/`. To add or reword UI text, they edit both files in `web/src/i18n/`.
 
@@ -163,6 +163,8 @@ The first implementation slice validates permissions, real directory selection, 
 Avoid unnecessary helper labels and explanations; let the layout itself do the explaining.
 
 The frontend uses the font sizes, colors, spacing, and motion from the [visual specification](../DESIGN.md), and handles lists, forms, and feedback according to the [UI interaction conventions](../UX-CONTRACT.md). The Ant Design theme and shared application styles are maintained in `web/src/app/`, and the wordmark and fonts are shipped with the local program. Before delivering UI changes, check structure, visual hierarchy, interaction states, content, and the component system against the [five-pass UI review](../UX-CONTRACT.md#five-pass-ui-review).
+
+**Implementation status (0.3.0):** `web/src/app/theme.ts` holds the values from the DESIGN.md YAML and maps them to the Ant Design `ConfigProvider`; `web/src/index.css` holds the shared application styles and layout. Encode Sans and its license live in `web/public/fonts/` and the wordmark in `web/src/assets/`; both ship with the build output served by the local service. Routing uses `react-router`. `web/src/api/client.ts` provides `apiFetch`, which turns the server's `{ code, message }` body into an `ApiError`; the stable error codes match `ErrorCodes` in `server/ApiError.cs`, plus the browser-only `unavailable` (local service unreachable) and `unknown`. The UI renders each code through the `error.<code>` message keys, and the server `message` is an English diagnostic that is never shown directly. Front-end tests use Vitest and Testing Library (`npm test`). The login page's star-orbit entrance animation, the GSAP drawer, and the business pages are added with their features.
 
 Interface language rules:
 

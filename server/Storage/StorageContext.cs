@@ -53,19 +53,19 @@ public sealed class StorageContext : IDisposable
             {
                 throw new StorageStartupException(
                     "profile-mismatch",
-                    "本机配置档属于另一个产品或 Windows 用户。请恢复原配置，或按新设备申请审批。");
+                    "The local profile belongs to another product or Windows user. Restore the original profile, or request device approval as a new device.");
             }
             if (requested is not null && !LocalPathPolicy.SamePath(requested, profile.DataDir))
             {
                 throw new StorageStartupException(
                     "data-dir-conflict",
-                    $"已绑定的数据目录为 {profile.DataDir}，与指定的 {requested} 不一致。两个目录均未改动，请选择其一。");
+                    $"The bound data directory is {profile.DataDir}, which differs from the requested {requested}. Neither directory was changed; choose one.");
             }
             if (!Directory.Exists(profile.DataDir))
             {
                 throw new StorageStartupException(
                     "data-dir-missing",
-                    $"已绑定的数据目录 {profile.DataDir} 不存在。请恢复该目录，或在核对后重新指定。");
+                    $"The bound data directory {profile.DataDir} does not exist. Restore it, or specify a new one after verifying.");
             }
             dataDir = profile.DataDir;
         }
@@ -81,13 +81,13 @@ public sealed class StorageContext : IDisposable
         var storedSid = database.GetMeta("windows_sid");
         if (storedSid is not null && storedSid != sid)
         {
-            throw new StorageStartupException("profile-mismatch", "该数据目录属于另一个 Windows 用户，未做任何改动。");
+            throw new StorageStartupException("profile-mismatch", "This data directory belongs to another Windows user. Nothing was changed.");
         }
 
         var profileId = database.GetMeta("profile_id");
         if (profile is not null && profileId is not null && profile.ProfileId != profileId)
         {
-            throw new StorageStartupException("profile-mismatch", "数据目录的配置档标识与本机配置不一致，未做任何改动。");
+            throw new StorageStartupException("profile-mismatch", "The data directory's profile ID does not match the local profile. Nothing was changed.");
         }
         profileId ??= profile?.ProfileId ?? Guid.NewGuid().ToString("D");
 
@@ -105,7 +105,7 @@ public sealed class StorageContext : IDisposable
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProductId);
 
     private static string CurrentWindowsSid() =>
-        WindowsIdentity.GetCurrent().User?.Value ?? throw new StorageStartupException("no-user", "无法确定当前 Windows 用户。");
+        WindowsIdentity.GetCurrent().User?.Value ?? throw new StorageStartupException("no-user", "Cannot determine the current Windows user.");
 
     private static ProfileFile? ReadProfile(string path)
     {
@@ -119,7 +119,7 @@ public sealed class StorageContext : IDisposable
         }
         catch (JsonException)
         {
-            throw new StorageStartupException("profile-corrupt", $"本机配置档 {path} 无法解析，未做任何改动。请恢复或联系管理员。");
+            throw new StorageStartupException("profile-corrupt", $"The local profile {path} cannot be parsed. Nothing was changed; restore it or contact an administrator.");
         }
     }
 

@@ -1,0 +1,79 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { I18nProvider } from '../i18n/I18nProvider.tsx'
+import { localeStorageKey, type Locale } from '../i18n/messages.ts'
+import { App } from './App.tsx'
+
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+})
+
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+function renderAt(path: string, locale: Locale = 'zh-CN') {
+  localStorage.setItem(localeStorageKey, locale)
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({ product: 'STLA-TDM', version: '9.9.9' }))))
+  return render(
+    <I18nProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </I18nProvider>,
+  )
+}
+
+describe('App shell', () => {
+  it('opens the ledger by default and marks the current navigation item', async () => {
+    renderAt('/')
+
+    expect(await screen.findByRole('heading', { name: '试验台账' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: '试验台账' }).getAttribute('aria-current')).toBe('page')
+    expect(await screen.findByText('本机服务已就绪 · v9.9.9')).toBeTruthy()
+  })
+
+  it('navigates to the resource library and moves focus to its heading', async () => {
+    renderAt('/experiments')
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('link', { name: '车型资源库' }))
+
+    const heading = await screen.findByRole('heading', { name: '车型资源库' })
+    expect(document.activeElement).toBe(heading)
+  })
+
+  it('hides and shows the sidebar from the app bar button', async () => {
+    renderAt('/experiments')
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: '隐藏侧栏' }))
+
+    const toggle = screen.getByRole('button', { name: '显示侧栏' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(document.querySelector('.workspace')?.classList.contains('nav-collapsed')).toBe(true)
+  })
+
+  it('shows a not-found page for unknown paths', async () => {
+    renderAt('/nope')
+
+    expect(await screen.findByRole('heading', { name: '页面不存在' })).toBeTruthy()
+  })
+
+  it('switches the whole shell to English without reloading', async () => {
+    renderAt('/experiments')
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: '切换语言：English' }))
+
+    expect(await screen.findByRole('heading', { name: 'Test Ledger' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Vehicle Resources' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Hide sidebar' })).toBeTruthy()
+    expect(document.documentElement.lang).toBe('en-US')
+  })
+})

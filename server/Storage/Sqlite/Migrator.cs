@@ -26,7 +26,7 @@ public sealed class Migrator(IReadOnlyList<Migration> migrations)
 {
     public const string BackupFileName = "state.pre-migrate.sqlite";
 
-    // 仅在本机结构需要升级且库内已有数据时备份；备份校验通过才替换上一份。
+    // Back up only when the local schema needs an upgrade and the database already holds data; the previous backup is replaced only after the new one verifies.
     public void Migrate(string connectionString, string backupDirectory)
     {
         var latest = migrations.Max(m => m.Version);
@@ -38,7 +38,7 @@ public sealed class Migrator(IReadOnlyList<Migration> migrations)
         {
             throw new StorageStartupException(
                 "database-too-new",
-                $"本机数据库版本 {current} 高于本程序支持的 {latest}。请使用更新的 STLA-TDM 版本打开，未做任何改动。");
+                $"The local database version {current} is newer than the {latest} this program supports. Open it with a newer STLA-TDM version; nothing was changed.");
         }
         if (current == latest)
         {
@@ -81,7 +81,7 @@ public sealed class Migrator(IReadOnlyList<Migration> migrations)
             var backedUpVersion = Scalar<long>(verify, "PRAGMA user_version");
             if (integrity != "ok" || backedUpVersion != version)
             {
-                throw new StorageStartupException("backup-failed", "迁移前备份校验未通过，已停止升级并保留原库。");
+                throw new StorageStartupException("backup-failed", "The pre-migration backup failed verification. The upgrade was stopped and the original database kept.");
             }
         }
 

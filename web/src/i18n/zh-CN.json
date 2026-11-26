@@ -1,8 +1,23 @@
 {
   "app.title": "STLA-TDM",
+  "brand.stellantis": "Stellantis",
   "health.ready": "本机服务已就绪 · v{version}",
   "health.unreachable": "无法连接本机服务",
-  "health.httpError": "本机服务返回 {status}",
   "locale.switch": "切换语言：{target}",
-  "locale.target": "EN"
+  "locale.target": "EN",
+  "nav.label": "试验与资源",
+  "nav.ledger": "试验台账",
+  "nav.resources": "车型资源库",
+  "nav.vehicleAndCategory": "车型与分类",
+  "nav.hideSidebar": "隐藏侧栏",
+  "nav.showSidebar": "显示侧栏",
+  "page.notFound": "页面不存在",
+  "scope.empty": "尚未选择车型。车型与分类功能上线后，从侧栏选择即可在这里查看。",
+  "error.shared-disconnected": "共享盘未连接。本机已保存的内容会在连接恢复后同步。",
+  "error.forbidden": "没有权限执行此操作。",
+  "error.version-conflict": "记录已被他人更新。请对照已发布的值后再提交。",
+  "error.name-conflict": "同一位置已有同名项。请改名或取消。",
+  "error.not-found": "找不到请求的内容。",
+  "error.unavailable": "无法连接本机服务。请确认 STLA-TDM 仍在运行。",
+  "error.unknown": "操作未能完成，请重试。"
 }

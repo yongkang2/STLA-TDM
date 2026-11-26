@@ -18,6 +18,16 @@ public class HealthTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Unknown_api_path_returns_a_json_error_not_the_page()
+    {
+        var response = await factory.CreateClient().GetAsync("/api/nope");
+
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<ApiErrorBody>();
+        Assert.Equal(ErrorCodes.NotFound, body?.Code);
+    }
+
+    [Fact]
     public void Kestrel_listens_on_loopback_only()
     {
         var config = factory.Services.GetRequiredService<IConfiguration>();
