@@ -96,7 +96,7 @@ export function installFakeApi(
   const error = (status: number, code: string, field?: string) => Response.json({ code, message: code, field }, { status })
   const info = (a: FakeAccount) => ({ id: a.username, username: a.username, displayName: a.displayName, preferredLocale: a.preferredLocale })
 
-  const respond = (url: string, method: string, headers: Headers, body: Record<string, string | boolean> | undefined): Response => {
+  const respond = (url: string, method: string, headers: Headers, body: Record<string, string | boolean> | undefined, blobSize?: number): Response => {
     if (method !== 'GET' && headers.get('X-CSRF-TOKEN') !== 'tok') return error(403, 'forbidden')
     const current = accounts.find((a) => a.username === signedIn)
 
@@ -145,6 +145,7 @@ export function installFakeApi(
       Object.assign(workspace, { checkedAt: '2026-11-26T10:00:00Z', ...(checkResult === 'down' ? { state: 'disconnected' } : { state: 'connected' }) })
       return Response.json(workspace)
     }
+    if (url.startsWith('/api/uploads') || /\/experiments\/[^/]+\/uploads$/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
     if (url === '/api/catalog' || url.startsWith('/api/projects')) return respondCatalog(url, method, body, current !== undefined)
     if (url === '/api/sync') return current ? Response.json(sync) : error(401, 'unauthenticated')
     if (url === '/api/sync/retry') {
@@ -156,6 +157,71 @@ export function installFakeApi(
   }
 
   const experiments: Record<string, unknown>[] = options.experiments ?? []
+
+  interface FakeUpload {
+    itemId: string
+    projectId: string
+    experimentId: string
+    kind: string
+    rootName: string
+    comment: string | null
+    entries: Map<string, { kind: string; size: number }>
+    published: boolean
+  }
+  const uploads: FakeUpload[] = []
+  // `failNextPut` makes the next file with that relative path fail once, to exercise per-item retry.
+  const uploadFaults = { failNextPut: null as string | null }
+
+  const respondUploads = (url: string, method: string, body: Record<string, unknown> | undefined, blobSize: number | undefined): Response => {
+    const [path, queryText] = url.split('?')
+    const query = new URLSearchParams(queryText ?? '')
+    const listed = /^\/api\/projects\/([^/]+)\/experiments\/([^/]+)\/uploads$/.exec(path!)
+    if (listed) {
+      return Response.json(
+        uploads
+          .filter((u) => u.experimentId === listed[2])
+          .map((u) => ({
+            itemId: u.itemId, kind: u.kind, rootName: u.rootName, byteSize: [...u.entries.values()].reduce((s, e) => s + e.size, 0),
+            entryCount: u.entries.size, comment: u.comment, uploadedBy: 'm1', uploadedByName: 'Ada', uploadedAt: '2026-11-26T09:00:00Z',
+            withdrawn: false, withdrawnByName: null, withdrawnAt: null, state: u.published ? 'published' : 'staging', errorCode: null,
+          })),
+      )
+    }
+    if (path === '/api/uploads' && method === 'POST') {
+      const clash = uploads.some((u) => u.published && u.experimentId === body?.experimentId && u.rootName.toLowerCase() === String(body?.name).toLowerCase())
+      if (clash) return error(409, 'name-conflict', 'name')
+      if (!uploads.some((u) => u.itemId === body?.itemId)) {
+        uploads.push({
+          itemId: String(body?.itemId), projectId: String(body?.projectId), experimentId: String(body?.experimentId), kind: String(body?.kind),
+          rootName: String(body?.name), comment: (body?.comment as string | null) ?? null, entries: new Map(), published: false,
+        })
+      }
+      return Response.json({ itemId: body?.itemId }, { status: 201 })
+    }
+    const route = /^\/api\/uploads\/([^/]+)\/(files|directories|complete)$/.exec(path!)
+    const upload = uploads.find((u) => u.itemId === route?.[1])
+    if (!route || !upload) return error(404, 'not-found')
+    if (route[2] === 'files') {
+      const relative = query.get('path') ?? ''
+      if (uploadFaults.failNextPut === relative) {
+        uploadFaults.failNextPut = null
+        return error(409, 'lock-busy')
+      }
+      upload.entries.set(relative, { kind: 'file', size: blobSize ?? 0 })
+      return Response.json({ relPath: relative })
+    }
+    if (route[2] === 'directories') {
+      upload.entries.set(String(body?.path), { kind: 'directory', size: 0 })
+      return Response.json({ relPath: body?.path })
+    }
+    const expected = ((body?.entries ?? []) as { path: string; kind: string; size: number }[]).map((e) => `${e.path}|${e.kind}|${e.size}`).sort()
+    const have = [...upload.entries].map(([p, e]) => `${p}|${e.kind}|${e.size}`).sort()
+    if (expected.join('\n') !== have.join('\n')) return error(409, 'upload-incomplete')
+    upload.published = true
+    const experiment = experiments.find((e) => e.id === upload.experimentId)
+    if (experiment) experiment.attachmentCount = uploads.filter((u) => u.experimentId === upload.experimentId && u.published).length
+    return Response.json({ itemId: upload.itemId, kind: upload.kind, rootName: upload.rootName, state: 'published' })
+  }
 
   const respondExperiments = (url: string, method: string, body: Record<string, unknown> | undefined): Response => {
     const [path] = url.split('?')
@@ -311,9 +377,10 @@ export function installFakeApi(
   const handle = (url: string, init?: RequestInit): Promise<Response> => {
     const method = init?.method ?? 'GET'
     const headers = new Headers(init?.headers)
-    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, string | boolean>) : undefined
+    const isJson = typeof init?.body === 'string'
+    const body = isJson ? (JSON.parse(String(init.body)) as Record<string, string | boolean>) : undefined
     calls.push({ method, url, csrf: headers.get('X-CSRF-TOKEN'), body })
-    return Promise.resolve(respond(url, method, headers, body))
+    return Promise.resolve(respond(url, method, headers, body, init?.body instanceof Blob ? init.body.size : undefined))
   }
 
   vi.stubGlobal('fetch', vi.fn(handle))
@@ -325,6 +392,8 @@ export function installFakeApi(
     sync,
     projects,
     experiments,
+    uploads,
+    uploadFaults,
     setCheckResult: (result: 'up' | 'down') => {
       checkResult = result
     },

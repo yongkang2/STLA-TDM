@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Modal } from 'antd'
 import { MemoryRouter } from 'react-router'
@@ -70,7 +70,7 @@ describe('Test ledger', () => {
     renderAt('/experiments/p1/c1', { experiments: [existing] })
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: 'Cold start' }))
+    await waitFor(async () => user.click(await screen.findByRole('button', { name: 'Cold start' })))
 
     const drawer = await screen.findByRole('dialog')
     expect(await within(drawer).findByText('LVSHCAMB1CE054249')).toBeTruthy()
@@ -123,7 +123,7 @@ describe('Test ledger', () => {
     const api = renderAt('/experiments/p1/c1', { experiments: [{ ...existing }] })
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: 'Cold start' }))
+    await waitFor(async () => user.click(await screen.findByRole('button', { name: 'Cold start' })))
     const drawer = await screen.findByRole('dialog')
     await user.click(within(drawer).getByRole('radio', { name: '有效' }))
     await user.click(within(drawer).getByRole('button', { name: '保存有效性' }))
@@ -136,7 +136,7 @@ describe('Test ledger', () => {
     renderAt('/experiments/p1/c1', { experiments: [{ ...existing, executorId: 'm9', registeredBy: 'm9' }], team: { role: 'member' } })
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: 'Cold start' }))
+    await waitFor(async () => user.click(await screen.findByRole('button', { name: 'Cold start' })))
     const drawer = await screen.findByRole('dialog')
 
     expect(within(drawer).queryByRole('button', { name: '保存有效性' })).toBeNull()

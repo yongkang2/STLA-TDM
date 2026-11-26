@@ -26,6 +26,7 @@ export interface Experiment extends ExperimentFields {
   updatedAt: string
   validity: Validity
   version: number
+  attachmentCount: number
   syncState: SyncState
   syncError: string | null
 }

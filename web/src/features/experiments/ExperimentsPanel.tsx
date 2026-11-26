@@ -195,6 +195,11 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
             ),
           },
           {
+            title: t('ledger.col.files'),
+            dataIndex: 'attachmentCount',
+            align: 'right',
+          },
+          {
             title: t('ledger.col.sync'),
             dataIndex: 'syncState',
             render: (state: SyncState) => syncText(state),
@@ -207,6 +212,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
         canEdit={canEdit}
         canJudge={canJudge}
         onClose={() => setOpened(undefined)}
+        onUploaded={reload}
         onEdit={() => setForm({ mode: 'edit' })}
         onJudge={async (validity) => {
           if (!open) return
