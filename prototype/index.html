@@ -9,12 +9,11 @@
 </head>
 <body>
   <header class="topbar">
+    <button id="sidebar-toggle" class="ghost icon sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="隐藏侧栏" onclick="toggleSidebar()">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M9.5 4.5v15"/></svg>
+    </button>
     <span class="brand-mark"><img src="../docs/assets/stellantis-wordmark.png" alt="Stellantis" width="1199" height="848"></span>
     <span class="app-name">STLA-TDM</span>
-    <div class="layout-picker" role="group" aria-label="首页布局">
-      <button id="layout-sidebar" class="ghost" type="button" aria-pressed="true" onclick="chooseLayout('sidebar')">A 侧栏版</button>
-      <button id="layout-horizontal" class="ghost" type="button" aria-pressed="false" onclick="chooseLayout('horizontal')">B 横向版</button>
-    </div>
     <div class="header-right">
       <button type="button" class="link-button status neutral" id="sync-status" onclick="showSyncStatus(this)" aria-haspopup="dialog">共享盘 · 演示数据</button>
       <span class="account">周晨</span>

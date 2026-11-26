@@ -56,8 +56,6 @@ for (const vehicle of Object.keys(vehicleGroups)) {
   ]);
 }
 
-const demoRoute = new URLSearchParams(window.location.search);
-let layout = demoRoute.get("layout") === "horizontal" ? "horizontal" : "sidebar";
 let vehicle = "BYD01";
 let category = "2026 冬试";
 let resource = false;
@@ -87,28 +85,14 @@ function navButton(label, current, action) {
     + (current ? ' aria-current="page"' : '') + ">" + escape(label) + "</button>";
 }
 
-function chooseLayout(value) {
-  layout = value;
-  const horizontal = layout === "horizontal";
-  $("workspace").classList.toggle("horizontal-layout", horizontal);
-  $("vehicle-label").classList.toggle("sr-only", !horizontal);
-  $("layout-sidebar").setAttribute("aria-pressed", String(!horizontal));
-  $("layout-horizontal").setAttribute("aria-pressed", String(horizontal));
-  renderNavigation();
+function toggleSidebar() {
+  const collapsed = $("workspace").classList.toggle("nav-collapsed");
+  const button = $("sidebar-toggle");
+  button.setAttribute("aria-expanded", String(!collapsed));
+  button.setAttribute("aria-label", collapsed ? "显示侧栏" : "隐藏侧栏");
 }
 
 function renderNavigation() {
-  if (layout === "horizontal") {
-    const groups = Object.entries(vehicleGroups[vehicle]).map(([group, categories]) =>
-      '<optgroup label="' + escape(group) + '">' + categories.map((name) =>
-        '<option' + (category === name ? " selected" : "") + ">" + escape(name) + "</option>").join("") + "</optgroup>"
-    ).join("");
-    $("navigation").innerHTML = '<div class="category-picker"' + (resource ? " hidden" : "") + '>'
-      + '<label for="category-picker">试验分类</label><select id="category-picker">' + groups + "</select></div>"
-      + '<div class="scope-views" role="group" aria-label="查看内容">'
-      + navButton("试验台账", !resource, category) + navButton("车型资源库", resource, "resources") + "</div>";
-    return;
-  }
   let markup = '<p class="nav-label">试验台账</p>';
   for (const [group, categories] of Object.entries(vehicleGroups[vehicle])) {
     markup += '<div class="nav-branch"><p>' + escape(group) + "</p>"
@@ -471,13 +455,6 @@ $("vehicle").addEventListener("change", (event) => {
   resetFilters();
   renderScope();
 });
-$("navigation").addEventListener("change", (event) => {
-  if (event.target.id !== "category-picker") return;
-  category = event.target.value;
-  resetFilters();
-  renderScope();
-  $("category-picker").focus();
-});
 $("navigation").addEventListener("click", (event) => {
   const target = event.target.closest("[data-nav]");
   if (!target) return;
@@ -549,5 +526,4 @@ document.addEventListener("click", (event) => {
 
 });
 
-chooseLayout(layout);
 renderScope();

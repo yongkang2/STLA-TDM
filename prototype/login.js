@@ -106,7 +106,7 @@ loginForm.addEventListener("submit", (event) => {
     }
     registerForm.reset();
     loginForm.reset();
-    window.location.assign("index.html?layout=horizontal&entry=demo");
+    window.location.assign("index.html");
   });
 });
 

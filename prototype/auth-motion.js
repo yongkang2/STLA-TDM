@@ -19,7 +19,7 @@ let phase = 1;
 function drawBrandScene(progress) {
   drawing.setTransform(scale, 0, 0, scale, 0, 0);
   drawing.clearRect(0, 0, sceneWidth, sceneHeight);
-  const size = Math.min(sceneWidth, sceneHeight);
+  const size = Math.min(sceneWidth, sceneHeight * 1.6);
   const cx = sceneWidth * 0.51;
   const cy = sceneHeight * 0.46;
   const halo = drawing.createRadialGradient(cx, cy, 0, cx, cy, size * 0.58);
