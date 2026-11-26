@@ -738,3 +738,7 @@ button.nav-toggle {
   padding: 0 var(--space-xs);
   font-size: 0.875rem;
 }
+
+.resource-search {
+  margin-bottom: var(--space-md);
+}

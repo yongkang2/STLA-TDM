@@ -21,7 +21,7 @@ public sealed record ExpectedEntry(string Path, string Kind, long Size);
 public sealed record UploadItemView(
     string ItemId, string Kind, string RootName, long ByteSize, int EntryCount, string? Comment, string UploadedBy, string UploadedByName,
     DateTimeOffset UploadedAt, bool Withdrawn, string? WithdrawnByName, DateTimeOffset? WithdrawnAt, string State, string? ErrorCode,
-    bool WithdrawalPending = false);
+    bool WithdrawalPending = false, string ParentId = "");
 
 public static class UploadPaths
 {
@@ -52,7 +52,7 @@ public sealed class UploadService(
     public static string StagingRoot(string shared, string projectId, string itemId) =>
         Path.Combine(CommitLog.ProjectDirectory(shared, projectId), "staging", itemId);
 
-    public async Task<string> BeginAsync(Account account, string projectId, string experimentId, string name, string kind, string? comment, string? clientItemId)
+    public async Task<string> BeginAsync(Account account, string projectId, string parentKind, string parentId, string name, string kind, string? comment, string? clientItemId)
     {
         if (kind is not ("file" or "directory")) throw new UploadException(ErrorCodes.FieldInvalid, "Unknown upload kind.", "kind");
         if (!WindowsNameRules.IsValidSegment(name)) throw new UploadException(ErrorCodes.NameInvalid, "That name cannot be used as a Windows file name.", "name");
@@ -64,22 +64,24 @@ public sealed class UploadService(
             return existing.AccountId == account.Id ? existing.ItemId : throw new UploadException(ErrorCodes.NotFound, "Unknown upload.");
         }
 
-        var experiment = await experiments.GetAsync(account, projectId, experimentId);
-        if (experiment.Version == 0) throw new UploadException(ErrorCodes.VersionConflict, "This test is still waiting to sync.");
+        if (parentKind is not (UploadParents.Experiment or UploadParents.Folder)) throw new UploadException(ErrorCodes.FieldInvalid, "Unknown upload target.", "parentKind");
+        var experiment = parentKind == UploadParents.Experiment ? await experiments.GetAsync(account, projectId, parentId) : null;
+        if (experiment is { Version: 0 }) throw new UploadException(ErrorCodes.VersionConflict, "This test is still waiting to sync.");
 
         var shared = Shared();
         await catalog.RequireOpenProjectAsync(shared, projectId);
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
-        var category = replayer.Read(s => s.Categories.GetValueOrDefault(experiment.CategoryId));
-        if (category is null || category.Archived) throw new UploadException(ErrorCodes.Archived, "The category is archived.");
-        if (replayer.Read(s => s.Uploads.Values.Any(u => u.ExperimentId == experimentId && !u.Withdrawn && string.Equals(u.RootName, name, StringComparison.OrdinalIgnoreCase))))
+        var parent = replayer.Read(s => experiment is null ? s.Folders.GetValueOrDefault(parentId) : s.Categories.GetValueOrDefault(experiment.CategoryId))
+            ?? throw new UploadException(ErrorCodes.NotFound, "That resource folder does not exist.");
+        if (parent.Archived) throw new UploadException(ErrorCodes.Archived, experiment is null ? "The resource folder is archived." : "The category is archived.");
+        if (replayer.Read(s => s.Uploads.Values.Any(u => u.ParentKind == parentKind && u.ParentId == parentId && !u.Withdrawn && string.Equals(u.RootName, name, StringComparison.OrdinalIgnoreCase))))
         {
-            throw new UploadException(ErrorCodes.NameConflict, "An upload with that name already exists on this test. Rename it or withdraw the existing one.", "name");
+            throw new UploadException(ErrorCodes.NameConflict, "An upload with that name already exists here. Rename it or withdraw the existing one.", "name");
         }
 
         await SharedIo.RunAsync(() => Directory.CreateDirectory(Path.Combine(StagingRoot(shared, projectId, itemId), "data")));
-        store.Create(new UploadSession(itemId, account.Id, projectId, experimentId, name, kind, string.IsNullOrWhiteSpace(comment) ? null : comment.Trim(), UploadStates.Staging, null, time.GetUtcNow()));
+        store.Create(new UploadSession(itemId, account.Id, projectId, parentKind, parentId, name, kind, string.IsNullOrWhiteSpace(comment) ? null : comment.Trim(), UploadStates.Staging, null, time.GetUtcNow()));
         return itemId;
     }
 
@@ -165,7 +167,7 @@ public sealed class UploadService(
         var digest = ChangeStore.Digest(manifestJson);
         await SharedIo.RunAsync(() => File.WriteAllText(Path.Combine(StagingRoot(shared, session.ProjectId, itemId), "manifest.json"), manifestJson));
 
-        var payload = new PublishUpload(itemId, session.ExperimentId, session.Kind, session.RootName,
+        var payload = new PublishUpload(itemId, session.ParentKind, session.ParentId, session.Kind, session.RootName,
             recorded.Where(e => e.EntryKind == "file").Sum(e => e.Size), recorded.Count, digest, session.Comment, me.MemberId!);
         var json = ChangeStore.Serialize(payload);
         store.SetState(itemId, UploadStates.Ready);
@@ -201,37 +203,47 @@ public sealed class UploadService(
 
     private static UploadItemView PendingView(UploadSession s, List<StagedEntry> entries) => new(
         s.ItemId, s.Kind, s.RootName, entries.Where(e => e.EntryKind == "file").Sum(e => e.Size), entries.Count, s.Comment, "", "", s.CreatedAt,
-        false, null, null, UploadStates.Ready, null);
+        false, null, null, UploadStates.Ready, null, ParentId: s.ParentId);
 
-    public async Task<List<UploadItemView>> ListAsync(Account account, string projectId, string experimentId)
+    public async Task<List<UploadItemView>> ListAsync(Account account, string projectId, string parentKind, string parentId)
     {
         var shared = Shared();
         var names = (await team.ListMembersAsync()).Members.ToDictionary(m => m.MemberId, m => m.DisplayName);
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
-        var published = replayer.Read(s => s.Uploads.Values.Where(u => u.ExperimentId == experimentId).OrderBy(u => u.UploadedAt).ToList());
+        var published = replayer.Read(s => s.Uploads.Values.Where(u => u.ParentKind == parentKind && u.ParentId == parentId).OrderBy(u => u.UploadedAt).ToList());
         var waiting = outbox.List(account.Id, OutboxStatus.Pending, OutboxStatus.Blocked)
             .Where(o => o.Scope == projectId && o.Action == UploadActions.Withdraw).Select(o => o.TargetId).ToHashSet();
         var views = published.Select(u => View(u, names) with { WithdrawalPending = !u.Withdrawn && waiting.Contains(u.ItemId) }).ToList();
         var publishedIds = published.Select(p => p.ItemId).ToHashSet();
-        views.AddRange(store.ForExperiment(account.Id, projectId, experimentId)
+        views.AddRange(store.ForParent(account.Id, projectId, parentKind, parentId)
             .Where(s => !publishedIds.Contains(s.ItemId))
             .Select(s => new UploadItemView(s.ItemId, s.Kind, s.RootName, store.Entries(s.ItemId).Sum(e => e.Size), store.Entries(s.ItemId).Count,
-                s.Comment, "", "", s.CreatedAt, false, null, null, s.State, s.ErrorCode)));
+                s.Comment, "", "", s.CreatedAt, false, null, null, s.State, s.ErrorCode, ParentId: s.ParentId)));
         return views;
+    }
+
+    // Every published, not withdrawn item in the resource folders of a vehicle model.
+    public async Task<List<UploadItemView>> ListLibraryAsync(string projectId)
+    {
+        var shared = Shared();
+        var names = (await team.ListMembersAsync()).Members.ToDictionary(m => m.MemberId, m => m.DisplayName);
+        var replayer = catalog.Project(shared, projectId);
+        await replayer.RefreshAsync();
+        return replayer.Read(s => s.Uploads.Values.Where(u => u.ParentKind == UploadParents.Folder && !u.Withdrawn).OrderBy(u => u.UploadedAt).Select(u => View(u, names)).ToList());
     }
 
     private async Task<UploadItemView?> ViewAsync(Account account, string projectId, string itemId)
     {
         var session = store.Get(itemId);
-        var list = await ListAsync(account, projectId, session?.ExperimentId ?? "");
+        var list = await ListAsync(account, projectId, session?.ParentKind ?? "", session?.ParentId ?? "");
         return list.FirstOrDefault(v => v.ItemId == itemId);
     }
 
     private static UploadItemView View(UploadItem u, Dictionary<string, string> names) => new(
         u.ItemId, u.Kind, u.RootName, u.ByteSize, u.EntryCount, u.Comment, u.UploadedBy, names.GetValueOrDefault(u.UploadedBy, u.UploadedBy),
         u.UploadedAt, u.Withdrawn, u.WithdrawnBy is null ? null : names.GetValueOrDefault(u.WithdrawnBy, u.WithdrawnBy), u.WithdrawnAt,
-        UploadStates.Published, null);
+        UploadStates.Published, null, ParentId: u.ParentId);
 
     private UploadSession RequireSession(Account account, string itemId)
     {

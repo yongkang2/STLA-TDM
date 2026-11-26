@@ -137,7 +137,7 @@ export function ExperimentDrawer({ experiment, canEdit, canJudge, memberId, isAd
               <Button onClick={onEdit}>{t('ledger.edit')}</Button>
             </div>
           )}
-          {published && <UploadsSection projectId={experiment.projectId} experimentId={experiment.id} canUpload memberId={memberId} isAdmin={isAdmin} onChanged={onUploaded} />}
+          {published && <UploadsSection projectId={experiment.projectId} scope={{ kind: 'experiment', id: experiment.id }} canUpload memberId={memberId} isAdmin={isAdmin} onChanged={onUploaded} />}
         </>
       )}
     </Drawer>

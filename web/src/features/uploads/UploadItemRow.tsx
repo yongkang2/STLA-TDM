@@ -12,12 +12,15 @@ interface Props {
   projectId: string
   item: UploadItem
   canWithdraw: boolean
+  // Set when the item is shown outside its own folder, as in search results.
+  location?: string
+  matches?: string[]
   onChanged: () => void
   onFailure: (message: string | undefined) => void
 }
 
 // One published or unfinished item: its details, the download of the original, and the withdrawal.
-export function UploadItemRow({ projectId, item, canWithdraw, onChanged, onFailure }: Props) {
+export function UploadItemRow({ projectId, item, canWithdraw, location, matches, onChanged, onFailure }: Props) {
   const { t, locale } = useI18n()
   const [entries, setEntries] = useState<UploadEntry[]>()
   const [busy, setBusy] = useState(false)
@@ -79,7 +82,13 @@ export function UploadItemRow({ projectId, item, canWithdraw, onChanged, onFailu
         {item.rootName}
         {item.kind === 'directory' && <span className="upload-tag">{t('uploads.folder')}</span>}
       </div>
+      {location && <div className="upload-meta">{t('resources.inFolder', { name: location })}</div>}
       <div className="upload-meta">{summary}</div>
+      {matches?.map((path) => (
+        <div className="upload-meta" key={path}>
+          {t('resources.matchedFile', { path })}
+        </div>
+      ))}
       {item.state !== 'published' && <div className="upload-meta">{t(`uploads.state.${item.state}` as MessageKey)}</div>}
       {item.withdrawn && (
         <div className="upload-meta">{t('uploads.withdrawnBy', { name: item.withdrawnByName ?? '', time: item.withdrawnAt ? format(item.withdrawnAt) : '' })}</div>

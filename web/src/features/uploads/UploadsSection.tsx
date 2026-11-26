@@ -1,5 +1,5 @@
 import { Alert, Button, Input, Progress } from 'antd'
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { newOperationId } from '../../api/client.ts'
 import {
@@ -9,6 +9,7 @@ import {
   putUploadDirectory,
   putUploadFile,
   type UploadItem,
+  type UploadScope,
 } from '../../api/uploads.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
@@ -26,7 +27,8 @@ interface Row {
 
 interface Props {
   projectId: string
-  experimentId: string
+  scope: UploadScope
+  title?: string
   canUpload: boolean
   memberId: string | undefined
   isAdmin: boolean
@@ -35,9 +37,10 @@ interface Props {
 
 const folderPickerAttributes = { webkitdirectory: '', directory: '' } as Record<string, string>
 
-// Files and folders of one test: pick or drop them, watch each item upload, retry the ones that failed.
-export function UploadsSection({ projectId, experimentId, canUpload, memberId, isAdmin, onChanged }: Props) {
+// Files and folders of one test or resource folder: pick or drop them, watch each item upload, retry the ones that failed.
+export function UploadsSection({ projectId, scope, title, canUpload, memberId, isAdmin, onChanged }: Props) {
   const { t } = useI18n()
+  const target = useMemo<UploadScope>(() => ({ kind: scope.kind, id: scope.id }), [scope.kind, scope.id])
   const [items, setItems] = useState<UploadItem[]>([])
   const [rows, setRows] = useState<Row[]>([])
   const [comment, setComment] = useState('')
@@ -49,13 +52,13 @@ export function UploadsSection({ projectId, experimentId, canUpload, memberId, i
   const chain = useRef<Promise<void>>(Promise.resolve())
 
   const refresh = useCallback(() => {
-    listUploads(projectId, experimentId)
+    listUploads(projectId, target)
       .then((list) => {
         setItems(list)
         setFailure(undefined)
       })
       .catch((error: unknown) => setFailure(t(errorMessageKey(error))))
-  }, [projectId, experimentId, t])
+  }, [projectId, target, t])
 
   useEffect(refresh, [refresh])
 
@@ -65,7 +68,7 @@ export function UploadsSection({ projectId, experimentId, canUpload, memberId, i
     const key = row.job.key
     try {
       patch(key, { status: 'uploading', error: undefined })
-      await beginUpload(projectId, experimentId, row.itemId, row.job.name, row.job.kind, row.job.comment)
+      await beginUpload(projectId, target, row.itemId, row.job.name, row.job.kind, row.job.comment)
       for (const entry of row.job.entries) {
         if (row.sent.has(entry.path)) continue
         if (entry.kind === 'directory') await putUploadDirectory(row.itemId, entry.path)
@@ -108,8 +111,8 @@ export function UploadsSection({ projectId, experimentId, canUpload, memberId, i
   }
 
   return (
-    <section className="uploads" aria-label={t('uploads.title')}>
-      <h2>{t('uploads.title')}</h2>
+    <section className="uploads" aria-label={title ?? t('uploads.title')}>
+      <h2>{title ?? t('uploads.title')}</h2>
       {(failure ?? notice) && <Alert type="error" showIcon title={failure ?? notice} role="alert" style={{ marginBottom: 12 }} />}
 
       {canUpload && (

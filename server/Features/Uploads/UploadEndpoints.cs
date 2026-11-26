@@ -8,7 +8,7 @@ using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Features.Uploads;
 
-public sealed record BeginUploadRequest(string? ProjectId, string? ExperimentId, string? Name, string? Kind, string? Comment, string? ItemId);
+public sealed record BeginUploadRequest(string? ProjectId, string? ExperimentId, string? FolderId, string? Name, string? Kind, string? Comment, string? ItemId);
 
 public sealed record DirectoryRequest(string? Path);
 
@@ -25,8 +25,13 @@ public static class UploadEndpoints
         app.MapPost("/api/uploads", (BeginUploadRequest r, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
             Run(c, a, t, async (account, _) =>
             {
-                if (string.IsNullOrEmpty(r.ProjectId) || string.IsNullOrEmpty(r.ExperimentId)) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "A test is required.", "experimentId");
-                var id = await s.BeginAsync(account, r.ProjectId, r.ExperimentId, r.Name ?? "", r.Kind ?? "", r.Comment, r.ItemId);
+                // Exactly one target: a test, or a resource folder of the vehicle model.
+                if (string.IsNullOrEmpty(r.ProjectId) || string.IsNullOrEmpty(r.ExperimentId) == string.IsNullOrEmpty(r.FolderId))
+                {
+                    return ApiResults.Error(400, ErrorCodes.FieldInvalid, "A test or a resource folder is required.", "experimentId");
+                }
+                var id = await s.BeginAsync(account, r.ProjectId, string.IsNullOrEmpty(r.ExperimentId) ? UploadParents.Folder : UploadParents.Experiment,
+                    string.IsNullOrEmpty(r.ExperimentId) ? r.FolderId! : r.ExperimentId, r.Name ?? "", r.Kind ?? "", r.Comment, r.ItemId);
                 return Results.Json(new { itemId = id }, statusCode: 201);
             }));
 
@@ -47,7 +52,10 @@ public static class UploadEndpoints
             Run(c, a, t, async (account, me) => Results.Json(await s.CompleteAsync(account, me, itemId, r.Entries ?? []))));
 
         app.MapGet("/api/projects/{projectId}/experiments/{experimentId}/uploads", (string projectId, string experimentId, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
-            Run(c, a, t, async (account, _) => Results.Json(await s.ListAsync(account, projectId, experimentId))));
+            Run(c, a, t, async (account, _) => Results.Json(await s.ListAsync(account, projectId, UploadParents.Experiment, experimentId))));
+
+        app.MapGet("/api/projects/{projectId}/resource-folders/{folderId}/uploads", (string projectId, string folderId, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
+            Run(c, a, t, async (account, _) => Results.Json(await s.ListAsync(account, projectId, UploadParents.Folder, folderId))));
 
         app.MapGet("/api/projects/{projectId}/uploads/{itemId}/entries", (string projectId, string itemId, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
             Run(c, a, t, async (_, _) => Results.Json(await x.EntriesAsync(projectId, itemId))));
@@ -70,6 +78,11 @@ public static class UploadEndpoints
 
         app.MapPost("/api/projects/{projectId}/uploads/{itemId}/withdraw", (string projectId, string itemId, WithdrawRequest? r, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
             Run(c, a, t, async (account, me) => Results.Json(await x.WithdrawAsync(account, me, projectId, itemId, r?.OpId))));
+
+        app.MapGet("/api/projects/{projectId}/resources/search", (string projectId, string? q, string? folderId, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
+            Run(c, a, t, async (_, _) => string.IsNullOrWhiteSpace(q)
+                ? ApiResults.Error(400, ErrorCodes.FieldInvalid, "Enter part of a file name.", "q")
+                : Results.Json(await x.SearchResourcesAsync(projectId, q.Trim(), string.IsNullOrWhiteSpace(folderId) ? null : folderId))));
 
         // Any approved computer finishes publishes another computer left unfinished.
         app.MapPost("/api/projects/{projectId}/takeover", (string projectId, HttpContext c, AccountStore a, TeamService t, UploadMaintenance m) =>

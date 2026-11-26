@@ -33,11 +33,34 @@ export interface ExpectedEntry {
   size: number
 }
 
-export const listUploads = (projectId: string, experimentId: string, signal?: AbortSignal) =>
-  apiFetch<UploadItem[]>(`/api/projects/${projectId}/experiments/${experimentId}/uploads`, { signal })
+// An upload belongs to a test or to a resource folder of the vehicle model.
+export interface UploadScope {
+  kind: 'experiment' | 'folder'
+  id: string
+}
 
-export const beginUpload = (projectId: string, experimentId: string, itemId: string, name: string, kind: UploadKind, comment: string | null) =>
-  postJson<{ itemId: string }>('/api/uploads', { projectId, experimentId, itemId, name, kind, comment })
+export interface ResourceHit {
+  item: UploadItem
+  folderId: string
+  folderName: string
+  matches: string[]
+}
+
+export const listUploads = (projectId: string, scope: UploadScope, signal?: AbortSignal) =>
+  apiFetch<UploadItem[]>(`/api/projects/${projectId}/${scope.kind === 'experiment' ? 'experiments' : 'resource-folders'}/${scope.id}/uploads`, { signal })
+
+export const searchResources = (projectId: string, q: string, folderId?: string, signal?: AbortSignal) =>
+  apiFetch<ResourceHit[]>(`/api/projects/${projectId}/resources/search?q=${encodeURIComponent(q)}${folderId ? `&folderId=${folderId}` : ''}`, { signal })
+
+export const beginUpload = (projectId: string, scope: UploadScope, itemId: string, name: string, kind: UploadKind, comment: string | null) =>
+  postJson<{ itemId: string }>('/api/uploads', {
+    projectId,
+    ...(scope.kind === 'experiment' ? { experimentId: scope.id } : { folderId: scope.id }),
+    itemId,
+    name,
+    kind,
+    comment,
+  })
 
 // The browser streams the file from disk; a file upload has no relative path.
 export const putUploadFile = (itemId: string, path: string, file: Blob) =>
