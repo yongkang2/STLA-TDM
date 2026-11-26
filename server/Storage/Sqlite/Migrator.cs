@@ -31,9 +31,16 @@ public sealed class Migrator(IReadOnlyList<Migration> migrations)
     {
         var latest = migrations.Max(m => m.Version);
         using var connection = new SqliteConnection(connectionString);
-        connection.Open();
-
-        var current = Scalar<long>(connection, "PRAGMA user_version");
+        long current;
+        try
+        {
+            connection.Open();
+            current = Scalar<long>(connection, "PRAGMA user_version");
+        }
+        catch (SqliteException e)
+        {
+            throw new StorageStartupException("database-unreadable", $"The local database cannot be read ({e.Message}). Nothing was changed; restore the copy taken before the last upgrade, or the original profile.", e);
+        }
         if (current > latest)
         {
             throw new StorageStartupException(
@@ -47,17 +54,35 @@ public sealed class Migrator(IReadOnlyList<Migration> migrations)
 
         if (current > 0)
         {
-            Backup(connection, current, backupDirectory);
+            try
+            {
+                Backup(connection, current, backupDirectory);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or SqliteException)
+            {
+                // For example no space left on the disk: nothing was changed, and the upgrade does not go on without a verified copy.
+                throw new StorageStartupException("backup-failed", $"The pre-migration backup could not be written ({e.Message}). The upgrade was stopped and the original database kept.");
+            }
         }
 
+        var reached = current;
         foreach (var migration in migrations.Where(m => m.Version > current).OrderBy(m => m.Version))
         {
-            using var transaction = connection.BeginTransaction();
-            using var command = connection.CreateCommand();
-            command.Transaction = transaction;
-            command.CommandText = migration.Sql + $"\nPRAGMA user_version = {migration.Version};";
-            command.ExecuteNonQuery();
-            transaction.Commit();
+            try
+            {
+                using var transaction = connection.BeginTransaction();
+                using var command = connection.CreateCommand();
+                command.Transaction = transaction;
+                command.CommandText = migration.Sql + $"\nPRAGMA user_version = {migration.Version};";
+                command.ExecuteNonQuery();
+                transaction.Commit();
+                reached = migration.Version;
+            }
+            catch (Exception e) when (e is SqliteException or IOException)
+            {
+                // The step ran in one transaction, so the database is exactly at the previous version; the backup is the safety net.
+                throw new StorageStartupException("migration-failed", $"Upgrading the local database to version {migration.Version} failed ({e.Message}). The database stays at version {reached}; a verified backup was taken before the upgrade.", e);
+            }
         }
     }
 

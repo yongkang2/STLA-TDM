@@ -176,8 +176,11 @@ public class MigratorTests : IDisposable
         Execute("INSERT INTO item (name) VALUES ('keep')");
         var broken = new Migration(2, "ALTER TABLE item ADD COLUMN note TEXT; SELECT * FROM missing_table;");
 
-        Assert.ThrowsAny<SqliteException>(() => new Migrator([V1, broken]).Migrate(ConnectionString, Backups));
+        var error = Assert.Throws<StorageStartupException>(() => new Migrator([V1, broken]).Migrate(ConnectionString, Backups));
 
+        Assert.Equal("migration-failed", error.Code);
+        Assert.IsType<SqliteException>(error.InnerException);
+        Assert.True(File.Exists(Path.Combine(Backups, Migrator.BackupFileName)));
         Assert.Equal(1, Query("PRAGMA user_version"));
         Assert.Equal(1, Query("SELECT COUNT(*) FROM item"));
         Assert.Equal(0, Query("SELECT COUNT(*) FROM pragma_table_info('item') WHERE name = 'note'"));
@@ -192,5 +195,48 @@ public class MigratorTests : IDisposable
 
         Assert.Equal("database-too-new", error.Code);
         Assert.Equal(2, Query("PRAGMA user_version"));
+    }
+
+    [Fact]
+    public void A_migration_that_fails_part_way_leaves_the_database_at_the_last_step_that_worked()
+    {
+        new Migrator([V1]).Migrate(ConnectionString, Backups);
+        Execute("INSERT INTO item (name) VALUES ('keep')");
+        var third = new Migration(3, "CREATE TABLE extra (id INTEGER PRIMARY KEY); SELECT * FROM missing_table;");
+
+        var error = Assert.Throws<StorageStartupException>(() => new Migrator([V1, V2, third]).Migrate(ConnectionString, Backups));
+
+        Assert.Equal("migration-failed", error.Code);
+        Assert.Contains("version 2", error.Message);
+        Assert.Equal(2, Query("PRAGMA user_version"));
+        Assert.Equal(1, Query("SELECT COUNT(*) FROM item"));
+        Assert.Equal(0, Query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'extra'"));
+        Assert.True(File.Exists(Path.Combine(Backups, Migrator.BackupFileName)));
+    }
+
+    [Fact]
+    public void When_the_backup_cannot_be_written_the_upgrade_does_not_start_and_the_database_is_untouched()
+    {
+        new Migrator([V1]).Migrate(ConnectionString, Backups);
+        Execute("INSERT INTO item (name) VALUES ('keep')");
+        // A file where the backup folder should be stands in for a full or unwritable disk.
+        File.WriteAllText(Backups, "not a folder");
+
+        var error = Assert.Throws<StorageStartupException>(() => new Migrator([V1, V2]).Migrate(ConnectionString, Backups));
+
+        Assert.Equal("backup-failed", error.Code);
+        Assert.Equal(1, Query("PRAGMA user_version"));
+        Assert.Equal(1, Query("SELECT COUNT(*) FROM item"));
+    }
+
+    [Fact]
+    public void A_file_that_is_not_a_database_is_reported_and_left_as_it_is()
+    {
+        File.WriteAllText(Path.Combine(_temp.Path, "state.sqlite"), "this is not a database, just some text that is long enough to look like one");
+
+        var error = Assert.Throws<StorageStartupException>(() => new Migrator([V1]).Migrate(ConnectionString, Backups));
+
+        Assert.Equal("database-unreadable", error.Code);
+        Assert.StartsWith("this is not a database", File.ReadAllText(Path.Combine(_temp.Path, "state.sqlite")));
     }
 }

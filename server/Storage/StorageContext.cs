@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Security.Principal;
 using StlaTdm.Api.Storage.Sqlite;
 
@@ -48,7 +47,7 @@ public sealed class StorageContext : IDisposable
     {
         var sid = options.WindowsSid ?? CurrentWindowsSid();
         var profileFile = Path.Combine(profileDir, "profile.json");
-        var profile = ReadProfile(profileFile);
+        var profile = ProfileStore.Read(profileFile);
         var requested = options.DataDir is null ? null : LocalPathPolicy.Validate(options.DataDir);
 
         string dataDir;
@@ -99,41 +98,16 @@ public sealed class StorageContext : IDisposable
         database.SetMeta("product", ProductId);
         database.SetMeta("windows_sid", sid);
         database.SetMeta("profile_id", profileId);
-        WriteProfile(profileFile, new ProfileFile(ProductId, sid, profileId, dataDir));
+        ProfileStore.Write(profileFile, new ProfileFile(ProductId, sid, profileId, dataDir));
 
         return new StorageContext(paths, database, profileId, sid, instanceLock);
     }
 
     public void Dispose() => _instanceLock.Dispose();
 
-    private static string DefaultProfileDir() =>
+    public static string DefaultProfileDir() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProductId);
 
-    private static string CurrentWindowsSid() =>
+    public static string CurrentWindowsSid() =>
         WindowsIdentity.GetCurrent().User?.Value ?? throw new StorageStartupException("no-user", "Cannot determine the current Windows user.");
-
-    private static ProfileFile? ReadProfile(string path)
-    {
-        if (!File.Exists(path))
-        {
-            return null;
-        }
-        try
-        {
-            return JsonSerializer.Deserialize<ProfileFile>(File.ReadAllText(path));
-        }
-        catch (JsonException)
-        {
-            throw new StorageStartupException("profile-corrupt", $"The local profile {path} cannot be parsed. Nothing was changed; restore it or contact an administrator.");
-        }
-    }
-
-    private static void WriteProfile(string path, ProfileFile profile)
-    {
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(profile, new JsonSerializerOptions { WriteIndented = true }));
-        File.Move(temp, path, overwrite: true);
-    }
-
-    private sealed record ProfileFile(string Product, string WindowsSid, string ProfileId, string DataDir);
 }
