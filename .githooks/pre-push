@@ -3,7 +3,7 @@
 while read -r local_ref local_oid remote_ref remote_oid
 do
     if [ "$remote_ref" = "refs/heads/main" ]; then
-        echo '请推送任务分支，并通过 PR 合并到 main。' >&2
+        echo 'Push your task branch and merge into main through a PR. (请推送任务分支，并通过 PR 合并到 main。)' >&2
         exit 1
     fi
 done

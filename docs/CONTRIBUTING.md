@@ -1,49 +1,63 @@
-# STLA-TDM 项目协作指令
+# STLA-TDM Contribution Guide
 
-本规范适用于 STLA-TDM 仓库及其子目录。开始任务前，先读取 `docs/` 中的三份项目文档。
+This guide applies to the STLA-TDM repository and all of its subdirectories. Before starting a task, read the three project documents in `docs/`.
 
-1. [README.md](README.md) 说明项目阶段、运行方式与交付物。
-2. [PRD.md](PRD.md) 定义用户流程、权限和首版验收标准。
-3. [ARCHITECTURE.md](ARCHITECTURE.md) 说明选型、数据模型、共享写入协议与代码规范。
+1. [README.md](README.md) describes the project stage, how to run it, and the deliverables.
+2. [PRD.md](PRD.md) defines user flows, permissions, and the first-release acceptance criteria.
+3. [ARCHITECTURE.md](ARCHITECTURE.md) covers the technology choices, data model, shared-write protocol, and coding conventions.
 
-## GitHub 协作流程
+## Language Conventions
 
-两位协作者分别使用本人的 GitHub 账号，各自的 agent 沿用操作者的身份。以下流程适用于本仓库的所有改动，包括文档和配置。
+English comes first for everything in the repository and on GitHub. This applies to both collaborators and their agents.
 
-1. **从最新 `main` 开分支。** 每次新任务先执行 `git switch main` 和 `git pull --ff-only origin main`。同步成功后，从该版本创建自己的描述性分支，例如 `git switch --no-track -c feature/login-form origin/main` 或使用 `fix/header-bug`。两人并行工作时各用自己的分支和工作目录，保留已有的未提交改动。
-2. **按逻辑改动提交并推送。** 一次提交完成一件事，提交信息写清改了什么和原因。每完成一个可独立审阅的改动就提交并推送。首次用 `git push -u origin HEAD` 建立跟踪，后续用 `git push`。
-3. **通过 PR 互审。** 向 `main` 发起 PR，说明改动目的和实际验证结果，请另一位协作者在 **Files changed** 查看差异并提交审阅。`main` 只通过 PR 接收改动，作者和代其操作的 agent 都不能代替另一人批准。等待审阅期间保持 PR 开放。
-4. **合并前同步并核对批准。** 在任务分支执行 `git fetch origin` 和 `git merge origin/main`。如有冲突，在本地解决。推送新提交前重新验证，推送后请对方重新审阅。合并前再次执行 `git fetch origin`，确认 `git merge-base --is-ancestor origin/main '@{upstream}'` 返回 0，并核对另一位协作者对 PR 最新提交的有效审阅为 **Approve**。若 `main` 再次前进，先重复同步和核对。
-5. **合并后清理远程分支。** 确认 PR 状态为 **Merged** 后，由 GitHub 自动删除任务分支。若远程分支仍在，分支作者核对其仍指向该 PR 的最后提交后再删除。两人的克隆可用 `git fetch --prune origin` 清理过期引用。
-
-### 每份克隆启用推送钩子
-
-新克隆中，agent 首次工作时执行 `git config --local core.hooksPath .githooks`。已有自定义钩子的克隆沿用原钩子目录，将本仓库的 [pre-push](../.githooks/pre-push) 检查并入已有推送检查。该钩子会拦住目标为 `refs/heads/main` 的推送，包括从任务分支误推到 `main`。
-
-从最新 `main` 分出的任务分支有新提交后，可用 `git push --dry-run origin HEAD:refs/heads/main` 自检。看到“请推送任务分支，并通过 PR 合并到 main”即表示钩子已生效。通过 GitHub 网页或 API 合并时，执行合并的人或 agent 须核对第 4 步的审阅记录。
-
-## 产品版本号
-
-两位协作者及各自的 agent 发布 STLA-TDM 时，使用 `X.Y.Z`（主版本号.次版本号.修订号）。相对上一发布版本，根据用户或调用方能观察到的变化决定递增哪一位。同一次发布包含多种改动时，按影响最高的一级递增一次。
-
-| 改动性质 | 递增规则 | 示例 |
+| Item | Rule | Example |
 | --- | --- | --- |
-| 向下兼容的问题修正，例如修复计算错误、安全漏洞，或在保持对外功能和用法的前提下改善性能 | 修订号 `Z` 加一 | `1.2.3` → `1.2.4` |
-| 向下兼容的功能新增，例如增加可选参数，旧调用仍按原方式工作 | 次版本号 `Y` 加一，`Z` 归零 | `1.2.4` → `1.3.0` |
-| 破坏兼容性的变更，例如删除公开函数、改变返回格式，或使旧配置失效，要求使用方调整 | 主版本号 `X` 加一，`Y` 和 `Z` 归零 | `1.3.0` → `2.0.0` |
+| Branch names | English, lowercase, hyphen-separated, with a type prefix such as `feature/`, `fix/`, or `docs/`. | `feature/language-switch` |
+| Commit messages | English subject in the imperative mood that says what changed. Add the reason in the body when it is not obvious. | `docs: add language conventions` |
+| Pull requests | English title and body, following the [PR template](../.github/PULL_REQUEST_TEMPLATE.md). Review comments are in English by default. | `Add UI language switch` |
+| Documentation | Write and update all documents in English. A short Chinese gloss in parentheses is fine where it prevents ambiguity, for example a literal UI label or a company-specific term. | `Sign in (登录)` |
+| Code | Identifiers, comments, log messages, and error codes are in English. | `recordNotFound` |
 
-调整产品版本号时，在 PR 中写明旧版本、新版本和分级理由。若有不兼容变更，说明哪些现有用法受影响，以及用户需要怎样调整。
+The application itself is bilingual. Every user-visible string must exist in both Simplified Chinese (`zh-CN`) and English (`en-US`), and both locale files are updated in the same change. User data such as record names, VINs, file names, and comments is never translated. [Language switch requirement](PRD.md#2-core-features) · [Frontend conventions](ARCHITECTURE.md#frontend-development-conventions)
 
-## 文档与项目变更一起交付
+## GitHub Workflow
 
-用户本次明确的要求优先。每次改动交付前，根据实际变更核对三份文档，并在同一次改动中更新受影响的内容。
+Each collaborator uses their own GitHub account, and each agent acts under its operator's identity. The workflow below applies to every change in this repository, including documentation and configuration.
 
-| 文档 | 需要同步的变化 |
+1. **Branch from the latest `main`.** For every new task, run `git switch main` and `git pull --ff-only origin main`. Once in sync, create your own descriptive branch from that commit, for example `git switch --no-track -c feature/login-form origin/main` or `fix/header-bug`. When working in parallel, each person uses their own branch and working directory and keeps any existing uncommitted changes.
+2. **Commit and push by logical change.** Each commit does one thing, and its message states what changed and why. Commit and push whenever a change can be reviewed on its own. Use `git push -u origin HEAD` for the first push to set up tracking, then `git push`.
+3. **Review each other through PRs.** Open a PR against `main` that explains the purpose of the change and the actual verification results. Ask the other collaborator to review the diff under **Files changed** and submit a review. `main` only accepts changes through PRs. Neither the author nor an agent acting for the author may approve on the other person's behalf. Keep the PR open while waiting for review.
+4. **Sync and confirm approval before merging.** On the task branch, run `git fetch origin` and `git merge origin/main`. Resolve any conflicts locally. Re-verify before pushing new commits, and ask the other person to review again after pushing. Before merging, run `git fetch origin` again, confirm that `git merge-base --is-ancestor origin/main '@{upstream}'` returns 0, and confirm that the other collaborator's valid review of the PR's latest commit is **Approve**. If `main` moves again, repeat the sync and checks.
+5. **Clean up the remote branch after merging.** Once the PR status is **Merged**, GitHub deletes the task branch automatically. If the remote branch still exists, the branch author confirms it still points to the PR's last commit and then deletes it. Both clones can clear stale references with `git fetch --prune origin`.
+
+### Enable the Push Hook in Every Clone
+
+In a new clone, the agent runs `git config --local core.hooksPath .githooks` the first time it works there. A clone that already uses custom hooks keeps its hook directory and adds the check from this repository's [pre-push](../.githooks/pre-push) hook to its existing push checks. The hook blocks any push whose target is `refs/heads/main`, including an accidental push from a task branch to `main`.
+
+After a task branch created from the latest `main` has new commits, you can self-check with `git push --dry-run origin HEAD:refs/heads/main`. The message "Push your task branch and merge into main through a PR." means the hook is active. When merging through the GitHub web UI or API, the person or agent performing the merge must confirm the review record from step 4.
+
+## Product Versioning
+
+When the collaborators or their agents release STLA-TDM, they use `X.Y.Z` (major.minor.patch). Compared with the previous release, decide which part to increment based on changes that users or callers can observe. When one release contains several kinds of changes, increment once at the highest level of impact.
+
+| Kind of change | Increment rule | Example |
+| --- | --- | --- |
+| Backward-compatible fixes, such as correcting a calculation error or a security vulnerability, or improving performance while keeping external features and usage unchanged | Increment patch `Z` | `1.2.3` → `1.2.4` |
+| Backward-compatible new features, such as an optional parameter where existing calls keep working as before | Increment minor `Y`, reset `Z` to zero | `1.2.4` → `1.3.0` |
+| Breaking changes, such as removing a public function, changing a return format, or invalidating existing configuration so users must adapt | Increment major `X`, reset `Y` and `Z` to zero | `1.3.0` → `2.0.0` |
+
+When changing the product version, state the old version, the new version, and the reasoning for the level in the PR. For breaking changes, describe which existing usages are affected and how users need to adapt.
+
+## Ship Documentation with Project Changes
+
+The user's explicit request for the current task takes precedence. Before delivering any change, check the three documents against the actual changes and update the affected content in the same change.
+
+| Document | Changes to keep in sync |
 | --- | --- |
-| [README.md](README.md) | 项目阶段、前置条件、安装和运行、配置、发布或升级方式。新增可运行入口时，同步更新项目状态和实际命令。 |
-| [PRD.md](PRD.md) | 产品范围、功能、用户流程、权限和验收标准。每份新建或更新的 PRD 都要写明如何验收和何时通过。性能用例要写清测试负载和测量口径。 |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | 技术选型及理由、目录和模块、接口和数据模型、存储与同步、迁移方式和代码规范。 |
+| [README.md](README.md) | Project stage, prerequisites, installation and running, configuration, release or upgrade method. When a new runnable entry point is added, update the project status and the actual commands. |
+| [PRD.md](PRD.md) | Product scope, features, user flows, permissions, and acceptance criteria. Every new or updated PRD states how acceptance is performed and when it passes. Performance cases specify the test load and how measurements are taken. |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Technology choices and reasons, directories and modules, interfaces and data model, storage and sync, migration approach, and coding conventions. |
 
-交付前核对受影响的命令、路径、配置项、功能状态和验收编号。区分设计、已实现和已验收，使用实际验证结果更新状态，并注明验证环境，如 Windows 本机、模拟共享目录或公司 SMB。涉及多份文档时，核对约定和链接一致。
+Before delivery, check affected commands, paths, configuration keys, feature status, and acceptance IDs. Distinguish designed, implemented, and accepted, update status with actual verification results, and note the verification environment, such as a local Windows machine, a simulated shared folder, or the company SMB share. When several documents are involved, check that conventions and links are consistent.
 
-在 PR 或交付摘要中列出更新的文档与验证结果。确实无需更新时，一句话说明原因。走 GitHub PR 时使用仓库的文档核对项。纯内部修改只有在影响上述约定时才需要改文档。
+List the updated documents and verification results in the PR or delivery summary. If no update is needed, explain why in one sentence. For GitHub PRs, use the repository's documentation checklist. Purely internal changes only require documentation updates when they affect the conventions above.
