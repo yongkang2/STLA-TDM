@@ -11,6 +11,8 @@ interface Props {
   experiment: Experiment | undefined
   canEdit: boolean
   canJudge: boolean
+  memberId: string | undefined
+  isAdmin: boolean
   onClose: () => void
   onEdit: () => void
   onJudge: (validity: Validity) => Promise<void>
@@ -21,7 +23,7 @@ function safeLink(url: string): string | undefined {
   return /^https?:\/\//i.test(url) ? url : undefined
 }
 
-export function ExperimentDrawer({ experiment, canEdit, canJudge, onClose, onEdit, onJudge, onUploaded }: Props) {
+export function ExperimentDrawer({ experiment, canEdit, canJudge, memberId, isAdmin, onClose, onEdit, onJudge, onUploaded }: Props) {
   const { t, locale } = useI18n()
   const [choice, setChoice] = useState<Validity>()
   const [busy, setBusy] = useState(false)
@@ -135,7 +137,7 @@ export function ExperimentDrawer({ experiment, canEdit, canJudge, onClose, onEdi
               <Button onClick={onEdit}>{t('ledger.edit')}</Button>
             </div>
           )}
-          {published && <UploadsSection projectId={experiment.projectId} experimentId={experiment.id} canUpload onChanged={onUploaded} />}
+          {published && <UploadsSection projectId={experiment.projectId} experimentId={experiment.id} canUpload memberId={memberId} isAdmin={isAdmin} onChanged={onUploaded} />}
         </>
       )}
     </Drawer>

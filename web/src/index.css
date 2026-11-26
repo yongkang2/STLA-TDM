@@ -292,6 +292,26 @@ button.link-button:hover {
   text-decoration: line-through;
 }
 
+.upload-entries {
+  display: grid;
+  gap: var(--space-xs);
+  margin: var(--space-xs) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.upload-list .upload-entries li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  padding: 0;
+  border: 0;
+}
+
+.upload-entry-path {
+  overflow-wrap: anywhere;
+}
+
 .status-details {
   display: grid;
   grid-template-columns: max-content 1fr;

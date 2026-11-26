@@ -20,7 +20,8 @@ public sealed record ExpectedEntry(string Path, string Kind, long Size);
 
 public sealed record UploadItemView(
     string ItemId, string Kind, string RootName, long ByteSize, int EntryCount, string? Comment, string UploadedBy, string UploadedByName,
-    DateTimeOffset UploadedAt, bool Withdrawn, string? WithdrawnByName, DateTimeOffset? WithdrawnAt, string State, string? ErrorCode);
+    DateTimeOffset UploadedAt, bool Withdrawn, string? WithdrawnByName, DateTimeOffset? WithdrawnAt, string State, string? ErrorCode,
+    bool WithdrawalPending = false);
 
 public static class UploadPaths
 {
@@ -209,7 +210,9 @@ public sealed class UploadService(
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
         var published = replayer.Read(s => s.Uploads.Values.Where(u => u.ExperimentId == experimentId).OrderBy(u => u.UploadedAt).ToList());
-        var views = published.Select(u => View(u, names)).ToList();
+        var waiting = outbox.List(account.Id, OutboxStatus.Pending, OutboxStatus.Blocked)
+            .Where(o => o.Scope == projectId && o.Action == UploadActions.Withdraw).Select(o => o.TargetId).ToHashSet();
+        var views = published.Select(u => View(u, names) with { WithdrawalPending = !u.Withdrawn && waiting.Contains(u.ItemId) }).ToList();
         var publishedIds = published.Select(p => p.ItemId).ToHashSet();
         views.AddRange(store.ForExperiment(account.Id, projectId, experimentId)
             .Where(s => !publishedIds.Contains(s.ItemId))

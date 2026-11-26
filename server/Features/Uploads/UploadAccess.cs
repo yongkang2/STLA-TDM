@@ -1,0 +1,148 @@
+using System.IO.Compression;
+using System.Text.Json;
+using StlaTdm.Api.Features.Catalog;
+using StlaTdm.Api.Features.Identity;
+using StlaTdm.Api.Features.Sync;
+using StlaTdm.Api.Features.Team;
+using StlaTdm.Api.Features.Workspace;
+using StlaTdm.Api.Storage.SharedFolder;
+
+namespace StlaTdm.Api.Features.Uploads;
+
+public abstract record DownloadPlan;
+
+public sealed record FilePlan(string Path, string FileName, long Length) : DownloadPlan;
+
+public sealed record ZipPlan(string Root, string FileName, Manifest Manifest) : DownloadPlan;
+
+// Reads what was published (the item's file list, its originals) and withdraws items. Every read checks the
+// latest published state first, so an item withdrawn on another computer is refused here too.
+public sealed class UploadAccess(
+    CatalogService catalog, UploadService uploads, OutboxStore outbox, SyncEngine engine, WorkspaceStore workspace, TimeProvider time)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private string Shared() =>
+        workspace.Get()?.SharedPath ?? throw new SharedFolderException(ErrorCodes.SharedDisconnected, "No shared folder is configured.");
+
+    private sealed record Located(string ItemDirectory, string RootName, string Kind, string ManifestDigest, string ExperimentId, string UploadedBy, bool Withdrawn);
+
+    private async Task<(Located Item, string Shared)> LocateAsync(string projectId, string itemId)
+    {
+        var shared = Shared();
+        var project = await catalog.RequireProjectAsync(shared, projectId);
+        var replayer = catalog.Project(shared, projectId);
+        await replayer.RefreshAsync();
+        var located = replayer.Read(s =>
+        {
+            var item = s.Uploads.GetValueOrDefault(itemId) ?? throw new UploadException(ErrorCodes.NotFound, "That upload does not exist.");
+            var experiment = s.Experiments[item.ExperimentId];
+            var directory = Path.Combine(UploadPublishHandler.ExperimentDirectory(shared, project, s, experiment), "upload-" + itemId);
+            return new Located(directory, item.RootName, item.Kind, item.ManifestDigest, item.ExperimentId, item.UploadedBy, item.Withdrawn);
+        });
+        return (located, shared);
+    }
+
+    public async Task<List<ManifestEntry>> EntriesAsync(string projectId, string itemId)
+    {
+        var (item, shared) = await LocateAsync(projectId, itemId);
+        if (item.Withdrawn) throw new UploadException(ErrorCodes.Withdrawn, "This upload was withdrawn.");
+        return (await ReadManifestAsync(shared, projectId, itemId, item.ManifestDigest)).Entries;
+    }
+
+    public async Task<DownloadPlan> PlanAsync(string projectId, string itemId, string? path)
+    {
+        var (item, shared) = await LocateAsync(projectId, itemId);
+        if (item.Withdrawn) throw new UploadException(ErrorCodes.Withdrawn, "This upload was withdrawn.");
+        var manifest = await ReadManifestAsync(shared, projectId, itemId, item.ManifestDigest);
+        var root = Path.Combine(item.ItemDirectory, item.RootName);
+
+        if (item.Kind == "file")
+        {
+            if (!string.IsNullOrEmpty(path)) throw new UploadException(ErrorCodes.PathInvalid, "A file upload has no inner paths.", "path");
+            return new FilePlan(root, item.RootName, manifest.Entries[0].Size);
+        }
+        if (string.IsNullOrEmpty(path)) return new ZipPlan(root, item.RootName + ".zip", manifest);
+
+        // Only paths the manifest lists can be served, which also rules out traversal.
+        var entry = manifest.Entries.FirstOrDefault(e => e.EntryKind == "file" && e.Path == path)
+            ?? throw new UploadException(ErrorCodes.NotFound, "That file is not part of this upload.", "path");
+        return new FilePlan(Path.Combine([root, .. entry.Path.Split('/')]), entry.Path.Split('/')[^1], entry.Size);
+    }
+
+    public Task<FileStream> OpenAsync(FilePlan plan) =>
+        SharedIo.RunAsync(() =>
+        {
+            if (!File.Exists(plan.Path)) throw new UploadException(ErrorCodes.NotFound, "The file is missing on the shared drive.");
+            return new FileStream(plan.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        });
+
+    public async Task WriteZipAsync(ZipPlan plan, Stream output, CancellationToken cancellationToken)
+    {
+        await using var archive = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, cancellationToken);
+        var rootName = plan.Manifest.RootName;
+        if (plan.Manifest.Entries.Count == 0) archive.CreateEntry(rootName + "/");
+        foreach (var entry in plan.Manifest.Entries)
+        {
+            var name = rootName + "/" + entry.Path;
+            if (entry.EntryKind == "directory")
+            {
+                archive.CreateEntry(name + "/");
+                continue;
+            }
+            var source = Path.Combine([plan.Root, .. entry.Path.Split('/')]);
+            await using var file = await OpenAsync(new FilePlan(source, entry.Path, entry.Size));
+            var target = archive.CreateEntry(name, CompressionLevel.Fastest);
+            await using var stream = await target.OpenAsync(cancellationToken);
+            await file.CopyToAsync(stream, cancellationToken);
+        }
+    }
+
+    private static async Task<Manifest> ReadManifestAsync(string shared, string projectId, string itemId, string digest)
+    {
+        var path = Path.Combine(CommitLog.ProjectDirectory(shared, projectId), "manifests", itemId + ".json");
+        var json = await SharedIo.RunAsync(() => File.Exists(path)
+            ? File.ReadAllText(path)
+            : throw new UploadException(ErrorCodes.NotFound, "The file list of this upload is missing on the shared drive."));
+        if (ChangeStore.Digest(json) != digest)
+        {
+            throw new UploadException(ErrorCodes.UploadIncomplete, "The file list of this upload does not match what was published.");
+        }
+        return JsonSerializer.Deserialize<Manifest>(json, Json)!;
+    }
+
+    // The uploader or an administrator withdraws an item. It goes through the outbox like every other change, so it
+    // is rechecked against the roster when published; the files stay where they are, only the download list changes.
+    public async Task<UploadItemView> WithdrawAsync(Account account, TeamStatus me, string projectId, string itemId, string? clientOpId)
+    {
+        var (item, _) = await LocateAsync(projectId, itemId);
+        if (me.Role != Roles.Admin && item.UploadedBy != me.MemberId)
+        {
+            throw new UploadException(ErrorCodes.Forbidden, "Only the uploader or an administrator can withdraw this upload.");
+        }
+
+        var opId = Guid.TryParse(clientOpId, out var parsed) ? parsed.ToString("N") : Guid.NewGuid().ToString("N");
+        if (!item.Withdrawn)
+        {
+            if (outbox.List(account.Id).All(o => o.OpId != opId))
+            {
+                outbox.Enqueue(null, new OutboxOperation(opId, account.Id, me.MemberId, projectId, UploadActions.Withdraw, itemId, 0,
+                    ChangeStore.Serialize(new WithdrawUpload(itemId)), OutboxStatus.Pending, 0, null, null, time.GetUtcNow()));
+            }
+            try
+            {
+                await engine.RunAsync();
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // Stays queued; the item shows that its withdrawal is waiting to sync.
+            }
+            var saved = outbox.List(account.Id).First(o => o.OpId == opId);
+            if (saved.Status == OutboxStatus.Conflict)
+            {
+                throw new UploadException(saved.LastErrorCode ?? ErrorCodes.Forbidden, "The withdrawal could not be published.");
+            }
+        }
+        return (await uploads.ListAsync(account, projectId, item.ExperimentId)).First(v => v.ItemId == itemId);
+    }
+}

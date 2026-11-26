@@ -17,6 +17,7 @@ export type ApiErrorCode =
   | 'path-invalid'
   | 'upload-incomplete'
   | 'staging-missing'
+  | 'withdrawn'
   | 'forbidden'
   | 'version-conflict'
   | 'name-conflict'
@@ -51,6 +52,7 @@ const knownCodes: readonly ApiErrorCode[] = [
   'path-invalid',
   'upload-incomplete',
   'staging-missing',
+  'withdrawn',
   'version-conflict',
   'name-conflict',
   'not-found',
