@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Experiments;
 using StlaTdm.Api.Features.Sync;
+using StlaTdm.Api.Features.Team;
 
 namespace StlaTdm.Api.Tests;
 
@@ -314,6 +315,89 @@ public class ExperimentTests : IDisposable
         Assert.Equal("Edited", Assert.Single(offline.Items).Name);
         var index = s.Other.Services.GetRequiredService<ExperimentIndex>();
         Assert.Equal(3, index.Cursor(s.ProjectId));
+    }
+    [Fact]
+    public async Task An_offline_registration_survives_closing_the_program_and_is_published_once_after_reconnecting()
+    {
+        using var profile = new TempDirectory();
+        var hidden = _share.Path + "-offline";
+        string projectId, categoryId;
+        using (var first = new ApiFactory(profile))
+        {
+            var browser = new TestBrowser(first);
+            await browser.RegisterAsync("restart-user", displayName: "Restart Rita");
+            await browser.LoginAsync("restart-user");
+            await browser.PutAsync("/api/workspace", new { sharedPath = _share.Path });
+            await browser.PostAsync("/api/team/create");
+            var project = await (await browser.PostAsync("/api/projects", new { opId = Op(), name = "byd01" })).Content.ReadFromJsonAsync<ProjectView>(Json);
+            var category = await (await browser.PostAsync($"/api/projects/{project!.Id}/categories", new { opId = Op(), name = "winter" })).Content.ReadFromJsonAsync<NodeView>(Json);
+            projectId = project.Id;
+            categoryId = category!.Id;
+            var me = (await (await browser.GetAsync("/api/team")).Content.ReadFromJsonAsync<StlaTdm.Api.Features.Team.TeamStatusResponse>(Json))!;
+            Directory.Move(_share.Path, hidden);
+            var saved = await browser.PostAsync($"/api/projects/{projectId}/experiments", new { opId = Op(), categoryId, fields = Fields(me.MemberId!, comment: "offline") });
+            Assert.Equal(HttpStatusCode.Created, saved.StatusCode);
+        }
+
+        Directory.Move(hidden, _share.Path);
+        using var second = new ApiFactory(profile);
+        var again = new TestBrowser(second);
+        await again.LoginAsync("restart-user");
+        var accountId = (await again.RefreshSessionAsync()).Account!.Id;
+        var waiting = second.Services.GetRequiredService<OutboxStore>().List(accountId, OutboxStatus.Pending);
+        Assert.Single(waiting);
+
+        await second.Services.GetRequiredService<SyncEngine>().RunAsync();
+        await second.Services.GetRequiredService<SyncEngine>().RunAsync();
+
+        Assert.Empty(second.Services.GetRequiredService<OutboxStore>().List(accountId, OutboxStatus.Pending));
+        var list = await (await again.GetAsync($"/api/projects/{projectId}/experiments?categoryId={categoryId}")).Content.ReadFromJsonAsync<ExperimentList>(Json);
+        var item = Assert.Single(list!.Items);
+        Assert.Equal("offline", item.Comment);
+        Assert.Equal("synced", item.SyncState);
+    }
+
+    [Fact]
+    public async Task Clearing_the_local_caches_loses_no_saved_registration_and_the_index_rebuilds_from_the_drive()
+    {
+        var s = await SetupAsync();
+        await ListAsync(s.Engineer, s);
+        var hidden = _share.Path + "-offline";
+        Directory.Move(_share.Path, hidden);
+        await Created(await Register(s.Engineer, s, Fields(s.EngineerId, comment: "kept")));
+        Directory.Move(hidden, _share.Path);
+
+        using (var connection = s.Engineer.Services.GetRequiredService<StlaTdm.Api.Storage.StorageContext>().Database.OpenConnection())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "DELETE FROM experiment_index; DELETE FROM scope_cursor; DELETE FROM catalog_cache;";
+            command.ExecuteNonQuery();
+        }
+        await s.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+
+        var list = await ListAsync(s.Engineer, s);
+        Assert.Equal("kept", Assert.Single(list.Items).Comment);
+        Assert.Equal("synced", list.Items[0].SyncState);
+        Assert.Equal(1, s.Engineer.Services.GetRequiredService<ExperimentIndex>().Query(s.ProjectId, new ExperimentQuery(null, null, null, null, null, null, null, 1, 10), null, 0, 10).Total);
+    }
+
+    [Fact]
+    public async Task A_computer_revoked_while_holding_offline_registrations_keeps_them_but_publishes_nothing()
+    {
+        var s = await SetupAsync();
+        await ListAsync(s.Engineer, s);
+        var hidden = _share.Path + "-offline";
+        Directory.Move(_share.Path, hidden);
+        await Created(await Register(s.Engineer, s, Fields(s.EngineerId)));
+        Directory.Move(hidden, _share.Path);
+        await s.Admin.RevokeAsync(s.Engineer);
+
+        var result = await s.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+
+        Assert.Equal(1, result.Blocked);
+        Assert.Equal(1, s.Engineer.Services.GetRequiredService<OutboxStore>().DraftCount(s.Engineer.AccountId));
+        Assert.Empty((await ListAsync(s.Other, s)).Items);
+        Assert.Equal(TeamStates.Revoked, await s.Engineer.StateAsync());
     }
     [Fact]
     public async Task A_computer_that_is_not_approved_cannot_list_or_register()
