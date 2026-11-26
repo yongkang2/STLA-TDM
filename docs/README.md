@@ -1,16 +1,16 @@
-# STLA-TDM 试验数据管理
+# STLA-TDM Test Data Management
 
-## 1. 项目简介
+## 1. Project Overview
 
-STLA-TDM 面向约 50 人的标定团队。工程师可以先登记试验，再分次补传 ZIP、7z 或完整文件夹。同事按车型、试验分类、VIN 等条件查找登记，按需下载原件。每个车型还有独立的资源库，可共享模板、操作说明和其他资料。
+STLA-TDM serves a calibration team of about 50 people. Engineers can register a test first and upload ZIP, 7z, or complete folders later in several batches. Colleagues find registrations by vehicle model, test category, VIN, and other criteria, and download originals on demand. Each vehicle model also has its own resource library for sharing templates, instructions, and other materials.
 
-首版采用本机 B/S 架构。每位工程师在自己的 Windows 电脑上启动 ASP.NET Core 服务，用浏览器操作。SQLite 保存本机账号、离线草稿、待同步操作和有限的查询索引。公司 SMB 共享盘保存正式台账和原件，原件按需读取。试验进度看板与按模板出报告属于后续版本。[产品需求和验收标准](PRD.md)
+The first release uses a local B/S architecture. Each engineer starts an ASP.NET Core service on their own Windows computer and works in a browser. SQLite stores local accounts, offline drafts, pending sync operations, and a limited query index. The company SMB share stores the official ledger and the originals, which are read on demand. A test progress dashboard and template-based reports belong to later releases. The interface can be switched between Simplified Chinese and English at any time. [Product requirements and acceptance criteria](PRD.md)
 
-## 2. 如何运行
+## 2. How to Run
 
-**当前仓库提供可交互的前端原型，并已建好首版应用的工程骨架（当前 0.2.0）。** 骨架含本机服务的健康检查接口、页面外壳和本机数据根，登记、上传等功能按开发计划逐项加入。
+**The repository currently provides an interactive front-end prototype and the engineering skeleton of the first application release (currently 0.2.0).** The skeleton contains the local service health-check endpoint, the page shell, and the local data root; registration, upload, and other features are added one by one according to the development plan.
 
-**运行骨架。** 需要 .NET 10 SDK 和 Node.js 24。在仓库根目录执行以下命令后，浏览器打开 `http://127.0.0.1:5180`。开发前端时可在 `web` 目录运行 `npm run dev`，它把 `/api` 转发到本机服务。启动时服务在 `%LOCALAPPDATA%\STLA-TDM` 建立 `profile.json`、`instance.lock` 和 `data\`（`state.sqlite`、`keys`、`cache`、`backups`、`logs`）。同一 Windows 用户只能运行一个实例，再次启动会提示并以退出码 2 结束。隔离测试可设置环境变量 `STLA_TDM_DATA_DIR` 为本机绝对路径，不接受 UNC、映射盘和程序目录内的位置。与已绑定目录不一致时拒绝启动并保持两个目录不变。
+**Running the skeleton.** Requires the .NET 10 SDK and Node.js 24. Run the following commands from the repository root, then open `http://127.0.0.1:5180` in a browser. For front-end development, run `npm run dev` in the `web` folder; it forwards `/api` to the local service. On startup the service creates `profile.json`, `instance.lock`, and `data\` (`state.sqlite`, `keys`, `cache`, `backups`, `logs`) under `%LOCALAPPDATA%\STLA-TDM`. Only one instance can run per Windows user; starting another shows a message and exits with code 2. For isolated testing, set the environment variable `STLA_TDM_DATA_DIR` to a local absolute path; UNC paths, mapped drives, and locations inside the program directory are rejected. If it differs from the bound directory, the service refuses to start and leaves both directories unchanged.
 
 ```powershell
 cd web; npm ci; npm run build; cd ..
@@ -18,47 +18,47 @@ dotnet run --project server
 dotnet test StlaTdm.slnx
 ```
 
-**前端原型。** 双击[登录演示](../prototype/login.html)，选择「填入演示账号」后登录，也可切换到「注册」体验本地注册再登录。注册的演示账号仅在当前页面有效。也可直接打开[台账原型](../prototype/index.html)。台账为左侧栏布局，应用栏左端的按钮可隐藏或显示侧栏。登录与注册页使用整页同一幅星轨背景，卡片为磨砂玻璃质感，打开时播放一次入场动效，点击背景空白处可再播放。台账、详情和对话框采用同一深蓝背景和磨砂玻璃界面层，背景静止不播放。使用近期 Edge 或 Chrome，页面资源随仓库提供。可试用分类切换、查找、试验详情、登记、Excel 示例表导入、文件选择、Comment、有效性判定、撤回上传项、资源下载，以及点击应用栏的共享盘状态查看同步信息。登记、导入、判定和选取的文件保留在当前页面会话，刷新即恢复合成数据。窄屏下车型与分类收进「车型与分类」导航。原型登录使用本地演示账号，表单值留在当前页面。原型采用浏览器原生选择框和日期控件。首版应用沿用架构约定的框架、账号审批、SQLite 和 SMB。
+**Front-end prototype.** Double-click the [login demo](../prototype/login.html), choose "Fill in demo account" (填入演示账号) and sign in, or switch to "Register" (注册) to try local registration and then sign in. Registered demo accounts only last for the current page. You can also open the [ledger prototype](../prototype/index.html) directly. The ledger uses a left sidebar layout, and the button at the left end of the app bar hides or shows the sidebar. The login and register pages use the same full-page star-trail background with a frosted-glass card, play an entrance animation once on open, and replay it when you click empty background. The ledger, details, and dialogs share the same deep blue background and frosted-glass layers, and that background stays still. Use a recent Edge or Chrome; page resources ship with the repository. You can try category switching, search, test details, registration, Excel sample import, file selection, comments, validity decisions, withdrawing uploads, resource downloads, and clicking the shared-drive status in the app bar to view sync information. Registrations, imports, decisions, and selected files stay in the current page session; refreshing restores the synthetic data. On narrow screens, vehicle models and categories collapse into a "Vehicles & categories" (车型与分类) navigation. Prototype login uses a local demo account and form values stay in the current page. The prototype uses native browser selects and date controls. The first application release keeps the framework, account approval, SQLite, and SMB design described in the architecture.
 
-可从仓库根目录用 PowerShell 查阅首版规格。
+You can read the first-release specifications with PowerShell from the repository root.
 
 ```powershell
 Get-Content -Encoding utf8 -LiteralPath .\docs\PRD.md
 Get-Content -Encoding utf8 -LiteralPath .\docs\ARCHITECTURE.md
 ```
 
-**首版发布后的启动流程**
+**Startup after the first release**
 
-1. 在公司网络中，用自己的 Windows 账号访问 IT 确认的团队共享目录。把 Windows 发布包解压到本机目录，运行包内启动程序。
-2. 在浏览器打开启动程序给出的本机地址。首次注册本机账号，选择团队共享目录并提交设备申请，管理员批准后即可进入工作区。常用电脑可勾选“记住登录”。
-3. 选择车型与试验分类，登记一笔试验。看到同步成功后，另一台获批电脑应能按 VIN 找到这条记录。需要补传时再选择原始文件或文件夹。
+1. On the company network, access the team shared folder confirmed by IT with your own Windows account. Extract the Windows release package to a local folder and run the launcher in the package.
+2. Open the local address shown by the launcher in a browser. Register a local account the first time, choose the team shared folder, and submit a device request. After an administrator approves it, you can enter the workspace. On a regular computer you can check "Remember login".
+3. Choose a vehicle model and test category, then register a test. Once sync succeeds, another approved computer should find the record by VIN. When you need to add files, select the original files or folders.
 
-上线前在公司实际电脑和测试共享盘验证访问权限、浏览器目录上传、并发提交和断线接手。管理员更改显示名后原共享路径仍有效。撤回会关闭应用下载入口，原件保留在共享盘。[部署前提](ARCHITECTURE.md#公司共享盘权限与部署前提) · [验收标准](PRD.md#7-首版验收标准)
+Before go-live, verify access permissions, browser folder upload, concurrent submissions, and takeover after disconnection on actual company computers and a test share. After an administrator changes a display name, the original shared path still works. Withdrawing closes the in-app download entry, and the original stays on the share. [Deployment prerequisites](ARCHITECTURE.md#company-shared-drive-permissions-and-deployment-prerequisites) · [Acceptance criteria](PRD.md#7-first-release-acceptance-criteria)
 
-换版本时，关闭旧程序，将新包解压到另一个目录。账号、设备身份和待同步草稿保存在当前 Windows 用户的 `%LOCALAPPDATA%\STLA-TDM\data`。新包复用该目录，原件继续保存在共享盘。[换包验收](PRD.md#72-换包升级和共享锁验收)
+To switch versions, close the old program and extract the new package to a different folder. Accounts, device identity, pending drafts, and the language preference are stored in the current Windows user's `%LOCALAPPDATA%\STLA-TDM\data`. The new package reuses this folder, and the originals stay on the share. [Upgrade acceptance](PRD.md#72-package-upgrade-and-shared-lock-acceptance)
 
-## 3. 技术栈
+## 3. Tech Stack
 
-| 用途 | 首版选型 |
+| Purpose | First-release choice |
 | --- | --- |
-| 浏览器界面 | React、TypeScript、Ant Design，使用 Vite 构建后随包分发。 |
-| 本机 Web 服务 | C#、ASP.NET Core 10 LTS、Kestrel，只监听 `127.0.0.1`。 |
-| 本机数据库 | SQLite、Microsoft.Data.Sqlite，保存持久状态和可重建的查询索引。 |
-| 团队存储 | 现有 SMB 共享盘存放团队台账和原件，使用按项目短锁和可校验发布回执。 |
-| 登录保护 | ASP.NET Core 密码哈希和 Cookie 认证，Windows DPAPI 保护本机密钥。 |
+| Browser UI | React, TypeScript, and Ant Design, built with Vite and shipped with the package. Chinese and English locale resources. |
+| Local web service | C#, ASP.NET Core 10 LTS, Kestrel, listening only on `127.0.0.1`. |
+| Local database | SQLite and Microsoft.Data.Sqlite, storing persistent state and a rebuildable query index. |
+| Team storage | The existing SMB share stores the team ledger and originals, using per-project short locks and verifiable publish receipts. |
+| Login protection | ASP.NET Core password hashing and cookie authentication; Windows DPAPI protects local keys. |
 
-## 4. 文档导航
+## 4. Documentation Map
 
-| 类别 | 文档入口 |
+| Category | Entry points |
 | --- | --- |
-| 项目与运行 | [项目简介](#1-项目简介) · [如何运行](#2-如何运行) · [技术栈](#3-技术栈) |
-| 产品需求 | [产品定位](PRD.md#1-产品定位) · [核心功能列表](PRD.md#2-核心功能列表) · [用户使用流程](PRD.md#3-用户使用流程) |
-| 技术设计 | [技术选型](ARCHITECTURE.md#1-技术栈选择和原因) · [目录结构](ARCHITECTURE.md#2-项目目录结构) · [核心模块](ARCHITECTURE.md#3-核心模块说明) · [数据模型](ARCHITECTURE.md#4-数据模型设计) · [代码规范](ARCHITECTURE.md#5-代码规范) |
-| 升级与同步 | [换包升级和本机数据](ARCHITECTURE.md#换包升级与固定-data-目录) · [共享写锁和重试](ARCHITECTURE.md#共享写锁与重试设置) · [共享盘权限](ARCHITECTURE.md#公司共享盘权限与部署前提) |
-| 验收标准 | [首版功能验收](PRD.md#7-首版验收标准) · [共享盘性能与本机占用](PRD.md#71-共享盘性能与本机占用) · [换包升级和共享锁验收](PRD.md#72-换包升级和共享锁验收) |
-| 前端设计 | [视觉规范与台账样稿](../DESIGN.md) · [首页骨架](../UX-CONTRACT.md#首页骨架) · [界面交互约定](../UX-CONTRACT.md) |
-| 开发协作 | [GitHub 分支与互审流程](CONTRIBUTING.md#github-协作流程) · [产品版本号](CONTRIBUTING.md#产品版本号) · [文档同步规则](CONTRIBUTING.md#文档与项目变更一起交付) |
+| Project and running | [Project overview](#1-project-overview) · [How to run](#2-how-to-run) · [Tech stack](#3-tech-stack) |
+| Product requirements | [Product positioning](PRD.md#1-product-positioning) · [Core features](PRD.md#2-core-features) · [User workflows](PRD.md#3-user-workflows) |
+| Technical design | [Technology choices](ARCHITECTURE.md#1-technology-stack-and-rationale) · [Directory structure](ARCHITECTURE.md#2-project-directory-structure) · [Core modules](ARCHITECTURE.md#3-core-modules) · [Data model](ARCHITECTURE.md#4-data-model-design) · [Coding conventions](ARCHITECTURE.md#5-coding-conventions) |
+| Upgrade and sync | [Package upgrade and local data](ARCHITECTURE.md#package-upgrades-and-the-fixed-data-directory) · [Shared write lock and retries](ARCHITECTURE.md#shared-write-lock-and-retry-settings) · [Share permissions](ARCHITECTURE.md#company-shared-drive-permissions-and-deployment-prerequisites) |
+| Acceptance criteria | [First-release acceptance](PRD.md#7-first-release-acceptance-criteria) · [Share performance and local footprint](PRD.md#71-shared-drive-performance-and-local-footprint) · [Package upgrade and shared lock acceptance](PRD.md#72-package-upgrade-and-shared-lock-acceptance) |
+| Front-end design | [Visual guidelines and ledger mockup](../DESIGN.md) · [Home skeleton](../UX-CONTRACT.md#home-page-skeleton) · [Interaction contract](../UX-CONTRACT.md) |
+| Collaboration | [Language conventions](CONTRIBUTING.md#language-conventions) · [GitHub branch and review workflow](CONTRIBUTING.md#github-workflow) · [Product versioning](CONTRIBUTING.md#product-versioning) · [Documentation sync rules](CONTRIBUTING.md#ship-documentation-with-project-changes) |
 
-## 文档维护
+## Documentation Maintenance
 
-运行与发布方式变化时更新 README，功能和验收变化时更新 PRD，技术设计变化时更新架构文档。受影响的文档与项目改动一并交付，提交说明记录更新了哪些文档，或为何无需更新。[文档同步规则](CONTRIBUTING.md#文档与项目变更一起交付)
+Update the README when running or release methods change, the PRD when features or acceptance change, and the architecture document when the technical design changes. Deliver affected documents together with the project changes, written in English, and record in the commit message which documents were updated or why none needed updating. [Documentation sync rules](CONTRIBUTING.md#ship-documentation-with-project-changes)
