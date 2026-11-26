@@ -41,6 +41,8 @@ public sealed class Experiment
     public DateTimeOffset UpdatedAt { get; set; }
     public int Version { get; set; } = 1;
     public long LastSeq { get; set; }
+    public string DirectoryName { get; set; } = "";
+    public int AttachmentCount { get; set; }
 }
 
 // The editable registration fields. Every edit sends the full set, so an optional field can be cleared.
@@ -107,6 +109,7 @@ public static class ExperimentReducers
                 };
                 Assign(e, c.Fields);
                 e.LastSeq = receipt.Seq;
+                e.DirectoryName = $"{c.Fields.TestDate.Replace("-", "")}-{c.Id[..8]}";
                 state.Experiments[c.Id] = e;
                 break;
             }

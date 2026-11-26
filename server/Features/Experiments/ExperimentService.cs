@@ -12,7 +12,7 @@ public sealed record ExperimentView(
     string Id, string ProjectId, string CategoryId, string Name, string TestDate, string Vin, string VehicleModel,
     string ExecutorId, string ExecutorName, string RegisteredBy, string RegisteredByName,
     DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string Validity,
-    string? BatteryConfig, string? Comment, string? Dataset, string? LegacyUrl, int Version, string SyncState, string? SyncError);
+    string? BatteryConfig, string? Comment, string? Dataset, string? LegacyUrl, int Version, string SyncState, string? SyncError, int AttachmentCount = 0);
 
 public sealed record ExperimentList(List<ExperimentView> Items, bool Stale, int Total, int Page, int PageSize);
 
@@ -229,7 +229,7 @@ public sealed class ExperimentService(
     private static ExperimentView View(Experiment e, string projectId, Dictionary<string, string> names, string syncState, string? error) => new(
         e.Id, projectId, e.CategoryId, e.Name, e.TestDate, e.Vin, e.VehicleModel, e.ExecutorId, NameOf(names, e.ExecutorId),
         e.RegisteredBy, NameOf(names, e.RegisteredBy), e.CreatedAt, e.UpdatedAt, e.Validity, e.BatteryConfig, e.Comment, e.Dataset,
-        e.LegacyUrl, e.Version, syncState, error);
+        e.LegacyUrl, e.Version, syncState, error, e.AttachmentCount);
 
     private static string NameOf(Dictionary<string, string> names, string memberId) => names.GetValueOrDefault(memberId, memberId);
 

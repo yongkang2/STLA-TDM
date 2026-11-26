@@ -1,0 +1,85 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http.Features;
+using StlaTdm.Api.Features.Catalog;
+using StlaTdm.Api.Features.Experiments;
+using StlaTdm.Api.Features.Identity;
+using StlaTdm.Api.Features.Team;
+using StlaTdm.Api.Storage.SharedFolder;
+
+namespace StlaTdm.Api.Features.Uploads;
+
+public sealed record BeginUploadRequest(string? ProjectId, string? ExperimentId, string? Name, string? Kind, string? Comment, string? ItemId);
+
+public sealed record DirectoryRequest(string? Path);
+
+public sealed record CompleteUploadRequest(List<ExpectedEntry>? Entries);
+
+public static class UploadEndpoints
+{
+    public static void MapUploads(this IEndpointRouteBuilder app)
+    {
+        app.MapPost("/api/uploads", (BeginUploadRequest r, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
+            Run(c, a, t, async (account, _) =>
+            {
+                if (string.IsNullOrEmpty(r.ProjectId) || string.IsNullOrEmpty(r.ExperimentId)) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "A test is required.", "experimentId");
+                var id = await s.BeginAsync(account, r.ProjectId, r.ExperimentId, r.Name ?? "", r.Kind ?? "", r.Comment, r.ItemId);
+                return Results.Json(new { itemId = id }, statusCode: 201);
+            }));
+
+        app.MapPut("/api/uploads/{itemId}/files", (string itemId, string? path, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
+        {
+            // Originals can be many gigabytes; the body is streamed, never buffered or size-capped by the request limit.
+            c.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = null;
+            return Run(c, a, t, async (account, _) => Results.Json(await s.PutFileAsync(account, itemId, path, c.Request.Body, c.RequestAborted)));
+        });
+
+        app.MapPost("/api/uploads/{itemId}/directories", (string itemId, DirectoryRequest r, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
+            Run(c, a, t, async (account, _) => Results.Json(await s.AddDirectoryAsync(account, itemId, r.Path))));
+
+        app.MapPost("/api/uploads/{itemId}/complete", (string itemId, CompleteUploadRequest r, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
+            Run(c, a, t, async (account, me) => Results.Json(await s.CompleteAsync(account, me, itemId, r.Entries ?? []))));
+
+        app.MapGet("/api/projects/{projectId}/experiments/{experimentId}/uploads", (string projectId, string experimentId, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
+            Run(c, a, t, async (account, _) => Results.Json(await s.ListAsync(account, projectId, experimentId))));
+    }
+
+    private static async Task<IResult> Run(HttpContext context, AccountStore accounts, TeamService team, Func<Account, TeamStatus, Task<IResult>> action)
+    {
+        try
+        {
+            if (await TeamEndpoints.Deny(context, accounts, team, admin: false) is { } denied) return denied;
+            var account = accounts.FindById(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!)!;
+            return await action(account, await team.GetStatusAsync(account));
+        }
+        catch (UploadException e)
+        {
+            var status = e.Code switch
+            {
+                ErrorCodes.NotFound => 404,
+                ErrorCodes.FieldInvalid or ErrorCodes.NameInvalid or ErrorCodes.PathInvalid => 400,
+                _ => 409,
+            };
+            return ApiResults.Error(status, e.Code, e.Message, e.Field);
+        }
+        catch (ExperimentException e)
+        {
+            return ApiResults.Error(e.Code == ErrorCodes.NotFound ? 404 : 409, e.Code, e.Message, e.Field);
+        }
+        catch (CommitConflictException e)
+        {
+            return ApiResults.Error(e.Code == ErrorCodes.NotFound ? 404 : 409, e.Code, e.Message);
+        }
+        catch (CommitLockBusyException e)
+        {
+            return ApiResults.Error(409, ErrorCodes.LockBusy, e.Message);
+        }
+        catch (SharedFolderException e)
+        {
+            return ApiResults.Error(409, e.Code, e.Message);
+        }
+        catch (OperationCanceledException)
+        {
+            return Results.StatusCode(499);
+        }
+    }
+}
