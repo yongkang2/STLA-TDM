@@ -11,12 +11,22 @@
   <header class="topbar">
     <span class="brand-mark"><img src="../docs/assets/stellantis-wordmark.png" alt="Stellantis" width="1199" height="848"></span>
     <span class="app-name">STLA-TDM</span>
-    <div class="header-right"><span class="status neutral">演示数据</span><span class="account">周晨</span></div>
+    <div class="layout-picker" role="group" aria-label="首页布局">
+      <button id="layout-sidebar" class="ghost" type="button" aria-pressed="true" onclick="chooseLayout('sidebar')">A 侧栏版</button>
+      <button id="layout-horizontal" class="ghost" type="button" aria-pressed="false" onclick="chooseLayout('horizontal')">B 横向版</button>
+    </div>
+    <div class="header-right">
+      <span class="status neutral">演示数据</span>
+      <span class="account">周晨</span>
+      <a id="login-link" href="login.html">登录页</a>
+    </div>
   </header>
-  <div class="workspace">
+  <div class="workspace" id="workspace">
     <aside id="sidebar" class="sidebar">
-      <label class="sr-only" for="vehicle">车型</label>
-      <select id="vehicle"><option>BYD01</option><option>LINK08</option></select>
+      <div class="vehicle-picker">
+        <label class="sr-only" id="vehicle-label" for="vehicle">车型</label>
+        <select id="vehicle"><option>BYD01</option><option>LINK08</option></select>
+      </div>
       <nav aria-label="试验与资源" id="navigation"></nav>
     </aside>
     <main>
