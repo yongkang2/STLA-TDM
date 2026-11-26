@@ -1,123 +1,136 @@
-# STLA-TDM 界面交互约定
+# STLA-TDM UI Interaction Contract
 
-适用场景为 Windows 本机浏览器中的标定试验工作区。视觉以 [DESIGN.md](DESIGN.md) 为准。以下约定用于首版实现和验收，当前处于设计阶段。
+This contract applies to the calibration test workspace in a local browser on Windows. [DESIGN.md](DESIGN.md) is authoritative for visuals. The conventions below guide first-release implementation and acceptance; the project is currently in the design phase.
 
-## 业务依据
+## Business Basis
 
-| 界面范围 | 依据 |
+| UI scope | Basis |
 | --- | --- |
-| 登记、Excel 导入、补传和查找 | [PRD 用户流程](docs/PRD.md#3-用户使用流程) |
-| 成员、设备与文件操作权限 | [PRD 试验字段与权限](docs/PRD.md#6-试验字段与权限) |
-| 本机已保存、共享发布、重试及冲突 | [架构 登记、同步和上传如何落盘](docs/ARCHITECTURE.md#6-登记同步和上传如何落盘) |
+| Registration, Excel import, supplementary upload and lookup | [PRD user flows](docs/PRD.md#3-user-workflows) |
+| Permissions for members, devices and file operations | [PRD test fields and permissions](docs/PRD.md#6-test-fields-and-permissions) |
+| Saved locally, shared publishing, retries and conflicts | [Architecture: how registration, sync and upload are persisted](docs/ARCHITECTURE.md#6-how-registration-sync-and-upload-are-persisted) |
 
-以简体中文作为首版界面用语，组件库、日期和可访问名称采用同一 `zh-CN` 区域设置。试验日期显示本地日历日期，审计时间从 UTC 转为本机当地时间。以 [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/) 为无障碍目标。
+The UI supports Simplified Chinese (`zh-CN`) and English (`en-US`). The component library, dates and accessible names follow the selected locale. On first launch, the UI follows the browser language: `zh-*` uses Chinese, anything else uses English. The user's choice is remembered and applied on later visits; see [Interface Language](#interface-language). Test dates show the local calendar date, and audit times are converted from UTC to local time. The accessibility target is [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/).
 
-## 首页骨架
+## Home Page Skeleton
 
-首页是获批工程师登录后的试验台账。已有当前车型和分类时，首屏连续展示所在范围、可用操作、筛选和首批记录。尚未选定范围时，在台账区引导选择车型或分类，选定后在同一区域显示列表。
+The home page is the test ledger that an approved engineer sees after signing in. When a current vehicle and category exist, the first screen shows, in sequence, the current scope, available actions, filters and the first records. When no scope is selected yet, the ledger area prompts the user to choose a vehicle or category, and the list appears in the same area once selected.
 
 ~~~text
-应用栏   Stellantis │ STLA-TDM                          共享盘状态  账号
-左侧导航                                主区
-  车型／项目选择                        上级路径
-  ├─ 试验台账                           当前分类    导入 Excel  登记试验
-  │  └─ 分类 › 子分类                   搜索／试验日期／有效性／更多筛选
-  └─ 车型资源库                         结果数
-                                        试验记录表
-                                                        页码  每页条数
+App bar   Stellantis │ STLA-TDM          Shared-drive status  EN  Account
+Left navigation                        Main area
+  Vehicle / project selector           Breadcrumb
+  ├─ Test ledger                       Current category  Import Excel  Register test
+  │  └─ Category › Subcategory         Search / Test date / Validity / More filters
+  └─ Vehicle resource library          Result count
+                                       Test record table
+                                                       Page number  Page size
 ~~~
 
-### 导航层级
+### Navigation Hierarchy
 
-- **应用级**。应用栏提供共享盘状态和账号入口。同步详情中查看待同步数、最近成功时间，并在可重试时发起重试。
-- **车型级**。先选车型或项目，再进入该车型下的试验台账或车型资源库。切换车型后，侧栏和主区使用同一车型的数据范围。
-- **内容级**。试验台账按分类和子分类展开，当前分类打开记录列表，点试验名称进入详情及原件。车型资源库按文件夹组织，同级文件夹打开各自的文件列表。
+- **App level.** The app bar provides shared-drive status, the language toggle and the account entry. Sync details show the pending sync count and the last successful sync time, and allow a retry when one is possible.
+- **Vehicle level.** Select a vehicle or project first, then enter that vehicle's test ledger or vehicle resource library. After switching vehicles, the sidebar and main area use data from the same vehicle.
+- **Content level.** The test ledger expands by category and subcategory; the current category opens a record list, and clicking a test name opens its details and originals. The vehicle resource library is organized by folder, and each sibling folder opens its own file list.
 
-### 区块职责
+### Area Responsibilities
 
-| 区块 | 工程师在这里解决的问题 |
+| Area | What the engineer does here |
 | --- | --- |
-| 应用栏 | 确认正在使用 STLA-TDM、当前账号和共享盘状态。 |
-| 左侧导航 | 确认车型与试验分类，或切换到该车型的资源库。 |
-| 上级路径、标题与操作 | 看清当前分类，直接发起一笔登记或 Excel 导入。 |
-| 筛选栏 | 在当前分类内按 VIN、试验名称、日期和有效性缩小范围，按需展开其他条件。 |
-| 试验台账 | 表头上方显示结果数，方便即时判断筛选范围。扫读试验名称、日期、VIN、车型、执行工程师、有效性和附件数。点击名称进入详情。加载、空分类、筛选无结果与读取失败在这个位置反馈。 |
-| 分页区 | 接续阅读下一页或调整每页显示条数。 |
+| App bar | Confirm they are using STLA-TDM, see the current account and shared-drive status, and switch the interface language. |
+| Left navigation | Confirm the vehicle and test category, or switch to that vehicle's resource library. |
+| Breadcrumb, title and actions | See the current category clearly and start a registration or Excel import directly. |
+| Filter bar | Narrow results within the current category by VIN, test name, date and validity, and expand further conditions as needed. |
+| Test ledger | The result count above the table header shows the filter scope at a glance. Scan test name, date, VIN, vehicle, executing engineer, validity and attachment count. Click a name to open details. Loading, empty category, no filter matches and read failures are reported here. |
+| Pagination | Continue to the next page or change the page size. |
 
-### 滚动顺序与操作入口
+### Scroll Order and Action Entry Points
 
-从上到下依次回答 **「在哪个车型和分类」→「当前能做什么」→「怎么缩小范围」→「筛到了多少条」→「有哪些记录」**。首屏呈现结果数、表头和首批记录，继续向下读本页列表，页尾提供分页。窄屏在标题上方显示当前车型和「车型与分类」入口，选中分类后回到台账标题。手机宽度先显示试验名称、日期和有效性，其余字段在试验详情中查阅。返回列表时恢复原阅读位置，见[导航与数据列表](#导航与数据列表)。
+From top to bottom, the page answers **"Which vehicle and category am I in" → "What can I do now" → "How do I narrow it down" → "How many records match" → "Which records are there"**. The first screen shows the result count, table header and first records; reading further down covers the rest of the page, with pagination at the end. On narrow screens, the current vehicle and the "Vehicles and categories" (车型与分类) entry appear above the title, and selecting a category returns to the ledger title. At phone width, the test name, date and validity show first; other fields are available in the test details. Returning to the list restores the previous reading position; see [Navigation and Data Lists](#navigation-and-data-lists).
 
-| 环节 | 操作和位置 |
+| Step | Action and location |
 | --- | --- |
-| 已进入可登记分类 | **「登记试验」**是首页主按钮，位于标题行右侧、筛选栏之前。同一行显示次按钮「导入 Excel」。空分类沿用同一登记入口。 |
-| 需要定位记录 | 在筛选栏直接搜索。无匹配时在结果区提供「清除筛选」，加载失败时在同处提供「重试」。 |
-| 进入试验详情 | 点击表格中的试验名称。上传入口放在该笔试验的原件区，下载跟着对应的可用附件。 |
-| 导入表格 | 从标题行进入导入。在字段映射和逐行预览后出现「确认导入」，提交对象始终是进入导入时的分类。 |
+| In a category that allows registration | **"Register test" (登记试验)** is the home page's primary button, on the right of the title row before the filter bar. The secondary button "Import Excel" (导入 Excel) is on the same row. An empty category uses the same registration entry. |
+| Locating a record | Search directly in the filter bar. With no matches, the result area offers "Clear filters" (清除筛选); on a load failure, the same place offers "Retry" (重试). |
+| Opening test details | Click the test name in the table. The upload entry is in that test's originals section, and downloads sit next to each available attachment. |
+| Importing a spreadsheet | Start the import from the title row. "Confirm import" (确认导入) appears after field mapping and the row-by-row preview; the target is always the category from which the import started. |
 
-### 原型布局
+### Prototype Layout
 
-首页采用侧栏版：左侧展示车型与分类树，适合连续浏览分类。应用栏左端的「隐藏侧栏」按钮可收起侧栏，让台账占满主区宽度，再点「显示侧栏」恢复。收起后上级路径仍显示当前车型和分类，筛选、列表与分页状态保持不变。视口小于 1024 CSS px 时由「车型与分类」入口展开导航，不再显示该按钮。
+The home page uses the sidebar layout: the left side shows the vehicle and category tree, suited to browsing categories in sequence. The "Hide sidebar" (隐藏侧栏) button at the left end of the app bar collapses the sidebar so the ledger fills the main area; "Show sidebar" (显示侧栏) restores it. When collapsed, the breadcrumb still shows the current vehicle and category, and filter, list and pagination state are unchanged. Below 1024 CSS px, the "Vehicles and categories" (车型与分类) entry expands the navigation and this button is not shown.
 
-登录与注册共用一页，登录后直接进入台账。账号与密码输入框带图标，标签在聚焦或有内容时上浮。页面底部的「还没有账号？注册」和「已有账号？登录」在两种模式间切换，切换后标题、表单和页面标题同步更新，焦点移到标题。登录支持密码显隐、Enter 提交和填入演示账号。注册演示校验空值、重复账号与密码长度，成功后回到登录并带入账号。演示注册信息留在当前页面内存，离开页面后清除。字段错误就地提示，键盘焦点回到对应字段。正式账号登录与设备审批按产品需求执行。
+Sign-in and registration share one page, and signing in leads directly to the ledger. The account and password fields have icons, and their labels float up when focused or filled. The language toggle is in the top-right corner of the card. The links at the bottom, "No account yet? Register" (还没有账号？注册) and "Already have an account? Sign in" (已有账号？登录), switch between the two modes. After a switch, the heading, form and page title update together and focus moves to the heading. Sign-in supports showing or hiding the password, submitting with Enter and filling in the demo account. Registration demonstrates validation of empty values, duplicate accounts and password length, and on success returns to sign-in with the account filled in. Demo registration data stays in the current page's memory and is cleared on leaving the page. Field errors appear inline, and keyboard focus returns to the related field. Production account sign-in and device approval follow the product requirements.
 
-## 导航与数据列表
+## Navigation and Data Lists
 
-- 应用栏承载全局共享盘状态与账号入口。侧栏选择车型与试验分类，车型资源库是同一车型下的并列入口。分类路径用显示名，链接用稳定 ID。当前分类以页标题呈现，上级路径可导航。
-- 试验列表保留名称、日期、VIN、实际车型、执行工程师、有效性和可用附件计数。常用条件放首行（VIN 或试验名称、试验日期、有效性），「更多筛选」承载车型、执行工程师等条件。资源列表显示名称、文件夹、上传人和时间，按文件名查找。
-- 浏览器通过本机 API 分页，默认每页 25 条，按试验日期降序和稳定键排列。筛选变更返回第 1 页，数据变化后校正页码。搜索词可能包含 VIN，保存在本次页面会话的列表状态中。由详情返回时恢复原分类、筛选、排序、页码、滚动和原记录焦点。
-- 搜索框有可访问名称和可键盘操作的清除按钮。文本输入结束后 300 ms 更新，支持立即按 Enter 提交。中文输入法合字阶段暂停请求，忽略已被更新条件替代的响应。
-- 等待首次结果在表格内容区显示统一加载提示，保留表头和筛选。原型在输入防抖期间于表头上方提示「查找中」，当前结果仍可查阅。空分类保留「登记试验」。筛选无匹配时提供「清除筛选」。读取失败显示原因和重试。离线读取标明已缓存的范围，继续展示可用记录。
-- 记录通过名称链接打开。桌面用 480 px 的模态详情抽屉，窄屏用独立详情视图。打开时焦点进详情，关闭时回到原记录。表格区域可横向滚动，首个名称列与全部操作均可用键盘访问，截断的名称、VIN 和路径可完整查看。
+- The app bar holds the global shared-drive status, the language toggle and the account entry. The sidebar selects the vehicle and test category; the vehicle resource library is a parallel entry under the same vehicle. Category paths use display names, and links use stable IDs. The current category is shown as the page title, and the breadcrumb is navigable.
+- The test list keeps name, date, VIN, actual vehicle, executing engineer, validity and available attachment count. Common conditions sit in the first row (VIN or test name, test date, validity); "More filters" (更多筛选) holds conditions such as vehicle and executing engineer. The resource list shows name, folder, uploader and time, and is searched by file name.
+- The browser pages through the local API, 25 items per page by default, sorted by test date descending and then a stable key. Changing filters returns to page 1, and the page number is corrected after data changes. Search terms may contain VINs and are kept in the list state of the current page session. Returning from details restores the original category, filters, sort, page, scroll position and focus on the original record.
+- The search box has an accessible name and a keyboard-operable clear button. Text input updates results 300 ms after typing stops, and Enter submits immediately. Requests pause while a Chinese IME is composing, and responses superseded by newer conditions are ignored.
+- While waiting for the first results, the table body shows a uniform loading indicator and keeps the header and filters. During input debounce, the prototype shows "Searching" (查找中) above the table header while current results stay readable. An empty category keeps "Register test" (登记试验). No filter matches offers "Clear filters" (清除筛选). A read failure shows the cause and a retry. Offline reads state the cached scope and continue to show available records.
+- Records open through their name links. Desktop uses a 480 px modal detail drawer; narrow screens use a separate detail view. Opening moves focus into the details, and closing returns it to the original record. The table area scrolls horizontally; the first name column and all actions are keyboard accessible, and truncated names, VINs and paths can be viewed in full.
 
-## 关键流程
+## Key Flows
 
-| 场景 | 入口与结果 | 失败、等待与恢复 |
+| Scenario | Entry and result | Failure, waiting and recovery |
 | --- | --- | --- |
-| 登录及设备加入 | 登录、选共享目录、申请设备、进入团队工作区。等待审批时显示当前状态与可执行动作。 | 保留当前流程位置，按原因显示重试、继续等待或重新登录。以服务端核权结果为准。 |
-| 登记及编辑 | 「登记试验」打开表单。保存后打开同一记录的详情，工程师可接着补传。编辑后回到详情，关闭详情恢复台账上下文。 | 表单错误保留输入，定位首个错误。离线登记显示「本机已保存，等待同步」，确认发布后更新状态。版本冲突并列显示本地草稿和已发布值，由有权人员处理。 |
-| 查阅与判定 | 详情先显示试验基本信息及有效性，随后显示原件。执行工程师从同一处发起判定。 | 等待、发布成功和冲突用明确文字。对无权访问的操作显示服务端反馈，保留可查阅内容。 |
-| Excel 导入 | 当前分类台账的「导入 Excel」进入字段映射、逐行预览和确认。结果显示已导入和已跳过的行，可回到当前分类。 | 预览中的字段错误可以就地更正或跳过，重复点击提交只处理同一批次。提交失败保留映射和可重试数据。 |
-| 上传与下载 | 详情或资源文件夹提供文件选择，试验补传额外提供目录选择。试验与资源使用同一上传组件。按上传批次保留时间、上传人和 Comment，保留每项的原名称和目录层级。 | 逐项显示传输、校验、等待发布和失败。共享发布确认后提供下载。已发布项继续可用，失败项可重新选择源文件重传。 |
-| 撤回上传项 | 在可撤回项旁提供「撤回」。确认弹窗显示原名和后果「撤回后将从可下载列表移除，原件保留在共享盘」。 | 失败时保留条目并显示原因。成功后留审计信息，焦点回到该条目或相邻的可用操作。 |
+| Sign-in and device enrollment | Sign in, choose the shared folder, request the device and enter the team workspace. While awaiting approval, show the current status and available actions. | Keep the current position in the flow, and show retry, keep waiting or sign in again according to the cause. The server-side authorization result is authoritative. |
+| Registration and editing | "Register test" (登记试验) opens the form. Saving opens the details of the same record so the engineer can continue with uploads. Editing returns to details, and closing details restores the ledger context. | Form errors keep the input and move to the first error. Offline registration shows "Saved locally, awaiting sync" (本机已保存，等待同步) and updates the status after publishing is confirmed. A version conflict shows the local draft and the published values side by side for an authorized person to resolve. |
+| Review and validity decision | Details show basic test information and validity first, then the originals. The executing engineer makes the decision from the same place. | Waiting, successful publishing and conflicts use explicit text. For operations without access, show the server's response and keep viewable content. |
+| Excel import | "Import Excel" (导入 Excel) in the current category's ledger leads to field mapping, row-by-row preview and confirmation. The result shows imported and skipped rows and can return to the current category. | Field errors in the preview can be corrected in place or skipped, and repeated submit clicks process only the same batch. A failed submission keeps the mapping and retryable data. |
+| Upload and download | Details or resource folders offer file selection; supplementary test uploads also offer folder selection. Test records and resources use the same upload component. Each upload batch keeps time, uploader and Comment, and each item keeps its original name and folder hierarchy. | Show transfer, verification, awaiting publishing and failure per item. Downloads are offered after shared publishing is confirmed. Published items remain available, and failed items can be re-uploaded by selecting the source file again. |
+| Withdraw upload item | "Withdraw" (撤回) appears next to withdrawable items. The confirmation dialog shows the original name and the consequence: "After withdrawal, the item is removed from the download list; the original stays on the shared drive" (撤回后将从可下载列表移除，原件保留在共享盘). | On failure, keep the item and show the cause. On success, record audit information and return focus to the item or the nearest available action. |
 
-## 组件与反馈
+## Components and Feedback
 
-- Ant Design 表单、选择器和日历使用同一主题及中文区域设置。日历提供键盘录入和可操作的弹层。表单标签独立于占位文字，错误通过文字关联字段，提交期间保持按钮宽度并合并重复提交。登录保留密码管理器、粘贴和可访问的密码显隐操作。
-- 对话框使用应用组件管理焦点、Escape、背景和焦点恢复。撤回、归档和放弃未保存修改采用明确的动作词，撤回优先聚焦取消。离线已经保存的登记可正常离开。
-- 短暂反馈使用统一的消息组件与可访问的状态通知区域。共享盘断开、等待发布、冲突、撤权及上传失败留在对应位置，显示可以处理的动作。无对应权限的管理入口从常用操作区移除，已发起操作遭拒时说明原因。
-- 按钮、链接和表格分页均支持键盘。排序表头是按钮并表达排序方向。所有文件选择都有点击选取的入口。弹层和粘性区域保留可见焦点，系统减弱动态效果时直接显示目标状态。
+- Ant Design forms, selectors and calendars use the same theme and the selected locale. Calendars support keyboard entry and an operable popup. Form labels are independent of placeholders, errors are associated with fields through text, buttons keep their width during submission, and duplicate submissions are merged. Sign-in supports password managers, pasting and an accessible show/hide password control.
+- Dialogs use the app component to manage focus, Escape, the backdrop and focus restoration. Withdraw, archive and discard unsaved changes use explicit action verbs, and withdrawal focuses Cancel first. A registration already saved offline can be left normally.
+- Brief feedback uses the shared message component and an accessible status live region. Shared-drive disconnection, awaiting publishing, conflicts, revoked permissions and upload failures stay at the related location and show the actions available. Admin entries the user has no permission for are removed from the common action area; when an initiated operation is rejected, the reason is explained.
+- Buttons, links and table pagination support the keyboard. Sortable column headers are buttons and convey the sort direction. Every file selection has a click-to-choose entry. Overlays and sticky areas keep focus visible, and with the system reduced-motion setting, the target state shows directly.
+
+## Interface Language
+
+- **Placement.** A compact language toggle sits on the right side of the app bar, between the shared-drive status and the account entry, and in the top-right corner of the sign-in and registration card. Styling follows [DESIGN.md Language Toggle](DESIGN.md#language-toggle).
+- **Label.** The control shows only the target language: "EN" while the UI is in Chinese, "中文" while it is in English. The target language name is written in its own language.
+- **Semantics.** The control is a real button with the accessible name "Switch language" (切换语言) in the current UI language. Because the visible label names the target language, the accessible name also states it (e.g. "Switch language: English"), and the label carries the matching `lang` attribute. If a later variant opens a list of languages, it uses `listbox` semantics and marks the current language with `aria-selected`.
+- **Default and memory.** First launch follows the browser language (`zh-*` → Chinese, otherwise English). An explicit choice is remembered and takes precedence on later visits.
+- **Switching.** Switching is instant, with no reload or new sign-in. Form input, filters, selection, focus and scroll position are kept. UI text, the page title, the `lang` attribute of the document, component library text, date formats and accessible names update together.
+- **User data.** User data is never translated: test names, categories, folders, file names, VINs, comments and other stored values display as entered.
+- **Text length.** Layouts tolerate English strings about 30–50% longer than Chinese. At 1024 px, button labels, table headers, filters and app-bar items are never truncated; labels wrap or the layout reflows instead.
+- **Acceptance.** Verified by [PRD acceptance case AC17](docs/PRD.md#7-first-release-acceptance-criteria) and [Browser Acceptance](#browser-acceptance).
 
 ## Canonical UI Map
 
-各组件由前端首个切片建立，共享拥有方和业务入口如下。
+Each component is established by the first frontend slice. The shared owners and business entry points are listed below.
 
 | Capability | Canonical owner | Source of truth | Allowed variants | Verification |
 | --- | --- | --- | --- | --- |
-| Select/Listbox | Ant Design Select | [组件与反馈](#组件与反馈) | 车型、成员、有效性 | 键盘、弹层和中文选项 |
-| Date | Ant Design DatePicker | [导航与数据列表](#导航与数据列表) | 单日期、日期范围 | 键盘、本地日期、窄屏 |
-| Form | Ant Design Form 与对应功能的共享校验 | [关键流程](#关键流程) | 登记、编辑、导入 | 值保留、字段焦点、重复提交 |
-| Scrollbar | 应用公共样式 | [视觉规范](DESIGN.md#elevation--depth) | 页面、表格、抽屉 | 横纵溢出、键盘与高对比模式 |
-| Toast | 应用共享消息组件 | [组件与反馈](#组件与反馈) | 成功、提示、警告、失败 | 状态可朗读、持久失败仍可见 |
-| CRUD | 台账与资源的路由及操作反馈 | [关键流程](#关键流程) | 登记后详情、返回列表、按项撤回 | 上下文恢复、权限与失败分支 |
+| Select/Listbox | Ant Design Select | [Components and Feedback](#components-and-feedback) | Vehicle, member, validity | Keyboard, popup, options in both languages |
+| Date | Ant Design DatePicker | [Navigation and Data Lists](#navigation-and-data-lists) | Single date, date range | Keyboard, local date, narrow screen |
+| Form | Ant Design Form with shared feature-specific validation | [Key Flows](#key-flows) | Register, edit, import | Value retention, field focus, duplicate submission |
+| Scrollbar | Shared app styles | [Visual specification](DESIGN.md#elevation--depth) | Page, table, drawer | Horizontal and vertical overflow, keyboard and high-contrast mode |
+| Toast | Shared app message component | [Components and Feedback](#components-and-feedback) | Success, info, warning, failure | Status is announced; persistent failures stay visible |
+| CRUD | Ledger and resource routes with operation feedback | [Key Flows](#key-flows) | Details after registration, back to list, per-item withdrawal | Context restoration, permission and failure branches |
+| Language switch | Shared language toggle and app locale provider | [Interface Language](#interface-language) | App bar, sign-in and registration card | Accessible name and state, instant switch keeps state, no mixed-language text, PRD AC17 |
 
-## 界面验收
+## UI Acceptance
 
-### 五轮界面走查
+### Five-Pass UI Review
 
-新增页面或调整既有界面时，按下表顺序走查。每轮按通过条件检查受影响页面，修正发现的问题后再进行下一轮。
+When adding a page or changing an existing UI, review in the order of the table below. In each pass, check the affected pages against the pass criteria and fix the issues found before the next pass.
 
-| 轮次 | 检查项 | 通过条件 |
+| Pass | Checks | Pass criteria |
 | --- | --- | --- |
-| 第一轮 · 结构 | 模块顺序、冗余区块、关键信息位置 | 区块按用户完成任务的顺序排列。首屏能确认当前范围并找到下一步，重要操作和状态靠近对应内容。去除重复区块。 |
-| 第二轮 · 视觉层级 | 标题字号、留白节奏、卡片密度、按钮权重、图片位置 | 标题、正文和辅助信息有清楚层级。相关内容靠近，区块间距有规律。主操作易识别。有卡片或图片时，其密度、位置和尺寸配合阅读顺序。 |
-| 第三轮 · 交互状态 | 悬停、键盘焦点、加载、空状态、错误、切换反馈、动效 | 可操作控件有明确反馈。实际等待有提示。空状态可区分无数据与无匹配，错误指出原因和可执行的下一步。切换后位置和状态清楚，动效尊重减弱动态效果设置。 |
-| 第四轮 · 内容表达 | 空话、套话、模板化文案、目标用户用语 | 标题、按钮和反馈使用标定工程师熟悉的词。操作写清做什么、影响哪项记录；错误写清如何恢复。去掉重复说明和没有实际信息的修饰语。 |
-| 第五轮 · 组件系统 | 可复用组件、间距、圆角、字号、颜色、阴影、状态逻辑 | 同类筛选、表格、抽屉和反馈沿用共享组件与视觉取值。同一操作在各页面的命名和状态逻辑一致。 |
+| Pass 1 · Structure | Module order, redundant areas, placement of key information | Areas follow the order in which users complete the task. The first screen confirms the current scope and shows the next step; important actions and statuses sit near their content. Duplicate areas are removed. |
+| Pass 2 · Visual hierarchy | Heading sizes, whitespace rhythm, card density, button weight, image placement | Titles, body text and supporting information have a clear hierarchy. Related content is grouped, and spacing between areas is regular. The primary action is easy to identify. Where cards or images exist, their density, placement and size support the reading order. |
+| Pass 3 · Interaction states | Hover, keyboard focus, loading, empty states, errors, switch feedback, motion | Interactive controls give clear feedback. Real waits are indicated. Empty states distinguish no data from no matches, and errors state the cause and an actionable next step. After a switch, position and state are clear, and motion respects the reduced-motion setting. |
+| Pass 4 · Content | Empty phrases, clichés, templated copy, target-user vocabulary | Titles, buttons and feedback use terms familiar to calibration engineers. Actions state what they do and which record they affect; errors state how to recover. Repeated explanations and modifiers without real information are removed. |
+| Pass 5 · Component system | Reusable components, spacing, corner radius, font size, color, shadow, state logic | Similar filters, tables, drawers and feedback use the shared components and visual values. The same action has consistent naming and state logic across pages. |
 
-### 浏览器验收
+### Browser Acceptance
 
-- 用首版试验台账、试验详情和车型资源库对照同一套字体、间距和控件状态。以 Windows 公司标准浏览器为主要验收环境。1440 px 和 1024 px 下检查侧栏、筛选、台账全列及主操作同时可见，另在 200% 缩放下检查导航、滚动和焦点。覆盖长中文、完整 VIN 和长文件名。
-- 按 [PRD 首版验收用例](docs/PRD.md#7-首版验收标准) 检查键盘登记、查找后返回、Excel 预览、文件选择及下载。涵盖试验无附件、空分类、筛选无结果、清除搜索词与中文输入法、加载和失败。状态文字与实际数据相符，分页和焦点可恢复。
-- 检查离线保存、等待发布、权限拒绝、版本冲突和部分上传失败。能区分已保存与已发布。部分上传失败时，其他已发布项继续供有权限的成员查阅。快速开合抽屉和减弱动态效果时，列表与焦点均保持一致。
-- 关闭外部互联网访问后打开本机程序，核对字体、Logo、操作控件及中文回退。在浏览器网络面板确认字体和 Logo 均由本机服务加载。
+- Compare the first-release test ledger, test details and vehicle resource library for consistent fonts, spacing and control states. The company-standard Windows browser is the primary acceptance environment. At 1440 px and 1024 px, check that the sidebar, filters, all ledger columns and the primary action are visible together, and at 200% zoom check navigation, scrolling and focus. Cover long Chinese text, full VINs and long file names.
+- Following the [PRD first-release acceptance cases](docs/PRD.md#7-first-release-acceptance-criteria), check keyboard registration, returning after a search, Excel preview, file selection and download. Cover test records without attachments, empty categories, no filter matches, clearing the search term and Chinese IME input, loading and failure. Status text matches the actual data, and pagination and focus are restored.
+- Check offline saving, awaiting publishing, permission denial, version conflicts and partial upload failure. Saved and published must be distinguishable. With a partial upload failure, the other published items remain viewable by authorized members. When rapidly opening and closing the drawer and with reduced motion, the list and focus stay consistent.
+- Check every page in both Chinese and English according to [PRD acceptance case AC17](docs/PRD.md#7-first-release-acceptance-criteria). Switching from the app bar and from the sign-in card is instant and keeps form input, filters, selection, focus and scroll position. No mixed-language leftovers appear in labels, messages, component library text, dates or accessible names; user data stays untranslated. At 1024 px, no English button label is truncated.
+- With external internet access turned off, open the local program and check fonts, the logo, controls and the Chinese fallback. In the browser network panel, confirm that fonts and the logo are both loaded from the local service.

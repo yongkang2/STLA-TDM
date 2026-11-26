@@ -1,171 +1,173 @@
-# STLA-TDM 产品需求文档
+# STLA-TDM Product Requirements Document
 
-版本 v0.2 · 首版需求与架构定稿 · 2026-11-25
+Version v0.2 · First-release requirements and architecture finalized · 2026-11-25
 
-## 1. 产品定位
+## 1. Product Positioning
 
-STLA-TDM 面向约 50 人的标定组，用于登记试验、查找原始数据和共享车型资料。标定工程师做完试验后可以先登记，随后补传文件。组内同事从车型和试验分类进入，按 VIN、试验名称、日期和有效性找到所需记录和原件。
+STLA-TDM serves a calibration team of about 50 people. It is used to register tests, find raw data, and share vehicle-model materials. After finishing a test, a calibration engineer can register it first and upload files later. Team members start from a vehicle model and test category, then find the records and original files they need by VIN, test name, date, and validity.
 
-现行 Excel 台账需要工程师逐条填写，并通过链接关联数据。少填字段或漏贴链接会影响后续查找。首版用少量必填项、批量导入和附件清单处理日常登记。展示内容包括登记信息、有效性、Comment 和文件清单。排放结果随上传的文件夹和压缩包保存，由工程师打开原件查看。
+The current Excel ledger requires engineers to fill in entries one by one and to link data through hyperlinks. Missing fields or links make later lookups harder. The first release handles day-to-day registration with a small set of required fields, batch import, and attachment lists. Displayed content includes registration information, validity, Comment, and the file list. Emissions results are stored in the uploaded folders and archives, and engineers open the original files to view them.
 
-一个车型或项目有独立的共享盘目录。其下的试验数据可按多层分类组织，资源库供同一车型内的各个活动共用。试验进度看板和按模板出报告留待后续版本设计。
+Each vehicle model or project has its own directory on the shared drive. Test data under it can be organized in multiple category levels, and a resource library is shared by all activities within the same vehicle model. A test progress board and template-based report generation are left for later versions.
 
-## 2. 核心功能列表
+## 2. Core Features
 
-验收编号对应[首版验收标准](#7-首版验收标准)。
+Acceptance IDs refer to [First Release Acceptance Criteria](#7-first-release-acceptance-criteria).
 
-| 功能 | 首版要求 | 验收编号 |
+| Feature | First-release requirement | Acceptance ID |
 | --- | --- | --- |
-| 本机账号与设备 | 注册后使用密码登录，可选择记住登录。团队以成员和设备审批决定访问权，退出登录可结束本机会话。 | AC01、AC02、第 7.2 节 |
-| 团队工作区 | 获批的标定组成员可以查阅和下载组内试验数据和车型资源。组员可代同事登记和补传，程序分别记录实际执行人和实际上传人。 | AC02、AC05、AC09 |
-| 车型和试验分类 | 工程师可新建车型、试验分类和子分类，并在所选分类登记。管理员可更改显示名称和归档，已有共享目录路径保持稳定，归档内容可在历史视图查阅。 | AC03、AC12、AC13 |
-| 手工登记 | 填写试验名称、日期、VIN、车型和执行工程师后即可保存。高压电池配置和 Comment 可选。工程师按实际工作决定一条记录归集哪些数据，同一天的多组数据可以放在一条记录里。 | AC04、AC05、AC13 |
-| 有效性 | 提供待判定、有效、无效三种状态，由执行工程师维护。登记、判定和上传可以在不同时间完成。 | AC05 |
-| Excel 导入 | 在当前车型和试验分类中预览并按行批量建立记录。工程师可以确认字段映射、跳过无用或未识别列，在预览中补填缺失的必填值或跳过该行。 | AC06 |
-| 试验文件上传 | 同一笔试验可多次补传，可多选 ZIP、7z 压缩包，也可直接上传已有的完整文件夹。保留各文件夹名、内部层级和原始文件。 | AC04、AC10、AC11 |
-| 上传记录和更正 | 每次上传记录上传人、时间、文件或目录及可选 Comment。上传人可撤回自己的项，管理员可协助。撤回后从应用的可下载列表移除，原件按共享盘保留策略保存，操作留痕。 | AC04、AC09、AC16 |
-| 试验查找 | 在所选分类内按 VIN、车型、试验名称、日期、执行工程师和有效性查找。列表显示每笔记录的文件夹和压缩包数量，点开详情可查看目录及下载所需文件。 | AC07、第 7.1 节 |
-| 车型资源库 | 每个车型有一个资源库，内含多个同级文件夹。工程师可按文件夹浏览或按文件名查找，按原格式上传和下载 Excel、PDF、Word、图片和压缩包。 | AC08、AC09 |
-| 外场离线登记 | 已获批的设备可以在公司网络不可用时保存试验记录和 Comment。恢复共享盘连接后同步登记，然后可以补传原件。 | AC02、AC10、第 7.2 节 |
+| Local account and device | After registering, users sign in with a password and may choose to stay signed in. Team access is decided by member and device approval; signing out ends the session on this computer. | AC01, AC02, Section 7.2 |
+| Team workspace | Approved calibration team members can view and download the team's test data and vehicle resources. Members can register and upload on behalf of colleagues; the app records the actual executor and the actual uploader separately. | AC02, AC05, AC09 |
+| Vehicle models and test categories | Engineers can create vehicle models, test categories, and subcategories, and register tests in the selected category. Administrators can change display names and archive items; existing shared-directory paths remain stable, and archived content can be viewed in the history view. | AC03, AC12, AC13 |
+| Manual registration | A record can be saved once test name, date, VIN, vehicle model, and executing engineer are filled in. High-voltage battery configuration and Comment are optional. Engineers decide, based on their actual work, which data a record groups together; several data sets from the same day can go into one record. | AC04, AC05, AC13 |
+| Validity | Three states are provided: pending, valid, and invalid, maintained by the executing engineer. Registration, judgment, and upload can be done at different times. | AC05 |
+| Excel import | Preview in the current vehicle model and test category, then create records in bulk by row. Engineers can confirm the field mapping, skip unneeded or unrecognized columns, and in the preview fill in missing required values or skip the row. | AC06 |
+| Test file upload | The same test can receive multiple supplementary uploads. Users can multi-select ZIP and 7z archives, or upload existing complete folders directly. Each folder name, internal hierarchy, and original file is preserved. | AC04, AC10, AC11 |
+| Upload records and corrections | Each upload records the uploader, time, files or directories, and an optional Comment. Uploaders can withdraw their own items, and administrators can assist. After withdrawal, the item is removed from the app's downloadable list, the original is kept according to the shared-drive retention policy, and the operation is logged. | AC04, AC09, AC16 |
+| Test search | Within the selected category, search by VIN, vehicle model, test name, date, executing engineer, and validity. The list shows the number of folders and archives for each record; opening the details shows the directory and lets users download the files they need. | AC07, Section 7.1 |
+| Vehicle resource library | Each vehicle model has one resource library containing multiple sibling folders. Engineers can browse by folder or search by file name, and upload and download Excel, PDF, Word, image, and archive files in their original format. | AC08, AC09 |
+| Offline field registration | Approved devices can save test records and Comments when the company network is unavailable. Registrations sync once the shared-drive connection is restored, after which original files can be uploaded. | AC02, AC10, Section 7.2 |
+| Interface language switch | Users can switch the UI between Simplified Chinese (中文) and English at any time from the app bar and from the login/register card. First launch follows the browser language (zh-* → Simplified Chinese, otherwise English). The choice is remembered on this computer for the local account/browser. Switching applies immediately without reloading and keeps entered form values, filters, selection, and scroll position. All UI text, component locale (Ant Design), date display formats, accessible names, and the page `lang` attribute follow the selected language. User-entered data (record names, VIN, file names, comments, vehicle/category names) is never translated. | AC17 |
 
-## 3. 用户使用流程
+## 3. User Workflows
 
-首次在公司网络使用时，工程师启动本机程序，在浏览器注册本机账号，选定团队共享目录并申请设备加入。管理员批准后，工程师登录工作区，可以勾选“记住登录”。已获批设备下次打开程序时可接续有效会话，换电脑则重新申请设备审批。
+When using the app on the company network for the first time, an engineer starts the local program, registers a local account in the browser, selects the team shared directory, and requests to join with the device. After an administrator approves, the engineer signs in to the workspace and can check "Remember login" (记住登录). The next time the program is opened on an approved device, a valid session can be resumed; on a different computer, the device must be approved again.
 
-### 3.1 试验完成后登记及补传
+### 3.1 Registering and Uploading After a Test
 
-1. 工程师进入车型或项目，选择试验分类。需要时新建分类或子分类。
-2. 填写试验名称、日期、VIN、车型和执行工程师。日期默认为当天，补登时可以修改。为同事登记时选择实际执行人。
-3. 保存登记。执行工程师可立即判定有效性，也可先保存为待判定。
-4. 打开同一笔试验，选择要上传的原始文件夹和 ZIP、7z 压缩包，可填写本次上传的 Comment。各上传项分别显示结果，多次补传都归入这条记录。
-5. 同事进入试验分类后筛选记录，展开附件目录查找所需文件。工程师传错时可以撤回自己的上传项，再上传正确内容。
+1. The engineer enters a vehicle model or project and selects a test category, creating a category or subcategory if needed.
+2. Fill in test name, date, VIN, vehicle model, and executing engineer. The date defaults to today and can be changed for late registration. When registering for a colleague, select the actual executor.
+3. Save the registration. The executing engineer can judge validity immediately or save it as pending first.
+4. Open the same test, select the raw folders and ZIP or 7z archives to upload, and optionally add a Comment for this upload. Each upload item shows its own result, and all supplementary uploads belong to this record.
+5. Colleagues enter the test category, filter records, and expand the attachment directory to find the files they need. If engineers upload the wrong content, they can withdraw their own upload items and upload the correct content.
 
-### 3.2 通过 Excel 批量建记录
+### 3.2 Bulk Record Creation via Excel
 
-1. 工程师先进入目标车型和试验分类，再选择导入 Excel。
-2. 程序识别表头并展示预览。工程师确认字段映射，可以略过 Dataset、历史链接及其他无用或未识别的列。历史链接如被选中保留，作为记录内的查阅入口。
-3. 必填值缺失的行可以在预览中补填或跳过。能识别的有效性状态按表内值导入，状态为空或未识别时显示为待判定。
-4. 确认后，合格行在当前分类建立独立记录。结果显示已导入和已跳过的行，便于处理遗漏。
+1. The engineer first enters the target vehicle model and test category, then chooses to import Excel.
+2. The program detects the header row and shows a preview. The engineer confirms the field mapping and can ignore Dataset, historical links, and other unneeded or unrecognized columns. If historical links are kept, they serve as a lookup entry within the record.
+3. Rows missing required values can be completed or skipped in the preview. Recognizable validity states are imported as given in the sheet; empty or unrecognized states are shown as pending.
+4. After confirmation, each qualifying row becomes an independent record in the current category. The result shows imported and skipped rows so omissions can be handled.
 
-### 3.3 上传和查阅车型资源
+### 3.3 Uploading and Browsing Vehicle Resources
 
-1. 工程师进入车型的资源库，选择现有文件夹或新建一个并命名。
-2. 上传原格式文件，程序记录上传人和时间。
-3. 同事从同一车型的资源库按文件夹浏览或按文件名查找，下载原件。需要整理目录或更正文件时，在 STLA-TDM 中操作。
+1. The engineer enters the vehicle model's resource library and selects an existing folder or creates and names a new one.
+2. Upload files in their original format; the program records the uploader and time.
+3. Colleagues browse by folder or search by file name in the same vehicle model's resource library and download the originals. Reorganizing directories or correcting files is done in STLA-TDM.
 
-### 3.4 外场离线登记
+### 3.4 Offline Field Registration
 
-1. 已获批的设备在外场打开程序，在本机保存试验信息和 Comment，界面显示待同步。
-2. 恢复共享盘连接后同步登记，界面显示同步结果。工程师再根据需要上传文件夹和压缩包。
-3. 组内同事可以看到已同步的记录，以及各上传项的可下载状态。
+1. On an approved device in the field, open the program and save test information and Comments locally; the UI shows them as pending sync.
+2. Once the shared-drive connection is restored, registrations sync and the UI shows the sync result. The engineer then uploads folders and archives as needed.
+3. Team members can see synced records and the download status of each upload item.
 
-## 4. 技术要求
+## 4. Technical Requirements
 
-STLA-TDM 采用本机 B/S 架构。React、TypeScript 和 Ant Design 提供浏览器界面。本机 Web 后端采用 C# 和 ASP.NET Core 10 LTS，Kestrel 仅监听 `127.0.0.1`。SQLite 保存本机账号、离线草稿、待同步操作和可重建的查询索引。公司 SMB 共享盘保存已发布的团队台账和原件，已发布状态以可校验的项目回执为准。
+STLA-TDM uses a local B/S (browser/server) architecture. React, TypeScript, and Ant Design provide the browser UI. The local web backend uses C# and ASP.NET Core 10 LTS, with Kestrel listening only on `127.0.0.1`. SQLite stores local accounts, offline drafts, pending-sync operations, and rebuildable query indexes. The company SMB shared drive stores the published team ledger and original files; published state is determined by verifiable project receipts.
 
-| 方面 | 要求 |
+| Aspect | Requirement |
 | --- | --- |
-| 部署与复用 | 每位工程师下载自带 .NET 运行时和页面资源的 Windows 发布包，在本机启动。浏览器界面可复用 Vehicle Manager 的通用组件，后端沿用其本机账号、团队审批和离线同步的业务流程。STLA-TDM 使用独立的运行标识和本机数据目录，在选定的共享目录下按车型或项目归档。 |
-| 升级与数据保留 | 每个 Windows 用户固定使用 `%LOCALAPPDATA%\STLA-TDM\data`。将新程序解压到另一目录后，仍使用原账号、设备审批、工作区和待同步操作。同一浏览器中尚有效的“记住登录”可继续使用。遇到无法识别的已有数据或迁移失败时，显示恢复入口并保全原数据。 |
-| 记录与原件存储 | 客户端同步试验记录、权限相关信息和文件索引。试验原件和资源原件保存在共享盘的对应目录，下载时按需读取。试验筛选、文件数量和分页从记录与索引获取。 |
-| 文件上传可靠性 | 文件和目录直接流式写入共享盘，逐项校验并显示进度。首轮验收使用约 100 MB 的 ZIP、7z 及包含空子目录和大量小文件的完整文件夹。失败项可重新选择源文件后重传，已经成功的项继续可用。 |
-| 并发与一致性 | 相同日期或名称的试验各有独立记录标识。并发补传分别确认，编辑冲突须提示处理，同名上传提示并保留已保存原件。改显示名沿用原 ID 和物理路径。 |
-| 共享写入和重试 | 按项目短时独占发布，文件传输、校验和本机索引刷新在锁外完成。锁忙、断线、撤权和版本冲突分别提示。共享盘恢复后，在线客户端可接手可确定的待发布项，原上传者无须上线。 |
-| 目录与权限 | 支持符合 Windows 规则的中文、空格及原文件名。本机服务使用当前 Windows 身份。设备审批、上传人撤回和审计由程序执行，共享目录的直接访问由 SMB/NTFS 权限决定。上线前由 IT 确认现有共享路径和权限是否满足 AC16。 |
-| 数据规模 | 容量验收建议使用至少 500 笔试验的样本，覆盖分页筛选和附件索引。按 500 笔、每笔两个约 100 MB 的包估算，压缩包占用约 100 GB，实际容量还需计入上传目录内的文件和资源库。 |
-| 保留与恢复 | 归档后仍可查阅已发布内容。共享盘备份同时覆盖台账、原件、控制目录和权限，并在独立目录验证恢复。尚未同步的登记保留在本机数据目录。 |
+| Deployment and reuse | Each engineer downloads a Windows release package that bundles the .NET runtime and page assets, and starts it locally. The browser UI can reuse common components from Vehicle Manager, and the backend follows its business flows for local accounts, team approval, and offline sync. STLA-TDM uses its own runtime identifier and local data directory, and archives by vehicle model or project under the selected shared directory. |
+| Upgrade and data retention | Each Windows user always uses `%LOCALAPPDATA%\STLA-TDM\data`. After extracting a new program into a different directory, the existing account, device approval, workspace, and pending-sync operations remain in use. A still-valid "Remember login" in the same browser continues to work. If existing data cannot be recognized or a migration fails, a recovery entry is shown and the original data is preserved. |
+| Record and original-file storage | The client syncs test records, permission-related information, and file indexes. Test originals and resource originals are stored in the corresponding shared-drive directories and read on demand when downloaded. Test filtering, file counts, and pagination are served from records and indexes. |
+| File upload reliability | Files and directories are streamed directly to the shared drive, verified item by item, with progress shown. The first acceptance round uses ZIP and 7z files of about 100 MB and a complete folder containing empty subdirectories and many small files. Failed items can be retried after reselecting the source files; items that already succeeded remain available. |
+| Concurrency and consistency | Tests with the same date or name each have an independent record identifier. Concurrent supplementary uploads are confirmed separately; edit conflicts must prompt for resolution; same-name uploads prompt and keep the already-saved original. Renaming a display name keeps the original ID and physical path. |
+| Shared writes and retries | Publishing takes a short exclusive lock per project; file transfer, verification, and local index refresh happen outside the lock. Lock busy, disconnection, revoked permission, and version conflict are reported separately. After the shared drive recovers, online clients can take over determinable pending-publish items without the original uploader coming online. |
+| Directories and permissions | Chinese characters, spaces, and original file names that comply with Windows rules are supported. The local service runs under the current Windows identity. Device approval, uploader withdrawal, and auditing are enforced by the program; direct access to the shared directory is governed by SMB/NTFS permissions. Before go-live, IT confirms whether the existing shared paths and permissions satisfy AC16. |
+| Data scale | Capacity acceptance should use a sample of at least 500 tests, covering paginated filtering and attachment indexes. Estimating 500 tests with two packages of about 100 MB each, archives take about 100 GB; actual capacity must also account for files in uploaded directories and the resource libraries. |
+| Retention and recovery | Published content remains viewable after archiving. Shared-drive backups cover the ledger, originals, control directories, and permissions together, and restores are verified in a separate directory. Registrations not yet synced are kept in the local data directory. |
 
-## 5. 共享盘目录结构
+## 5. Shared Drive Directory Structure
 
-共享盘的一级目录对应车型或项目，以下名称用于说明层级。试验可以放在当前分类下，也可以放在其子分类下。试验的名称和日期是登记信息，工程师可以按实际试验命名。
+Top-level directories on the shared drive correspond to vehicle models or projects; the names below illustrate the hierarchy. A test can be placed under the current category or under one of its subcategories. A test's name and date are registration information, and engineers can name tests to match the actual test.
 
 ~~~text
-共享文件夹/
+SharedFolder/
 ├─ byd01/
-│  ├─ 试验/
+│  ├─ tests/
 │  │  ├─ fighter/
 │  │  └─ challenger/
-│  │     ├─ 20260311/              一笔已登记的试验
-│  │     │  ├─ upload-<上传项ID>/原始采集/
-│  │     │  ├─ upload-<上传项ID>/排放结果/
-│  │     │  └─ upload-<上传项ID>/测试日志.7z
-│  │     └─ 2026 冬试/            可按需建立的子分类
-│  └─ 资源/
-│     ├─ 试验模板/
-│     └─ 操作说明/
+│  │     ├─ 20260311/              a registered test
+│  │     │  ├─ upload-<upload-item-ID>/raw-acquisition/
+│  │     │  ├─ upload-<upload-item-ID>/emissions-results/
+│  │     │  └─ upload-<upload-item-ID>/test-log.7z
+│  │     └─ 2026 winter tests/    a subcategory created as needed
+│  └─ resources/
+│     ├─ test-templates/
+│     └─ instructions/
 ├─ link08/
 └─ bydsealion/
 ~~~
 
-获准的组员可按公司文件权限直接访问共享目录。登记、补传、改显示名、归档和撤回使用 STLA-TDM。已有目录路径保持稳定，每个上传项使用独立的 ID 子目录，子目录内保留原名和原有层级。应用中的发布状态以项目台账为准。
+Authorized members can access the shared directory directly according to company file permissions. Registration, supplementary uploads, display-name changes, archiving, and withdrawal are done in STLA-TDM. Existing directory paths remain stable; each upload item uses its own ID subdirectory, which keeps original names and hierarchy. Publish status in the app is determined by the project ledger.
 
-## 6. 试验字段与权限
+## 6. Test Fields and Permissions
 
-| 字段 | 录入规则 |
+| Field | Entry rule |
 | --- | --- |
-| 试验名称、试验日期 | 必填。名称可自定义，日期默认当天且可修改。 |
-| VIN、车型 | 必填。记录实际试验车的 VIN 和车型。车型或项目目录提供归档位置。 |
-| 执行工程师 | 必填。默认当前账号，代登记时可以选择实际执行工程师。 |
-| 有效性 | 新记录可先记为待判定，由执行工程师继续标记。 |
-| 高压电池配置、试验 Comment | 可选，可在登记后补充。 |
-| Dataset、历史链接 | Excel 导入时可选映射，供查找此前的数据。 |
-| 登记人、登记时间 | 系统记录实际创建记录的账号和时间。 |
-| 上传人、上传时间、上传内容 | 系统按上传项记录。一次上传可附一条可选 Comment，说明补传内容。 |
+| Test name, test date | Required. The name is free-form; the date defaults to today and can be changed. |
+| VIN, vehicle model | Required. Record the VIN and vehicle model of the actual test vehicle. The vehicle model or project directory provides the archive location. |
+| Executing engineer | Required. Defaults to the current account; when registering on behalf of someone, the actual executing engineer can be selected. |
+| Validity | A new record can start as pending and be marked later by the executing engineer. |
+| High-voltage battery configuration, test Comment | Optional; can be added after registration. |
+| Dataset, historical link | Optional mappings during Excel import, used to find earlier data. |
+| Registrant, registration time | The system records the account that actually created the record and the time. |
+| Uploader, upload time, upload content | Recorded by the system per upload item. Each upload can carry one optional Comment describing what was added. |
 
-| 操作 | 权限 |
+| Operation | Permission |
 | --- | --- |
-| 查阅及下载 | 所有获批的组员可以查阅和下载组内试验与车型资源。 |
-| 创建对象 | 工程师和管理员可以新建并命名车型或项目、试验分类、子分类和资源文件夹。 |
-| 登记、编辑和判定 | 组员可以登记或代登记和补传。登记人及执行工程师可更正试验基本信息，试验结论由执行工程师判定。管理员可以协助处理记录。 |
-| 文件撤回 | 上传人可撤回自己的上传项，管理员可处理组内上传。撤回更新应用下载状态和历史，原件保留在原路径。 |
-| 分类改名和归档 | 管理员维护车型、试验分类和资源文件夹的显示名及归档状态。现有共享盘路径不因更改显示名而变化。 |
+| View and download | All approved members can view and download the team's tests and vehicle resources. |
+| Create objects | Engineers and administrators can create and name vehicle models or projects, test categories, subcategories, and resource folders. |
+| Register, edit, and judge | Members can register, register on behalf of others, and upload supplementary files. The registrant and the executing engineer can correct basic test information; the test conclusion is judged by the executing engineer. Administrators can help handle records. |
+| File withdrawal | Uploaders can withdraw their own upload items; administrators can handle uploads within the team. Withdrawal updates the app's download status and history; the original stays at its original path. |
+| Category renaming and archiving | Administrators maintain display names and archive status of vehicle models, test categories, and resource folders. Existing shared-drive paths do not change when display names change. |
 
-## 7. 首版验收标准
+## 7. First Release Acceptance Criteria
 
-本节是首版交付时要执行的用例。功能验收用独立账号、测试车型和可核对的原件清单，执行时记录版本、测试环境、预期与实际结果。性能和换包另按第 7.1、7.2 节执行。界面的一致性、键盘操作和状态反馈按[界面验收](../UX-CONTRACT.md#界面验收)核对。
+This section lists the cases to execute at first-release delivery. Functional acceptance uses independent accounts, a test vehicle model, and a verifiable list of original files; each run records the version, test environment, and expected and actual results. Performance and package upgrade are covered separately in Sections 7.1 and 7.2. UI consistency, keyboard operation, and status feedback are checked against [UI acceptance](../UX-CONTRACT.md#ui-acceptance).
 
-| 编号 | 场景 | 操作与通过条件 |
+| ID | Scenario | Procedure and pass criteria |
 | --- | --- | --- |
-| AC01 | 注册、密码与记住登录 | 在新 Windows 用户下注册并登录，输错密码时无法进入。勾选“记住登录”后关闭程序，用同一用户和浏览器重开可接续有效会话。主动退出后再次打开受保护页面，须重新登录。检查本机账号记录，密码字段只保存加盐哈希。 |
-| AC02 | 团队审批与撤销 | 在测试共享盘注册两个独立设备。待审批的设备不能通过程序查阅、下载或发布团队数据。管理员批准后可访问。随后撤销其中一台，让它带着离线草稿重连，须拒绝发布、保留草稿，并在界面显示审批状态。普通成员无法改写管理员的审批名册。 |
-| AC03 | 车型和分类 | 在共享盘建立两个独立车型，其中一个建立同级分类和子分类。使用中文和空格创建目录，确认各自的资源库能找到对应文件，首次创建的共享目录和应用层级一致。 |
-| AC04 | 手工登记和补传 | 工程师先保存一笔无附件记录，随后在同一笔记录上传两个有内部层级的文件夹和 ZIP、7z 文件。另一名组员可以筛选到这条记录，按原层级找到文件，并核对上传人、时间和 Comment。 同一 VIN、日期和名称登记两次，得到两条可分别补传的记录。 |
-| AC05 | 代登记与有效性 | 由甲替乙登记并补传，分别核对实际登记人甲、执行工程师乙和实际上传人甲。新记录可为待判定，乙可标记有效或无效。另一名普通成员尝试判定时被拒绝，原状态保持。 |
-| AC06 | Excel 批量登记 | 对带有无用列、缺必填值及空状态的样表，预览中可以调整映射、补齐或跳过行。确认导入的合格行出现在当前试验分类，空状态显示为待判定。 导入数和跳过数与预览相符，可选历史链接按所选映射保留。 |
-| AC07 | 查找与附件计数 | 在两个分类放入相同 VIN 和不同日期、名称、车型、执行人及有效性的记录。在所选分类逐项筛选并翻页，结果须与测试清单一致，附件数量只计可用项，展开详情能按上传项下载。 |
-| AC08 | 资源库 | 同一车型建立两个资源文件夹，上传 Excel、PDF、Word、图片及压缩包。组员按文件名查找并下载，下载后的文件内容与上传原件一致。 |
-| AC09 | 撤回与审计 | 对试验附件和车型资源分别验证。另一普通成员在界面与本机 API 均无法撤回，上传人或管理员可撤回。发布撤回后，使用应用新发起的下载须被拒绝。下载端同步前也须复核最新发布状态。历史保留上传人、撤回人和时间，原件仍在原路径，其他文件可用。 |
-| AC10 | 多人协作和离线 | 在两台经批准的 Windows 电脑上用同一个共享目录验证。断网时一端能保存登记，联网后另一端能够查到。两人同时补传时可核对各自原件和上传记录。 离线草稿在关闭并重开程序后保留，重连后登记只发布一次。 |
-| AC11 | 文件上传中断 | 在公司标准浏览器直接上传含嵌套空目录的文件夹，按清单核对目录条目、字节数和 SHA-256。一次上传中断时，已完成的项可下载。重新选择源文件重试失败项后，该项只有一份成功上传记录。 |
-| AC12 | 历史与累积数据 | 管理员归档一个试验分类后，组员仍可在历史中查询和下载。使用数百笔合成记录验证分页、筛选、附件数量及按需下载。 |
-| AC13 | 并发编辑、重名与改名 | 两人基于同一版本编辑同一字段时，后提交者能核对已发布值与自己的草稿。向同一位置上传同名异内容文件时提示冲突，原件哈希保持一致。管理员改显示名后，从原登记下载到同一文件，原共享路径仍有效。 |
-| AC14 | 共享盘备份恢复 | 将同一时点备份的台账、控制目录、原件及访问权限恢复到独立测试目录。对照备份前清单核对试验 ID、上传项数量和文件校验值，获批账号能查找并下载，受限账号仍受相应权限限制。 |
-| AC15 | 公司电脑启动与防火墙 | 在沿用公司防火墙与终端策略的标准 Windows 电脑上，用普通用户解压并启动发布包。浏览器能在本机打开页面，应用只监听回环地址。两台已获批电脑通过已有 SMB 共享目录完成一次登记、查找和下载，过程中无需新增入站规则或关闭防护。 |
-| AC16 | 公司共享盘权限边界 | IT 指定实际共享路径，在两台普通公司电脑上用不同 Windows 账号测试，另用管理员账号核对权限。分别记录审批名册、申请目录、发布日志与快照、暂存区和正式原件的读、写、改名、删除结果，对照约定权限矩阵。普通成员不得修改审批名册。应用内撤回权限按 AC09 验证，直接通过资源管理器的访问权限单独记录。若公司要求阻止有共享写权的用户直接修改已发布数据，则该部署方案须复审后才能上线。 |
+| AC01 | Registration, password, and remember login | Register and sign in under a new Windows user; a wrong password does not grant access. After checking "Remember login" and closing the program, reopening with the same user and browser resumes the valid session. After signing out, opening a protected page again requires signing in. Inspect the local account record: the password field stores only a salted hash. |
+| AC02 | Team approval and revocation | Register two independent devices on the test shared drive. A device pending approval cannot view, download, or publish team data through the program. After administrator approval, access is granted. Then revoke one of them and let it reconnect with offline drafts: publishing must be rejected, the drafts kept, and the approval status shown in the UI. Regular members cannot rewrite the administrator's approval roster. |
+| AC03 | Vehicle models and categories | Create two independent vehicle models on the shared drive, and in one of them create sibling categories and subcategories. Create directories using Chinese characters and spaces; confirm each resource library finds the corresponding files, and that the shared directories created the first time match the app hierarchy. |
+| AC04 | Manual registration and supplementary upload | An engineer first saves a record without attachments, then uploads to the same record two folders with internal hierarchy plus ZIP and 7z files. Another member can filter to this record, find the files in their original hierarchy, and verify uploader, time, and Comment. Registering the same VIN, date, and name twice yields two records that can each receive uploads separately. |
+| AC05 | Registering on behalf and validity | A registers and uploads on behalf of B; verify registrant A, executing engineer B, and uploader A separately. A new record can be pending, and B can mark it valid or invalid. When another regular member tries to judge it, the attempt is rejected and the original state is kept. |
+| AC06 | Excel batch registration | For a sample sheet with unneeded columns, missing required values, and empty states, the preview allows adjusting the mapping and completing or skipping rows. Confirmed qualifying rows appear in the current test category, and empty states show as pending. Imported and skipped counts match the preview, and optional historical links are kept per the selected mapping. |
+| AC07 | Search and attachment counts | Put records with the same VIN and different dates, names, vehicle models, executors, and validity into two categories. Filter by each field and page through in the selected category; results must match the test list, attachment counts include only available items, and expanding details allows download per upload item. |
+| AC08 | Resource library | Create two resource folders in the same vehicle model and upload Excel, PDF, Word, image, and archive files. A member searches by file name and downloads; downloaded file contents match the uploaded originals. |
+| AC09 | Withdrawal and audit | Verify for both test attachments and vehicle resources. Another regular member cannot withdraw via the UI or the local API; the uploader or an administrator can. After the withdrawal is published, new downloads initiated from the app must be rejected. The downloading side must also recheck the latest published status before syncing. History keeps the uploader, withdrawer, and time; the original stays at its original path, and other files remain available. |
+| AC10 | Multi-user collaboration and offline | Verify on two approved Windows computers using the same shared directory. While offline, one side can save a registration, and after reconnecting the other side can find it. When two people upload supplementary files at the same time, each one's originals and upload records can be verified. Offline drafts survive closing and reopening the program, and after reconnecting the registration is published only once. |
+| AC11 | File upload interruption | In the company's standard browser, directly upload a folder containing nested empty directories, and verify directory entries, byte counts, and SHA-256 against the list. When an upload is interrupted, completed items are downloadable. After reselecting the source files and retrying the failed item, that item has exactly one successful upload record. |
+| AC12 | History and accumulated data | After an administrator archives a test category, members can still query and download it in history. Use several hundred synthetic records to verify pagination, filtering, attachment counts, and on-demand download. |
+| AC13 | Concurrent edits, duplicate names, and renaming | When two people edit the same field based on the same version, the later submitter can compare the published value with their own draft. Uploading a file with the same name but different content to the same location prompts a conflict, and the original's hash stays the same. After an administrator changes a display name, downloading from the original registration yields the same file, and the original shared path remains valid. |
+| AC14 | Shared-drive backup and restore | Restore the ledger, control directories, originals, and access permissions from a backup taken at the same point in time into a separate test directory. Compare test IDs, upload item counts, and file checksums against the pre-backup list; approved accounts can search and download, and restricted accounts remain restricted by their permissions. |
+| AC15 | Startup and firewall on company computers | On a standard Windows computer that keeps the company firewall and endpoint policies, extract and start the release package as a regular user. The browser can open the page locally, and the app listens only on the loopback address. Two approved computers complete one registration, search, and download through an existing SMB shared directory, without adding inbound rules or disabling protection. |
+| AC16 | Company shared-drive permission boundary | IT designates the actual shared path. Test on two regular company computers with different Windows accounts, and use an administrator account to verify permissions. Record the read, write, rename, and delete results for the approval roster, request directory, publish log and snapshots, staging area, and published originals, and compare them with the agreed permission matrix. Regular members must not modify the approval roster. In-app withdrawal permissions are verified per AC09; direct access permissions via File Explorer are recorded separately. If the company requires preventing users with shared write access from directly modifying published data, this deployment plan must be re-reviewed before go-live. |
+| AC17 | Interface language switch | Switch the language on the login page and in the ledger. Check that every visible label, dialog, empty/error state, date picker, and accessible name changes language with no mixed leftovers. A partially filled registration form and active filters remain after switching. Reloading and restarting keep the chosen language. With a fresh profile, browser language zh-CN opens in Chinese and en-US opens in English. User data stays unchanged. |
 
-### 7.1 共享盘性能与本机占用
+### 7.1 Shared Drive Performance and Local Footprint
 
-在公司实际使用的 SMB 共享盘上建立测试目录。准备至少 500 笔试验、约 100 GB 原件、一个含嵌套空目录及大量小文件的文件夹。每个客户端使用独立数据目录。常态混合负载使用 50 个客户端，其中 35 个持续查询、10 个每 15 秒保存一条登记、5 个持续上传样本。实测报告须列出每类请求数量、失败数、文件大小和文件数。
+Create a test directory on the SMB shared drive actually used by the company. Prepare at least 500 tests, about 100 GB of originals, and a folder containing nested empty directories and many small files. Each client uses its own data directory. The steady-state mixed load uses 50 clients: 35 querying continuously, 10 saving one registration every 15 seconds, and 5 continuously uploading samples. The test report must list the number of requests of each type, failure counts, file sizes, and file counts.
 
-| 验收项 | 测量方法 | 通过条件或记录项 |
+| Acceptance item | Measurement method | Pass criteria or recorded items |
 | --- | --- | --- |
-| 首次打开项目 | 在本机尚无该项目索引时，从选择项目计时，到浏览器首屏列表可以筛选为止。 | 单独记录首次打开耗时，作为后续版本的对照基线。 |
-| 已加载项目的 VIN 查询 | 项目索引就绪后，在其他客户端持续登记和上传时查询不同 VIN。从提交筛选到浏览器显示结果计时，超时和错误请求也计入查询总数。 | 至少 95% 的查询在 1 秒内显示正确结果。查询和分页从共享盘读取的原件内容为 0 字节。 |
-| 跨客户端同步可见 | 在共享盘可用的常态混合负载下，从甲本机登记保存开始计时，以乙首次显示正确的新登记结束。乙按常规后台同步，不主动刷新。 | 首版验收要求至少 95% 的新增登记在 60 秒内对乙可见，超时或失败计入总数。另单独记录断线恢复后的积压清空耗时。 |
-| 本机索引缓存 | 依次打开多个项目直至触发缓存回收，监测全部项目的可重建索引缓存占用。程序本体、待同步草稿和用户主动下载的文件单列统计。 | 每台电脑的可重建索引缓存合计不超过 100 MB。缓存回收后，未同步的登记及 Comment 仍完整，恢复连接后可正常同步。 |
-| 上传期间的本机磁盘占用 | 连续上传约 100 MB 的 ZIP、7z，再上传多级小文件目录。以上传前为基线，记录程序目录、本机数据目录和 Windows 临时目录的占用峰值。 | 本机额外完整原件副本为 0。记录经验证的最大单文件、单目录文件数、并发上传数，以及传输和共享校验回读各自的耗时、字节数。上传期间其他客户端仍可登记。 |
+| First project open | With no local index for the project yet, time from selecting the project until the first-screen list in the browser can be filtered. | Record the first-open time separately as a baseline for later versions. |
+| VIN query on a loaded project | After the project index is ready, query different VINs while other clients keep registering and uploading. Time from submitting the filter until the browser shows results; timed-out and failed requests also count toward the query total. | At least 95% of queries show correct results within 1 second. Queries and pagination read 0 bytes of original-file content from the shared drive. |
+| Cross-client sync visibility | Under the steady-state mixed load with the shared drive available, time from A saving a registration locally until B first shows the correct new registration. B relies on regular background sync and does not refresh manually. | First-release acceptance requires at least 95% of new registrations to be visible to B within 60 seconds; timeouts and failures count toward the total. Separately record the time to clear the backlog after recovering from a disconnection. |
+| Local index cache | Open multiple projects in turn until cache eviction is triggered, and monitor the rebuildable index cache usage across all projects. The program itself, pending-sync drafts, and files the user actively downloaded are counted separately. | The rebuildable index cache on each computer totals no more than 100 MB. After eviction, unsynced registrations and Comments remain intact and sync normally once the connection is restored. |
+| Local disk usage during upload | Upload ZIP and 7z files of about 100 MB in succession, then a multi-level directory of small files. Using pre-upload usage as the baseline, record peak usage of the program directory, the local data directory, and the Windows temp directory. | Extra complete local copies of originals: 0. Record the verified maximum single-file size, file count per directory, and concurrent upload count, plus the time and bytes for transfer and for shared verification read-back separately. Other clients can still register during uploads. |
 
-### 7.2 换包升级和共享锁验收
+### 7.2 Package Upgrade and Shared Lock Acceptance
 
-升级使用两个实际 Windows 发布包及合成账号。共享锁用例在公司测试共享盘上运行，每个客户端使用独立的本机数据目录。
+Upgrade tests use two actual Windows release packages and synthetic accounts. Shared lock cases run on the company test shared drive, and each client uses its own local data directory.
 
-| 场景 | 操作与通过条件 |
+| Scenario | Procedure and pass criteria |
 | --- | --- |
-| 同机换新包 | 在旧包中批准设备、勾选记住登录、保存一笔待同步登记及 Comment。记录本机账号 ID、设备 ID、工作区及操作 ID。断开共享盘，将新包解压到另一个目录启动。同一 Windows 用户和浏览器可继续有效会话，上述标识及草稿完整，重连后另一客户端只见一笔登记。用全新 Windows 用户解压同一包，进入首次注册。 |
-| 启动与迁移故障 | 同时启动新旧包，同一数据目录最多有一个写入实例。模拟结构迁移中断或目标磁盘空间不足，能用原库或已校验的迁移前备份恢复。给出两个不同身份的候选目录时，界面展示路径供选择，两个源库都保持完整。 |
-| 跨项目并行、同项目排队 | 让客户端 A 持有项目甲的发布锁直至测试主动释放。客户端 B 必须在释放之前成功发布项目乙的登记。客户端 C 向项目甲提交，在 3 秒的交互等待预算耗尽时可继续本机登记，界面保留待同步项。释放后重试，甲、乙均无遗漏或重复。 |
-| 同项目上传与登记 | 暂停客户端 A 向暂存区传输大文件，保持上传尚未结束。客户端 B 须能在同一项目发布另一笔登记，并由客户端 C 查到，然后才恢复 A 的上传。 |
-| 断线、半写及丢回执 | 分别在正式文件移动前、已移动但回执未写、回执半写、回执已写但确认丢失时中断，并让原客户端保持关闭。另一获批客户端打开项目后自动接手可确定的待发布项。已获准的操作每项只有一条有效回执，原件哈希一致。失去权限或产生冲突时保留材料并显示待处理，已有成功项仍可下载。两台电脑时钟不一致时结论相同。 |
-| 长历史与老操作重试 | 为同一项目准备至少 10,000 条发布回执，生成快照后再追加新变更。新客户端从快照追到最新版本，与完整重放结果一致。重试一个早于快照的原操作，前台仍能在已有等待预算内给出结果或保存为待同步。对账只读取回执索引及未覆盖的日志尾段，锁内不从头扫描历史，已发布项不会重复。 |
+| Replacing the package on the same computer | In the old package, approve the device, check "Remember login", and save a pending-sync registration with a Comment. Record the local account ID, device ID, workspace, and operation ID. Disconnect the shared drive, extract the new package into a different directory, and start it. The same Windows user and browser can continue the valid session, the above identifiers and drafts are intact, and after reconnecting another client sees only one registration. Extracting the same package under a brand-new Windows user leads to first-time registration. |
+| Startup and migration failures | When the new and old packages are started at the same time, at most one writing instance exists per data directory. Simulate an interrupted schema migration or insufficient disk space on the target; recovery is possible from the original database or a verified pre-migration backup. When two candidate directories with different identities are offered, the UI shows the paths for selection, and both source databases remain intact. |
+| Parallel across projects, queued within a project | Have client A hold the publish lock for project X until the test explicitly releases it. Client B must successfully publish a registration for project Y before the release. Client C submits to project X; when the 3-second interactive wait budget is exhausted, it can continue registering locally and the UI keeps the pending-sync item. After release and retry, neither X nor Y has omissions or duplicates. |
+| Upload and registration in the same project | Pause client A's transfer of a large file to the staging area, keeping the upload unfinished. Client B must be able to publish another registration in the same project, and client C must be able to find it, before A's upload is resumed. |
+| Disconnection, partial writes, and lost receipts | Interrupt separately before the published file is moved, after the move but before the receipt is written, with a half-written receipt, and after the receipt is written but its acknowledgment is lost, keeping the original client closed. Another approved client opens the project and automatically takes over determinable pending-publish items. Each authorized operation has exactly one valid receipt, and original hashes match. When permission is lost or a conflict occurs, materials are kept and shown as pending, and already successful items remain downloadable. The outcome is the same when the two computers' clocks differ. |
+| Long history and retrying old operations | Prepare at least 10,000 publish receipts for one project, generate a snapshot, then append new changes. A new client catches up from the snapshot to the latest version, matching the result of a full replay. Retry an original operation older than the snapshot; the foreground still returns a result within the existing wait budget or saves it as pending sync. Reconciliation reads only the receipt index and the uncovered log tail, does not scan history from the beginning while holding the lock, and published items are not duplicated. |
 
-沿用第 7.1 节的 50 客户端负载，在同一共享盘、相同客户端版本和操作配比下，对照全组共用一把写锁与按项目加锁。固定一个热点项目，另一个项目持续登记，每种方式重复三轮。记录锁等待与持有时间的 P95、锁忙次数、从本机保存到他人可见的耗时，以及漏项、重复和覆盖数。按项目加锁后，另一项目发布的锁等待 P95 取三轮中位数，应低于全组共用锁的基线，两组数据都须完整。
+Using the 50-client load from Section 7.1, on the same shared drive with the same client version and operation mix, compare a single team-wide write lock against per-project locks. Fix one hotspot project while another project keeps registering, and repeat three rounds for each approach. Record P95 lock wait and hold times, lock-busy counts, time from local save to visibility for others, and counts of omissions, duplicates, and overwrites. With per-project locks, the median across three rounds of the P95 lock wait for publishing in the other project should be lower than the team-wide lock baseline, and both data sets must be complete.

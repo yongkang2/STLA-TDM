@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: STLA-TDM
-description: "以 Stellantis 品牌为底色的标定试验台账和车型资源库。"
+description: "Calibration test ledger and vehicle resource library built on the Stellantis brand."
 colors:
   primary: "#3860C7"
   primary-hover: "#2F52AD"
@@ -103,66 +103,70 @@ components:
     textColor: "{colors.danger}"
 ---
 
-# STLA-TDM 前端视觉规范
+# STLA-TDM Frontend Visual Specification
 
 ## Overview
 
-约 50 位标定工程师在 Windows 浏览器中登记试验、查询台账和补传原件。界面采用企业工具的密度，首屏从所选分类直接进入台账。**车型选择、分类树和表格构成一条连续的查找路径**。打开试验后沿用这条路径，按原目录层级浏览附件。[产品需求](docs/PRD.md) · [交互约定](UX-CONTRACT.md)
+About 50 calibration engineers use a Windows browser to register tests, query the ledger and upload missing originals. The interface has the density of an enterprise tool, and the first screen goes from the selected category straight into the ledger. **Vehicle selection, the category tree and the table form one continuous lookup path.** An opened test record continues along this path, and its attachments are browsed by their original folder hierarchy. [Product requirements](docs/PRD.md) · [Interaction contract](UX-CONTRACT.md)
 
-品牌采用 Stellantis 官网的 **Encode Sans 和深蓝色系**，整体为深蓝底色与磨砂玻璃质感：`#0A1334` 深蓝背景，半透明白色界面层，`#F2F5FC` 正文色，`#B9C3DC` 次要文字色，`#3860C7` 主操作蓝和 `#B4C8FF` 链接蓝。各状态颜色和尺寸是 STLA-TDM 的工作区取值。图示使用合成记录。[Stellantis 官网](https://www.stellantis.com/en) · [官网页面样式](https://www.stellantis.com/etc.clientlibs/stellantis-corporate/clientlibs/clientlib-site-page.min.acb18945266d6d08c0f3ee5e660d057e.css)
+The brand follows the Stellantis website's **Encode Sans and dark-blue palette**, with a dark-blue base and a frosted-glass finish: `#0A1334` dark-blue background, translucent white interface layers, `#F2F5FC` body text, `#B9C3DC` secondary text, `#3860C7` primary-action blue and `#B4C8FF` link blue. Status colors and sizes are STLA-TDM workspace values. Illustrations use synthetic records. [Stellantis website](https://www.stellantis.com/en) · [Website page styles](https://www.stellantis.com/etc.clientlibs/stellantis-corporate/clientlibs/clientlib-site-page.min.acb18945266d6d08c0f3ee5e660d057e.css)
 
-![STLA-TDM 冬试台账，左侧为车型和分类树，右侧为筛选、试验记录表格和登记操作](docs/assets/experiment-workbench.png)
+![STLA-TDM winter-test ledger, with the vehicle and category tree on the left and filters, the test record table and registration actions on the right](docs/assets/experiment-workbench.png)
 
 ### Logo
 
-应用栏左侧使用 [Stellantis 字标](docs/assets/stellantis-wordmark.png)，因应用栏为深色，实际使用由原图生成的 [白色透明底版本](docs/assets/stellantis-wordmark-light.png)，原图保持不变。字标右侧以细分隔线隔开应用名 `STLA-TDM`。登录与注册沿用同一字标。登录与注册页使用整页同一幅星轨背景：深蓝底色上多圈倾斜的星点环、散布的星尘和中心柔光，沿用 Stellantis 字标中的星点语言。表单放在居中的磨砂玻璃卡片中，卡片透出并模糊背景。卡片内依次为字标、居中的短标题「登录」或「注册」、带图标的账号与密码输入框、主按钮，以及底部切换链接「还没有账号？注册」或「已有账号？登录」。输入框只保留底线，标签在聚焦或有内容时上浮并保持可见。背景不分左右区域。动效在页面打开时入场一次，约 2.8 秒，停在静态画面，点击背景空白处可再播放一次，界面不放播放按钮。系统开启减弱动态效果时直接显示静态画面。字标桌面参考宽度 144 px，窄屏可缩到 120 px，按比例缩放，保留完整文字与星点，四周至少留 12 px。文档保留原图，界面按字标内容范围等比取景。字标、应用名和标题各出现一次，侧栏留给车型与分类。字标作为图像时提供 `Stellantis` 的文本替代。[官方字标示例](https://www.stellantis.com/en/news/press-releases/2020/november/a-logo-to-express-the-spirit-of-stellantis)
+The left end of the app bar uses the [Stellantis wordmark](docs/assets/stellantis-wordmark.png). Because the app bar is dark, the UI uses a [white, transparent-background version](docs/assets/stellantis-wordmark-light.png) generated from the original, which stays unchanged. A thin divider separates the wordmark from the app name `STLA-TDM` on its right. Sign-in and registration use the same wordmark. The sign-in and registration page uses one full-page star-trail background: several tilted rings of star points, scattered stardust and a soft central glow on a dark-blue base, echoing the star-point language of the Stellantis wordmark. The form sits in a centered frosted-glass card that shows a blurred view of the background. Inside the card, in order: the wordmark, a short centered title "Sign in" (登录) or "Register" (注册), account and password fields with icons, the primary button, and a toggle link at the bottom, "No account yet? Register" (还没有账号？注册) or "Already have an account? Sign in" (已有账号？登录). The language toggle sits in the top-right corner of the card. Fields keep only an underline; the label floats up and stays visible when the field is focused or filled. The background has no left/right split. The animation plays once when the page opens, lasts about 2.8 s and stops on a static frame. Clicking an empty area of the background replays it once; the UI has no play button. When the system reduced-motion setting is on, the static frame shows directly. The wordmark's desktop reference width is 144 px and may shrink to 120 px on narrow screens. It scales proportionally, keeps its full text and star points, and has at least 12 px of clear space on every side. The docs keep the original image; the UI crops it proportionally to the wordmark's content bounds. The wordmark, app name and title each appear once, and the sidebar is reserved for vehicles and categories. When rendered as an image, the wordmark has the text alternative `Stellantis`. [Official wordmark example](https://www.stellantis.com/en/news/press-releases/2020/november/a-logo-to-express-the-spirit-of-stellantis)
 
-### 主题落地
+### Theme Implementation
 
-本文件的 YAML 记录视觉取值。静态原型将常用间距、控件高度、表格密度、抽屉宽度和动效集中在 `prototype/styles.css` 的 `:root`。台账与详情共用有效性样式，抽屉和确认框共用品牌色派生的阴影与遮罩。前端初始化时，在 `web/src/app/` 建立一份运行时主题，映射至 Ant Design `ConfigProvider` 与应用样式。品牌默认、悬停及按压状态映射到 `colorPrimary`、`colorPrimaryHover`、`colorPrimaryActive`。文字、底色和边界映射到 `colorText`、`colorTextSecondary`、`colorBgContainer`、`colorBorder`。状态映射到 `colorSuccess`、`colorWarning`、`colorError`。排版和控件高度映射到 `fontFamily`、`fontSize`、`controlHeight`、`borderRadius`，表格密度、选中和焦点样式由同一主题供共享组件使用。开发者改取值时同步核对文档和主题，页面使用语义取值。
+The YAML in this file records the visual values. The static prototype centralizes common spacing, control heights, table density, drawer width and motion in `:root` of `prototype/styles.css`. The ledger and details share validity styles, and drawers and confirmation dialogs share shadows and scrims derived from the brand colors. When the frontend is initialized, one runtime theme is created in `web/src/app/` and mapped to Ant Design `ConfigProvider` and the app styles. Brand default, hover and pressed states map to `colorPrimary`, `colorPrimaryHover` and `colorPrimaryActive`. Text, backgrounds and borders map to `colorText`, `colorTextSecondary`, `colorBgContainer` and `colorBorder`. Statuses map to `colorSuccess`, `colorWarning` and `colorError`. Typography and control height map to `fontFamily`, `fontSize`, `controlHeight` and `borderRadius`; the same theme supplies table density, selection and focus styles to shared components. Developers who change a value check the docs and the theme together, and pages use semantic values.
 
 ## Colors
 
-- 页面底层是与登录页同一幅深蓝抽象背景，静态呈现，不播放动效。应用栏、侧栏、台账、抽屉和确认框都是半透明的磨砂玻璃层，透出并模糊背景。`surface-subtle` 用于表头和侧栏，`divider` 用于分隔，`control-border` 用于需要辨识的输入边界。抽屉和确认框使用较不透明的 `surface-overlay`，保证文字清晰。
-- `primary` 蓝用于主操作按钮，`link` 浅蓝用于记录链接、上级路径悬停、当前位置和强调文字。当前分类用半透明白色背景和 2 px 左边线。焦点用 2 px `focus` 且留间距。正常文字对比度至少 4.5:1，控件辨识边界和焦点至少 3:1。
-- 有效性显示带文字的小状态点。待判定用次要文字色，有效用 `success`，无效用 `danger`。警告色用于等待同步等需注意的状态。有效性、共享盘连接和文件状态分别显示各自含义。
-- 首版采用深色玻璃主题，浏览器控件按深色方案渲染。高对比模式下使用系统焦点与滚动条颜色，保证文本状态仍能辨识。
+- The page base is the same dark-blue abstract background as the sign-in page, shown statically without animation. The app bar, sidebar, ledger, drawers and confirmation dialogs are all translucent frosted-glass layers that show a blurred view of the background. `surface-subtle` is used for table headers and the sidebar, `divider` for separators, and `control-border` for input boundaries that must be identifiable. Drawers and confirmation dialogs use the more opaque `surface-overlay` to keep text legible.
+- `primary` blue is for primary action buttons; `link` light blue is for record links, breadcrumb hover, the current location and emphasized text. The current category has a translucent white background and a 2 px left border. Focus uses a 2 px `focus` ring with an offset. Normal text has a contrast ratio of at least 4.5:1; control boundaries and focus indicators at least 3:1.
+- Validity is shown as a small status dot with text. Pending uses the secondary text color, valid uses `success` and invalid uses `danger`. The warning color marks states that need attention, such as awaiting sync. Validity, shared-drive connection and file status each display their own meaning.
+- The first release uses a dark glass theme, and browser controls render with the dark color scheme. In high-contrast mode, system focus and scrollbar colors apply so that text states remain distinguishable.
 
 ## Typography
 
-拉丁字母、VIN、日期和数字使用 **Encode Sans**，中文回退到微软雅黑 UI／微软雅黑。将 Encode Sans 正常字宽的 WOFF2 及许可证随 Windows 发布包分发，由本机服务加载。页面使用固定字阶与行高，尊重浏览器缩放。标题、表头和操作用 600，正文用 400，固定格式的日期与数字优先采用等宽数字特性。VIN 和文件名保留原字符，可查看完整内容。[Encode Sans 字体及许可证](https://github.com/google/fonts/tree/main/ofl/encodesans)
+Latin letters, VINs, dates and numbers use **Encode Sans**; Chinese falls back to Microsoft YaHei UI / Microsoft YaHei. The English UI uses Encode Sans throughout. The regular-width Encode Sans WOFF2 and its license ship with the Windows release package and are loaded by the local service. Pages use a fixed type scale and line heights and respect browser zoom. Titles, table headers and actions use weight 600, body text 400. Fixed-format dates and numbers prefer tabular figures. VINs and file names keep their original characters and can be viewed in full. [Encode Sans font and license](https://github.com/google/fonts/tree/main/ofl/encodesans)
 
 ## Layout
 
-- 桌面以 64 px 应用栏和 232 px 分类区固定结构边界。工作区桌面左右留 32 px，窄屏留 16 px。常用间距为 4、8、12、16、24、32 px，信息间距随层级增加。
-- 页面从上到下排列上级路径、当前分类标题和操作、筛选、结果数、台账、分页。标题、筛选首项、表格和页脚左边线对齐。车型资源库沿用相同结构，筛选针对文件名。
-- 常用控件高 36 px，表头高 40 px，表格行最小高 44 px，按内容扩展。文件名、日期及 VIN 各自使用稳定的列对齐。详情打开时保留列表位置，桌面抽屉参考宽度 480 px。
-- Windows 电脑优先保留左侧分类和台账全列，应用栏左端的按钮可隐藏侧栏，使台账占满主区宽度。1024 至 1199 CSS px 使用 192 px 侧栏与 24 px 主区边距。视口小于 1024 CSS px 时，车型与分类收进可展开导航，详情用独立视图。筛选和操作可换行。表格的横向滚动限定在自身区域，页面纵向自然滚动。页头、加载和错误反馈保留布局。
+- On desktop, a 64 px app bar and a 232 px category area fix the structural boundaries. The workspace has 32 px side margins on desktop and 16 px on narrow screens. Common spacing values are 4, 8, 12, 16, 24 and 32 px, increasing with the information hierarchy.
+- From top to bottom, the page shows the breadcrumb, the current category title and actions, filters, result count, ledger and pagination. The title, first filter, table and footer share one left edge. The vehicle resource library uses the same structure, with filtering by file name.
+- Common controls are 36 px high, table headers 40 px, and table rows at least 44 px, growing with content. File names, dates and VINs each use a stable column alignment. Opening details preserves the list position; the desktop drawer reference width is 480 px.
+- On Windows PCs, the left category area and all ledger columns take priority. A button at the left end of the app bar hides the sidebar so the ledger fills the main area. From 1024 to 1199 CSS px, the sidebar is 192 px and the main area has 24 px margins. Below 1024 CSS px, vehicles and categories move into an expandable navigation, and details open in a separate view. Filters and actions may wrap. Horizontal table scrolling is confined to the table area, and the page scrolls vertically as normal. The page header and loading and error feedback preserve the layout.
 
 ## Elevation & Depth
 
-深色背景上用半透明白色层和背景模糊划分区域，不使用实色底。细分隔线和 1 px 亮边组织列表、侧栏和表单区块。浮层依靠亮边、统一阴影和可辨别的遮罩定位，列表与表单采用平面排列。应用样式统一设置滚动条，轨道透明，滑块采用 `control-border`，悬停和按压使用次要与正文文字色。
+On the dark background, translucent white layers and background blur separate areas; solid fills are not used. Thin dividers and 1 px light edges organize lists, the sidebar and form sections. Overlays are set apart by light edges, one shared shadow and a distinguishable scrim; lists and forms are laid out flat. App styles define scrollbars uniformly: the track is transparent, the thumb uses `control-border`, and hover and pressed states use the secondary and body text colors.
 
 ## Shapes
 
-控件使用 4 px 圆角，浮层使用 8 px 圆角。表格和侧栏保持平直，边框为 1 px。圆点用于状态、文件传输等有实际含义的标记。
+Controls use a 4 px corner radius and overlays 8 px. Tables and the sidebar keep straight edges with 1 px borders. Dots are reserved for meaningful markers such as status and file transfer.
 
 ## Components
 
-同一操作沿用同一按钮、标签、位置和反馈。一个页面区域保留一个主按钮，次要按钮用描边或文本。表格维持可扫读的平面。记录名称用浅蓝与 600 字重标示链接，悬停或键盘聚焦时增加下划线。表单标签总是可见，错误贴近字段。按钮的悬停、焦点、按压、禁用和等待状态要可区分，等待时尺寸稳定。图标沿用 Ant Design 线性图标，常用 16 px，图标按钮有可访问名称，语义含糊时补文字或提示。
+The same action always uses the same button, label, position and feedback. Each page region has one primary button; secondary buttons are outlined or text-only. Tables stay flat and easy to scan. Record names are marked as links in light blue at weight 600 and gain an underline on hover or keyboard focus. Form labels are always visible, and errors appear next to their fields. Buttons have distinguishable hover, focus, pressed, disabled and waiting states, and keep a stable size while waiting. Icons use Ant Design outlined icons, usually at 16 px. Icon buttons have accessible names; add text or a tooltip when the meaning is ambiguous.
+
+### Language Toggle
+
+The language toggle matches the other app-bar controls: a frosted-glass `surface` fill with a 1 px light edge, `rounded.control` corners and the same height as the other app-bar buttons (`control-height`). Its label uses `body` size at weight 600 in `text` and shows only the target language: "EN" while the UI is in Chinese, "中文" while it is in English. The target language name is written in its own language. Hover, pressed and focus states follow the other app-bar buttons, including the 2 px `focus` ring. The toggle keeps a fixed width so switching never shifts neighboring app-bar items. On the sign-in and registration card, the same control sits in the top-right corner inside the card padding.
 
 ### Motion
 
-| 场景 | 动作 |
+| Scenario | Behavior |
 | --- | --- |
-| 悬停、按压 | CSS 约 120 ms，保持原位。键盘焦点即时显示。 |
-| 打开桌面详情 | 约 200 ms，`power2.out`，面板从右侧 12 px 移到原位，遮罩同步淡入。关闭约 150 ms。 |
-| 共享盘、待同步与上传进度 | 文本跟随实际状态及时更新。进度根据真实传输推进，等待校验或发布时切换到相应文字。 |
+| Hover, press | CSS, about 120 ms, in place. Keyboard focus appears instantly. |
+| Open desktop details | About 200 ms, `power2.out`; the panel moves 12 px from the right into place while the scrim fades in. Closing takes about 150 ms. |
+| Shared drive, pending sync and upload progress | Text updates promptly to reflect the actual state. Progress follows real transfer and switches to the matching text while awaiting verification or publishing. |
 
-GSAP Core 用于需要协调和中断的详情过渡，入口由共享抽屉提供。只动 `x` 与透明度，避免重排表格。快速开合时取消上一次补间，从当前状态继续。按面板作用域调用 `gsap.matchMedia()`，卸载时用该实例的 `revert()` 清理。`prefers-reduced-motion` 生效时直接切换内容，焦点和操作即时可用。抽屉由同一套过渡驱动，Ant Design 管理键盘、遮罩与焦点。[GSAP 媒体条件与清理](https://gsap.com/docs/v3/GSAP/gsap.matchMedia()/)
+GSAP Core drives detail transitions that need coordination and interruption, with the entry point provided by the shared drawer. Only `x` and opacity are animated, to avoid table reflow. Rapid open/close cancels the previous tween and continues from the current state. Call `gsap.matchMedia()` scoped to the panel, and clean up with that instance's `revert()` on unmount. When `prefers-reduced-motion` applies, content switches directly and focus and actions are available immediately. The drawer is driven by the same transition, while Ant Design manages keyboard, scrim and focus. [GSAP media conditions and cleanup](https://gsap.com/docs/v3/GSAP/gsap.matchMedia()/)
 
 ## Do's and Don'ts
 
-- 台账用分类层级、区块位置和对齐说明关系。文字为定位、操作、状态和纠错服务。参见[前端开发规范](docs/ARCHITECTURE.md#前端开发规范)。
-- 标题用当前分类或试验名，按钮用「登记试验」「上传文件」「重试失败项」等动词。重要状态信息留在相关对象旁。
-- 品牌表达集中于字标、蓝色和字阶。数据区采用统一中性色、简洁表格和实际数据。
+- The ledger conveys relationships through category hierarchy, region position and alignment. Text serves orientation, actions, status and error recovery. See the [frontend development guidelines](docs/ARCHITECTURE.md#frontend-development-conventions).
+- Titles use the current category or test name; buttons use verbs such as "Register test" (登记试验), "Upload files" (上传文件) and "Retry failed items" (重试失败项). Important status information stays next to the related object.
+- Brand expression is concentrated in the wordmark, the blue palette and the type scale. Data areas use uniform neutral colors, simple tables and real data.
