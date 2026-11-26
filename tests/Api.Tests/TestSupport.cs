@@ -46,7 +46,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     }
 
     // Starts another instance on an existing profile, for example to simulate replacing the package.
-    public ApiFactory(TempDirectory profile) => _profile = profile;
+    internal ApiFactory(TempDirectory profile) => _profile = profile;
 
     public MutableTimeProvider Time { get; } = new();
 
