@@ -16,7 +16,7 @@
       <button id="layout-horizontal" class="ghost" type="button" aria-pressed="false" onclick="chooseLayout('horizontal')">B 横向版</button>
     </div>
     <div class="header-right">
-      <span class="status neutral">演示数据</span>
+      <button type="button" class="status neutral sync-status" id="sync-status" onclick="showSyncStatus(this)">共享盘 · 演示</button>
       <span class="account">周晨</span>
       <a id="login-link" href="login.html">登录页</a>
     </div>
@@ -37,7 +37,7 @@
       <div class="title-row">
         <h1 id="page-title" tabindex="-1"></h1>
         <div class="actions" id="page-actions">
-          <button id="import" onclick="importPreview()" type="button">导入 Excel 示例</button>
+          <button id="import" onclick="importPreview()" type="button">导入 Excel</button>
           <button class="primary" id="register" onclick="register()" type="button">登记试验</button>
         </div>
       </div>
@@ -82,6 +82,14 @@
       <h1 id="discard-title">放弃本次登记？</h1>
       <p>放弃后，本次填写的试验信息将清空。</p>
       <div class="actions"><button value="keep" autofocus>继续编辑</button><button value="discard">放弃修改</button></div>
+    </form>
+  </dialog>
+  <dialog class="confirm" id="withdraw" aria-labelledby="withdraw-title">
+    <form method="dialog" novalidate>
+      <h1 id="withdraw-title">撤回这个上传项？</h1>
+      <p><span id="withdraw-name"></span></p>
+      <p>撤回后将从可下载列表移除，原件保留在共享盘。</p>
+      <div class="actions"><button value="keep" autofocus>取消</button><button value="withdraw">撤回</button></div>
     </form>
   </dialog>
   <div class="toast" id="notice" role="status" aria-atomic="true"></div>

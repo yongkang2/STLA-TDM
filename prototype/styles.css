@@ -191,8 +191,27 @@ dialog::backdrop { background: var(--overlay-scrim); overflow: hidden; overscrol
 .file-controls { gap: .5rem; }
 .file-list { list-style: none; padding: 0; margin: .75rem 0 0; }
 .file-list li { border-top: 1px solid var(--divider); padding: .65rem 0; overflow-wrap: anywhere; }
-.file-row { align-items: baseline; }
-.file-row a { flex: none; }
+.file-row { align-items: flex-start; }
+.file-name { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.file-meta { color: var(--muted); font-size: .75rem; line-height: 1.125rem; }
+.file-actions { display: flex; align-items: center; gap: var(--space-xs); flex: none; }
+.file-actions button { min-height: 1.75rem; padding: 0 .5rem; color: var(--primary); }
+.file-row.neutral .file-name { color: var(--muted); }
+.withdrawn-heading { margin-top: var(--space-lg); color: var(--muted); }
+.validity-field, .upload-comment { display: grid; gap: .3rem; max-width: 100%; margin-bottom: var(--space-md); }
+.validity-field { width: min(100%, 12rem); }
+.upload-comment textarea { width: 100%; min-height: 3.5rem; }
+.validity-field select:disabled { opacity: 1; color: var(--text); border-color: var(--divider); background: var(--subtle); cursor: default; }
+.crumb { min-height: 0; padding: 0 .15rem; border-color: transparent; color: var(--muted); }
+.crumb:not(:disabled):hover { color: var(--primary); text-decoration: underline; text-underline-offset: .2em; }
+button.sync-status { min-height: 0; padding: 0 .25rem; border-color: transparent; background: transparent; }
+button.sync-status:not(:disabled):hover { background: transparent; border-color: transparent; text-decoration: underline; text-underline-offset: .2em; }
+#panel::backdrop { animation: scrim-in var(--drawer-duration) ease-out; }
+@keyframes scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .confirm { max-width: min(24rem, calc(100% - 2rem)); padding: var(--space-lg); border-radius: var(--overlay-radius); }
 .confirm h1 { font-size: 1rem; line-height: 1.5rem; color: var(--text); }
 .toast { position: fixed; bottom: 1rem; right: 1rem; max-width: calc(100% - 2rem); color: var(--surface); background: var(--text); border-radius: var(--radius); }
@@ -216,8 +235,8 @@ dialog::backdrop { background: var(--overlay-scrim); overflow: hidden; overscrol
 }
 @media (max-width: 560px) {
   .topbar { gap: .5rem; flex-wrap: wrap; }
-  .brand-mark { width: 7rem; }
-  .brand-mark img { width: 8.34rem; left: -.67rem; }
+  .brand-mark { width: 7.5rem; }
+  .brand-mark img { width: 8.94rem; left: -.72rem; }
   .header-right { font-size: .75rem; }
   main { padding-block: 1rem 1.5rem; }
   .app-name { padding-left: .5rem; }
@@ -365,7 +384,7 @@ button.auth-replay:focus-visible { outline-color: var(--surface); }
 .login-demo {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--space-xs);
   padding-top: var(--space-xs);
@@ -377,10 +396,14 @@ button.auth-replay:focus-visible { outline-color: var(--surface); }
 @media (width < 1024px) {
   .horizontal-layout .sidebar { padding-inline: var(--space-md); }
   .auth-panel { padding-inline: var(--space-md); }
+  .horizontal-layout .scope-row { display: flex; }
+  .horizontal-layout .sidebar { display: none; border-bottom: 0; }
+  .horizontal-layout .sidebar.is-open { display: flex; }
 }
 @media (width < 720px) {
   .topbar { flex-wrap: wrap; }
   .layout-picker { order: 1; flex-basis: 100%; }
+  .header-right { order: 2; flex-basis: 100%; margin-left: 0; }
   .horizontal-layout .sidebar nav { flex-basis: 100%; }
   .horizontal-layout .scope-views { margin-left: 0; border-left: 0; padding-left: 0; }
   .auth-shell { grid-template-columns: minmax(0, 1fr); padding: var(--space-md); gap: 0; }
@@ -389,6 +412,7 @@ button.auth-replay:focus-visible { outline-color: var(--surface); }
 }
 @media (prefers-reduced-motion: reduce) {
   #panel[open] { animation: none; }
+  #panel::backdrop { animation: none; }
   button, select { transition: none; }
 }
 @media (forced-colors: active) { * { scrollbar-color: auto; } :focus-visible { outline-color: Highlight; } }
