@@ -44,7 +44,7 @@ describe('Shared folder setup', () => {
     await user.type(screen.getByLabelText('共享目录'), '\\\\server\\share\\TDM')
     await user.click(screen.getByRole('button', { name: '连 接' }))
 
-    expect(await screen.findByRole('heading', { name: '试验台账' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
     expect(api.workspace.sharedPath).toBe('\\\\server\\share\\TDM')
   })
 

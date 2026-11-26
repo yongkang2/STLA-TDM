@@ -2,15 +2,17 @@ import { Navigate, Route, Routes } from 'react-router'
 import { AuthProvider } from '../features/account/AuthProvider.tsx'
 import { LoginPage } from '../features/account/LoginPage.tsx'
 import { RequireAuth } from '../features/account/RequireAuth.tsx'
+import { CatalogProvider } from '../features/catalog/CatalogProvider.tsx'
+import { ScopePage } from '../features/catalog/ScopePage.tsx'
+import { SyncProvider } from '../features/sync/SyncProvider.tsx'
 import { JoinPage } from '../features/team/JoinPage.tsx'
 import { RequireTeam } from '../features/team/RequireTeam.tsx'
 import { TeamPage } from '../features/team/TeamPage.tsx'
 import { TeamProvider } from '../features/team/TeamProvider.tsx'
 import { SetupPage } from '../features/workspace/SetupPage.tsx'
-import { SyncProvider } from '../features/sync/SyncProvider.tsx'
 import { WorkspaceProvider } from '../features/workspace/WorkspaceProvider.tsx'
 import { AppShell } from './AppShell.tsx'
-import { ScopePlaceholder } from './ScopePlaceholder.tsx'
+import { NotFoundPage } from './NotFoundPage.tsx'
 
 export function App() {
   return (
@@ -22,9 +24,11 @@ export function App() {
             <RequireAuth>
               <WorkspaceProvider>
                 <TeamProvider>
-                  <SyncProvider>
-                    <AppShell />
-                  </SyncProvider>
+                  <CatalogProvider>
+                    <SyncProvider>
+                      <AppShell />
+                    </SyncProvider>
+                  </CatalogProvider>
                 </TeamProvider>
               </WorkspaceProvider>
             </RequireAuth>
@@ -42,22 +46,22 @@ export function App() {
             }
           />
           <Route
-            path="experiments"
+            path="experiments/:projectId?/:itemId?"
             element={
               <RequireTeam>
-                <ScopePlaceholder titleKey="nav.ledger" />
+                <ScopePage section="experiments" />
               </RequireTeam>
             }
           />
           <Route
-            path="resources"
+            path="resources/:projectId?/:itemId?"
             element={
               <RequireTeam>
-                <ScopePlaceholder titleKey="nav.resources" />
+                <ScopePage section="resources" />
               </RequireTeam>
             }
           />
-          <Route path="*" element={<ScopePlaceholder titleKey="page.notFound" />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </AuthProvider>

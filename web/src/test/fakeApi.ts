@@ -30,6 +30,39 @@ export interface FakeTeam {
   requests: { key: string; deviceId: string; localAccountId: string; windowsSid: string; windowsUser: string; deviceName: string; displayName: string; requestedAt: string }[]
 }
 
+export interface FakeNode {
+  id: string
+  parentId: string | null
+  name: string
+  directoryName: string
+  archived: boolean
+  version: number
+}
+
+export interface FakeProject {
+  id: string
+  name: string
+  directoryName: string
+  archived: boolean
+  version: number
+  categories: FakeNode[]
+  folders: FakeNode[]
+}
+
+const node = (id: string, name: string, parentId: string | null = null): FakeNode => ({ id, parentId, name, directoryName: name, archived: false, version: 1 })
+
+export const defaultProjects = (): FakeProject[] => [
+  {
+    id: 'p1',
+    name: 'byd01',
+    directoryName: 'byd01',
+    archived: false,
+    version: 1,
+    categories: [node('c1', 'fighter'), node('c2', 'challenger'), node('c3', '2026 winter', 'c2')],
+    folders: [node('f1', 'instructions')],
+  },
+]
+
 // A tiny in-memory stand-in for the local service, enforcing the antiforgery header like the real one.
 export function installFakeApi(
   options: {
@@ -38,8 +71,11 @@ export function installFakeApi(
     sharedPath?: string | null
     team?: Partial<FakeTeam>
     sync?: { pending?: number; blocked?: number; conflict?: number; lastSuccessAt?: string | null }
+    projects?: FakeProject[]
   } = {},
 ) {
+  const projects = options.projects ?? defaultProjects()
+  let nextId = 100
   const accounts = [...(options.accounts ?? [{ username: 'ada', displayName: 'Ada', password: 'correct horse', preferredLocale: null }])]
   let signedIn = options.signedInAs
   const calls: RecordedCall[] = []
@@ -108,12 +144,63 @@ export function installFakeApi(
       Object.assign(workspace, { checkedAt: '2026-11-26T10:00:00Z', ...(checkResult === 'down' ? { state: 'disconnected' } : { state: 'connected' }) })
       return Response.json(workspace)
     }
+    if (url === '/api/catalog' || url.startsWith('/api/projects')) return respondCatalog(url, method, body, current !== undefined)
     if (url === '/api/sync') return current ? Response.json(sync) : error(401, 'unauthenticated')
     if (url === '/api/sync/retry') {
       Object.assign(sync, { pending: 0, lastSuccessAt: '2026-11-26T11:00:00Z' })
       return Response.json(sync)
     }
     if (url.startsWith('/api/team')) return respondTeam(url, method, current !== undefined)
+    return error(404, 'not-found')
+  }
+
+  const respondCatalog = (url: string, method: string, body: Record<string, string | boolean | number> | undefined, signed: boolean): Response => {
+    if (!signed) return error(401, 'unauthenticated')
+    if (team.state !== 'approved') return error(403, 'device-not-approved')
+    if (url === '/api/catalog') return Response.json({ projects, stale: false })
+
+    const siblings = (list: FakeNode[], parentId: string | null) => list.filter((n) => n.parentId === parentId)
+    const clash = (list: FakeNode[], name: string, parentId: string | null) =>
+      siblings(list, parentId).some((n) => n.name.toLowerCase() === name.toLowerCase())
+    const bad = (name: unknown) => typeof name !== 'string' || /[|/\\:*?"<>]/.test(name)
+
+    const route = /^\/api\/projects(?:\/([^/]+)(?:\/(categories|resource-folders)(?:\/([^/]+))?)?)?$/.exec(url)
+    if (!route) return error(404, 'not-found')
+    const [, projectId, kind, itemId] = route
+    const project = projects.find((p) => p.id === projectId)
+
+    if (method === 'POST') {
+      if (bad(body?.name)) return error(400, 'name-invalid', 'name')
+      const name = String(body?.name).trim()
+      if (!projectId) {
+        if (projects.some((p) => p.name.toLowerCase() === name.toLowerCase())) return error(409, 'name-conflict')
+        const created: FakeProject = { id: `p${nextId++}`, name, directoryName: name, archived: false, version: 1, categories: [], folders: [] }
+        projects.push(created)
+        return Response.json(created, { status: 201 })
+      }
+      if (!project) return error(404, 'not-found')
+      if (project.archived) return error(409, 'archived')
+      const list = kind === 'categories' ? project.categories : project.folders
+      const parentId = kind === 'categories' ? ((body?.parentId as string | undefined) ?? null) : null
+      if (clash(list, name, parentId)) return error(409, 'name-conflict')
+      const created = node(`n${nextId++}`, name, parentId)
+      list.push(created)
+      return Response.json(created, { status: 201 })
+    }
+
+    if (method === 'PATCH') {
+      if (team.role !== 'admin') return error(403, 'device-not-approved')
+      const target = !kind ? project : (kind === 'categories' ? project?.categories : project?.folders)?.find((n) => n.id === itemId)
+      if (!target) return error(404, 'not-found')
+      if (target.version !== body?.baseVersion) return error(409, 'version-conflict')
+      if (typeof body?.name === 'string') {
+        if (bad(body.name)) return error(400, 'name-invalid', 'name')
+        target.name = body.name.trim()
+      }
+      if (typeof body?.archived === 'boolean') target.archived = body.archived
+      target.version++
+      return new Response(null, { status: 204 })
+    }
     return error(404, 'not-found')
   }
 
@@ -183,6 +270,7 @@ export function installFakeApi(
     workspace,
     team,
     sync,
+    projects,
     setCheckResult: (result: 'up' | 'down') => {
       checkResult = result
     },
