@@ -24,6 +24,8 @@ STLA-TDM/
 ├─ AGENTS.md                   Agent 加载入口
 ├─ DESIGN.md                   前端视觉规范与主题取值
 ├─ UX-CONTRACT.md              界面交互约定与验收
+├─ Directory.Build.props       产品版本号与编译选项
+├─ StlaTdm.slnx                后端解决方案
 ├─ web/src/
 │  ├─ app/                     浏览器入口、路由、布局
 │  ├─ api/                     本机 API 的类型、请求和错误处理
@@ -55,6 +57,8 @@ STLA-TDM/
    ├─ ARCHITECTURE.md          技术决策、数据模型与代码规范
    └─ CONTRIBUTING.md          开发协作与文档维护规范
 ```
+
+前端 `npm run build` 把页面输出到 `server/wwwroot/`（已忽略，不入库），由本机服务托管，未知路径回落到 `index.html`。服务地址由 `server/appsettings.json` 的 Kestrel 配置固定为 `127.0.0.1:5180`，`AllowedHosts` 只放行回环主机名。产品版本号只在 `Directory.Build.props` 维护。
 
 例如，修改“谁可以判定有效性”时，开发者进入 `server/Features/Experiments/` 修改业务规则，并在 `tests/Api.Tests/` 增加权限用例。调整列表筛选组件则进入 `web/src/features/experiments/`。
 
