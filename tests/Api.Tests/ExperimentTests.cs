@@ -411,4 +411,96 @@ public class ExperimentTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await newcomer.Browser.PostAsync("/api/projects/x/experiments", new { })).StatusCode);
         Assert.NotNull(admin);
     }
+
+    private static object Row(int row, object fields, string? validity = null) => new { row, validity, fields };
+
+    private static Task<HttpResponseMessage> Import(Computer by, Setup s, string batchId, params object[] rows) =>
+        by.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/import", new { batchId, categoryId = s.CategoryId, rows });
+
+    private static async Task<ImportResult> Imported(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<ImportResult>(Json))!;
+    }
+
+    [Fact]
+    public async Task An_import_creates_each_valid_row_as_its_own_record_and_reports_the_rest_by_row_number()
+    {
+        var s = await SetupAsync();
+
+        var result = await Imported(await Import(s.Engineer, s, Op(),
+            Row(2, Fields(s.EngineerId, "Cold start", vin: "LVSHCAMB1CE054249"), "valid"),
+            Row(3, Fields(s.OtherId, "Hot soak", date: "2026-03-12", vin: "lvshcamb1ce054250")),
+            Row(4, Fields(s.EngineerId, "Bad VIN", vin: "x")),
+            Row(5, Fields("someone-who-left", "Stranger")),
+            Row(6, Fields(s.EngineerId, "Odd state"), "maybe")));
+
+        Assert.Equal(2, result.Created);
+        Assert.Equal(3, result.NotCreated);
+        Assert.Equal(["vin", "executorId", "validity"], result.Rows.Where(r => r.Status == "invalid").Select(r => r.Field!).ToArray());
+        Assert.Equal([4, 5, 6], result.Rows.Where(r => r.Status == "invalid").Select(r => r.Row).ToArray());
+        var seen = (await ListAsync(s.Other, s)).Items.OrderBy(e => e.Name).ToList();
+        Assert.Equal(["Cold start", "Hot soak"], seen.Select(e => e.Name).ToArray());
+        Assert.Equal(Validities.Valid, seen[0].Validity);
+        Assert.Equal(Validities.Pending, seen[1].Validity);
+        Assert.Equal("LVSHCAMB1CE054250", seen[1].Vin);
+        Assert.All(seen, e => Assert.Equal(s.EngineerId, e.RegisteredBy));
+    }
+
+    [Fact]
+    public async Task Sending_the_same_import_again_creates_nothing_twice()
+    {
+        var s = await SetupAsync();
+        var batch = Op();
+        var rows = new[] { Row(2, Fields(s.EngineerId, "One")), Row(3, Fields(s.EngineerId, "Two", vin: "LVSHCAMB1CE054250")) };
+
+        var first = await Imported(await Import(s.Engineer, s, batch, rows));
+        var again = await Imported(await Import(s.Engineer, s, batch, rows));
+        var otherBatch = await Imported(await Import(s.Engineer, s, Op(), rows[0]));
+
+        Assert.Equal(first.Rows.Select(r => r.Id), again.Rows.Select(r => r.Id));
+        Assert.Equal(3, (await ListAsync(s.Admin, s)).Items.Count);
+        Assert.NotEqual(first.Rows[0].Id, otherBatch.Rows[0].Id);
+    }
+
+    [Fact]
+    public async Task An_import_needs_an_open_category_valid_batch_and_a_sensible_number_of_rows()
+    {
+        var s = await SetupAsync();
+        var row = Row(2, Fields(s.EngineerId));
+
+        Assert.Equal("field-invalid", await CodeAsync(await Import(s.Engineer, s, "not-a-guid", row)));
+        Assert.Equal("field-invalid", await CodeAsync(await Import(s.Engineer, s, Op())));
+        Assert.Equal("field-invalid", await CodeAsync(await Import(s.Engineer, s, Op(), Enumerable.Range(2, ExperimentService.MaxImportRows + 1).Select(i => Row(i, Fields(s.EngineerId))).ToArray())));
+        var missing = await s.Engineer.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/import", new { batchId = Op(), categoryId = Guid.NewGuid().ToString("D"), rows = new[] { row } });
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        var category = (await (await s.Admin.Browser.GetAsync("/api/catalog")).Content.ReadFromJsonAsync<CatalogView>(Json))!.Projects[0].Categories[0];
+        await s.Admin.Browser.PatchAsync($"/api/projects/{s.ProjectId}/categories/{category.Id}", new { opId = Op(), archived = true, baseVersion = category.Version });
+        Assert.Equal("archived", await CodeAsync(await Import(s.Engineer, s, Op(), row)));
+    }
+
+    [Fact]
+    public async Task An_import_done_while_the_shared_drive_is_gone_is_queued_and_published_later()
+    {
+        var s = await SetupAsync();
+        var folder = _share.Path + "-away";
+        Directory.Move(_share.Path, folder);
+        ImportResult result;
+        try
+        {
+            result = await Imported(await Import(s.Engineer, s, Op(), Row(2, Fields(s.EngineerId, "Offline one")), Row(3, Fields(s.EngineerId, "Offline two", vin: "LVSHCAMB1CE054250"))));
+        }
+        finally
+        {
+            Directory.Move(folder, _share.Path);
+        }
+        var outbox = s.Engineer.Services.GetRequiredService<OutboxStore>();
+        Assert.Equal(2, outbox.List(s.Engineer.AccountId, OutboxStatus.Pending).Count);
+
+        var run = await s.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+
+        Assert.Equal(2, result.Created);
+        Assert.Equal(2, run.Published);
+        Assert.Equal(2, (await ListAsync(s.Other, s)).Items.Count);
+    }
 }
