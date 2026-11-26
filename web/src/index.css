@@ -239,6 +239,59 @@ button.link-button:hover {
   margin-top: var(--space-lg);
 }
 
+.uploads {
+  margin-top: var(--space-lg);
+}
+
+.upload-drop {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.upload-hint {
+  margin: 0;
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+.upload-list {
+  display: grid;
+  gap: var(--space-xs);
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.upload-list li {
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.upload-name {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.upload-tag {
+  margin-inline-start: var(--space-xs);
+  font-size: 0.75rem;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.upload-meta,
+.upload-comment {
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
+.upload-withdrawn .upload-name {
+  text-decoration: line-through;
+}
+
 .status-details {
   display: grid;
   grid-template-columns: max-content 1fr;

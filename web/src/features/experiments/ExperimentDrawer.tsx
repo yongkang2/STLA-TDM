@@ -4,6 +4,7 @@ import { errorMessageKey } from '../../api/errorMessages.ts'
 import type { Experiment, Validity } from '../../api/experiments.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
+import { UploadsSection } from '../uploads/UploadsSection.tsx'
 import { validityText } from './validity.ts'
 
 interface Props {
@@ -13,13 +14,14 @@ interface Props {
   onClose: () => void
   onEdit: () => void
   onJudge: (validity: Validity) => Promise<void>
+  onUploaded: () => void
 }
 
 function safeLink(url: string): string | undefined {
   return /^https?:\/\//i.test(url) ? url : undefined
 }
 
-export function ExperimentDrawer({ experiment, canEdit, canJudge, onClose, onEdit, onJudge }: Props) {
+export function ExperimentDrawer({ experiment, canEdit, canJudge, onClose, onEdit, onJudge, onUploaded }: Props) {
   const { t, locale } = useI18n()
   const [choice, setChoice] = useState<Validity>()
   const [busy, setBusy] = useState(false)
@@ -133,6 +135,7 @@ export function ExperimentDrawer({ experiment, canEdit, canJudge, onClose, onEdi
               <Button onClick={onEdit}>{t('ledger.edit')}</Button>
             </div>
           )}
+          {published && <UploadsSection projectId={experiment.projectId} experimentId={experiment.id} canUpload onChanged={onUploaded} />}
         </>
       )}
     </Drawer>

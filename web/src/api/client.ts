@@ -14,6 +14,9 @@ export type ApiErrorCode =
   | 'lock-busy'
   | 'log-corrupt'
   | 'field-invalid'
+  | 'path-invalid'
+  | 'upload-incomplete'
+  | 'staging-missing'
   | 'forbidden'
   | 'version-conflict'
   | 'name-conflict'
@@ -45,7 +48,9 @@ const knownCodes: readonly ApiErrorCode[] = [
   'lock-busy',
   'log-corrupt',
   'field-invalid',
-  'forbidden',
+  'path-invalid',
+  'upload-incomplete',
+  'staging-missing',
   'version-conflict',
   'name-conflict',
   'not-found',
