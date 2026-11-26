@@ -430,7 +430,7 @@ public class UploadTests : IDisposable
         var c = await SetupAsync();
         var data = Bytes(1_500, 10);
         var (id, project, final) = await LeaveUnfinishedAsync(c, "log.7z", data);
-        Assert.Equal(HttpStatusCode.OK, (await c.Admin.RevokeAsync(c.Engineer)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.Admin.RevokeAsync(c.Engineer)).StatusCode);
 
         var report = await TakeOverAsync(c.Admin, c);
 
@@ -482,6 +482,8 @@ public class UploadTests : IDisposable
         var denied = await c.Engineer.Browser.PostAsync($"/api/projects/{c.ProjectId}/maintenance/cleanup", new { minAgeHours = 0 });
         var recent = await (await c.Admin.Browser.PostAsync($"/api/projects/{c.ProjectId}/maintenance/cleanup", new { })).Content.ReadFromJsonAsync<CleanupReport>(Json);
         var staged = Path.Combine(project, "staging", abandoned, "data", "dropped.zip");
+        // The files were written a moment ago; with the clock moved on they are older than a zero age limit.
+        ((MutableTimeProvider)c.Admin.Services.GetRequiredService<TimeProvider>()).Advance(TimeSpan.FromMinutes(5));
         CleanupReport? now;
         using (new FileStream(staged, FileMode.Open, FileAccess.Read, FileShare.None))
         {
