@@ -39,13 +39,13 @@
             <label for="password">密码</label>
             <div class="login-password">
               <input id="password" name="password" type="password" autocomplete="current-password" required aria-invalid="false">
-              <button class="ghost" type="button" aria-controls="password" onclick="togglePassword(this)">显示密码</button>
+              <button class="link-button" type="button" aria-controls="password" onclick="togglePassword(this)">显示密码</button>
             </div>
             <p class="field-error" id="password-error"></p>
           </div>
           <button class="primary auth-submit" id="sign-in" type="submit">登录</button>
           <div class="login-demo">
-            <button class="ghost" type="button" onclick="fillDemoAccount()">填入演示账号</button>
+            <button class="link-button" type="button" onclick="fillDemoAccount()">填入演示账号</button>
           </div>
         </form>
 
@@ -59,7 +59,7 @@
             <label for="new-password">密码</label>
             <div class="login-password">
               <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="8" aria-invalid="false" aria-describedby="password-help" data-help="password-help">
-              <button class="ghost" type="button" aria-controls="new-password" onclick="togglePassword(this)">显示密码</button>
+              <button class="link-button" type="button" aria-controls="new-password" onclick="togglePassword(this)">显示密码</button>
             </div>
             <p class="login-help" id="password-help">至少 8 个字符</p>
             <p class="field-error" id="new-password-error"></p>
