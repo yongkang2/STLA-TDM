@@ -4,8 +4,7 @@ const $ = (id) => document.getElementById(id);
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[c]));
-const tx = (key, params) => escape(t(key, params));
-const headings = ["field.name", "field.date", "field.vin", "field.vehicle", "field.engineer", "field.validity", "field.attachments"];
+const headings = ["试验名称", "试验日期", "VIN", "车型", "执行工程师", "有效性", "附件"];
 const secondaryColumns = new Set([2, 3, 4, 6]);
 const vehicleGroups = {
   BYD01: { "低温标定": ["2026 冬试", "冷起动复验"], "能耗验证": ["道路负荷"] },
@@ -36,7 +35,7 @@ function sample(vehicle, category, name, index) {
     vehicle, category, name, date,
     vin: "DEMO0TDM0N" + String((index % 5) + 21).padStart(7, "0"),
     engineer,
-    validity: index % 5 === 1 ? "pending" : index % 5 === 4 ? "invalid" : "valid",
+    validity: index % 5 === 1 ? "待判定" : index % 5 === 4 ? "无效" : "有效",
     batteryConfig: "",
     comment: index === 0 ? "补传温度记录后复核试验条件。" : "",
     attachments: index % 3 === 0
@@ -69,18 +68,16 @@ let dirty = false;
 let noticeTimer;
 let activeNotice;
 let returnFocus;
-let panelView;
-let formIssue;
 
 const panel = $("panel");
 
-function tell(key, params) {
+function tell(message) {
   clearTimeout(noticeTimer);
-  if (activeNotice) I18n.setText(activeNotice, "");
+  if (activeNotice) activeNotice.textContent = "";
   const target = panel.open ? $("panel-notice") : $("notice");
   activeNotice = target;
-  I18n.setText(target, key, params);
-  noticeTimer = setTimeout(() => { I18n.setText(activeNotice, ""); }, 3600);
+  target.textContent = message;
+  noticeTimer = setTimeout(() => { target.textContent = ""; }, 3600);
 }
 
 function navButton(label, current, action) {
@@ -88,40 +85,35 @@ function navButton(label, current, action) {
     + (current ? ' aria-current="page"' : '') + ">" + escape(label) + "</button>";
 }
 
-function renderSidebarToggle() {
-  const collapsed = $("workspace").classList.contains("nav-collapsed");
+function toggleSidebar() {
+  const collapsed = $("workspace").classList.toggle("nav-collapsed");
   const button = $("sidebar-toggle");
   button.setAttribute("aria-expanded", String(!collapsed));
-  button.setAttribute("aria-label", t(collapsed ? "app.showSidebar" : "app.hideSidebar"));
-}
-
-function toggleSidebar() {
-  $("workspace").classList.toggle("nav-collapsed");
-  renderSidebarToggle();
+  button.setAttribute("aria-label", collapsed ? "显示侧栏" : "隐藏侧栏");
 }
 
 function renderNavigation() {
-  let markup = '<p class="nav-label">' + tx("nav.ledger") + "</p>";
+  let markup = '<p class="nav-label">试验台账</p>';
   for (const [group, categories] of Object.entries(vehicleGroups[vehicle])) {
     markup += '<div class="nav-branch"><p>' + escape(group) + "</p>"
       + categories.map((name) => navButton(name, !resource && category === name, name)).join("") + "</div>";
   }
   $("navigation").innerHTML = markup + '<div class="nav-resource">'
-    + navButton(t("nav.resources"), resource, "resources") + "</div>";
+    + navButton("车型资源库", resource, "resources") + "</div>";
 }
 
 function renderScope() {
   const group = Object.keys(vehicleGroups[vehicle]).find((key) => vehicleGroups[vehicle][key].includes(category));
   const first = Object.values(vehicleGroups[vehicle])[0][0];
-  const crumbs = resource ? [[vehicle, null]] : [[vehicle, first], [t("nav.ledger"), first], [group, vehicleGroups[vehicle][group][0]]];
+  const crumbs = resource ? [[vehicle, null]] : [[vehicle, first], ["试验台账", first], [group, vehicleGroups[vehicle][group][0]]];
   $("path").innerHTML = crumbs.map(([label, target]) => target
     ? '<button type="button" class="link-button" data-crumb="' + escape(target) + '">' + escape(label) + "</button>"
     : escape(label)).join(" / ");
   $("records-table").classList.toggle("ledger-table", !resource);
-  $("page-title").textContent = resource ? t("nav.resources") : category;
+  $("page-title").textContent = resource ? "车型资源库" : category;
   $("page-actions").hidden = resource;
   for (const id of ["dates-toggle", "validity", "more-toggle"]) $(id).hidden = resource;
-  const searchLabel = t(resource ? "search.files" : "search.records");
+  const searchLabel = resource ? "搜索文件名" : "VIN 或试验名称";
   $("query").placeholder = searchLabel;
   $("query").setAttribute("aria-label", searchLabel);
   renderNavigation();
@@ -166,27 +158,26 @@ function isActive(item) {
 
 function downloadLink(item) {
   const filename = escape(item.name.split("/").pop());
-  return '<a href="' + escape(files.get(item.id)) + '" download="' + filename + '" aria-label="'
-    + tx("action.downloadName", { name: item.name.split("/").pop() }) + '">' + tx("action.download") + "</a>";
+  return '<a href="' + escape(files.get(item.id)) + '" download="' + filename + '" aria-label="下载 ' + filename + '">下载</a>';
 }
 
-function setFieldError(field, feedback, key) {
-  I18n.setText(feedback, key);
-  field.setAttribute("aria-invalid", String(Boolean(key)));
-  if (key) field.setAttribute("aria-describedby", feedback.id);
+function setFieldError(field, feedback, message) {
+  feedback.textContent = message;
+  field.setAttribute("aria-invalid", String(Boolean(message)));
+  if (message) field.setAttribute("aria-describedby", feedback.id);
   else field.removeAttribute("aria-describedby");
 }
 
 function validityStatus(value) {
-  const tone = value === "valid" ? "good" : value === "invalid" ? "bad" : "neutral";
-  return '<span class="status ' + tone + '">' + tx("validity." + value) + "</span>";
+  const tone = value === "有效" ? "good" : value === "无效" ? "bad" : "neutral";
+  return '<span class="status ' + tone + '">' + escape(value) + "</span>";
 }
 
 function renderTable() {
   const dateActive = Boolean($("date-from").value || $("date-to").value);
   const engineer = $("engineer").value;
-  $("date-label").textContent = t(dateActive ? "filter.dateSelected" : "filter.date");
-  $("more-label").textContent = engineer ? t("filter.engineerSelected", { name: engineer }) : t("filter.more");
+  $("date-label").textContent = dateActive ? "试验日期 · 已选" : "试验日期";
+  $("more-label").textContent = engineer ? "执行人 · " + engineer : "更多筛选";
   $("dates-toggle").classList.toggle("filter-active", dateActive);
   $("more-toggle").classList.toggle("filter-active", Boolean(engineer));
   $("validity").classList.toggle("filter-active", Boolean($("validity").value));
@@ -198,15 +189,14 @@ function renderTable() {
   page = Math.min(page, pages);
   const start = (page - 1) * pageSize;
   const visible = rows.slice(start, start + pageSize);
-  const columns = resource ? ["resource.fileName", "resource.folder", "resource.uploader", "resource.date", ""] : headings;
-  $("table-head").innerHTML = "<tr>" + columns.map((key, index) => {
-    const label = key ? tx(key) : "";
+  const columns = resource ? ["文件名", "文件夹", "上传人", "上传日期", ""] : headings;
+  $("table-head").innerHTML = "<tr>" + columns.map((label, index) => {
     if ((!resource && index === 1) || (resource && index === 3)) {
       return '<th scope="col" aria-sort="' + (ascending ? "ascending" : "descending")
         + '"><button class="ghost" type="button" id="sort-date">' + label + " " + (ascending ? "↑" : "↓") + "</button></th>";
     }
     const secondary = !resource && secondaryColumns.has(index) ? ' class="wide-column"' : "";
-    return '<th scope="col"' + secondary + ">" + (label || '<span class="sr-only">' + tx("table.actions") + "</span>") + "</th>";
+    return '<th scope="col"' + secondary + ">" + (label || '<span class="sr-only">操作</span>') + "</th>";
   }).join("") + "</tr>";
   const rowCells = visible.map((r) => {
     if (resource) {
@@ -220,17 +210,17 @@ function renderTable() {
       + r.attachments.filter(isActive).length + "</td></tr>";
   });
   const invalidRange = !resource && $("date-from").value && $("date-to").value && $("date-from").value > $("date-to").value;
-  setFieldError($("date-to"), $("date-error"), invalidRange ? "filter.dateRangeError" : "");
+  setFieldError($("date-to"), $("date-error"), invalidRange ? "结束日期不能早于起始日期。" : "");
   $("reset-filters").hidden = !rows.length || !(dateActive || engineer || $("validity").value);
-  const emptyMessage = tx(invalidRange ? "empty.dateRange"
-    : candidates.length ? (resource ? "empty.noMatchingFiles" : "empty.noMatchingTests")
-    : resource ? "empty.noResources" : "empty.noTests");
+  const emptyMessage = invalidRange ? "请更正试验日期范围"
+    : candidates.length ? (resource ? "没有符合条件的文件" : "没有符合条件的试验")
+    : resource ? "这个车型还没有资源文件" : "这个分类还没有试验。登记后即可补传原件";
   $("table-body").innerHTML = rowCells.join("") || '<tr><td class="empty" colspan="' + columns.length + '">'
-    + emptyMessage + (candidates.length ? ' <button type="button" id="clear-all">' + tx("filter.clear") + "</button>"
-      : resource ? "" : '<button type="button" id="empty-register">' + tx("action.register") + "</button>") + "</td></tr>";
+    + emptyMessage + (candidates.length ? ' <button type="button" id="clear-all">清除筛选</button>'
+      : resource ? "" : '<button type="button" id="empty-register">登记试验</button>') + "</td></tr>";
   $("result-count").textContent = pages > 1
-    ? t("result.range", { from: start + 1, to: start + visible.length, count: rows.length })
-    : t("result.total", { count: rows.length });
+    ? "第 " + (start + 1) + "–" + (start + visible.length) + " 条，共 " + rows.length + " 条"
+    : "共 " + rows.length + " 条";
   $("page-number").textContent = page;
   $("previous").disabled = page === 1;
   $("next").disabled = page === pages;
@@ -251,7 +241,7 @@ function showPanel(title, content, invoker, path = vehicle + " / " + category) {
   panel.classList.remove("is-closing");
   panel.innerHTML = '<header class="panel-header"><div>' + (path ? '<p class="panel-path">' + escape(path) + "</p>" : "")
     + '<h1 id="panel-title" tabindex="-1">' + escape(title)
-    + '</h1></div><button class="ghost icon" type="button" data-close aria-label="' + tx("action.close") + '">×</button></header>'
+    + '</h1></div><button class="ghost icon" type="button" data-close aria-label="关闭">×</button></header>'
     + '<div class="panel-body">' + content + '</div><div class="toast" id="panel-notice" role="status" aria-atomic="true"></div>';
   if (!wasOpen) panel.showModal();
   (panel.querySelector("[autofocus]") || $("panel-title")).focus();
@@ -273,49 +263,48 @@ function dismissPanel() {
 }
 
 function detail(record, invoker) {
-  panelView = () => detail(record);
   const editable = record.engineer === currentUser;
   const validityControl = editable
-    ? '<div class="validity-control"><select id="validity-select" aria-label="' + tx("field.validity") + '">'
-      + ["pending", "valid", "invalid"].map((value) =>
-        '<option value="' + value + '"' + (value === record.validity ? " selected" : "") + ">" + tx("validity." + value) + "</option>").join("")
+    ? '<div class="validity-control"><select id="validity-select" aria-label="有效性">'
+      + ["待判定", "有效", "无效"].map((value) =>
+        "<option" + (value === record.validity ? " selected" : "") + ">" + value + "</option>").join("")
       + "</select></div>"
     : '<div class="validity-control">' + validityStatus(record.validity)
-      + '<span class="meta">' + tx("detail.judgedBy", { name: record.engineer }) + "</span></div>";
+      + '<span class="meta">由执行工程师 ' + escape(record.engineer) + " 判定</span></div>";
   const entries = [
-    ["field.date", record.date], ["field.engineer", record.engineer],
-    ["field.vin", record.vin], ["field.vehicle", record.vehicle]
+    ["试验日期", record.date], ["执行工程师", record.engineer],
+    ["VIN", record.vin], ["车型", record.vehicle]
   ];
-  if (record.batteryConfig) entries.push(["field.batteryConfig", record.batteryConfig]);
-  const fields = '<div class="field-wide"><dt>' + tx("field.validity") + "</dt><dd>" + validityControl + "</dd></div>"
-    + entries.map(([label, value]) => "<div><dt>" + tx(label) + "</dt><dd>" + escape(value) + "</dd></div>").join("");
+  if (record.batteryConfig) entries.push(["高压电池配置", record.batteryConfig]);
+  const fields = '<div class="field-wide"><dt>有效性</dt><dd>' + validityControl + "</dd></div>"
+    + entries.map(([label, value]) => "<div><dt>" + label + "</dt><dd>" + escape(value) + "</dd></div>").join("");
   const active = record.attachments.filter(isActive);
   const fileRows = active.map((item) => '<li class="file-row"><span class="file-name">' + escape(item.name)
     + '<span class="file-meta">' + escape(item.uploader + " · " + item.time) + "</span>"
     + (item.comment ? '<span class="file-meta">' + escape(item.comment) + "</span>" : "") + "</span>"
     + '<span class="file-actions">' + downloadLink(item)
     + (item.uploader === currentUser ? '<button type="button" class="link-button destructive" data-withdraw="' + item.id
-      + '" aria-label="' + tx("action.withdrawName", { name: item.name }) + '">' + tx("action.withdraw") + "</button>" : "")
+      + '" aria-label="撤回 ' + escape(item.name) + '">撤回</button>' : "")
     + "</span></li>").join("");
   const withdrawnRows = record.attachments.filter((item) => !isActive(item)).map((item) =>
     '<li class="file-row neutral"><span class="file-name">' + escape(item.name)
-    + '<span class="file-meta">' + tx("detail.withdrawnBy", { name: item.withdrawn.by, time: item.withdrawn.at }) + "</span></span></li>").join("");
+    + '<span class="file-meta">' + escape(item.withdrawn.by + " 于 " + item.withdrawn.at + " 撤回") + "</span></span></li>").join("");
   showPanel(record.name, "<section><dl class='fields'>" + fields + "</dl></section>"
-    + (record.comment ? "<section><h2>" + tx("field.comment") + "</h2><p>" + escape(record.comment) + "</p></section>" : "")
-    + '<section><div class="section-heading"><h2>' + tx("detail.originals") + ' <span class="neutral">(' + active.length + ')</span></h2>'
-    + '<div class="actions file-controls"><button type="button" class="primary" id="pick-files">' + tx("detail.uploadFiles") + "</button>"
-    + '<button type="button" id="pick-directory">' + tx("detail.uploadFolder") + "</button></div></div>"
-    + '<label class="upload-comment">' + tx("detail.uploadComment") + '<input id="upload-comment" maxlength="500"></label>'
+    + (record.comment ? "<section><h2>Comment</h2><p>" + escape(record.comment) + "</p></section>" : "")
+    + '<section><div class="section-heading"><h2>原件 <span class="neutral">(' + active.length + ')</span></h2>'
+    + '<div class="actions file-controls"><button type="button" class="primary" id="pick-files">上传文件</button>'
+    + '<button type="button" id="pick-directory">上传文件夹</button></div></div>'
+    + '<label class="upload-comment">本次上传 Comment（选填）<input id="upload-comment" maxlength="500"></label>'
     + '<input hidden id="files" type="file" multiple><input hidden id="directory" type="file" webkitdirectory multiple>'
     + (fileRows ? '<ul class="file-list">' + fileRows + "</ul>"
-      : '<p class="empty-files">' + tx("detail.noFiles") + "</p>")
-    + (withdrawnRows ? '<h2 class="withdrawn-heading">' + tx("detail.withdrawn") + '</h2><ul class="file-list">' + withdrawnRows + "</ul>" : "")
+      : '<p class="empty-files">还没有原件。可上传 ZIP、7z 或完整文件夹，多次补传都归入这条记录。</p>')
+    + (withdrawnRows ? '<h2 class="withdrawn-heading">已撤回</h2><ul class="file-list">' + withdrawnRows + "</ul>" : "")
     + "</section>", invoker);
 
   $("validity-select")?.addEventListener("change", (event) => {
     record.validity = event.target.value;
     renderTable();
-    tell("toast.validity", { value: { key: "validity." + record.validity } });
+    tell("有效性已改为「" + record.validity + "」");
   });
   for (const button of panel.querySelectorAll("[data-withdraw]")) {
     button.addEventListener("click", () => {
@@ -338,7 +327,7 @@ function detail(record, invoker) {
       renderTable();
       detail(record);
       $("pick-" + kind).focus();
-      tell(comment ? "toast.uploadedComment" : "toast.uploaded", { count });
+      tell("已上传 " + count + " 个文件" + (comment ? "，已附 Comment" : ""));
     });
     $("pick-" + kind).addEventListener("click", () => $(kind).click());
   }
@@ -357,42 +346,28 @@ $("withdraw").addEventListener("close", () => {
   renderTable();
   detail(record);
   $("pick-files").focus();
-  tell("toast.withdrawn", { name: item.name });
+  tell("已撤回 " + item.name + "。原件仍保留在共享盘");
 });
 
 function showSyncStatus(invoker) {
-  panelView = () => showSyncStatus();
-  showPanel(t("sync.title"), '<dl class="fields">'
-    + '<div class="field-wide"><dt>' + tx("sync.connection") + '</dt><dd><span class="status neutral">' + tx("sync.disconnected") + "</span>"
-    + '<p class="meta">' + tx("sync.demo") + "</p></dd></div>"
-    + "<div><dt>" + tx("sync.pending") + "</dt><dd>" + tx("sync.pendingCount", { count: 0 }) + "</dd></div>"
-    + "<div><dt>" + tx("sync.last") + "</dt><dd>" + tx("sync.never") + "</dd></div></dl>", invoker, "");
-}
-
-function showFormIssue(form, issue) {
-  const feedback = $("form-error");
-  for (const field of form.querySelectorAll('[aria-invalid="true"]')) setFieldError(field, feedback, "");
-  formIssue = issue;
-  if (!issue) return;
-  const field = form.elements[issue[0]];
-  field.closest("label").after(feedback);
-  setFieldError(field, feedback, issue[1]);
+  showPanel("共享盘状态", '<dl class="fields">'
+    + '<div class="field-wide"><dt>连接</dt><dd><span class="status neutral">未连接</span>'
+    + '<p class="meta">当前使用演示数据，登记和上传只保存在本页面。</p></dd></div>'
+    + "<div><dt>待同步</dt><dd>0 条</dd></div>"
+    + "<div><dt>最近成功同步</dt><dd>尚未同步</dd></div></dl>", invoker, "");
 }
 
 function register() {
-  panelView = register;
-  formIssue = null;
-  showPanel(t("register.title"), '<form id="registration" novalidate>'
-    + "<label>" + tx("field.name") + '<input name="name" required maxlength="160" autofocus aria-invalid="false"></label>'
-    + "<label>" + tx("field.date") + '<input name="date" type="date" required aria-invalid="false"></label>'
-    + "<label>" + tx("field.vin") + '<input name="vin" required maxlength="17" aria-invalid="false"></label>'
-    + "<label>" + tx("field.engineer") + '<select name="engineer">' + engineers.map((name) =>
+  showPanel("登记试验", '<form id="registration" novalidate>'
+    + '<label>试验名称<input name="name" required maxlength="160" autofocus aria-invalid="false"></label>'
+    + '<label>试验日期<input name="date" type="date" required aria-invalid="false"></label>'
+    + '<label>VIN<input name="vin" required maxlength="17" aria-invalid="false"></label>'
+    + '<label>执行工程师<select name="engineer">' + engineers.map((name) =>
       "<option" + (name === currentUser ? " selected" : "") + ">" + name + "</option>").join("") + "</select></label>"
-    + "<label>" + tx("field.batteryConfigOptional") + '<input name="batteryConfig" maxlength="120"></label>'
-    + "<label>" + tx("field.commentOptional") + '<textarea name="comment" maxlength="1000"></textarea></label>'
+    + '<label>高压电池配置（选填）<input name="batteryConfig" maxlength="120"></label>'
+    + '<label>Comment（选填）<textarea name="comment" maxlength="1000"></textarea></label>'
     + '<p id="form-error" class="field-error"></p>'
-    + '<div class="actions"><button type="button" data-close>' + tx("action.cancel") + '</button><button class="primary" type="submit">'
-    + tx("register.save") + "</button></div></form>", $("register"));
+    + '<div class="actions"><button type="button" data-close>取消</button><button class="primary" type="submit">保存登记</button></div></form>', $("register"));
   const form = $("registration");
   const now = new Date();
   form.elements.date.value = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
@@ -403,39 +378,42 @@ function register() {
     const data = Object.fromEntries(new FormData(form));
     data.name = data.name.trim();
     data.vin = data.vin.trim().toUpperCase();
-    const issue = !data.name ? ["name", "register.nameRequired"] : !data.date ? ["date", "register.dateRequired"]
-      : !/^[A-Z0-9]{17}$/.test(data.vin) ? ["vin", "register.vinInvalid"] : null;
-    showFormIssue(form, issue);
+    const issue = !data.name ? ["name", "请输入试验名称。"] : !data.date ? ["date", "请选择试验日期。"]
+      : !/^[A-Z0-9]{17}$/.test(data.vin) ? ["vin", "请输入 17 位字母或数字 VIN。"] : null;
+    const feedback = $("form-error");
+    for (const field of form.querySelectorAll('[aria-invalid="true"]')) setFieldError(field, feedback, "");
     if (issue) {
-      form.elements[issue[0]].focus();
+      const field = form.elements[issue[0]];
+      field.closest("label").after(feedback);
+      setFieldError(field, feedback, issue[1]);
+      field.focus();
       return;
     }
-    const record = { ...data, id: "new-" + Date.now(), category, vehicle, validity: "pending", attachments: [] };
+    const record = { ...data, id: "new-" + Date.now(), category, vehicle, validity: "待判定", attachments: [] };
     records.push(record);
     dirty = false;
     renderTable();
     detail(record);
-    tell("toast.registered");
+    tell("已登记。可在原件区上传文件");
   });
 }
 
 function importPreview() {
-  panelView = importPreview;
   const incoming = ["冷浸测试数据校核", "低温保护策略复验"].map((name, index) => ({
     name, id: "import-" + Date.now() + "-" + index, category, vehicle,
     date: "2026-11-25", vin: "DEMO0TDM0N000003" + (index + 1), engineer: engineers[index],
-    validity: "pending", comment: "", attachments: []
+    validity: "待判定", comment: "", attachments: []
   }));
-  showPanel(t("import.title"), "<h2>" + tx("import.pending") + '</h2><table class="preview-table"><thead><tr><th scope="col">'
-    + tx("field.name") + '</th><th scope="col">' + tx("field.engineer") + '</th></tr></thead><tbody>'
-    + incoming.map((r) => '<tr><th scope="row">' + r.name + "</th><td>" + r.engineer + "</td></tr>").join("") + "</tbody></table>"
-    + '<div class="actions"><button type="button" data-close>' + tx("action.cancel") + "</button>"
-    + '<button type="button" class="primary" id="confirm-import">' + tx("import.confirm", { count: incoming.length }) + "</button></div>", $("import"));
+  showPanel("导入 Excel", '<h2>待导入记录</h2><table class="preview-table"><thead><tr><th scope="col">试验名称</th>'
+    + '<th scope="col">执行工程师</th></tr></thead><tbody>' + incoming.map((r) => '<tr><th scope="row">'
+    + r.name + "</th><td>" + r.engineer + "</td></tr>").join("") + '</tbody></table>'
+    + '<div class="actions"><button type="button" data-close>取消</button>'
+    + '<button type="button" class="primary" id="confirm-import">确认导入 2 条</button></div>', $("import"));
   $("confirm-import").addEventListener("click", () => {
     records.push(...incoming);
     renderTable();
     dismissPanel();
-    tell("toast.imported", { count: incoming.length, category, skipped: 0 });
+    tell("已导入 2 条到「" + category + "」，跳过 0 条");
   }, { once: true });
 }
 
@@ -504,7 +482,7 @@ $("query").addEventListener("input", () => {
   clearTimeout(debounce);
   if (composing) return;
   $("table-region").setAttribute("aria-busy", "true");
-  $("result-count").textContent = t("result.searching");
+  $("result-count").textContent = "查找中…";
   debounce = setTimeout(commitQuery, 300);
 });
 $("filters").addEventListener("submit", (event) => { event.preventDefault(); if (!composing) commitQuery(); });
@@ -548,59 +526,4 @@ document.addEventListener("click", (event) => {
 
 });
 
-function sameElement(element) {
-  if (element.id && $(element.id)) return $(element.id);
-  for (const name of ["record", "nav", "crumb"]) {
-    if (element.dataset?.[name]) return document.querySelector("[data-" + name + '="' + CSS.escape(element.dataset[name]) + '"]');
-  }
-  return null;
-}
-
-// Rebuilds the open drawer in the new language while keeping typed values, errors, focus and scroll.
-function refreshPanel() {
-  const fields = () => [...panel.querySelectorAll("input:not([type=file]), select, textarea")];
-  const focusables = () => [...panel.querySelectorAll("a, button, input:not([type=file]), select, textarea, [tabindex]")];
-  const values = fields().map((field) => field.value);
-  const focused = focusables().indexOf(document.activeElement);
-  const selection = [document.activeElement?.selectionStart, document.activeElement?.selectionEnd];
-  const scrollTop = panel.scrollTop;
-  const wasDirty = dirty;
-  const issue = formIssue;
-  const notice = activeNotice === $("panel-notice") && activeNotice;
-  panelView();
-  fields().forEach((field, index) => { if (index < values.length) field.value = values[index]; });
-  dirty = wasDirty;
-  if (issue && $("registration")) showFormIssue($("registration"), issue);
-  if (notice) {
-    activeNotice = $("panel-notice");
-    for (const name of ["i18n", "i18nParams"]) if (notice.dataset[name]) activeNotice.dataset[name] = notice.dataset[name];
-    activeNotice.textContent = notice.textContent;
-  }
-  if (pendingWithdraw) {
-    pendingWithdraw.invoker = panel.querySelector('[data-withdraw="' + pendingWithdraw.item.id + '"]') || pendingWithdraw.invoker;
-  }
-  const target = focusables()[focused];
-  if (target) {
-    target.focus({ preventScroll: true });
-    try {
-      if (typeof selection[0] === "number") target.setSelectionRange(...selection);
-    } catch {
-      // Inputs such as type="date" have no text selection.
-    }
-  }
-  panel.scrollTop = scrollTop;
-}
-
-document.addEventListener("localechange", () => {
-  const scroll = [window.scrollX, window.scrollY, $("table-region").scrollLeft];
-  const focused = document.activeElement;
-  renderSidebarToggle();
-  renderScope();
-  if (panel.open && panelView && !panel.classList.contains("is-closing")) refreshPanel();
-  else if (focused && !focused.isConnected) sameElement(focused)?.focus({ preventScroll: true });
-  window.scrollTo(scroll[0], scroll[1]);
-  $("table-region").scrollLeft = scroll[2];
-});
-
-renderSidebarToggle();
 renderScope();

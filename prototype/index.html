@@ -1,84 +1,78 @@
 <!doctype html>
-<html lang="en-US">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title data-i18n="app.title">STLA-TDM · Test ledger</title>
+  <title>STLA-TDM · 试验台账</title>
   <link rel="stylesheet" href="styles.css">
-  <script defer src="i18n.js"></script>
   <script defer src="app.js"></script>
   <script defer src="brand-scene.js"></script>
 </head>
 <body>
   <canvas id="brand-scene" data-motion="still" aria-hidden="true"></canvas>
   <header class="topbar">
-    <button id="sidebar-toggle" class="ghost icon sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="Hide sidebar" onclick="toggleSidebar()">
+    <button id="sidebar-toggle" class="ghost icon sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="隐藏侧栏" onclick="toggleSidebar()">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M9.5 4.5v15"/></svg>
     </button>
     <span class="brand-mark"><img src="../docs/assets/stellantis-wordmark-light.png" alt="Stellantis" width="1199" height="848"></span>
     <span class="app-name">STLA-TDM</span>
     <div class="header-right">
-      <button type="button" class="link-button status neutral" id="sync-status" onclick="showSyncStatus(this)" aria-haspopup="dialog" data-i18n="app.syncStatus">Shared drive · Demo data</button>
-      <button type="button" class="locale-toggle" data-locale-toggle aria-label="Switch language: 中文" title="Switch language: 中文"><span lang="zh-CN">中文</span></button>
+      <button type="button" class="link-button status neutral" id="sync-status" onclick="showSyncStatus(this)" aria-haspopup="dialog">共享盘 · 演示数据</button>
       <span class="account">周晨</span>
-      <a id="login-link" href="login.html" data-i18n="app.signOut">Sign out</a>
+      <a id="login-link" href="login.html">退出</a>
     </div>
   </header>
   <div class="workspace" id="workspace">
     <aside id="sidebar" class="sidebar">
       <div class="vehicle-picker">
-        <label class="sr-only" id="vehicle-label" for="vehicle" data-i18n="nav.vehicle">Vehicle</label>
+        <label class="sr-only" id="vehicle-label" for="vehicle">车型</label>
         <select id="vehicle"><option>BYD01</option><option>LINK08</option></select>
       </div>
-      <nav aria-label="Tests and resources" data-i18n-aria-label="nav.aria" id="navigation"></nav>
+      <nav aria-label="试验与资源" id="navigation"></nav>
     </aside>
     <main>
       <div class="scope-row">
         <p id="path" class="path"></p>
-        <button id="nav-toggle" onclick="toggleNavigation()" class="nav-toggle link-button" type="button" aria-expanded="false" aria-controls="sidebar" data-i18n="nav.toggle">Vehicles &amp; categories</button>
+        <button id="nav-toggle" onclick="toggleNavigation()" class="nav-toggle link-button" type="button" aria-expanded="false" aria-controls="sidebar">车型与分类</button>
       </div>
       <div class="title-row">
         <h1 id="page-title" tabindex="-1"></h1>
         <div class="actions" id="page-actions">
-          <button id="import" onclick="importPreview()" type="button" data-i18n="action.import">Import Excel</button>
-          <button class="primary" id="register" onclick="register()" type="button" data-i18n="action.register">Register test</button>
+          <button id="import" onclick="importPreview()" type="button">导入 Excel</button>
+          <button class="primary" id="register" onclick="register()" type="button">登记试验</button>
         </div>
       </div>
       <form id="filters" class="filters" role="search" novalidate>
         <div class="search">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
-          <input id="query" type="text" aria-label="VIN or test name" placeholder="VIN or test name" autocomplete="off">
-          <button type="button" id="clear-query" onclick="clearQuery()" class="icon ghost" aria-label="Clear search" data-i18n-aria-label="search.clear" hidden>×</button>
+          <input id="query" type="text" aria-label="VIN 或试验名称" placeholder="VIN 或试验名称" autocomplete="off">
+          <button type="button" id="clear-query" onclick="clearQuery()" class="icon ghost" aria-label="清除搜索" hidden>×</button>
         </div>
-        <button type="button" id="dates-toggle" onclick="toggleFilter('dates')" aria-controls="dates" aria-expanded="false"><span id="date-label">Test date</span></button>
-        <select id="validity" aria-label="Validity" data-i18n-aria-label="field.validity"><option value="" data-i18n="field.validity">Validity</option><option value="pending" data-i18n="validity.pending">Pending</option><option value="valid" data-i18n="validity.valid">Valid</option><option value="invalid" data-i18n="validity.invalid">Invalid</option></select>
-        <button type="button" id="more-toggle" onclick="toggleFilter('more')" aria-controls="more" aria-expanded="false"><span id="more-label">More filters</span></button>
+        <button type="button" id="dates-toggle" onclick="toggleFilter('dates')" aria-controls="dates" aria-expanded="false"><span id="date-label">试验日期</span></button>
+        <select id="validity" aria-label="有效性"><option value="">有效性</option><option>待判定</option><option>有效</option><option>无效</option></select>
+        <button type="button" id="more-toggle" onclick="toggleFilter('more')" aria-controls="more" aria-expanded="false"><span id="more-label">更多筛选</span></button>
         <div class="subfilters" id="dates" hidden>
-          <label><span data-i18n="filter.from">From</span> <input id="date-from" type="date"></label>
-          <label><span data-i18n="filter.to">To</span> <input id="date-to" type="date" aria-invalid="false"></label>
+          <label>起始日期 <input id="date-from" type="date"></label>
+          <label>结束日期 <input id="date-to" type="date" aria-invalid="false"></label>
           <span id="date-error" class="field-error" role="status"></span>
         </div>
         <div class="subfilters" id="more" hidden>
-          <label><span data-i18n="field.engineer">Engineer</span> <select id="engineer"><option value="" data-i18n="filter.all">All</option><option>周晨</option><option>林骁</option><option>顾宁</option><option>陆遥</option></select></label>
+          <label>执行工程师 <select id="engineer"><option value="">全部</option><option>周晨</option><option>林骁</option><option>顾宁</option><option>陆遥</option></select></label>
         </div>
       </form>
       <div class="result-strip">
         <span id="result-count" role="status" aria-atomic="true"></span>
-        <button id="reset-filters" class="link-button" type="button" onclick="clearFilters()" hidden data-i18n="filter.clear">Clear filters</button>
+        <button id="reset-filters" class="link-button" type="button" onclick="clearFilters()" hidden>清除筛选</button>
       </div>
       <div class="table-region" id="table-region" tabindex="0" role="region" aria-labelledby="page-title">
         <table id="records-table" aria-labelledby="page-title"><thead id="table-head"></thead><tbody id="table-body"></tbody></table>
       </div>
-      <footer class="pagination" aria-label="Test list pagination" data-i18n-aria-label="pagination.aria">
+      <footer class="pagination" aria-label="试验列表分页">
         <div class="pager" id="pager">
-          <button type="button" class="icon ghost" id="previous" onclick="turnPage(-1)" aria-label="Previous page" data-i18n-aria-label="pagination.previous">‹</button>
+          <button type="button" class="icon ghost" id="previous" onclick="turnPage(-1)" aria-label="上一页">‹</button>
           <span id="page-number" class="page-number" aria-current="page"></span>
-          <button type="button" class="icon ghost" id="next" onclick="turnPage(1)" aria-label="Next page" data-i18n-aria-label="pagination.next">›</button>
-          <select id="page-size" aria-label="Rows per page" data-i18n-aria-label="pagination.pageSize">
-            <option value="25" data-i18n="pagination.pageSizeOption" data-i18n-params='{"count":25}'>25 / page</option>
-            <option value="10" data-i18n="pagination.pageSizeOption" data-i18n-params='{"count":10}'>10 / page</option>
-            <option value="50" data-i18n="pagination.pageSizeOption" data-i18n-params='{"count":50}'>50 / page</option>
-          </select>
+          <button type="button" class="icon ghost" id="next" onclick="turnPage(1)" aria-label="下一页">›</button>
+          <select id="page-size" aria-label="每页条数"><option value="25">25 条/页</option><option value="10">10 条/页</option><option value="50">50 条/页</option></select>
         </div>
       </footer>
     </main>
@@ -86,17 +80,17 @@
   <dialog id="panel" aria-labelledby="panel-title"></dialog>
   <dialog class="confirm" id="discard" aria-labelledby="discard-title">
     <form method="dialog" novalidate>
-      <h1 id="discard-title" data-i18n="discard.title">Discard this registration?</h1>
-      <p data-i18n="discard.body">If you discard it, the test details you entered will be cleared.</p>
-      <div class="actions"><button value="keep" autofocus data-i18n="discard.keep">Keep editing</button><button class="danger" value="discard" data-i18n="discard.confirm">Discard changes</button></div>
+      <h1 id="discard-title">放弃本次登记？</h1>
+      <p>放弃后，本次填写的试验信息将清空。</p>
+      <div class="actions"><button value="keep" autofocus>继续编辑</button><button class="danger" value="discard">放弃修改</button></div>
     </form>
   </dialog>
   <dialog class="confirm" id="withdraw" aria-labelledby="withdraw-title">
     <form method="dialog" novalidate>
-      <h1 id="withdraw-title" data-i18n="withdraw.title">Withdraw this upload?</h1>
+      <h1 id="withdraw-title">撤回这个上传项？</h1>
       <p><strong id="withdraw-name"></strong></p>
-      <p data-i18n="withdraw.body">It will be removed from the download list. The original stays on the shared drive.</p>
-      <div class="actions"><button value="keep" autofocus data-i18n="action.cancel">Cancel</button><button class="danger" value="withdraw" data-i18n="action.withdraw">Withdraw</button></div>
+      <p>撤回后将从可下载列表移除，原件保留在共享盘。</p>
+      <div class="actions"><button value="keep" autofocus>取消</button><button class="danger" value="withdraw">撤回</button></div>
     </form>
   </dialog>
   <div class="toast" id="notice" role="status" aria-atomic="true"></div>
