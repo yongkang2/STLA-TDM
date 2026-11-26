@@ -13,6 +13,9 @@ using StlaTdm.Api.Storage.Logging;
 using StlaTdm.Api.Storage.Recovery;
 using StlaTdm.Api.Storage.SharedFolder;
 
+// A published package is started from wherever its icon or shortcut points; its pages and settings sit next to the program.
+BrowserLauncher.UseProgramDirectoryWhenPublished();
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(sp => StorageContext.Open(StorageOptions.From(sp.GetRequiredService<IConfiguration>())));
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -59,6 +62,8 @@ catch (StorageStartupException e)
     Console.Error.WriteLine($"[{e.Code}] {e.Message}");
     if (e.Code == "instance-running")
     {
+        // Starting the program again just brings the open one to the front.
+        if (builder.Configuration.GetValue("Launch:OpenBrowser", false)) BrowserLauncher.Open(builder.Configuration["Kestrel:Endpoints:Http:Url"]);
         return 2;
     }
     // Anything else about the local data: show the recovery page instead of leaving the person with a closed window.
@@ -84,7 +89,20 @@ app.MapUploads();
 app.Map("/api/{**path}", () => ApiResults.Error(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "API endpoint not found.")).AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();
 
-app.Run();
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    if (app.Configuration.GetValue("Launch:OpenBrowser", false)) BrowserLauncher.Open(app.Urls.FirstOrDefault());
+});
+
+try
+{
+    app.Run();
+}
+catch (IOException e) when (e.Message.Contains("address already in use", StringComparison.OrdinalIgnoreCase))
+{
+    Console.Error.WriteLine("[port-in-use] The local address STLA-TDM listens on is used by another program. Close that program, or start STLA-TDM with another address, for example: StlaTdm.Api.exe --Kestrel:Endpoints:Http:Url=http://127.0.0.1:5181");
+    return 3;
+}
 return 0;
 
 public partial class Program;
