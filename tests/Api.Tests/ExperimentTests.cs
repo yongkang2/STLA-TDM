@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -229,6 +229,92 @@ public class ExperimentTests : IDisposable
         Assert.Empty((await ListAsync(s.Other, s)).Items);
     }
 
+    private static async Task<ExperimentList> Query(Computer by, Setup s, string query) =>
+        (await (await by.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments?{query}")).Content.ReadFromJsonAsync<ExperimentList>(Json))!;
+
+    private static async Task RegisterManyAsync(Computer by, Setup s, int count, string categoryId, string executorId, string model = "BYD Han")
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var date = new DateOnly(2026, 1, 1).AddDays(i).ToString("yyyy-MM-dd");
+            await Created(await by.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments", new
+            {
+                opId = Op(), categoryId,
+                fields = new { name = $"Run {i:D2}", testDate = date, vin = $"VIN{i:D4}ABC", vehicleModel = model, executorId },
+            }));
+        }
+    }
+
+    [Fact]
+    public async Task The_ledger_pages_in_date_order_and_reports_the_total()
+    {
+        var s = await SetupAsync();
+        await RegisterManyAsync(s.Engineer, s, 30, s.CategoryId, s.EngineerId);
+
+        var first = await Query(s.Other, s, $"categoryId={s.CategoryId}&page=1&pageSize=25");
+        var second = await Query(s.Other, s, $"categoryId={s.CategoryId}&page=2&pageSize=25");
+
+        Assert.Equal(30, first.Total);
+        Assert.Equal(25, first.Items.Count);
+        Assert.Equal(5, second.Items.Count);
+        Assert.Equal("Run 29", first.Items[0].Name);
+        Assert.Equal("Run 00", second.Items[^1].Name);
+        Assert.Equal(30, first.Items.Concat(second.Items).Select(i => i.Id).Distinct().Count());
+        Assert.Equal(100, (await Query(s.Other, s, $"categoryId={s.CategoryId}&pageSize=1000")).PageSize);
+    }
+
+    [Fact]
+    public async Task Filters_narrow_the_ledger_and_combine()
+    {
+        var s = await SetupAsync();
+        await RegisterManyAsync(s.Engineer, s, 10, s.CategoryId, s.EngineerId);
+        await RegisterManyAsync(s.Other, s, 3, s.CategoryId, s.OtherId, model: "Link 08");
+        var id = (await Query(s.Admin, s, "")).Items.First(i => i.Name == "Run 03").Id;
+        await s.Engineer.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/{id}/validity", new { opId = Op(), baseVersion = 1, validity = "valid" });
+        string C(string more) => $"categoryId={s.CategoryId}&{more}";
+
+        Assert.Equal(13, (await Query(s.Admin, s, C(""))).Total);
+        Assert.Equal(1, (await Query(s.Admin, s, C("q=vin0003"))).Total);
+        Assert.Equal(1, (await Query(s.Admin, s, C("q=RUN 04"))).Total);
+        Assert.Equal(5, (await Query(s.Admin, s, C("from=2026-01-02&to=2026-01-04"))).Total);
+        Assert.Equal(1, (await Query(s.Admin, s, C("validity=valid"))).Total);
+        Assert.Equal(12, (await Query(s.Admin, s, C("validity=pending"))).Total);
+        Assert.Equal(3, (await Query(s.Admin, s, C($"executorId={s.OtherId}"))).Total);
+        Assert.Equal(3, (await Query(s.Admin, s, C("model=link"))).Total);
+        Assert.Equal(1, (await Query(s.Admin, s, C($"executorId={s.EngineerId}&from=2026-01-03&to=2026-01-03"))).Total);
+        Assert.Equal(0, (await Query(s.Admin, s, C("q=%"))).Total);
+    }
+
+    [Fact]
+    public async Task A_category_filter_covers_its_subcategories_but_not_the_other_way_round()
+    {
+        var s = await SetupAsync();
+        var child = await (await s.Admin.Browser.PostAsync($"/api/projects/{s.ProjectId}/categories", new { opId = Op(), name = "spring", parentId = s.CategoryId })).Content.ReadFromJsonAsync<NodeView>(Json);
+        await RegisterManyAsync(s.Engineer, s, 2, s.CategoryId, s.EngineerId);
+        await RegisterManyAsync(s.Engineer, s, 3, child!.Id, s.EngineerId);
+
+        Assert.Equal(5, (await Query(s.Admin, s, $"categoryId={s.CategoryId}")).Total);
+        Assert.Equal(3, (await Query(s.Admin, s, $"categoryId={child.Id}")).Total);
+    }
+
+    [Fact]
+    public async Task Edits_reach_the_index_and_the_ledger_keeps_answering_when_the_drive_is_away()
+    {
+        var s = await SetupAsync();
+        var created = await Created(await Register(s.Engineer, s, Fields(s.EngineerId, "Original")));
+        await s.Engineer.Browser.PutAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}", new { opId = Op(), baseVersion = 1, fields = Fields(s.EngineerId, "Edited") });
+        Assert.Equal("Edited", Assert.Single((await Query(s.Other, s, $"categoryId={s.CategoryId}")).Items).Name);
+        var hidden = _share.Path + "-offline";
+        Directory.Move(_share.Path, hidden);
+
+        var offline = await Query(s.Other, s, $"categoryId={s.CategoryId}&q=edited");
+        Directory.Move(hidden, _share.Path);
+
+        Assert.True(offline.Stale);
+        Assert.Equal("Edited", Assert.Single(offline.Items).Name);
+        var index = s.Other.Services.GetRequiredService<ExperimentIndex>();
+        Assert.Equal(3, index.Cursor(s.ProjectId));
+    }
     [Fact]
     public async Task A_computer_that_is_not_approved_cannot_list_or_register()
     {

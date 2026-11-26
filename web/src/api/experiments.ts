@@ -33,10 +33,27 @@ export interface Experiment extends ExperimentFields {
 export interface ExperimentList {
   items: Experiment[]
   stale: boolean
+  total: number
+  page: number
+  pageSize: number
 }
 
-export const listExperiments = (projectId: string, categoryId: string, signal?: AbortSignal) =>
-  apiFetch<ExperimentList>(`/api/projects/${projectId}/experiments?categoryId=${categoryId}`, { signal })
+export interface ExperimentFilters {
+  text: string
+  from: string
+  to: string
+  validity: Validity | ''
+  executorId: string
+  model: string
+}
+
+export const noFilters: ExperimentFilters = { text: '', from: '', to: '', validity: '', executorId: '', model: '' }
+
+export function listExperiments(projectId: string, categoryId: string, filters: ExperimentFilters, page: number, pageSize: number, signal?: AbortSignal) {
+  const query = new URLSearchParams({ categoryId, page: String(page), pageSize: String(pageSize) })
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key === 'text' ? 'q' : key, value)
+  return apiFetch<ExperimentList>(`/api/projects/${projectId}/experiments?${query}`, { signal })
+}
 
 export const registerExperiment = (projectId: string, categoryId: string, fields: ExperimentFields) =>
   postJson<Experiment>(`/api/projects/${projectId}/experiments`, { opId: newOperationId(), categoryId, fields })

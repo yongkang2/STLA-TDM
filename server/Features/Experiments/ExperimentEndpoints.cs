@@ -18,8 +18,10 @@ public static class ExperimentEndpoints
     {
         var group = app.MapGroup("/api/projects/{projectId}/experiments");
 
-        group.MapGet("/", (string projectId, string? categoryId, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
-            Run(c, a, t, async (account, _) => Results.Json(await s.ListAsync(account, projectId, categoryId))));
+        group.MapGet("/", (string projectId, string? categoryId, string? q, string? from, string? to, string? validity, string? executorId,
+            string? model, int? page, int? pageSize, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            Run(c, a, t, async (account, _) => Results.Json(await s.ListAsync(
+                account, projectId, new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId), Blank(model), page ?? 1, pageSize ?? 25)))));
 
         group.MapGet("/{id}", (string projectId, string id, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
             Run(c, a, t, async (account, _) => Results.Json(await s.GetAsync(account, projectId, id))));
@@ -42,6 +44,8 @@ public static class ExperimentEndpoints
             Run(c, a, t, async (account, me) =>
                 Results.Json(await s.SetValidityAsync(account, me, projectId, id, Op(r.OpId), r.BaseVersion, r.Validity ?? ""))));
     }
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string Op(string? opId) => Guid.TryParse(opId, out var id) ? id.ToString("N") : Guid.NewGuid().ToString("N");
 

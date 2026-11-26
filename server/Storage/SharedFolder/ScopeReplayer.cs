@@ -10,6 +10,17 @@ public sealed class ScopeReplayer<TState>(string scopeDirectory, Func<TState> cr
     private TState _state = create();
     private long _applied;
 
+    public long Applied
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _applied;
+            }
+        }
+    }
+
     public CommitLog Log { get; } = new(scopeDirectory, sharedRoot);
     public ChangeStore Changes => _changes;
 

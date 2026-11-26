@@ -167,7 +167,17 @@ export function installFakeApi(
     const invalid = (f: Record<string, string | null>) =>
       (['name', 'testDate', 'vin', 'vehicleModel'] as const).find((k) => !f[k] || String(f[k]).trim() === '') ?? (/^[A-Za-z0-9-]{3,32}$/.test(String(f.vin).trim()) ? null : 'vin')
 
-    if (!id && method === 'GET') return Response.json({ items: experiments, stale: false })
+    if (!id && method === 'GET') {
+      const query = new URLSearchParams(url.split('?')[1] ?? '')
+      const text = (query.get('q') ?? '').toLowerCase()
+      const wanted = query.get('validity')
+      const matches = experiments.filter(
+        (e) => (!text || String(e.vin).toLowerCase().includes(text) || String(e.name).toLowerCase().includes(text)) && (!wanted || e.validity === wanted),
+      )
+      const page = Number(query.get('page') ?? 1)
+      const size = Number(query.get('pageSize') ?? 25)
+      return Response.json({ items: matches.slice((page - 1) * size, page * size), stale: false, total: matches.length, page, pageSize: size })
+    }
     if (!id && method === 'POST') {
       const f = fieldsOf(body?.fields)
       const bad = invalid(f)

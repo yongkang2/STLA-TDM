@@ -40,6 +40,7 @@ public sealed class Experiment
     public string? LegacyUrl { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public int Version { get; set; } = 1;
+    public long LastSeq { get; set; }
 }
 
 // The editable registration fields. Every edit sends the full set, so an optional field can be cleared.
@@ -105,6 +106,7 @@ public static class ExperimentReducers
                     ExecutorId = c.Fields.ExecutorId, Validity = c.Validity ?? Validities.Pending, UpdatedAt = receipt.At,
                 };
                 Assign(e, c.Fields);
+                e.LastSeq = receipt.Seq;
                 state.Experiments[c.Id] = e;
                 break;
             }
@@ -115,6 +117,7 @@ public static class ExperimentReducers
                 {
                     Assign(e, u.Fields);
                     e.UpdatedAt = receipt.At;
+                    e.LastSeq = receipt.Seq;
                     e.Version++;
                 }
                 break;
@@ -126,6 +129,7 @@ public static class ExperimentReducers
                 {
                     e.Validity = v.Validity;
                     e.UpdatedAt = receipt.At;
+                    e.LastSeq = receipt.Seq;
                     e.Version++;
                 }
                 break;

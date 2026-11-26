@@ -156,6 +156,43 @@ describe('Test ledger', () => {
     expect(screen.queryByRole('button', { name: '登记试验' })).toBeNull()
   })
 
+  it('filters by VIN or name after typing stops, shows the count, and clears', async () => {
+    const other = { ...existing, id: 'e2', name: 'Hot soak', vin: 'ZZZ00000000000001' }
+    const api = renderAt('/experiments/p1/c1', { experiments: [existing, other] })
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('共 2 笔试验')).toBeTruthy()
+    await user.type(screen.getByRole('textbox', { name: 'VIN 或试验名称' }), 'zzz')
+
+    expect(await screen.findByText('共 1 笔试验')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Cold start' })).toBeNull()
+    expect(api.calls.some((c) => c.url.includes('q=zzz'))).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: '清除筛选' }))
+    expect(await screen.findByText('共 2 笔试验')).toBeTruthy()
+  })
+
+  it('says when no test matches and offers to clear the filters', async () => {
+    renderAt('/experiments/p1/c1', { experiments: [existing] })
+    const user = userEvent.setup()
+
+    await user.type(await screen.findByRole('textbox', { name: 'VIN 或试验名称' }), 'nothing-like-this')
+
+    expect(await screen.findByText('没有符合筛选条件的试验。')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '清除筛选' })).toBeTruthy()
+  })
+
+  it('pages through long result lists from the service', async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...existing, id: `e${i}`, name: `Run ${String(i).padStart(2, '0')}` }))
+    const api = renderAt('/experiments/p1/c1', { experiments: many })
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('共 30 笔试验')).toBeTruthy()
+    await user.click(await screen.findByText('2', { selector: '.ant-pagination-item a' }))
+
+    expect(await screen.findByRole('button', { name: 'Run 25' })).toBeTruthy()
+    expect(api.calls.some((c) => c.url.includes('page=2'))).toBe(true)
+  })
   it('is translated in English', async () => {
     renderAt('/experiments/p1/c1', { locale: 'en-US', experiments: [existing] })
 
