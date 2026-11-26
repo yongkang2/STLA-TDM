@@ -48,11 +48,13 @@
           <label>执行工程师 <select id="engineer"><option value="">全部</option><option>周晨</option><option>林骁</option><option>顾宁</option><option>陆遥</option></select></label>
         </div>
       </form>
+      <div class="result-strip">
+        <span id="result-count" role="status" aria-atomic="true"></span>
+      </div>
       <div class="table-region" id="table-region" tabindex="0" role="region" aria-labelledby="page-title">
         <table id="records-table" aria-labelledby="page-title"><thead id="table-head"></thead><tbody id="table-body"></tbody></table>
       </div>
-      <footer class="pagination">
-        <span id="result-count" aria-live="polite"></span>
+      <footer class="pagination" aria-label="试验列表分页">
         <div class="pager" id="pager">
           <button type="button" class="icon ghost" id="previous" onclick="turnPage(-1)" aria-label="上一页">‹</button>
           <span id="page-number" class="page-number" aria-current="page"></span>

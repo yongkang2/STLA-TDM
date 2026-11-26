@@ -104,7 +104,8 @@ button.nav-toggle { color: var(--primary); text-decoration: underline; text-unde
   gap: .75rem;
 }
 .actions, .filters, .subfilters, .pager { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-.filters { margin: 1.5rem 0 1rem; }
+.filters { margin: 1.5rem 0 .75rem; }
+.result-strip { min-height: 1.5rem; margin-bottom: .375rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--muted); }
 .search { position: relative; width: min(19rem, 100%); }
 .search input { width: 100%; padding-inline: 2rem 2.25rem; }
 .search svg { position: absolute; width: 1rem; left: .65rem; top: .6rem; pointer-events: none; }
@@ -132,7 +133,7 @@ td:nth-child(2), td:nth-child(3), .status { white-space: nowrap; }
 .bad { color: var(--danger); }
 .empty { height: 8rem; text-align: center; color: var(--muted); }
 .empty button { margin-left: .55rem; }
-.pagination { margin-top: .7rem; color: var(--muted); flex-wrap: wrap; }
+.pagination { margin-top: .7rem; color: var(--muted); justify-content: flex-end; flex-wrap: wrap; }
 .page-number { min-width: 2rem; text-align: center; padding: .35rem; color: var(--primary); background: var(--selected); border-radius: var(--radius); }
 dialog { color: var(--text); background: var(--surface); border: 0; box-shadow: 0 .25rem 2rem #17255926; }
 dialog:modal { overscroll-behavior: contain; }
