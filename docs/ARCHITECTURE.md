@@ -157,6 +157,8 @@ Vehicle Manager 的主分支 `5f8e0f6` 将账号和设备身份放在 `%LOCALAPP
 
 前端统一使用[视觉规范](../DESIGN.md)中的字号、颜色、间距和动效，按[界面交互约定](../UX-CONTRACT.md)处理列表、表单和反馈。Ant Design 主题及应用公共样式在 `web/src/app/` 维护，字标和字体由本机程序随包提供。界面改动交付前，按[五轮界面走查](../UX-CONTRACT.md#五轮界面走查)核对结构、视觉层级、交互状态、内容表达和组件系统。
 
+**实现状态（0.3.0）：** `web/src/app/theme.ts` 的取值对应 DESIGN.md 的 YAML，并映射到 Ant Design `ConfigProvider`，`web/src/index.css` 维护应用公共样式和布局。Encode Sans 与许可证位于 `web/public/fonts/`，字标位于 `web/src/assets/`，均随构建输出由本机服务提供。路由使用 `react-router`，服务端对未知的非 `/api` 路径回落到 `index.html`，未知的 `/api/*` 路径返回 JSON 错误。`web/src/api/client.ts` 的 `apiFetch` 把服务端 `{ code, message }` 转为 `ApiError`，稳定错误码与 `server/ApiError.cs` 的 `ErrorCodes` 对应，另有仅在浏览器端使用的 `unavailable`（本机服务无法连接）和 `unknown`。前端测试使用 Vitest 与 Testing Library（`npm test`）。登录页的星轨入场动效、GSAP 抽屉和各业务页面随对应功能加入。
+
 ## 6. 登记、同步和上传如何落盘
 
 共享盘继续使用 PRD 第 5 节的项目、试验和资源层级。项目物理路径与稳定 ID 绑定，管理员改显示名时更新台账。原件和控制目录部署在经 IT 验证可同卷移动的共享路径。
