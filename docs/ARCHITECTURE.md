@@ -129,6 +129,8 @@ erDiagram
 
 ### 换包升级与固定 data 目录
 
+**实现状态（0.2.0）：** 已实现第 1 步的定位与绑定（`profile.json`、`STLA_TDM_DATA_DIR` 校验、不一致时拒绝启动）、第 2 步的独占 `instance.lock`（第二个实例提示后退出，旧新包交接留待换包升级阶段）、第 3 步的编号迁移与迁移前备份（`user_version`、`state.pre-migrate.sqlite`，校验通过才替换上一份；库版本高于程序时只提示、不改动）。已有数据目录的复制迁移、多候选目录选择界面、迁移中断后的恢复入口尚未实现。代码位于 `server/Storage/`，迁移脚本为 `server/Storage/Sqlite/Migrations/NNNN_name.sql`（嵌入程序集），日志按 5 MB 轮换并保留 5 份。
+
 Vehicle Manager 的主分支 `5f8e0f6` 将账号和设备身份放在 `%LOCALAPPDATA%\VehicleManager\data`，支持指定目录、复制校验和原目录备份。它也有用两个实际发布包核对账号与未同步操作的测试。发现多个旧包目录时，其迁移逻辑会优先采用最近使用的一个。STLA-TDM 用固定身份标识选择目录，消除多个测试包或备份并存时按时间选错账号的风险。[VM 数据目录实现](https://github.com/yongkang2/vehicle-manager/blob/5f8e0f69525416bf209183bf64a645f95fa05874/shared/data-directory.ts#L39-L112) · [VM 换包验收](https://github.com/yongkang2/vehicle-manager/blob/5f8e0f69525416bf209183bf64a645f95fa05874/scripts/verify-portable-upgrade.mjs#L100-L145)
 
 1. **定位数据。** 发布包只包含程序、运行时和页面。首次登记将产品标识、Windows 用户 SID、配置档 ID 和实际数据路径记在版本目录外的 `%LOCALAPPDATA%\STLA-TDM\profile.json`，并在状态库保存相同标识。正常换包直接复用。IT 或隔离测试可显式指定本机绝对路径 `STLA_TDM_DATA_DIR`，解析映射盘和目录联接后须是独立于程序目录的本地位置。已有绑定与指定目录不一致、目录失踪或存在多个候选时，展示路径和账号摘要供用户选择，核对 STLA-TDM 产品标识、当前 Windows 用户 SID 及已绑定的配置档 ID。不能匹配时提示恢复原配置或按新设备办理审批。确需迁移目录时，停止源写入，把持久状态和密钥复制到新的本机暂存位置，按清单、SHA-256 和配置档 ID 核验后再切换定位文件。保留原目录供恢复，已有其他身份的目标目录保持完整。普通用户可在设置中查看实际位置。隔离验收为每个模拟客户端分配独立的用户配置和数据根。换电脑或 Windows 用户走新设备审批。
