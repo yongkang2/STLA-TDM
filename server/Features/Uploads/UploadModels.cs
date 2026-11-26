@@ -10,6 +10,12 @@ public static class UploadActions
     public const string Withdraw = "upload.withdraw";
 }
 
+public static class UploadParents
+{
+    public const string Experiment = "experiment";
+    public const string Folder = "folder";
+}
+
 public static class UploadStates
 {
     public const string Staging = "staging";
@@ -22,7 +28,8 @@ public static class UploadStates
 public sealed class UploadItem
 {
     public required string ItemId { get; init; }
-    public required string ExperimentId { get; init; }
+    public required string ParentKind { get; init; }
+    public required string ParentId { get; init; }
     public required string Kind { get; init; }
     public required string RootName { get; init; }
     public required long ByteSize { get; init; }
@@ -37,7 +44,7 @@ public sealed class UploadItem
 }
 
 public sealed record PublishUpload(
-    string ItemId, string ExperimentId, string Kind, string RootName, long ByteSize, int EntryCount,
+    string ItemId, string ParentKind, string ParentId, string Kind, string RootName, long ByteSize, int EntryCount,
     string ManifestDigest, string? Comment, string UploadedBy);
 
 public sealed record WithdrawUpload(string ItemId);
@@ -60,11 +67,11 @@ public static class UploadReducers
                 var p = body.Deserialize<PublishUpload>(Json)!;
                 state.Uploads[p.ItemId] = new UploadItem
                 {
-                    ItemId = p.ItemId, ExperimentId = p.ExperimentId, Kind = p.Kind, RootName = p.RootName, ByteSize = p.ByteSize,
+                    ItemId = p.ItemId, ParentKind = p.ParentKind, ParentId = p.ParentId, Kind = p.Kind, RootName = p.RootName, ByteSize = p.ByteSize,
                     EntryCount = p.EntryCount, ManifestDigest = p.ManifestDigest, Comment = p.Comment, UploadedBy = p.UploadedBy,
                     UploadedAt = receipt.At,
                 };
-                Touch(state, p.ExperimentId, receipt);
+                Touch(state, p.ParentKind, p.ParentId, receipt);
                 break;
             }
             case UploadActions.Withdraw:
@@ -75,7 +82,7 @@ public static class UploadReducers
                     item.Withdrawn = true;
                     item.WithdrawnBy = receipt.Actor;
                     item.WithdrawnAt = receipt.At;
-                    Touch(state, item.ExperimentId, receipt);
+                    Touch(state, item.ParentKind, item.ParentId, receipt);
                 }
                 break;
             }
@@ -83,11 +90,11 @@ public static class UploadReducers
     }
 
     // The attachment count is derived from the items, and the experiment is marked changed so the index refreshes it.
-    private static void Touch(ProjectScopeState state, string experimentId, CommitRecord receipt)
+    private static void Touch(ProjectScopeState state, string parentKind, string parentId, CommitRecord receipt)
     {
-        if (state.Experiments.TryGetValue(experimentId, out var experiment))
+        if (parentKind == UploadParents.Experiment && state.Experiments.TryGetValue(parentId, out var experiment))
         {
-            experiment.AttachmentCount = state.Uploads.Values.Count(u => u.ExperimentId == experimentId && !u.Withdrawn);
+            experiment.AttachmentCount = state.Uploads.Values.Count(u => u.ParentKind == UploadParents.Experiment && u.ParentId == parentId && !u.Withdrawn);
             experiment.LastSeq = receipt.Seq;
         }
     }

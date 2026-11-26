@@ -38,6 +38,20 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
         return Path.Combine([shared, project.DirectoryName, "tests", .. chain, experiment.DirectoryName]);
     }
 
+    // Where the items of a test or of a resource folder live. Throws if the test or folder is gone or archived.
+    public static string ParentDirectory(string shared, Node project, ProjectScopeState state, PublishUpload p)
+    {
+        if (p.ParentKind == UploadParents.Folder)
+        {
+            var folder = state.Folders.GetValueOrDefault(p.ParentId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The resource folder does not exist.");
+            if (folder.Archived) throw new CommitConflictException(ErrorCodes.Archived, "The resource folder is archived.");
+            return Path.Combine(shared, project.DirectoryName, "resources", folder.DirectoryName);
+        }
+        var e = state.Experiments.GetValueOrDefault(p.ParentId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
+        if (state.Categories[e.CategoryId].Archived) throw new CommitConflictException(ErrorCodes.Archived, "The category is archived.");
+        return ExperimentDirectory(shared, project, state, e);
+    }
+
     public static string IntentPath(string control, string opId) => Path.Combine(control, "intents", opId + ".json");
 
     public async Task<PublishOutcome> PublishAsync(OutboxOperation operation, string sharedPath, CancellationToken cancellationToken) =>
@@ -64,12 +78,11 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
             throw new CommitConflictException(ErrorCodes.DeviceNotApproved, "The member or the computer that started this upload is no longer approved.");
         }
 
-        var (experiment, finalDirectory) = replayer.Read(s =>
+        var finalDirectory = replayer.Read(s =>
         {
-            var e = s.Experiments.GetValueOrDefault(p.ExperimentId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
-            if (s.Categories[e.CategoryId].Archived) throw new CommitConflictException(ErrorCodes.Archived, "The category is archived.");
-            if (NameTaken(s, p)) throw new CommitConflictException(ErrorCodes.NameConflict, "An upload with that name already exists on this test.");
-            return (e, Path.Combine(ExperimentDirectory(sharedPath, project, s, e), "upload-" + p.ItemId));
+            var parent = ParentDirectory(sharedPath, project, s, p);
+            if (NameTaken(s, p)) throw new CommitConflictException(ErrorCodes.NameConflict, "An upload with that name already exists here.");
+            return Path.Combine(parent, "upload-" + p.ItemId);
         });
 
         var control = CommitLog.ProjectDirectory(sharedPath, pending.Scope);
@@ -84,8 +97,8 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
                 replayer.CatchUp(receipts);
                 replayer.Read(s =>
                 {
-                    if (!s.Experiments.ContainsKey(experiment.Id)) throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
-                    if (NameTaken(s, p)) throw new CommitConflictException(ErrorCodes.NameConflict, "An upload with that name already exists on this test.");
+                    ParentDirectory(sharedPath, project, s, p);
+                    if (NameTaken(s, p)) throw new CommitConflictException(ErrorCodes.NameConflict, "An upload with that name already exists here.");
                     return true;
                 });
             },
@@ -97,7 +110,7 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
     }
 
     private static bool NameTaken(ProjectScopeState s, PublishUpload p) =>
-        s.Uploads.Values.Any(u => u.ExperimentId == p.ExperimentId && !u.Withdrawn && u.ItemId != p.ItemId && string.Equals(u.RootName, p.RootName, StringComparison.OrdinalIgnoreCase));
+        s.Uploads.Values.Any(u => u.ParentKind == p.ParentKind && u.ParentId == p.ParentId && !u.Withdrawn && u.ItemId != p.ItemId && string.Equals(u.RootName, p.RootName, StringComparison.OrdinalIgnoreCase));
 
     // Public so a test can stop a publish right after the move, as a crashed computer would.
     public static void Promote(PublishUpload p, PendingPublish pending, string shared, string control, string staging, string finalDirectory)

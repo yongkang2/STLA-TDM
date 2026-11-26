@@ -4,7 +4,7 @@ using StlaTdm.Api.Storage.Sqlite;
 namespace StlaTdm.Api.Features.Uploads;
 
 public sealed record UploadSession(
-    string ItemId, string AccountId, string ProjectId, string ExperimentId, string RootName, string Kind, string? Comment,
+    string ItemId, string AccountId, string ProjectId, string ParentKind, string ParentId, string RootName, string Kind, string? Comment,
     string State, string? ErrorCode, DateTimeOffset CreatedAt);
 
 public sealed record StagedEntry(string RelPath, string EntryKind, long Size, string? Sha256);
@@ -19,13 +19,14 @@ public sealed class UploadStore(StateDatabase database, TimeProvider time)
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO upload_session (item_id, account_id, project_id, experiment_id, root_name, kind, comment, state, created_at, updated_at)
-            VALUES ($id, $account, $project, $experiment, $root, $kind, $comment, 'staging', $at, $at)
+            INSERT INTO upload_session (item_id, account_id, project_id, parent_kind, parent_id, root_name, kind, comment, state, created_at, updated_at)
+            VALUES ($id, $account, $project, $parentKind, $parent, $root, $kind, $comment, 'staging', $at, $at)
             """;
         command.Parameters.AddWithValue("$id", s.ItemId);
         command.Parameters.AddWithValue("$account", s.AccountId);
         command.Parameters.AddWithValue("$project", s.ProjectId);
-        command.Parameters.AddWithValue("$experiment", s.ExperimentId);
+        command.Parameters.AddWithValue("$parentKind", s.ParentKind);
+        command.Parameters.AddWithValue("$parent", s.ParentId);
         command.Parameters.AddWithValue("$root", s.RootName);
         command.Parameters.AddWithValue("$kind", s.Kind);
         command.Parameters.AddWithValue("$comment", (object?)s.Comment ?? DBNull.Value);
@@ -43,14 +44,15 @@ public sealed class UploadStore(StateDatabase database, TimeProvider time)
         return reader.Read() ? Read(reader) : null;
     }
 
-    public List<UploadSession> ForExperiment(string accountId, string projectId, string experimentId)
+    public List<UploadSession> ForParent(string accountId, string projectId, string parentKind, string parentId)
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        command.CommandText = Select + " WHERE account_id = $account AND project_id = $project AND experiment_id = $experiment AND state <> 'published' ORDER BY created_at";
+        command.CommandText = Select + " WHERE account_id = $account AND project_id = $project AND parent_kind = $parentKind AND parent_id = $parent AND state <> 'published' ORDER BY created_at";
         command.Parameters.AddWithValue("$account", accountId);
         command.Parameters.AddWithValue("$project", projectId);
-        command.Parameters.AddWithValue("$experiment", experimentId);
+        command.Parameters.AddWithValue("$parentKind", parentKind);
+        command.Parameters.AddWithValue("$parent", parentId);
         using var reader = command.ExecuteReader();
         var result = new List<UploadSession>();
         while (reader.Read()) result.Add(Read(reader));
@@ -101,9 +103,9 @@ public sealed class UploadStore(StateDatabase database, TimeProvider time)
     }
 
     private const string Select =
-        "SELECT item_id, account_id, project_id, experiment_id, root_name, kind, comment, state, error_code, created_at FROM upload_session";
+        "SELECT item_id, account_id, project_id, parent_kind, parent_id, root_name, kind, comment, state, error_code, created_at FROM upload_session";
 
     private static UploadSession Read(SqliteDataReader r) => new(
-        r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5),
-        r.IsDBNull(6) ? null : r.GetString(6), r.GetString(7), r.IsDBNull(8) ? null : r.GetString(8), DateTimeOffset.Parse(r.GetString(9)));
+        r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5), r.GetString(6),
+        r.IsDBNull(7) ? null : r.GetString(7), r.GetString(8), r.IsDBNull(9) ? null : r.GetString(9), DateTimeOffset.Parse(r.GetString(10)));
 }

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Text.Json;
 using StlaTdm.Api.Features.Catalog;
@@ -13,6 +14,8 @@ public abstract record DownloadPlan;
 
 public sealed record FilePlan(string Path, string FileName, long Length) : DownloadPlan;
 
+public sealed record ResourceHit(UploadItemView Item, string FolderId, string FolderName, List<string> Matches);
+
 public sealed record ZipPlan(string Root, string FileName, Manifest Manifest) : DownloadPlan;
 
 // Reads what was published (the item's file list, its originals) and withdraws items. Every read checks the
@@ -25,7 +28,7 @@ public sealed class UploadAccess(
     private string Shared() =>
         workspace.Get()?.SharedPath ?? throw new SharedFolderException(ErrorCodes.SharedDisconnected, "No shared folder is configured.");
 
-    private sealed record Located(string ItemDirectory, string RootName, string Kind, string ManifestDigest, string ExperimentId, string UploadedBy, bool Withdrawn);
+    private sealed record Located(string ItemDirectory, string RootName, string Kind, string ManifestDigest, string ParentKind, string ParentId, string UploadedBy, bool Withdrawn);
 
     private async Task<(Located Item, string Shared)> LocateAsync(string projectId, string itemId)
     {
@@ -36,9 +39,10 @@ public sealed class UploadAccess(
         var located = replayer.Read(s =>
         {
             var item = s.Uploads.GetValueOrDefault(itemId) ?? throw new UploadException(ErrorCodes.NotFound, "That upload does not exist.");
-            var experiment = s.Experiments[item.ExperimentId];
-            var directory = Path.Combine(UploadPublishHandler.ExperimentDirectory(shared, project, s, experiment), "upload-" + itemId);
-            return new Located(directory, item.RootName, item.Kind, item.ManifestDigest, item.ExperimentId, item.UploadedBy, item.Withdrawn);
+            var parent = item.ParentKind == UploadParents.Folder
+                ? Path.Combine(shared, project.DirectoryName, "resources", s.Folders[item.ParentId].DirectoryName)
+                : UploadPublishHandler.ExperimentDirectory(shared, project, s, s.Experiments[item.ParentId]);
+            return new Located(Path.Combine(parent, "upload-" + itemId), item.RootName, item.Kind, item.ManifestDigest, item.ParentKind, item.ParentId, item.UploadedBy, item.Withdrawn);
         });
         return (located, shared);
     }
@@ -98,6 +102,54 @@ public sealed class UploadAccess(
         }
     }
 
+    // Manifests never change once published, so the file names of a folder item are read once per digest.
+    private readonly ConcurrentDictionary<string, string[]> _folderFiles = new();
+
+    public const int MaxSearchHits = 200;
+
+    // Finds items of the vehicle model's resource library by file name: the name of a single file, the name of an uploaded
+    // folder, or the name of any file inside an uploaded folder. Withdrawn items never show up.
+    public async Task<List<ResourceHit>> SearchResourcesAsync(string projectId, string query, string? folderId)
+    {
+        var shared = Shared();
+        await catalog.RequireProjectAsync(shared, projectId);
+        var items = await uploads.ListLibraryAsync(projectId);
+        var replayer = catalog.Project(shared, projectId);
+        var (folders, digests) = replayer.Read(s => (s.Folders.ToDictionary(f => f.Key, f => f.Value.Name), s.Uploads.ToDictionary(u => u.Key, u => u.Value.ManifestDigest)));
+
+        var hits = new List<ResourceHit>();
+        foreach (var item in items.Where(i => folderId is null || i.ParentId == folderId))
+        {
+            var matches = new List<string>();
+            if (item.Kind == "directory")
+            {
+                foreach (var path in await FolderFilesAsync(shared, projectId, item.ItemId, digests[item.ItemId]))
+                {
+                    if (path.Split('/')[^1].Contains(query, StringComparison.OrdinalIgnoreCase) && matches.Count < 5) matches.Add(path);
+                }
+            }
+            if (matches.Count > 0 || item.RootName.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                hits.Add(new ResourceHit(item, item.ParentId, folders.GetValueOrDefault(item.ParentId, ""), matches));
+            }
+        }
+        return hits.OrderBy(h => h.FolderName, StringComparer.CurrentCultureIgnoreCase).ThenBy(h => h.Item.RootName, StringComparer.CurrentCultureIgnoreCase).Take(MaxSearchHits).ToList();
+    }
+
+    private async Task<string[]> FolderFilesAsync(string shared, string projectId, string itemId, string digest)
+    {
+        if (_folderFiles.TryGetValue(digest, out var known)) return known;
+        try
+        {
+            var manifest = await ReadManifestAsync(shared, projectId, itemId, digest);
+            return _folderFiles[digest] = manifest.Entries.Where(e => e.EntryKind == "file").Select(e => e.Path).ToArray();
+        }
+        catch (UploadException)
+        {
+            // A missing or mismatching manifest hides the folder's inner files from the search; its own name still matches.
+            return [];
+        }
+    }
     private static async Task<Manifest> ReadManifestAsync(string shared, string projectId, string itemId, string digest)
     {
         var path = Path.Combine(CommitLog.ProjectDirectory(shared, projectId), "manifests", itemId + ".json");
@@ -143,6 +195,6 @@ public sealed class UploadAccess(
                 throw new UploadException(saved.LastErrorCode ?? ErrorCodes.Forbidden, "The withdrawal could not be published.");
             }
         }
-        return (await uploads.ListAsync(account, projectId, item.ExperimentId)).First(v => v.ItemId == itemId);
+        return (await uploads.ListAsync(account, projectId, item.ParentKind, item.ParentId)).First(v => v.ItemId == itemId);
     }
 }

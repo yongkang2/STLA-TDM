@@ -5,10 +5,10 @@ import type { NodeView } from '../../api/catalog.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { StatusScreen } from '../account/StatusScreen.tsx'
 import { ExperimentsPanel } from '../experiments/ExperimentsPanel.tsx'
+import { ResourcesPanel } from '../resources/ResourcesPanel.tsx'
 import { useCatalog } from './useCatalog.ts'
 
-// The page for a chosen vehicle and category (or resource folder). The ledger and the file lists
-// themselves arrive with registration and upload; this shows where the user is.
+// The page for a chosen vehicle and category (or resource folder): the ledger of tests, or the files of the folder.
 export function ScopePage({ section }: { section: 'experiments' | 'resources' }) {
   const { t } = useI18n()
   const { state, retry } = useCatalog()
@@ -65,8 +65,10 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' })
       </h1>
       {section === 'experiments' && item ? (
         <ExperimentsPanel projectId={project.id} categoryId={item.id} canRegister={!project.archived && !item.archived} />
+      ) : section === 'resources' ? (
+        <ResourcesPanel projectId={project.id} folderId={item?.id} canUpload={!project.archived && !item?.archived} archived={Boolean(item?.archived)} />
       ) : (
-        <Empty description={t(section === 'experiments' ? 'ledger.chooseCategory' : 'catalog.noFilesYet')} />
+        <Empty description={t('ledger.chooseCategory')} />
       )}
     </section>
   )

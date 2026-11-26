@@ -145,7 +145,7 @@ export function installFakeApi(
       Object.assign(workspace, { checkedAt: '2026-11-26T10:00:00Z', ...(checkResult === 'down' ? { state: 'disconnected' } : { state: 'connected' }) })
       return Response.json(workspace)
     }
-    if (url.startsWith('/api/uploads') || /\/experiments\/[^/]+\/uploads$/.test(url) || /\/uploads\/[^/]+\/(entries|withdraw|download)/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
+    if (url.startsWith('/api/uploads') || /\/(experiments|resource-folders)\/[^/]+\/uploads$/.test(url) || /\/resources\/search/.test(url) || /\/uploads\/[^/]+\/(entries|withdraw|download)/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
     if (url === '/api/catalog' || url.startsWith('/api/projects')) return respondCatalog(url, method, body, current !== undefined)
     if (url === '/api/sync') return current ? Response.json(sync) : error(401, 'unauthenticated')
     if (url === '/api/sync/retry') {
@@ -169,6 +169,8 @@ export function installFakeApi(
     published: boolean
     withdrawn?: boolean
     uploadedBy?: string
+    // Set for a resource folder; experimentId then holds the folder's id.
+    folder?: boolean
   }
   const uploads: FakeUpload[] = []
   // `failNextPut` makes the next file with that relative path fail once, to exercise per-item retry.
@@ -177,24 +179,28 @@ export function installFakeApi(
   const respondUploads = (url: string, method: string, body: Record<string, unknown> | undefined, blobSize: number | undefined): Response => {
     const [path, queryText] = url.split('?')
     const query = new URLSearchParams(queryText ?? '')
-    const listed = /^\/api\/projects\/([^/]+)\/experiments\/([^/]+)\/uploads$/.exec(path!)
-    if (listed) {
-      return Response.json(
-        uploads
-          .filter((u) => u.experimentId === listed[2])
-          .map((u) => ({
-            itemId: u.itemId, kind: u.kind, rootName: u.rootName, byteSize: [...u.entries.values()].reduce((s, e) => s + e.size, 0),
-            entryCount: u.entries.size, comment: u.comment, uploadedBy: u.uploadedBy ?? 'm1', uploadedByName: 'Ada', uploadedAt: '2026-11-26T09:00:00Z',
-            withdrawn: Boolean(u.withdrawn), withdrawnByName: u.withdrawn ? 'Ada' : null, withdrawnAt: u.withdrawn ? '2026-11-26T10:00:00Z' : null, withdrawalPending: false, state: u.published ? 'published' : 'staging', errorCode: null,
-          })),
-      )
-    }
-    if (path === '/api/uploads' && method === 'POST') {
-      const clash = uploads.some((u) => u.published && u.experimentId === body?.experimentId && u.rootName.toLowerCase() === String(body?.name).toLowerCase())
+    const view = (u: FakeUpload) => ({
+      itemId: u.itemId, kind: u.kind, rootName: u.rootName, byteSize: [...u.entries.values()].reduce((s, e) => s + e.size, 0),
+      entryCount: u.entries.size, comment: u.comment, uploadedBy: u.uploadedBy ?? 'm1', uploadedByName: 'Ada', uploadedAt: '2026-11-26T09:00:00Z',
+      withdrawn: Boolean(u.withdrawn), withdrawnByName: u.withdrawn ? 'Ada' : null, withdrawnAt: u.withdrawn ? '2026-11-26T10:00:00Z' : null,
+      withdrawalPending: false, state: u.published ? 'published' : 'staging', errorCode: null, parentId: u.experimentId,
+    })
+    const listed = /^\/api\/projects\/([^/]+)\/(experiments|resource-folders)\/([^/]+)\/uploads$/.exec(path!)
+    if (listed) return Response.json(uploads.filter((u) => u.experimentId === listed[3] && Boolean(u.folder) === (listed[2] === 'resource-folders')).map(view))
+    if (/^\/api\/projects\/[^/]+\/resources\/search$/.test(path!)) {
+      const q = (query.get('q') ?? '').toLowerCase()
+      const hits = uploads
+        .filter((u) => u.folder && u.published && !u.withdrawn)
+        .map((u) => ({ u, matches: [...u.entries].filter(([p, e]) => e.kind === 'file' && p && p.toLowerCase().includes(q)).map(([p]) => p) }))
+        .filter(({ u, matches }) => u.rootName.toLowerCase().includes(q) || matches.length > 0)
+      return Response.json(hits.map(({ u, matches }) => ({ item: view(u), folderId: u.experimentId, folderName: 'instructions', matches })))
+    }    if (path === '/api/uploads' && method === 'POST') {
+      const parent = String(body?.experimentId ?? body?.folderId)
+      const clash = uploads.some((u) => u.published && !u.withdrawn && u.experimentId === parent && u.rootName.toLowerCase() === String(body?.name).toLowerCase())
       if (clash) return error(409, 'name-conflict', 'name')
       if (!uploads.some((u) => u.itemId === body?.itemId)) {
         uploads.push({
-          itemId: String(body?.itemId), projectId: String(body?.projectId), experimentId: String(body?.experimentId), kind: String(body?.kind),
+          itemId: String(body?.itemId), projectId: String(body?.projectId), experimentId: parent, folder: Boolean(body?.folderId), kind: String(body?.kind),
           rootName: String(body?.name), comment: (body?.comment as string | null) ?? null, entries: new Map(), published: false,
         })
       }

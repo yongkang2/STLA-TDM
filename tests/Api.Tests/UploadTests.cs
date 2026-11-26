@@ -500,4 +500,108 @@ public class UploadTests : IDisposable
         Assert.Equal([abandoned], later!.Removed);
         Assert.True(Directory.Exists(Path.Combine(project, "staging", pending)));
     }
+
+    private static async Task<NodeView> FolderAsync(Computer by, Ctx c, string name) =>
+        (await (await by.Browser.PostAsync($"/api/projects/{c.ProjectId}/resource-folders", new { opId = Op(), name })).Content.ReadFromJsonAsync<NodeView>(Json))!;
+
+    private static async Task<string> BeginInFolderAsync(Computer by, Ctx c, string folderId, string name, string kind)
+    {
+        var response = await by.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, folderId, name, kind });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("itemId").GetString()!;
+    }
+
+    private async Task<string> PublishInFolderAsync(Computer by, Ctx c, string folderId, string name, byte[] data)
+    {
+        var id = await BeginInFolderAsync(by, c, folderId, name, "file");
+        await Put(by, id, data);
+        Assert.Equal(HttpStatusCode.OK, (await Complete(by, id, ("", "file", data.Length))).StatusCode);
+        return id;
+    }
+
+    private static async Task<List<UploadItemView>> FolderItemsAsync(Computer by, Ctx c, string folderId) =>
+        (await (await by.Browser.GetAsync($"/api/projects/{c.ProjectId}/resource-folders/{folderId}/uploads")).Content.ReadFromJsonAsync<List<UploadItemView>>(Json))!;
+
+    private static async Task<List<ResourceHit>> SearchAsync(Computer by, Ctx c, string query, string? folderId = null)
+    {
+        var response = await by.Browser.GetAsync($"/api/projects/{c.ProjectId}/resources/search?q={Uri.EscapeDataString(query)}" + (folderId is null ? "" : "&folderId=" + folderId));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<List<ResourceHit>>(Json))!;
+    }
+
+    [Fact]
+    public async Task Resource_files_are_uploaded_into_folders_downloaded_in_their_original_form_and_found_by_file_name()
+    {
+        var c = await SetupAsync();
+        var other = await AddMemberAsync(c, "Member Max");
+        var manuals = await FolderAsync(c.Admin, c, "manuals");
+        var wiring = await FolderAsync(c.Admin, c, "接线 图");
+        var sheet = Bytes(5_000, 20);
+        var pdf = Bytes(3_000, 21);
+        var sheetId = await PublishInFolderAsync(c.Engineer, c, manuals.Id, "Wiring Plan.xlsx", sheet);
+        await PublishInFolderAsync(c.Engineer, c, wiring.Id, "spec.pdf", pdf);
+        var photos = await BeginInFolderAsync(c.Engineer, c, wiring.Id, "photos", "directory");
+        var jpg = Bytes(800, 22);
+        await Put(c.Engineer, photos, jpg, "day 1/IMG_0042.jpg");
+        Assert.Equal(HttpStatusCode.OK, (await Complete(c.Engineer, photos, ("day 1/IMG_0042.jpg", "file", jpg.Length))).StatusCode);
+
+        Assert.Equal(sheet, File.ReadAllBytes(Path.Combine(_share.Path, "byd01", "resources", "manuals", "upload-" + sheetId, "Wiring Plan.xlsx")));
+        Assert.Equal(["Wiring Plan.xlsx"], (await FolderItemsAsync(other, c, manuals.Id)).Select(i => i.RootName).ToArray());
+        Assert.Equal(["spec.pdf", "photos"], (await FolderItemsAsync(other, c, wiring.Id)).Select(i => i.RootName).ToArray());
+        var download = await other.Browser.GetAsync($"/api/projects/{c.ProjectId}/uploads/{sheetId}/download");
+        Assert.Equal(sheet, await download.Content.ReadAsByteArrayAsync());
+
+        var byName = await SearchAsync(other, c, "wiring");
+        var hit = Assert.Single(byName);
+        Assert.Equal(("Wiring Plan.xlsx", "manuals"), (hit.Item.RootName, hit.FolderName));
+        var inside = Assert.Single(await SearchAsync(other, c, "img_0042"));
+        Assert.Equal(("photos", "接线 图"), (inside.Item.RootName, inside.FolderName));
+        Assert.Equal(["day 1/IMG_0042.jpg"], inside.Matches);
+        Assert.Empty(await SearchAsync(other, c, "img_0042", manuals.Id));
+        Assert.Equal(3, (await SearchAsync(other, c, ".")).Count);
+        Assert.Equal(HttpStatusCode.BadRequest, (await other.Browser.GetAsync($"/api/projects/{c.ProjectId}/resources/search?q=%20")).StatusCode);
+
+        var withdrawn = await c.Engineer.Browser.PostAsync($"/api/projects/{c.ProjectId}/uploads/{sheetId}/withdraw", new { opId = Op() });
+        Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);
+        Assert.Empty(await SearchAsync(other, c, "wiring"));
+        Assert.Equal(HttpStatusCode.Conflict, (await other.Browser.GetAsync($"/api/projects/{c.ProjectId}/uploads/{sheetId}/download")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Only_the_uploader_or_an_administrator_withdraws_a_resource_and_the_name_is_free_per_folder()
+    {
+        var c = await SetupAsync();
+        var other = await AddMemberAsync(c, "Member Max");
+        var first = await FolderAsync(c.Admin, c, "first");
+        var second = await FolderAsync(c.Admin, c, "second");
+        var id = await PublishInFolderAsync(c.Engineer, c, first.Id, "notes.docx", Bytes(300, 23));
+
+        await PublishInFolderAsync(c.Engineer, c, second.Id, "notes.docx", Bytes(310, 24));
+        var twice = await c.Engineer.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, folderId = first.Id, name = "NOTES.docx", kind = "file" });
+        var refused = await other.Browser.PostAsync($"/api/projects/{c.ProjectId}/uploads/{id}/withdraw", new { opId = Op() });
+        var allowed = await c.Admin.Browser.PostAsync($"/api/projects/{c.ProjectId}/uploads/{id}/withdraw", new { opId = Op() });
+
+        Assert.Equal(ErrorCodes.NameConflict, await CodeAsync(twice));
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.Equal(second.Id, Assert.Single(await SearchAsync(c.Admin, c, "notes")).FolderId);
+    }
+
+    [Fact]
+    public async Task A_resource_upload_needs_exactly_one_open_target()
+    {
+        var c = await SetupAsync();
+        var folder = await FolderAsync(c.Admin, c, "plans");
+
+        var both = await c.Engineer.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, experimentId = c.ExperimentId, folderId = folder.Id, name = "x.zip", kind = "file" });
+        var neither = await c.Engineer.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, name = "x.zip", kind = "file" });
+        var unknown = await c.Engineer.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, folderId = Guid.NewGuid().ToString("D"), name = "x.zip", kind = "file" });
+        await c.Admin.Browser.PatchAsync($"/api/projects/{c.ProjectId}/resource-folders/{folder.Id}", new { opId = Op(), archived = true, baseVersion = folder.Version });
+        var archived = await c.Engineer.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, folderId = folder.Id, name = "x.zip", kind = "file" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, both.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, neither.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal(ErrorCodes.Archived, await CodeAsync(archived));
+    }
 }
