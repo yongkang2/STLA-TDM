@@ -25,6 +25,8 @@ builder.Services.AddSingleton<IOperationHandler>(sp => new ExperimentOperationHa
 builder.Services.AddSingleton<IOperationHandler>(sp => new ExperimentOperationHandler(ExperimentActions.Update, sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>()));
 builder.Services.AddSingleton<IOperationHandler>(sp => new ExperimentOperationHandler(ExperimentActions.Validity, sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>()));
 builder.Services.AddSingleton(sp => new ExperimentIndex(sp.GetRequiredService<StorageContext>().Database));
+builder.Services.AddSingleton(sp => new CacheBudget(sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<StorageContext>().Paths,
+    sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton(sp => new UploadStore(sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<IOperationHandler>(sp => new UploadPublishHandler(sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>(), sp.GetRequiredService<UploadStore>(), sp.GetRequiredService<StorageContext>()));
 builder.Services.AddSingleton<UploadService>();
@@ -70,6 +72,7 @@ app.MapTeam();
 app.MapSync();
 app.MapCatalog();
 app.MapExperiments();
+app.MapGet("/api/cache", (CacheBudget cache) => Results.Json(cache.Report()));
 app.MapUploads();
 app.Map("/api/{**path}", () => ApiResults.Error(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "API endpoint not found.")).AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();

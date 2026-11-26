@@ -33,7 +33,7 @@ public sealed class ExperimentException(string code, string message, string? fie
 // published to the shared drive by the sync engine; reads come from the replayed project log.
 public sealed class ExperimentService(
     CatalogService catalog, TeamService team, OutboxStore outbox, SyncEngine engine, WorkspaceStore workspace, TimeProvider time,
-    ExperimentIndex index)
+    ExperimentIndex index, CacheBudget cache)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -53,7 +53,10 @@ public sealed class ExperimentService(
             if (applied > cursor)
             {
                 index.Apply(projectId, applied, replayer.Read(s => s.Experiments.Values.Where(e => e.LastSeq > cursor).ToList()));
+                cache.Recount(projectId);
             }
+            cache.Touch(projectId);
+            cache.Enforce(projectId);
             return true;
         }
         catch (SharedFolderException)
@@ -92,6 +95,7 @@ public sealed class ExperimentService(
     public async Task<ExperimentList> ListAsync(Account account, string projectId, ExperimentQuery input)
     {
         var q = input.Normalized();
+        using var inUse = cache.Use(projectId);
         var names = await MemberNamesAsync();
         var pending = PendingOperations(account.Id, projectId);
         var online = await RefreshIndexAsync(projectId);
@@ -110,6 +114,7 @@ public sealed class ExperimentService(
 
     public async Task<ExperimentView> GetAsync(Account account, string projectId, string id)
     {
+        using var inUse = cache.Use(projectId);
         var names = await MemberNamesAsync();
         await RefreshIndexAsync(projectId);
         var pending = PendingOperations(account.Id, projectId);

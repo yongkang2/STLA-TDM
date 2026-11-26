@@ -503,4 +503,128 @@ public class ExperimentTests : IDisposable
         Assert.Equal(2, run.Published);
         Assert.Equal(2, (await ListAsync(s.Other, s)).Items.Count);
     }
+
+    private async Task<(string ProjectId, string CategoryId)> ExtraProjectAsync(Setup s, string name)
+    {
+        var project = await (await s.Admin.Browser.PostAsync("/api/projects", new { opId = Op(), name })).Content.ReadFromJsonAsync<ProjectView>(Json);
+        var category = await (await s.Admin.Browser.PostAsync($"/api/projects/{project!.Id}/categories", new { opId = Op(), name = "winter" })).Content.ReadFromJsonAsync<NodeView>(Json);
+        return (project.Id, category!.Id);
+    }
+
+    private static Task<HttpResponseMessage> RegisterIn(Computer by, (string ProjectId, string CategoryId) where, object fields) =>
+        by.Browser.PostAsync($"/api/projects/{where.ProjectId}/experiments", new { opId = Op(), categoryId = where.CategoryId, fields });
+
+    private static async Task<ExperimentList> ListIn(Computer by, (string ProjectId, string CategoryId) where) =>
+        (await (await by.Browser.GetAsync($"/api/projects/{where.ProjectId}/experiments?categoryId={where.CategoryId}")).Content.ReadFromJsonAsync<ExperimentList>(Json))!;
+
+    private static async Task<CacheReport> CacheAsync(Computer by) =>
+        (await (await by.Browser.GetAsync("/api/cache")).Content.ReadFromJsonAsync<CacheReport>(Json))!;
+
+    private async Task FillProjectAsync(Setup s, (string ProjectId, string CategoryId) where, string prefix, int count)
+    {
+        for (var i = 1; i <= count; i++)
+        {
+            await Created(await RegisterIn(s.Engineer, where, Fields(s.EngineerId, $"{prefix} {i}", vin: $"LVSHCAMB1CE0{i:D5}")));
+        }
+    }
+
+    // Index use is ordered by the clock, which stands still in tests unless it is moved.
+    private static void Tick(Computer by) =>
+        ((MutableTimeProvider)by.Services.GetRequiredService<TimeProvider>()).Advance(TimeSpan.FromMinutes(1));
+
+    [Fact]
+    public async Task The_index_is_kept_within_its_budget_by_dropping_the_project_used_longest_ago_and_rebuilt_when_it_is_opened_again()
+    {
+        var s = await SetupAsync();
+        var first = (s.ProjectId, s.CategoryId);
+        var second = await ExtraProjectAsync(s, "byd02");
+        var third = await ExtraProjectAsync(s, "byd03");
+        await FillProjectAsync(s, first, "one", 4);
+        await FillProjectAsync(s, second, "two", 4);
+        await FillProjectAsync(s, third, "three", 4);
+        Tick(s.Engineer);
+        await ListIn(s.Engineer, second);
+        Tick(s.Engineer);
+        await ListIn(s.Engineer, third);
+        var measured = await CacheAsync(s.Engineer);
+        Assert.False(measured.OverBudget);
+        Assert.Equal(3, measured.Projects.Count);
+        Assert.All(measured.Projects, p => Assert.Equal(4, p.Tests));
+        Assert.Equal(measured.Projects.Sum(p => p.Bytes), measured.IndexBytes);
+
+        // Room for any two of the projects, not for all three. The first one was used longest ago.
+        s.Engineer.Services.GetRequiredService<CacheBudget>().BudgetBytes = measured.IndexBytes - measured.Projects.Min(p => p.Bytes) + 50;
+        Tick(s.Engineer);
+        await ListIn(s.Engineer, third);
+        var afterThird = await CacheAsync(s.Engineer);
+
+        Assert.DoesNotContain(afterThird.Projects, p => p.ProjectId == first.ProjectId);
+        Assert.Contains(afterThird.Projects, p => p.ProjectId == second.ProjectId);
+        Assert.Contains(afterThird.Projects, p => p.ProjectId == third.ProjectId);
+        Assert.True(afterThird.IndexBytes <= afterThird.BudgetBytes);
+
+        // Opening the dropped project again rebuilds it from the shared drive; now the second one is the oldest.
+        Tick(s.Engineer);
+        var again = await ListIn(s.Engineer, first);
+        var afterFirst = await CacheAsync(s.Engineer);
+
+        Assert.Equal(4, again.Total);
+        Assert.False(again.Stale);
+        Assert.Contains(afterFirst.Projects, p => p.ProjectId == first.ProjectId);
+        Assert.DoesNotContain(afterFirst.Projects, p => p.ProjectId == second.ProjectId);
+        Assert.True(afterFirst.IndexBytes <= afterFirst.BudgetBytes);
+    }
+    [Fact]
+    public async Task A_registration_saved_offline_survives_the_index_being_dropped_and_publishes_when_the_drive_is_back()
+    {
+        var s = await SetupAsync();
+        var first = (s.ProjectId, s.CategoryId);
+        var second = await ExtraProjectAsync(s, "byd02");
+        await FillProjectAsync(s, second, "two", 2);
+        await ListIn(s.Engineer, second);
+        var hidden = _share.Path + "-offline";
+        Directory.Move(_share.Path, hidden);
+        try
+        {
+            await Created(await RegisterIn(s.Engineer, second, Fields(s.EngineerId, "saved in the field", vin: "LVSHCAMB1CE099999")));
+        }
+        finally
+        {
+            Directory.Move(hidden, _share.Path);
+        }
+        var budget = s.Engineer.Services.GetRequiredService<CacheBudget>();
+        budget.BudgetBytes = 1;
+        var draftBytes = (await CacheAsync(s.Engineer)).DraftBytes;
+
+        await ListIn(s.Engineer, first);
+        var report = await CacheAsync(s.Engineer);
+        var waiting = await ListIn(s.Engineer, second);
+
+        Assert.DoesNotContain(report.Projects, p => p.ProjectId == second.ProjectId);
+        Assert.Equal(draftBytes, report.DraftBytes);
+        Assert.Contains(waiting.Items, e => e.Name == "saved in the field" && e.SyncState != "synced");
+        Assert.Equal(3, waiting.Total);
+        budget.BudgetBytes = CacheBudget.DefaultBudgetBytes;
+
+        var run = await s.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+
+        Assert.Equal(1, run.Published);
+        Assert.Equal(3, (await ListIn(s.Other, second)).Total);
+    }
+
+    [Fact]
+    public async Task One_project_larger_than_the_budget_is_kept_and_reported_over_budget_instead_of_failing()
+    {
+        var s = await SetupAsync();
+        await FillProjectAsync(s, (s.ProjectId, s.CategoryId), "big", 3);
+        s.Engineer.Services.GetRequiredService<CacheBudget>().BudgetBytes = 1;
+
+        var list = await ListIn(s.Engineer, (s.ProjectId, s.CategoryId));
+        var report = await CacheAsync(s.Engineer);
+
+        Assert.Equal(3, list.Total);
+        Assert.True(report.OverBudget);
+        Assert.Equal(3, Assert.Single(report.Projects).Tests);
+        Assert.True(report.DatabaseFileBytes > 0);
+    }
 }
