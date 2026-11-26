@@ -321,6 +321,18 @@ dialog::backdrop { background: var(--overlay-scrim); overflow: hidden; overscrol
 }
 
 #login-link { white-space: nowrap; }
+button.locale-toggle {
+  flex: none;
+  min-width: var(--control-height);
+  padding: 0 .65rem;
+  background: var(--glass);
+  border-color: var(--glass-edge);
+  backdrop-filter: var(--blur);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.auth-content .locale-toggle { position: absolute; top: var(--space-md); right: var(--space-md); }
+#auth-title:lang(en), .auth-submit:lang(en) { letter-spacing: .02em; }
 button.sidebar-toggle { padding-inline: .5rem; margin-left: calc(-1 * var(--space-xs)); }
 button.sidebar-toggle svg { width: 1rem; height: 1rem; display: block; }
 @media (width >= 1024px) {
