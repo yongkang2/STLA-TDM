@@ -19,6 +19,7 @@ import { useI18n } from '../../i18n/useI18n.ts'
 import { useTeam } from '../team/useTeam.ts'
 import { ExperimentDrawer } from './ExperimentDrawer.tsx'
 import { ExperimentForm } from './ExperimentForm.tsx'
+import { ImportWizard } from './import/ImportWizard.tsx'
 import { validityText } from './validity.ts'
 
 const pollIntervalMs = 20_000
@@ -42,6 +43,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
   const [reloadKey, setReloadKey] = useState(0)
   const [opened, setOpened] = useState<Experiment>()
   const [form, setForm] = useState<{ mode: 'create' | 'edit' }>()
+  const [importing, setImporting] = useState(false)
 
   // Typing waits 300 ms before it filters; Enter and clearing apply at once through the same state.
   useEffect(() => {
@@ -105,9 +107,12 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
     <div>
       <div className="title-row">
         {canRegister && (
-          <Button type="primary" onClick={() => setForm({ mode: 'create' })}>
-            {t('ledger.register')}
-          </Button>
+          <>
+            <Button type="primary" onClick={() => setForm({ mode: 'create' })}>
+              {t('ledger.register')}
+            </Button>
+            <Button onClick={() => setImporting(true)}>{t('import.button')}</Button>
+          </>
         )}
       </div>
       <form className="filters" role="search" onSubmit={(event) => { event.preventDefault(); change({ text: draftText }) }}>
@@ -222,6 +227,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
           reload()
         }}
       />
+      <ImportWizard open={importing} projectId={projectId} categoryId={categoryId} members={members} onClose={() => setImporting(false)} onImported={reload} />
       <ExperimentForm
         open={form !== undefined}
         mode={form?.mode ?? 'create'}

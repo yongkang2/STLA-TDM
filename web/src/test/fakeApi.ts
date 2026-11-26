@@ -250,7 +250,22 @@ export function installFakeApi(
     const invalid = (f: Record<string, string | null>) =>
       (['name', 'testDate', 'vin', 'vehicleModel'] as const).find((k) => !f[k] || String(f[k]).trim() === '') ?? (/^[A-Za-z0-9-]{3,32}$/.test(String(f.vin).trim()) ? null : 'vin')
 
-    if (!id && method === 'GET') {
+    if (id === 'import' && method === 'POST') {
+      const sent = (body?.rows ?? []) as { row: number; validity: string; fields: Record<string, string | null> }[]
+      const results = sent.map((r) => {
+        const bad = invalid(r.fields)
+        if (bad) return { row: r.row, status: 'invalid', id: null, field: bad, code: 'field-invalid' }
+        const createdId = `e${experiments.length + 1}`
+        experiments.push({
+          id: createdId, projectId, categoryId: body?.categoryId, ...r.fields, vin: String(r.fields.vin).trim().toUpperCase(),
+          executorName: 'Ada', registeredBy: me, registeredByName: 'Ada', createdAt: '2026-11-26T08:00:00Z', updatedAt: '2026-11-26T08:00:00Z',
+          validity: r.validity, version: 1, syncState: 'synced', syncError: null, attachmentCount: 0,
+        })
+        return { row: r.row, status: 'created', id: createdId, field: null, code: null }
+      })
+      const created = results.filter((r) => r.status === 'created').length
+      return Response.json({ created, notCreated: results.length - created, rows: results })
+    }    if (!id && method === 'GET') {
       const query = new URLSearchParams(url.split('?')[1] ?? '')
       const text = (query.get('q') ?? '').toLowerCase()
       const wanted = query.get('validity')

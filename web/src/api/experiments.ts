@@ -68,3 +68,24 @@ export const updateExperiment = (projectId: string, id: string, baseVersion: num
 
 export const setValidity = (projectId: string, id: string, baseVersion: number, validity: Validity) =>
   postJson<Experiment>(`/api/projects/${projectId}/experiments/${id}/validity`, { opId: newOperationId(), baseVersion, validity })
+
+export interface ImportRowResult {
+  row: number
+  status: 'created' | 'invalid' | 'refused'
+  id: string | null
+  field: string | null
+  code: string | null
+}
+
+export interface ImportResult {
+  created: number
+  notCreated: number
+  rows: ImportRowResult[]
+}
+
+export const importExperiments = (
+  projectId: string,
+  categoryId: string,
+  batchId: string,
+  rows: { row: number; validity: Validity; fields: ExperimentFields }[],
+) => postJson<ImportResult>(`/api/projects/${projectId}/experiments/import`, { batchId, categoryId, rows })
