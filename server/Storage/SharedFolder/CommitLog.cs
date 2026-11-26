@@ -34,15 +34,15 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
 
     // Appends one receipt. `validate` sees every receipt so far and throws CommitConflictException to refuse
     // (for example on a stale record version). Repeating an operation ID with the same digest returns the
-    // original receipt, so a write whose outcome was lost can simply be retried.
+    // original receipt, so a write whose outcome was lost can simply be retried. 	akenOverBy names the member whose\r\n    // computer finished an unfinished publish for ctor.
     public Task<AppendResult> AppendAsync(
         string opId, string action, string targetId, string digest, string actor,
         Action<IReadOnlyList<CommitRecord>>? validate = null,
-        TimeSpan? budget = null, TimeProvider? time = null)
+        TimeSpan? budget = null, TimeProvider? time = null, string? takenOverBy = null)
     {
         var wait = budget ?? InteractiveBudget;
         return SharedIo.RunAsync(
-            () => AppendBlocking(opId, action, targetId, digest, actor, validate, wait, time ?? TimeProvider.System),
+            () => AppendBlocking(opId, action, targetId, digest, actor, validate, wait, time ?? TimeProvider.System, takenOverBy),
             wait + TimeSpan.FromSeconds(7));
     }
 
@@ -54,7 +54,7 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
 
     private AppendResult AppendBlocking(
         string opId, string action, string targetId, string digest, string actor,
-        Action<IReadOnlyList<CommitRecord>>? validate, TimeSpan budget, TimeProvider time)
+        Action<IReadOnlyList<CommitRecord>>? validate, TimeSpan budget, TimeProvider time, string? takenOverBy)
     {
         RequireShare();
         Directory.CreateDirectory(scopeDirectory);
@@ -88,7 +88,7 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
 
             validate?.Invoke(contents.Records);
 
-            var record = new CommitRecord(contents.Records.Count + 1, opId, action, targetId, digest, actor, null, time.GetUtcNow());
+            var record = new CommitRecord(contents.Records.Count + 1, opId, action, targetId, digest, actor, takenOverBy, time.GetUtcNow());
             stream.Seek(0, SeekOrigin.End);
             stream.Write(CommitFormat.Encode(record));
             stream.Flush(flushToDisk: true);

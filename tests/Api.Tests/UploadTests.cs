@@ -7,6 +7,7 @@ using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Experiments;
 using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Uploads;
+using StlaTdm.Api.Storage;
 using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Tests;
@@ -370,5 +371,133 @@ public class UploadTests : IDisposable
         var items = await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments/{c.ExperimentId}/uploads")).Content.ReadFromJsonAsync<List<UploadItemView>>(Json);
         Assert.Equal(2, items!.Count);
         Assert.Single(items!, i => !i.Withdrawn && i.ItemId == corrected);
+    }
+
+    // The upload is verified and queued, then the "computer" stops right after the folder moved and the intent was written.
+    private async Task<(string Id, string Project, string Final)> LeaveUnfinishedAsync(Ctx c, string name, byte[] data)
+    {
+        var id = await BeginAsync(c.Engineer, c, name, "file");
+        await Put(c.Engineer, id, data);
+        var project = Path.Combine(_share.Path, ".stla-tdm", "projects", c.ProjectId);
+        using (new FileStream(Path.Combine(project, "commits.log"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.Equal(HttpStatusCode.OK, (await Complete(c.Engineer, id, ("", "file", data.Length))).StatusCode);
+        }
+        var op = c.Engineer.Services.GetRequiredService<OutboxStore>().List(c.Engineer.AccountId, OutboxStatus.Pending).Single();
+        var final = Path.Combine(c.ExperimentDirectory, "upload-" + id);
+        UploadPublishHandler.Promote(
+            JsonSerializer.Deserialize<PublishUpload>(op.Payload, Json)!, new PendingPublish(op.OpId, op.Scope, op.TargetId, op.MemberId!, c.Engineer.Services.GetRequiredService<StorageContext>().DeviceId, op.AccountId, op.Payload),
+            _share.Path, project, Path.Combine(project, "staging", id), final);
+        return (id, project, final);
+    }
+
+    private static async Task<TakeoverReport> TakeOverAsync(Computer by, Ctx c)
+    {
+        var response = await by.Browser.PostAsync($"/api/projects/{c.ProjectId}/takeover");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<TakeoverReport>(Json))!;
+    }
+
+    [Fact]
+    public async Task A_regular_member_finishes_a_publish_left_after_the_move_and_the_receipt_is_written_exactly_once()
+    {
+        var c = await SetupAsync();
+        var data = Bytes(3_000, 9);
+        var (id, project, final) = await LeaveUnfinishedAsync(c, "log.7z", data);
+        var other = await AddMemberAsync(c, "Member Max");
+
+        var report = await TakeOverAsync(other, c);
+
+        Assert.Equal(1, report.Completed);
+        var items = await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments/{c.ExperimentId}/uploads")).Content.ReadFromJsonAsync<List<UploadItemView>>(Json);
+        Assert.Equal("Engineer Eve", Assert.Single(items!).UploadedByName);
+        var receipt = Assert.Single((await new CommitLog(project).ReadAsync()).Records, r => r.OpId == id);
+        Assert.Equal((await c.Engineer.StatusAsync()).MemberId, receipt.Actor);
+        Assert.Equal((await other.StatusAsync()).MemberId, receipt.TakenOverBy);
+        Assert.Equal(data, File.ReadAllBytes(Path.Combine(final, "log.7z")));
+        Assert.False(File.Exists(Path.Combine(project, "intents", id + ".json")));
+        Assert.False(Directory.Exists(Path.Combine(project, "staging", id)));
+
+        // The original computer comes back: its queued operation finds the receipt and does not write a second one.
+        var result = await c.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+        Assert.Equal(1, result.Published);
+        Assert.Single((await new CommitLog(project).ReadAsync()).Records, r => r.OpId == id);
+        Assert.Equal(0, (await TakeOverAsync(c.Admin, c)).Completed);
+    }
+
+    [Fact]
+    public async Task A_publish_whose_initiator_lost_approval_is_kept_and_listed_for_an_administrator()
+    {
+        var c = await SetupAsync();
+        var data = Bytes(1_500, 10);
+        var (id, project, final) = await LeaveUnfinishedAsync(c, "log.7z", data);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.Admin.RevokeAsync(c.Engineer)).StatusCode);
+
+        var report = await TakeOverAsync(c.Admin, c);
+
+        Assert.Equal(1, report.NeedsAttention);
+        Assert.Equal(0, report.Completed);
+        Assert.Equal(data, File.ReadAllBytes(Path.Combine(final, "log.7z")));
+        Assert.True(File.Exists(Path.Combine(project, "intents", id + ".json")));
+        Assert.DoesNotContain((await new CommitLog(project).ReadAsync()).Records, r => r.OpId == id);
+        var view = await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/maintenance")).Content.ReadFromJsonAsync<MaintenanceView>(Json);
+        var item = Assert.Single(view!.Attention);
+        Assert.Equal(id, item.ItemId);
+        Assert.Equal(ErrorCodes.DeviceNotApproved, item.Code);
+    }
+
+    [Fact]
+    public async Task A_leftover_intent_whose_receipt_exists_is_closed_without_a_second_receipt()
+    {
+        var c = await SetupAsync();
+        var id = await PublishFileAsync(c, "log.7z", Bytes(400, 11));
+        var project = Path.Combine(_share.Path, ".stla-tdm", "projects", c.ProjectId);
+        var staging = Path.Combine(project, "staging", id);
+        Directory.CreateDirectory(Path.Combine(project, "intents"));
+        Directory.CreateDirectory(staging);
+        File.WriteAllText(Path.Combine(staging, "manifest.json"), "{}");
+        var intent = new PublishIntent(id, c.ProjectId, id, "m", "d", "a", UploadActions.Publish, id, "{}", "staging", "final", "digest");
+        File.WriteAllText(Path.Combine(project, "intents", id + ".json"), JsonSerializer.Serialize(intent, Json));
+        var before = (await new CommitLog(project).ReadAsync()).Records.Count;
+
+        var report = await TakeOverAsync(c.Admin, c);
+
+        Assert.Equal(1, report.Closed);
+        Assert.False(File.Exists(Path.Combine(project, "intents", id + ".json")));
+        Assert.False(Directory.Exists(staging));
+        Assert.Equal(before, (await new CommitLog(project).ReadAsync()).Records.Count);
+    }
+
+    [Fact]
+    public async Task Only_an_administrator_reclaims_staging_and_only_what_is_certainly_finished_with()
+    {
+        var c = await SetupAsync();
+        var project = Path.Combine(_share.Path, ".stla-tdm", "projects", c.ProjectId);
+        var published = await PublishFileAsync(c, "done.zip", Bytes(200, 12));
+        Directory.CreateDirectory(Path.Combine(project, "staging", published, "data"));
+        File.WriteAllText(Path.Combine(project, "staging", published, "manifest.json"), "{}");
+        var abandoned = await BeginAsync(c.Engineer, c, "dropped.zip", "file");
+        await Put(c.Engineer, abandoned, Bytes(100, 13));
+        var (pending, _, _) = await LeaveUnfinishedAsync(c, "waiting.zip", Bytes(100, 14));
+
+        var denied = await c.Engineer.Browser.PostAsync($"/api/projects/{c.ProjectId}/maintenance/cleanup", new { minAgeHours = 0 });
+        var recent = await (await c.Admin.Browser.PostAsync($"/api/projects/{c.ProjectId}/maintenance/cleanup", new { })).Content.ReadFromJsonAsync<CleanupReport>(Json);
+        var staged = Path.Combine(project, "staging", abandoned, "data", "dropped.zip");
+        // The files were written a moment ago; with the clock moved on they are older than a zero age limit.
+        ((MutableTimeProvider)c.Admin.Services.GetRequiredService<TimeProvider>()).Advance(TimeSpan.FromMinutes(5));
+        CleanupReport? now;
+        using (new FileStream(staged, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            now = await (await c.Admin.Browser.PostAsync($"/api/projects/{c.ProjectId}/maintenance/cleanup", new { minAgeHours = 0 })).Content.ReadFromJsonAsync<CleanupReport>(Json);
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal([published], recent!.Removed);
+        Assert.Empty(now!.Removed);
+        Assert.True(Directory.Exists(Path.Combine(project, "staging", abandoned)));
+
+        var later = await (await c.Admin.Browser.PostAsync($"/api/projects/{c.ProjectId}/maintenance/cleanup", new { minAgeHours = 0 })).Content.ReadFromJsonAsync<CleanupReport>(Json);
+        Assert.Equal([abandoned], later!.Removed);
+        Assert.True(Directory.Exists(Path.Combine(project, "staging", pending)));
     }
 }

@@ -3,14 +3,24 @@ using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Experiments;
 using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Team;
+using StlaTdm.Api.Storage;
 using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Features.Uploads;
 
+// What one unfinished publish needs, whether the person's own computer or another one finishes it.
+public sealed record PendingPublish(string OpId, string Scope, string TargetId, string MemberId, string DeviceId, string LocalAccountId, string Payload);
+
+// Written to the shared drive before the folder moves, so another computer can finish the publish if this one stops.
+// Paths are relative to the shared folder because every computer may reach it under a different drive letter or UNC name.
+public sealed record PublishIntent(
+    string OpId, string Scope, string ItemId, string MemberId, string DeviceId, string LocalAccountId, string Action, string TargetId, string Payload,
+    string StagingPath, string FinalPath, string ManifestDigest);
+
 // Moves a verified staged upload to its permanent place and publishes the receipt. Every step can be repeated:
 // the manifest and intent files are written once, the move is skipped if it already happened, and the receipt
 // is idempotent by operation ID, so an interrupted publish is simply retried (or taken over by another computer).
-public sealed class UploadPublishHandler(CatalogService catalog, RosterStore rosters, UploadStore uploads) : IOperationHandler
+public sealed class UploadPublishHandler(CatalogService catalog, RosterStore rosters, UploadStore uploads, StorageContext storage) : IOperationHandler
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -28,58 +38,69 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
         return Path.Combine([shared, project.DirectoryName, "tests", .. chain, experiment.DirectoryName]);
     }
 
-    public async Task<PublishOutcome> PublishAsync(OutboxOperation operation, string sharedPath, CancellationToken cancellationToken)
+    public static string IntentPath(string control, string opId) => Path.Combine(control, "intents", opId + ".json");
+
+    public async Task<PublishOutcome> PublishAsync(OutboxOperation operation, string sharedPath, CancellationToken cancellationToken) =>
+        new PublishOutcome.Published(await FinishAsync(
+            new PendingPublish(operation.OpId, operation.Scope, operation.TargetId, operation.MemberId ?? "", storage.DeviceId, operation.AccountId, operation.Payload),
+            sharedPath, takenOverBy: null));
+
+    // Runs (or repeats) the whole publish for `pending.MemberId`. A computer taking over passes its own member as `takenOverBy`;
+    // the receipt then keeps the original member as the actor.
+    public async Task<CommitRecord> FinishAsync(PendingPublish pending, string sharedPath, string? takenOverBy)
     {
-        var p = JsonSerializer.Deserialize<PublishUpload>(operation.Payload, Json)!;
-        var project = await catalog.RequireOpenProjectAsync(sharedPath, operation.Scope);
-        var replayer = catalog.Project(sharedPath, operation.Scope);
+        var p = JsonSerializer.Deserialize<PublishUpload>(pending.Payload, Json)!;
+        var project = await catalog.RequireOpenProjectAsync(sharedPath, pending.Scope);
+        var replayer = catalog.Project(sharedPath, pending.Scope);
         await replayer.RefreshAsync();
         var roster = await SharedIo.RunAsync(() => rosters.ReadRoster(sharedPath))
             ?? throw new CommitConflictException(ErrorCodes.TeamNotFound, "There is no team on this shared folder.");
-        var memberId = operation.MemberId ?? "";
-        if (!roster.Members.Any(m => m.MemberId == memberId && m.Enabled))
+        var memberId = pending.MemberId;
+        // The publish was started by one member on one computer; both must still be approved, wherever it is finished.
+        var approved = roster.Members.Any(m => m.MemberId == memberId && m.Enabled)
+            && roster.Devices.Any(d => d.DeviceId == pending.DeviceId && d.LocalAccountId == pending.LocalAccountId && d.MemberId == memberId && d.ApprovalState == DeviceStates.Approved);
+        if (!approved)
         {
-            throw new CommitConflictException(ErrorCodes.DeviceNotApproved, "The member is no longer enabled.");
+            throw new CommitConflictException(ErrorCodes.DeviceNotApproved, "The member or the computer that started this upload is no longer approved.");
         }
 
         var (experiment, finalDirectory) = replayer.Read(s =>
         {
             var e = s.Experiments.GetValueOrDefault(p.ExperimentId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
             if (s.Categories[e.CategoryId].Archived) throw new CommitConflictException(ErrorCodes.Archived, "The category is archived.");
-            if (s.Uploads.Values.Any(u => u.ExperimentId == e.Id && !u.Withdrawn && u.ItemId != p.ItemId && string.Equals(u.RootName, p.RootName, StringComparison.OrdinalIgnoreCase)))
-            {
-                throw new CommitConflictException(ErrorCodes.NameConflict, "An upload with that name already exists on this test.");
-            }
+            if (NameTaken(s, p)) throw new CommitConflictException(ErrorCodes.NameConflict, "An upload with that name already exists on this test.");
             return (e, Path.Combine(ExperimentDirectory(sharedPath, project, s, e), "upload-" + p.ItemId));
         });
 
-        var control = CommitLog.ProjectDirectory(sharedPath, operation.Scope);
-        var staging = UploadService.StagingRoot(sharedPath, operation.Scope, p.ItemId);
-        await SharedIo.RunAsync(() => Promote(p, operation, control, staging, finalDirectory));
+        var control = CommitLog.ProjectDirectory(sharedPath, pending.Scope);
+        var staging = UploadService.StagingRoot(sharedPath, pending.Scope, p.ItemId);
+        await SharedIo.RunAsync(() => Promote(p, pending, sharedPath, control, staging, finalDirectory));
 
-        var digest = await SharedIo.RunAsync(() => replayer.Changes.Write(operation.OpId, operation.Payload));
+        var digest = await SharedIo.RunAsync(() => replayer.Changes.Write(pending.OpId, pending.Payload));
         var result = await replayer.Log.AppendAsync(
-            operation.OpId, operation.Action, operation.TargetId, digest, memberId,
+            pending.OpId, UploadActions.Publish, pending.TargetId, digest, memberId,
             receipts =>
             {
                 replayer.CatchUp(receipts);
                 replayer.Read(s =>
                 {
                     if (!s.Experiments.ContainsKey(experiment.Id)) throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
-                    if (s.Uploads.Values.Any(u => u.ExperimentId == experiment.Id && !u.Withdrawn && u.ItemId != p.ItemId && string.Equals(u.RootName, p.RootName, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        throw new CommitConflictException(ErrorCodes.NameConflict, "An upload with that name already exists on this test.");
-                    }
+                    if (NameTaken(s, p)) throw new CommitConflictException(ErrorCodes.NameConflict, "An upload with that name already exists on this test.");
                     return true;
                 });
-            });
+            },
+            takenOverBy: takenOverBy);
 
         uploads.SetState(p.ItemId, UploadStates.Published);
-        await SharedIo.RunAsync(() => TryDeleteDirectory(staging));
-        return new PublishOutcome.Published(result.Record);
+        await SharedIo.RunAsync(() => Close(control, pending.OpId, staging));
+        return result.Record;
     }
 
-    private static void Promote(PublishUpload p, OutboxOperation operation, string control, string staging, string finalDirectory)
+    private static bool NameTaken(ProjectScopeState s, PublishUpload p) =>
+        s.Uploads.Values.Any(u => u.ExperimentId == p.ExperimentId && !u.Withdrawn && u.ItemId != p.ItemId && string.Equals(u.RootName, p.RootName, StringComparison.OrdinalIgnoreCase));
+
+    // Public so a test can stop a publish right after the move, as a crashed computer would.
+    public static void Promote(PublishUpload p, PendingPublish pending, string shared, string control, string staging, string finalDirectory)
     {
         var data = Path.Combine(staging, "data");
         var manifestPath = Path.Combine(control, "manifests", p.ItemId + ".json");
@@ -96,9 +117,11 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
             }
             Directory.CreateDirectory(Path.GetDirectoryName(manifestPath)!);
             WriteOnce(manifestPath, manifestJson);
-            var intent = JsonSerializer.Serialize(new { operation.OpId, p.ItemId, staging = data, final = finalDirectory, p.ManifestDigest }, Json);
+            var intent = new PublishIntent(
+                pending.OpId, pending.Scope, p.ItemId, pending.MemberId, pending.DeviceId, pending.LocalAccountId, UploadActions.Publish, pending.TargetId, pending.Payload,
+                Path.GetRelativePath(shared, data), Path.GetRelativePath(shared, finalDirectory), p.ManifestDigest);
             Directory.CreateDirectory(Path.Combine(control, "intents"));
-            WriteOnce(Path.Combine(control, "intents", operation.OpId + ".json"), intent);
+            WriteOnce(IntentPath(control, pending.OpId), JsonSerializer.Serialize(intent, Json));
             Directory.CreateDirectory(Path.GetDirectoryName(finalDirectory)!);
             Directory.Move(data, finalDirectory);
         }
@@ -111,6 +134,14 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
                 WriteOnce(manifestPath, File.ReadAllText(staged));
             }
         }
+    }
+
+    // The receipt exists, so the intent is done and the staging folder (only the manifest copy is left in it) is not needed.
+    internal static void Close(string control, string opId, string staging)
+    {
+        TryDeleteFile(IntentPath(control, opId));
+        TryDeleteFile(Path.Combine(control, "intents", opId + ".attention.json"));
+        TryDeleteDirectory(staging);
     }
 
     private static void WriteOnce(string path, string content)
@@ -128,7 +159,18 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
         }
     }
 
-    private static void TryDeleteDirectory(string directory)
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    internal static void TryDeleteDirectory(string directory)
     {
         try
         {

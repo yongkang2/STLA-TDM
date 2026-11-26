@@ -26,10 +26,12 @@ builder.Services.AddSingleton<IOperationHandler>(sp => new ExperimentOperationHa
 builder.Services.AddSingleton<IOperationHandler>(sp => new ExperimentOperationHandler(ExperimentActions.Validity, sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>()));
 builder.Services.AddSingleton(sp => new ExperimentIndex(sp.GetRequiredService<StorageContext>().Database));
 builder.Services.AddSingleton(sp => new UploadStore(sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
-builder.Services.AddSingleton<IOperationHandler>(sp => new UploadPublishHandler(sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>(), sp.GetRequiredService<UploadStore>()));
+builder.Services.AddSingleton<IOperationHandler>(sp => new UploadPublishHandler(sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>(), sp.GetRequiredService<UploadStore>(), sp.GetRequiredService<StorageContext>()));
 builder.Services.AddSingleton<UploadService>();
 builder.Services.AddSingleton<IOperationHandler>(sp => new UploadWithdrawHandler(sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>()));
 builder.Services.AddSingleton<UploadAccess>();
+builder.Services.AddSingleton(sp => new UploadMaintenance(sp.GetRequiredService<CatalogService>(), sp.GetServices<IOperationHandler>().OfType<UploadPublishHandler>().Single(), sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddHostedService<UploadTakeoverService>();
 builder.Services.AddSingleton<ExperimentService>();
 builder.Services.AddSingleton(sp => new CatalogService(
     sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
