@@ -26,27 +26,30 @@ function updateAuthError(field, message) {
 function resetPasswordVisibility(form) {
   const button = form.querySelector("[aria-controls]");
   byId(button.getAttribute("aria-controls")).type = "password";
-  button.textContent = "显示密码";
+  button.textContent = "显示";
 }
 
 function setAuthMode(mode, focus = true) {
   const registering = mode === "register";
   loginForm.hidden = registering;
   registerForm.hidden = !registering;
-  byId("login-mode").setAttribute("aria-pressed", String(!registering));
-  byId("register-mode").setAttribute("aria-pressed", String(registering));
-  byId("auth-title").textContent = registering ? "注册 STLA-TDM 账号" : "登录 STLA-TDM";
+  byId("auth-title").textContent = registering ? "注册" : "登录";
+  byId("switch-label").textContent = registering ? "已有账号？" : "还没有账号？";
+  byId("switch-mode").textContent = registering ? "登录" : "注册";
+  byId("switch-mode").setAttribute("aria-label", registering ? "切换到登录" : "切换到注册");
   document.title = "STLA-TDM · " + (registering ? "注册" : "登录");
   byId("auth-notice").textContent = "";
   for (const form of [loginForm, registerForm]) resetPasswordVisibility(form);
   if (focus) byId("auth-title").focus();
 }
 
+byId("switch-mode").addEventListener("click", () => setAuthMode(registerForm.hidden ? "register" : "login"));
+
 function togglePassword(button) {
   const field = byId(button.getAttribute("aria-controls"));
   const visible = field.type === "password";
   field.type = visible ? "text" : "password";
-  button.textContent = visible ? "隐藏密码" : "显示密码";
+  button.textContent = visible ? "隐藏" : "显示";
 }
 
 function fillDemoAccount() {

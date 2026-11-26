@@ -179,17 +179,20 @@ function replayBrandScene() {
 }
 
 if (drawing) {
+  const animated = scene.dataset.motion === "play";
   sizeBrandScene();
   new ResizeObserver(sizeBrandScene).observe(scene);
-  reduced.addEventListener("change", replayBrandScene);
-  document.querySelector(".auth-shell").addEventListener("click", (event) => {
-    if (!event.target.closest(".auth-content")) replayBrandScene();
-  });
-  if (!reduced.matches) replayBrandScene();
-  window.addEventListener("pagehide", () => cancelAnimationFrame(frame));
-  window.addEventListener("pageshow", (event) => {
-    if (!event.persisted) return;
-    phase = 1;
-    sizeBrandScene();
-  });
+  if (animated) {
+    reduced.addEventListener("change", replayBrandScene);
+    document.querySelector(".auth-shell").addEventListener("click", (event) => {
+      if (!event.target.closest(".auth-content")) replayBrandScene();
+    });
+    if (!reduced.matches) replayBrandScene();
+    window.addEventListener("pagehide", () => cancelAnimationFrame(frame));
+    window.addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      phase = 1;
+      sizeBrandScene();
+    });
+  }
 }

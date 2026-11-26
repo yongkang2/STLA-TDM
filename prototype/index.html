@@ -6,13 +6,15 @@
   <title>STLA-TDM · 试验台账</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="app.js"></script>
+  <script defer src="brand-scene.js"></script>
 </head>
 <body>
+  <canvas id="brand-scene" data-motion="still" aria-hidden="true"></canvas>
   <header class="topbar">
     <button id="sidebar-toggle" class="ghost icon sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="true" aria-label="隐藏侧栏" onclick="toggleSidebar()">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M9.5 4.5v15"/></svg>
     </button>
-    <span class="brand-mark"><img src="../docs/assets/stellantis-wordmark.png" alt="Stellantis" width="1199" height="848"></span>
+    <span class="brand-mark"><img src="../docs/assets/stellantis-wordmark-light.png" alt="Stellantis" width="1199" height="848"></span>
     <span class="app-name">STLA-TDM</span>
     <div class="header-right">
       <button type="button" class="link-button status neutral" id="sync-status" onclick="showSyncStatus(this)" aria-haspopup="dialog">共享盘 · 演示数据</button>

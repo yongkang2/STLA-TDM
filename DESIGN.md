@@ -3,20 +3,23 @@ version: alpha
 name: STLA-TDM
 description: "以 Stellantis 品牌为底色的标定试验台账和车型资源库。"
 colors:
-  primary: "#243882"
-  primary-hover: "#1D2E70"
-  primary-pressed: "#172559"
-  selected: "#E8EDF9"
-  text: "#282B34"
-  text-secondary: "#505050"
-  surface: "#FFFFFF"
-  surface-subtle: "#F6F7FB"
-  divider: "#DCE1EA"
-  control-border: "#838EA2"
-  focus: "#3860C7"
-  success: "#176341"
-  warning: "#825400"
-  danger: "#A12E36"
+  primary: "#3860C7"
+  primary-hover: "#2F52AD"
+  primary-pressed: "#26438F"
+  background: "#0A1334"
+  link: "#B4C8FF"
+  selected: "rgba(255,255,255,0.14)"
+  text: "#F2F5FC"
+  text-secondary: "#B9C3DC"
+  surface: "rgba(255,255,255,0.07)"
+  surface-subtle: "rgba(255,255,255,0.07)"
+  surface-overlay: "rgba(15,25,68,0.88)"
+  divider: "rgba(255,255,255,0.14)"
+  control-border: "rgba(255,255,255,0.45)"
+  focus: "#A9C1FF"
+  success: "#7FDCAA"
+  warning: "#F0C36B"
+  danger: "#FF9EA6"
 typography:
   ui:
     fontFamily: "Encode Sans, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, sans-serif"
@@ -59,19 +62,19 @@ spacing:
 components:
   primary-button:
     backgroundColor: "{colors.primary}"
-    textColor: "{colors.surface}"
+    textColor: "#FFFFFF"
     rounded: "{rounded.control}"
   primary-button-hover:
     backgroundColor: "{colors.primary-hover}"
-    textColor: "{colors.surface}"
+    textColor: "#FFFFFF"
   primary-button-pressed:
     backgroundColor: "{colors.primary-pressed}"
-    textColor: "{colors.surface}"
+    textColor: "#FFFFFF"
   selected-category:
     backgroundColor: "{colors.selected}"
-    textColor: "{colors.primary}"
+    textColor: "{colors.link}"
   detail-drawer:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.surface-overlay}"
     textColor: "{colors.text}"
     rounded: "{rounded.overlay}"
   table-header:
@@ -106,13 +109,13 @@ components:
 
 约 50 位标定工程师在 Windows 浏览器中登记试验、查询台账和补传原件。界面采用企业工具的密度，首屏从所选分类直接进入台账。**车型选择、分类树和表格构成一条连续的查找路径**。打开试验后沿用这条路径，按原目录层级浏览附件。[产品需求](docs/PRD.md) · [交互约定](UX-CONTRACT.md)
 
-品牌采用 Stellantis 官网的 **Encode Sans、`#243882` 深蓝、`#282B34` 正文色、`#505050` 次要文字色和白底**。淡灰界面层、各状态颜色和尺寸是 STLA-TDM 的工作区取值。图示使用合成记录。[Stellantis 官网](https://www.stellantis.com/en) · [官网页面样式](https://www.stellantis.com/etc.clientlibs/stellantis-corporate/clientlibs/clientlib-site-page.min.acb18945266d6d08c0f3ee5e660d057e.css)
+品牌采用 Stellantis 官网的 **Encode Sans 和深蓝色系**，整体为深蓝底色与磨砂玻璃质感：`#0A1334` 深蓝背景，半透明白色界面层，`#F2F5FC` 正文色，`#B9C3DC` 次要文字色，`#3860C7` 主操作蓝和 `#B4C8FF` 链接蓝。各状态颜色和尺寸是 STLA-TDM 的工作区取值。图示使用合成记录。[Stellantis 官网](https://www.stellantis.com/en) · [官网页面样式](https://www.stellantis.com/etc.clientlibs/stellantis-corporate/clientlibs/clientlib-site-page.min.acb18945266d6d08c0f3ee5e660d057e.css)
 
 ![STLA-TDM 冬试台账，左侧为车型和分类树，右侧为筛选、试验记录表格和登记操作](docs/assets/experiment-workbench.png)
 
 ### Logo
 
-白色应用栏左侧使用用户提供的 [Stellantis 字标](docs/assets/stellantis-wordmark.png)，其右侧以细分隔线隔开应用名 `STLA-TDM`。登录与注册沿用同一字标。整个页面使用同一幅深蓝抽象背景：一枚半透明玻璃球体，环绕其上的星点环，斜向的细光带，以及底部缓缓展开的流动光线，沿用 Stellantis 字标中的星点语言。表单放在居中的磨砂玻璃卡片中，卡片透出并模糊背景，没有实色底，输入框只保留底线，主按钮使用品牌蓝，卡片内字标改为白色，使用由原图生成的 [白色透明底版本](docs/assets/stellantis-wordmark-light.png)，原图保持不变。背景不分左右区域。动效在页面打开时入场一次，约 2.6 秒，停在静态画面，点击背景空白处可再播放一次，界面不放播放按钮。系统开启减弱动态效果时直接显示静态画面。字标桌面参考宽度 144 px，窄屏可缩到 120 px，按比例缩放，保留完整文字与星点，四周至少留 12 px。文档保留原图，界面按字标内容范围等比取景。字标、应用名和标题各出现一次，侧栏留给车型与分类。字标作为图像时提供 `Stellantis` 的文本替代。[官方字标示例](https://www.stellantis.com/en/news/press-releases/2020/november/a-logo-to-express-the-spirit-of-stellantis)
+应用栏左侧使用 [Stellantis 字标](docs/assets/stellantis-wordmark.png)，因应用栏为深色，实际使用由原图生成的 [白色透明底版本](docs/assets/stellantis-wordmark-light.png)，原图保持不变。字标右侧以细分隔线隔开应用名 `STLA-TDM`。登录与注册沿用同一字标。登录与注册页使用整幅深蓝抽象背景：一枚半透明玻璃球体，环绕其上的星点环，斜向的细光带，以及底部缓缓展开的流动光线，沿用 Stellantis 字标中的星点语言。表单放在居中的磨砂玻璃卡片中，卡片透出并模糊背景。卡片内依次为字标、居中的短标题「登录」或「注册」、带图标的账号与密码输入框、主按钮，以及底部切换链接「还没有账号？注册」或「已有账号？登录」。输入框只保留底线，标签在聚焦或有内容时上浮并保持可见。背景不分左右区域。动效在页面打开时入场一次，约 2.6 秒，停在静态画面，点击背景空白处可再播放一次，界面不放播放按钮。系统开启减弱动态效果时直接显示静态画面。字标桌面参考宽度 144 px，窄屏可缩到 120 px，按比例缩放，保留完整文字与星点，四周至少留 12 px。文档保留原图，界面按字标内容范围等比取景。字标、应用名和标题各出现一次，侧栏留给车型与分类。字标作为图像时提供 `Stellantis` 的文本替代。[官方字标示例](https://www.stellantis.com/en/news/press-releases/2020/november/a-logo-to-express-the-spirit-of-stellantis)
 
 ### 主题落地
 
@@ -120,10 +123,10 @@ components:
 
 ## Colors
 
-- 白色呈现台账、表单和品牌。`surface-subtle` 用于分类区、表头和悬停行，`divider` 用于分隔，`control-border` 用于需要辨识的输入边界。
-- 深蓝用于页标题、记录链接、当前位置、主操作。当前分类用淡蓝背景和 2 px 左边线。焦点用 2 px `focus` 且留间距，深色控件补白色间隔。正常文字对比度至少 4.5:1，控件辨识边界和焦点至少 3:1。
+- 页面底层是与登录页同一幅深蓝抽象背景，静态呈现，不播放动效。应用栏、侧栏、台账、抽屉和确认框都是半透明的磨砂玻璃层，透出并模糊背景。`surface-subtle` 用于表头和侧栏，`divider` 用于分隔，`control-border` 用于需要辨识的输入边界。抽屉和确认框使用较不透明的 `surface-overlay`，保证文字清晰。
+- `primary` 蓝用于主操作按钮，`link` 浅蓝用于记录链接、上级路径悬停、当前位置和强调文字。当前分类用半透明白色背景和 2 px 左边线。焦点用 2 px `focus` 且留间距。正常文字对比度至少 4.5:1，控件辨识边界和焦点至少 3:1。
 - 有效性显示带文字的小状态点。待判定用次要文字色，有效用 `success`，无效用 `danger`。警告色用于等待同步等需注意的状态。有效性、共享盘连接和文件状态分别显示各自含义。
-- 首版采用浅色主题。高对比模式下使用系统焦点与滚动条颜色，保证文本状态仍能辨识。
+- 首版采用深色玻璃主题，浏览器控件按深色方案渲染。高对比模式下使用系统焦点与滚动条颜色，保证文本状态仍能辨识。
 
 ## Typography
 
@@ -138,7 +141,7 @@ components:
 
 ## Elevation & Depth
 
-白底与淡灰底划分工作区。细分隔线组织列表、侧栏和表单区块。浮层依靠边界、统一阴影和可辨别的遮罩定位，列表与表单采用平面排列。应用样式统一设置滚动条，轨道采用 `surface-subtle`，滑块采用 `control-border`，悬停和按压使用次要与正文文字色。
+深色背景上用半透明白色层和背景模糊划分区域，不使用实色底。细分隔线和 1 px 亮边组织列表、侧栏和表单区块。浮层依靠亮边、统一阴影和可辨别的遮罩定位，列表与表单采用平面排列。应用样式统一设置滚动条，轨道透明，滑块采用 `control-border`，悬停和按压使用次要与正文文字色。
 
 ## Shapes
 
@@ -146,7 +149,7 @@ components:
 
 ## Components
 
-同一操作沿用同一按钮、标签、位置和反馈。一个页面区域保留一个主按钮，次要按钮用描边或文本。表格维持可扫读的平面。记录名称用深蓝与 600 字重标示链接，悬停或键盘聚焦时增加下划线。表单标签总是可见，错误贴近字段。按钮的悬停、焦点、按压、禁用和等待状态要可区分，等待时尺寸稳定。图标沿用 Ant Design 线性图标，常用 16 px，图标按钮有可访问名称，语义含糊时补文字或提示。
+同一操作沿用同一按钮、标签、位置和反馈。一个页面区域保留一个主按钮，次要按钮用描边或文本。表格维持可扫读的平面。记录名称用浅蓝与 600 字重标示链接，悬停或键盘聚焦时增加下划线。表单标签总是可见，错误贴近字段。按钮的悬停、焦点、按压、禁用和等待状态要可区分，等待时尺寸稳定。图标沿用 Ant Design 线性图标，常用 16 px，图标按钮有可访问名称，语义含糊时补文字或提示。
 
 ### Motion
 
