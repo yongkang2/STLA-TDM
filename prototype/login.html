@@ -8,38 +8,31 @@
   <script defer src="login.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <span class="brand-mark"><img src="../docs/assets/stellantis-wordmark.png" alt="Stellantis" width="1199" height="848"></span>
-    <span class="app-name">STLA-TDM</span>
-  </header>
   <main class="login-layout">
-    <section class="login-intro" aria-labelledby="product-title">
-      <h1 id="product-title">试验数据管理</h1>
-      <p>登记标定试验，查找记录与原件。</p>
-    </section>
-    <section class="login-area" aria-labelledby="login-title">
-      <h2 id="login-title">登录</h2>
-      <form id="login-form" method="post" novalidate>
-        <div class="login-field">
-          <label for="username">账号</label>
-          <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-invalid="false">
-          <p class="field-error" id="username-error"></p>
+    <header class="login-heading">
+      <span class="brand-mark login-brand"><img src="../docs/assets/stellantis-wordmark.png" alt="Stellantis" width="1199" height="848"></span>
+      <h1 id="login-title">登录 STLA-TDM</h1>
+    </header>
+    <form class="login-area" id="login-form" method="post" novalidate aria-labelledby="login-title">
+      <div class="login-field">
+        <label for="username">账号</label>
+        <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-invalid="false">
+        <p class="field-error" id="username-error"></p>
+      </div>
+      <div class="login-field">
+        <label for="password">密码</label>
+        <div class="login-password">
+          <input id="password" name="password" type="password" autocomplete="current-password" required aria-invalid="false">
+          <button class="ghost" id="toggle-password" type="button" aria-controls="password" onclick="togglePassword()">显示密码</button>
         </div>
-        <div class="login-field">
-          <label for="password">密码</label>
-          <div class="login-password">
-            <input id="password" name="password" type="password" autocomplete="current-password" required aria-invalid="false">
-            <button class="ghost" id="toggle-password" type="button" aria-controls="password" onclick="togglePassword()">显示密码</button>
-          </div>
-          <p class="field-error" id="password-error"></p>
-        </div>
-        <button class="primary" id="sign-in" type="submit">登录</button>
-        <div class="login-demo">
-          <p>本地演示。请使用演示账号。</p>
-          <button class="ghost" type="button" onclick="fillDemoAccount()">填入演示账号</button>
-        </div>
-      </form>
-    </section>
+        <p class="field-error" id="password-error"></p>
+      </div>
+      <button class="primary" id="sign-in" type="submit">登录</button>
+    </form>
+    <div class="login-demo">
+      <p>本地演示</p>
+      <button class="ghost" type="button" onclick="fillDemoAccount()">填入演示账号</button>
+    </div>
   </main>
 </body>
 </html>

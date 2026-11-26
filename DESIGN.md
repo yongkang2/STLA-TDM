@@ -112,7 +112,7 @@ components:
 
 ### Logo
 
-白色应用栏左侧使用用户提供的 [Stellantis 字标](docs/assets/stellantis-wordmark.png)，其右侧以细分隔线隔开应用名 `STLA-TDM`。登录页沿用同一组合。字标桌面参考宽度 144 px，窄屏可缩到 120 px，按比例缩放，保留完整文字与星点，四周至少留 12 px。文档保留原图，界面按字标内容范围等比取景。字标、应用名和标题各出现一次，侧栏留给车型与分类。字标作为图像时提供 `Stellantis` 的文本替代。[官方字标示例](https://www.stellantis.com/en/news/press-releases/2020/november/a-logo-to-express-the-spirit-of-stellantis)
+白色应用栏左侧使用用户提供的 [Stellantis 字标](docs/assets/stellantis-wordmark.png)，其右侧以细分隔线隔开应用名 `STLA-TDM`。登录页沿用同一字标，以居中的单列依次呈现字标、应用名、表单和演示入口。字标桌面参考宽度 144 px，窄屏可缩到 120 px，按比例缩放，保留完整文字与星点，四周至少留 12 px。文档保留原图，界面按字标内容范围等比取景。字标、应用名和标题各出现一次，侧栏留给车型与分类。字标作为图像时提供 `Stellantis` 的文本替代。[官方字标示例](https://www.stellantis.com/en/news/press-releases/2020/november/a-logo-to-express-the-spirit-of-stellantis)
 
 ### 主题落地
 
