@@ -1,0 +1,157 @@
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { Modal } from 'antd'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { App } from '../../app/App.tsx'
+import { I18nProvider } from '../../i18n/I18nProvider.tsx'
+import { localeStorageKey, type Locale } from '../../i18n/messages.ts'
+import { installFakeApi, type FakeTeam } from '../../test/fakeApi.ts'
+
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+})
+
+afterEach(() => {
+  // Modal.confirm mounts outside the tested tree and keeps closing animations around, so clear it between tests.
+  Modal.destroyAll()
+  cleanup()
+  document.body.querySelectorAll('.ant-modal-root, .ant-modal-wrap, .ant-modal-mask').forEach((node) => node.remove())
+  localStorage.clear()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+function renderAt(path: string, team: Partial<FakeTeam>, locale: Locale = 'zh-CN') {
+  localStorage.setItem(localeStorageKey, locale)
+  const api = installFakeApi({ signedInAs: 'ada', team })
+  render(
+    <I18nProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </I18nProvider>,
+  )
+  return api
+}
+
+const request = {
+  key: 'dev2_acc2',
+  deviceId: 'dev2',
+  localAccountId: 'acc2',
+  windowsSid: 'S-1-5-21-2',
+  windowsUser: 'eve',
+  deviceName: 'PC-EVE',
+  displayName: 'Eve',
+  requestedAt: '2026-11-26T08:00:00Z',
+}
+
+describe('Joining the team', () => {
+  it('lets the first person create the team after confirming', async () => {
+    renderAt('/experiments', { state: 'noTeam' })
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('heading', { name: '尚未建立团队' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '创建团队并成为管理员' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: '创建团队' }))
+
+    expect(await screen.findByRole('heading', { name: '试验台账' })).toBeTruthy()
+  })
+
+  it('sends a request from an unrequested computer and then waits', async () => {
+    renderAt('/experiments', { state: 'unrequested' })
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('heading', { name: '加入团队' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '发送申请' }))
+
+    expect(await screen.findByRole('heading', { name: '等待批准' })).toBeTruthy()
+  })
+
+  it('moves on to the ledger when a waiting computer is approved and re-checked', async () => {
+    const api = renderAt('/experiments', { state: 'pending' })
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('heading', { name: '等待批准' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: '试验台账' })).toBeTruthy()
+    api.team.state = 'approved'
+    await user.click(screen.getByRole('button', { name: '重新检查' }))
+
+    expect(await screen.findByRole('heading', { name: '试验台账' })).toBeTruthy()
+  })
+
+  it('explains a declined request and offers a new one', async () => {
+    renderAt('/experiments', { state: 'rejected' })
+
+    expect(await screen.findByRole('heading', { name: '申请被拒绝' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '重新申请' })).toBeTruthy()
+  })
+
+  it('tells a revoked computer that its saved entries stay local', async () => {
+    renderAt('/experiments', { state: 'revoked' })
+
+    expect(await screen.findByRole('heading', { name: '访问已被撤销' })).toBeTruthy()
+    expect(screen.getByText(/本机已保存的条目会保留/)).toBeTruthy()
+  })
+
+  it('shows the join page in English', async () => {
+    renderAt('/experiments', { state: 'unrequested' }, 'en-US')
+
+    expect(await screen.findByRole('heading', { name: 'Join the team' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Send request' })).toBeTruthy()
+  })
+})
+
+describe('Team administration', () => {
+  it('shows the Team entry to administrators only', async () => {
+    renderAt('/experiments', { state: 'approved', role: 'member' })
+
+    await screen.findByRole('heading', { name: '试验台账' })
+    expect(screen.queryByRole('link', { name: '团队' })).toBeNull()
+  })
+
+  it('keeps regular members out of the team page', async () => {
+    renderAt('/team', { state: 'approved', role: 'member' })
+
+    expect(await screen.findByRole('heading', { name: '试验台账' })).toBeTruthy()
+  })
+
+  it('approves a request, choosing whether to add a new member', async () => {
+    const api = renderAt('/team', { state: 'approved', role: 'admin', requests: [request] })
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('PC-EVE')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /批\s?准/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getAllByText('批准 Eve').length).toBeGreaterThan(0)
+    await user.click(within(dialog).getByRole('button', { name: /批\s?准/ }))
+
+    expect(await screen.findByText('没有待处理的申请')).toBeTruthy()
+    expect(api.calls.some((c) => c.url === '/api/team/requests/dev2_acc2/approve' && c.csrf === 'tok')).toBe(true)
+  })
+
+  it('declines a request only after confirmation', async () => {
+    const api = renderAt('/team', { state: 'approved', role: 'admin', requests: [request] })
+    const user = userEvent.setup()
+
+    await screen.findByText('PC-EVE')
+    await user.click(screen.getByRole('button', { name: /拒\s?绝/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(api.calls.some((c) => c.url.endsWith('/reject'))).toBe(false)
+    await user.click(within(dialog).getByRole('button', { name: /拒\s?绝/ }))
+
+    expect(await screen.findByText('没有待处理的申请')).toBeTruthy()
+  })
+
+  it('lists members with their computers and asks before revoking', async () => {
+    renderAt('/team', { state: 'approved', role: 'admin' })
+    const user = userEvent.setup()
+
+    expect(await screen.findByText('PC-ADA')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: /撤\s?销/ }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getAllByText('撤销 PC-ADA 的访问权限？').length).toBeGreaterThan(0)
+  })
+})

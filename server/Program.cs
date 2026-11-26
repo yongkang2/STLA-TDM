@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using StlaTdm.Api;
 using StlaTdm.Api.Features.Identity;
+using StlaTdm.Api.Features.Team;
 using StlaTdm.Api.Features.Workspace;
 using StlaTdm.Api.Storage;
 using StlaTdm.Api.Storage.Logging;
@@ -15,6 +16,10 @@ builder.Services.AddIdentityFeature();
 builder.Services.AddSingleton(sp => new WorkspaceStore(sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(sp => new SharedFolderMonitor(SharedFolderProbe.Run, sp.GetRequiredService<TimeProvider>(), TimeSpan.FromSeconds(10)));
 builder.Services.AddHostedService<SharedFolderMonitorService>();
+builder.Services.AddSingleton<RosterStore>();
+builder.Services.AddSingleton(sp => new TeamService(
+    sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<RosterStore>(), sp.GetRequiredService<StorageContext>(),
+    sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
 var app = builder.Build();
 
 try
@@ -37,6 +42,7 @@ app.UseAuthorization();
 app.MapGet("/api/health", () => new HealthResponse("STLA-TDM", AppInfo.Version)).AllowAnonymous();
 app.MapIdentity();
 app.MapWorkspace();
+app.MapTeam();
 app.Map("/api/{**path}", () => ApiResults.Error(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "API endpoint not found.")).AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();
 

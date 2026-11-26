@@ -6,6 +6,13 @@ public static class ErrorCodes
     public const string SharedDisconnected = "shared-disconnected";
     public const string SharedPathInvalid = "shared-path-invalid";
     public const string SharedPermissionDenied = "shared-permission-denied";
+    public const string UnsupportedFormat = "unsupported-format";
+    public const string TeamNotFound = "team-not-found";
+    public const string TeamExists = "team-exists";
+    public const string DeviceNotApproved = "device-not-approved";
+    public const string AlreadyApproved = "already-approved";
+    public const string LastAdmin = "last-admin";
+    public const string RosterCorrupt = "roster-corrupt";
     public const string Forbidden = "forbidden";
     public const string VersionConflict = "version-conflict";
     public const string NameConflict = "name-conflict";

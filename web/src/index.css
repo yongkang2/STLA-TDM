@@ -215,6 +215,24 @@ button.link-button:hover {
   max-width: 36rem;
 }
 
+.setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-md);
+}
+
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+h2 {
+  margin: 0 0 var(--space-md);
+  font: 600 1rem/1.5rem var(--font-ui);
+}
+
 .setup-intro {
   margin: 0 0 var(--space-lg);
   color: var(--muted);

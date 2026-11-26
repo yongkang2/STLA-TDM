@@ -24,13 +24,22 @@ export interface FakeWorkspace {
   lastConnectedAt: string | null
 }
 
+export interface FakeTeam {
+  state: 'noWorkspace' | 'noTeam' | 'unrequested' | 'pending' | 'approved' | 'rejected' | 'revoked' | 'unreachable'
+  role: 'admin' | 'member'
+  requests: { key: string; deviceId: string; localAccountId: string; windowsSid: string; windowsUser: string; deviceName: string; displayName: string; requestedAt: string }[]
+}
+
 // A tiny in-memory stand-in for the local service, enforcing the antiforgery header like the real one.
-export function installFakeApi(options: { accounts?: FakeAccount[]; signedInAs?: string; sharedPath?: string | null } = {}) {
+export function installFakeApi(
+  options: { accounts?: FakeAccount[]; signedInAs?: string; sharedPath?: string | null; team?: Partial<FakeTeam> } = {},
+) {
   const accounts = [...(options.accounts ?? [{ username: 'ada', displayName: 'Ada', password: 'correct horse', preferredLocale: null }])]
   let signedIn = options.signedInAs
   const calls: RecordedCall[] = []
   let checkResult: 'up' | 'down' = 'up'
   const sharedPath = 'sharedPath' in options ? options.sharedPath : 'Z:\\TDM'
+  const team: FakeTeam = { state: 'approved', role: 'admin', requests: [], ...options.team }
   const workspace: FakeWorkspace = {
     configured: Boolean(sharedPath),
     sharedPath: sharedPath ?? null,
@@ -92,6 +101,58 @@ export function installFakeApi(options: { accounts?: FakeAccount[]; signedInAs?:
       Object.assign(workspace, { checkedAt: '2026-11-26T10:00:00Z', ...(checkResult === 'down' ? { state: 'disconnected' } : { state: 'connected' }) })
       return Response.json(workspace)
     }
+    if (url.startsWith('/api/team')) return respondTeam(url, method, current !== undefined)
+    return error(404, 'not-found')
+  }
+
+  const respondTeam = (url: string, method: string, signed: boolean): Response => {
+    if (!signed) return error(401, 'unauthenticated')
+    const status = () => {
+      const state = !workspace.configured ? 'noWorkspace' : team.state
+      return Response.json({
+        state,
+        deviceId: 'dev1',
+        memberId: state === 'approved' ? 'm1' : null,
+        displayName: state === 'approved' ? 'Ada' : null,
+        role: state === 'approved' ? team.role : null,
+        offline: false,
+        requestedAt: state === 'pending' ? '2026-11-26T08:30:00Z' : null,
+      })
+    }
+    if (url === '/api/team') return status()
+    if (url === '/api/team/create') {
+      if (team.state !== 'noTeam') return error(409, 'team-exists')
+      team.state = 'approved'
+      team.role = 'admin'
+      return status()
+    }
+    if (url === '/api/team/join') {
+      if (team.state === 'noTeam') return error(409, 'team-not-found')
+      team.state = 'pending'
+      return status()
+    }
+    if (team.state !== 'approved') return error(403, 'device-not-approved')
+    if (url === '/api/team/members') {
+      return Response.json({
+        version: 1,
+        members: [
+          {
+            memberId: 'm1',
+            displayName: 'Ada',
+            role: 'admin',
+            enabled: true,
+            devices: [{ deviceId: 'dev1', localAccountId: 'ada', deviceName: 'PC-ADA', approvalState: 'approved', decidedAt: '2026-11-26T07:00:00Z' }],
+          },
+        ],
+      })
+    }
+    if (team.role !== 'admin') return error(403, 'device-not-approved')
+    if (url === '/api/team/requests') return Response.json(team.requests)
+    const decision = /^\/api\/team\/requests\/([^/]+)\/(approve|reject)$/.exec(url)
+    if (decision && method === 'POST') {
+      team.requests = team.requests.filter((r) => r.key !== decision[1])
+      return new Response(null, { status: 204 })
+    }
     return error(404, 'not-found')
   }
 
@@ -108,6 +169,7 @@ export function installFakeApi(options: { accounts?: FakeAccount[]; signedInAs?:
     calls,
     accounts,
     workspace,
+    team,
     setCheckResult: (result: 'up' | 'down') => {
       checkResult = result
     },
