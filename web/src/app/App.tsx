@@ -7,6 +7,7 @@ import { RequireTeam } from '../features/team/RequireTeam.tsx'
 import { TeamPage } from '../features/team/TeamPage.tsx'
 import { TeamProvider } from '../features/team/TeamProvider.tsx'
 import { SetupPage } from '../features/workspace/SetupPage.tsx'
+import { SyncProvider } from '../features/sync/SyncProvider.tsx'
 import { WorkspaceProvider } from '../features/workspace/WorkspaceProvider.tsx'
 import { AppShell } from './AppShell.tsx'
 import { ScopePlaceholder } from './ScopePlaceholder.tsx'
@@ -21,7 +22,9 @@ export function App() {
             <RequireAuth>
               <WorkspaceProvider>
                 <TeamProvider>
-                  <AppShell />
+                  <SyncProvider>
+                    <AppShell />
+                  </SyncProvider>
                 </TeamProvider>
               </WorkspaceProvider>
             </RequireAuth>

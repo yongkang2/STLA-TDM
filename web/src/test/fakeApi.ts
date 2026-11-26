@@ -32,7 +32,13 @@ export interface FakeTeam {
 
 // A tiny in-memory stand-in for the local service, enforcing the antiforgery header like the real one.
 export function installFakeApi(
-  options: { accounts?: FakeAccount[]; signedInAs?: string; sharedPath?: string | null; team?: Partial<FakeTeam> } = {},
+  options: {
+    accounts?: FakeAccount[]
+    signedInAs?: string
+    sharedPath?: string | null
+    team?: Partial<FakeTeam>
+    sync?: { pending?: number; blocked?: number; conflict?: number; lastSuccessAt?: string | null }
+  } = {},
 ) {
   const accounts = [...(options.accounts ?? [{ username: 'ada', displayName: 'Ada', password: 'correct horse', preferredLocale: null }])]
   let signedIn = options.signedInAs
@@ -40,6 +46,7 @@ export function installFakeApi(
   let checkResult: 'up' | 'down' = 'up'
   const sharedPath = 'sharedPath' in options ? options.sharedPath : 'Z:\\TDM'
   const team: FakeTeam = { state: 'approved', role: 'admin', requests: [], ...options.team }
+  const sync = { pending: 0, blocked: 0, conflict: 0, lastSuccessAt: null as string | null, running: false, ...options.sync }
   const workspace: FakeWorkspace = {
     configured: Boolean(sharedPath),
     sharedPath: sharedPath ?? null,
@@ -100,6 +107,11 @@ export function installFakeApi(
     if (url === '/api/workspace/check') {
       Object.assign(workspace, { checkedAt: '2026-11-26T10:00:00Z', ...(checkResult === 'down' ? { state: 'disconnected' } : { state: 'connected' }) })
       return Response.json(workspace)
+    }
+    if (url === '/api/sync') return current ? Response.json(sync) : error(401, 'unauthenticated')
+    if (url === '/api/sync/retry') {
+      Object.assign(sync, { pending: 0, lastSuccessAt: '2026-11-26T11:00:00Z' })
+      return Response.json(sync)
     }
     if (url.startsWith('/api/team')) return respondTeam(url, method, current !== undefined)
     return error(404, 'not-found')
@@ -170,6 +182,7 @@ export function installFakeApi(
     accounts,
     workspace,
     team,
+    sync,
     setCheckResult: (result: 'up' | 'down') => {
       checkResult = result
     },
