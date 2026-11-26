@@ -34,6 +34,8 @@ public static class ErrorCodes
     public const string DisplayNameInvalid = "display-name-invalid";
     public const string PasswordTooShort = "password-too-short";
     public const string LocaleInvalid = "locale-invalid";
+    public const string RecoveryFailed = "recovery-failed";
+    public const string RecoveryMode = "recovery-mode";
 }
 
 public sealed record ApiErrorBody(string Code, string Message, string? Field = null);

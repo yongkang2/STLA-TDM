@@ -10,6 +10,7 @@ using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Workspace;
 using StlaTdm.Api.Storage;
 using StlaTdm.Api.Storage.Logging;
+using StlaTdm.Api.Storage.Recovery;
 using StlaTdm.Api.Storage.SharedFolder;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -56,7 +57,13 @@ try
 catch (StorageStartupException e)
 {
     Console.Error.WriteLine($"[{e.Code}] {e.Message}");
-    return 2;
+    if (e.Code == "instance-running")
+    {
+        return 2;
+    }
+    // Anything else about the local data: show the recovery page instead of leaving the person with a closed window.
+    await app.DisposeAsync();
+    return await RecoveryHost.RunAsync(args, e);
 }
 
 app.UseDefaultFiles();
