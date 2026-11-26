@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using StlaTdm.Api;
 using StlaTdm.Api.Features.Identity;
+using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Team;
 using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Workspace;
@@ -18,6 +19,8 @@ builder.Services.AddSingleton(sp => new WorkspaceStore(sp.GetRequiredService<Sto
 builder.Services.AddSingleton(sp => new SharedFolderMonitor(SharedFolderProbe.Run, sp.GetRequiredService<TimeProvider>(), TimeSpan.FromSeconds(10)));
 builder.Services.AddHostedService<SharedFolderMonitorService>();
 builder.Services.AddSingleton<RosterStore>();
+builder.Services.AddSingleton(sp => new CatalogService(
+    sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(sp => new OutboxStore(sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<SyncEngine>(sp => new SyncEngine(
     sp.GetRequiredService<OutboxStore>(), sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<TeamService>(),
@@ -51,6 +54,7 @@ app.MapIdentity();
 app.MapWorkspace();
 app.MapTeam();
 app.MapSync();
+app.MapCatalog();
 app.Map("/api/{**path}", () => ApiResults.Error(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "API endpoint not found.")).AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();
 

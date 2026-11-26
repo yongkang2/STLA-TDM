@@ -5,6 +5,7 @@ import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
 import { useI18n } from '../i18n/useI18n.ts'
 import { useAuth } from '../features/account/useAuth.ts'
+import { CatalogSidebar } from '../features/catalog/CatalogSidebar.tsx'
 import { useTeam } from '../features/team/useTeam.ts'
 import { SharedStatus } from '../features/workspace/SharedStatus.tsx'
 import { BrandScene } from './BrandScene.tsx'
@@ -68,6 +69,7 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
+          {team.status === 'ready' && team.team.state === 'approved' && <CatalogSidebar />}
           <ServiceVersion />
         </aside>
         <main>

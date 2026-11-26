@@ -56,7 +56,7 @@ describe('Joining the team', () => {
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: '创建团队' }))
 
-    expect(await screen.findByRole('heading', { name: '试验台账' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
   })
 
   it('sends a request from an unrequested computer and then waits', async () => {
@@ -78,7 +78,7 @@ describe('Joining the team', () => {
     api.team.state = 'approved'
     await user.click(screen.getByRole('button', { name: '重新检查' }))
 
-    expect(await screen.findByRole('heading', { name: '试验台账' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
   })
 
   it('explains a declined request and offers a new one', async () => {
@@ -107,14 +107,14 @@ describe('Team administration', () => {
   it('shows the Team entry to administrators only', async () => {
     renderAt('/experiments', { state: 'approved', role: 'member' })
 
-    await screen.findByRole('heading', { name: '试验台账' })
+    await screen.findByRole('heading', { name: 'byd01' })
     expect(screen.queryByRole('link', { name: '团队' })).toBeNull()
   })
 
   it('keeps regular members out of the team page', async () => {
     renderAt('/team', { state: 'approved', role: 'member' })
 
-    expect(await screen.findByRole('heading', { name: '试验台账' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
   })
 
   it('approves a request, choosing whether to add a new member', async () => {

@@ -38,6 +38,8 @@ public sealed class TestBrowser
 
     public Task<HttpResponseMessage> PutAsync(string path, object body) => SendAsync(HttpMethod.Put, path, body, true, null);
 
+    public Task<HttpResponseMessage> PatchAsync(string path, object body) => SendAsync(HttpMethod.Patch, path, body, true, null);
+
     public async Task<HttpResponseMessage> RegisterAsync(string username, string password = "correct horse", string displayName = "Test User") =>
         await PostAsync("/api/account/register", new { username, displayName, password });
 

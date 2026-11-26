@@ -1,0 +1,270 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using StlaTdm.Api.Features.Workspace;
+using StlaTdm.Api.Storage.SharedFolder;
+using StlaTdm.Api.Storage.Sqlite;
+
+namespace StlaTdm.Api.Features.Catalog;
+
+// Vehicles (projects), test categories, and resource folders. Every change is published to the shared
+// drive; reads replay the logs incrementally and fall back to the last copy when the drive is away.
+public sealed class CatalogService(WorkspaceStore workspace, StateDatabase database, TimeProvider time)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private readonly ConcurrentDictionary<string, ScopeReplayer<CatalogState>> _catalogs = new();
+    private readonly ConcurrentDictionary<string, ScopeReplayer<ProjectScopeState>> _projects = new();
+
+    private string Shared() =>
+        workspace.Get()?.SharedPath ?? throw new SharedFolderException(ErrorCodes.SharedDisconnected, "No shared folder is configured.");
+
+    private ScopeReplayer<CatalogState> Catalog(string shared)
+    {
+        var dir = CommitLog.CatalogDirectory(shared);
+        return _catalogs.GetOrAdd(dir, d => new ScopeReplayer<CatalogState>(d, () => new CatalogState(), CatalogReducers.ApplyCatalog, shared));
+    }
+
+    private ScopeReplayer<ProjectScopeState> Project(string shared, string projectId)
+    {
+        var dir = CommitLog.ProjectDirectory(shared, projectId);
+        return _projects.GetOrAdd(dir, d => new ScopeReplayer<ProjectScopeState>(d, () => new ProjectScopeState(), CatalogReducers.ApplyProject, shared));
+    }
+
+    public async Task<CatalogView> GetAsync()
+    {
+        try
+        {
+            var shared = Shared();
+            var catalogState = await Catalog(shared).RefreshAsync();
+            _ = catalogState;
+            var ids = Catalog(shared).Read(s => s.Projects.Keys.ToList());
+            var projects = new List<ProjectView>();
+            foreach (var id in ids)
+            {
+                var replayer = Project(shared, id);
+                await replayer.RefreshAsync();
+                var node = Catalog(shared).Read(s => s.Projects[id]);
+                projects.Add(replayer.Read(s => new ProjectView(
+                    node.Id, node.Name, node.DirectoryName, node.Archived, node.Version,
+                    s.Categories.Values.Select(CatalogReducers.View).ToList(),
+                    s.Folders.Values.Select(CatalogReducers.View).ToList())));
+            }
+            _ = catalogState;
+            var view = new CatalogView(projects.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), false);
+            SaveCache(view);
+            return view;
+        }
+        catch (SharedFolderException) when (LoadCache() is { } cached)
+        {
+            return cached with { Stale = true };
+        }
+    }
+
+    public async Task<ProjectView> CreateProjectAsync(string opId, string name, string actor)
+    {
+        var shared = Shared();
+        var catalog = Catalog(shared);
+        await catalog.RefreshAsync();
+        var id = Guid.ParseExact(opId, "N").ToString("D");
+        if (catalog.Read(s => s.Projects.ContainsKey(id)))
+        {
+            return (await GetAsync()).Projects.First(p => p.Id == id);
+        }
+        var dir = catalog.Read(s => UniqueDirectory(s.Projects.Values.Select(p => p.DirectoryName), name, id));
+        var payload = new CreatePayload(id, null, name, dir);
+        await PublishAsync(catalog, CatalogActions.ProjectCreate, opId, id, payload, actor, s =>
+        {
+            RequireUniqueName(s.Projects.Values, name, null, null);
+            RequireUniqueDirectory(s.Projects.Values, dir, null);
+        }, () =>
+        {
+            Directory.CreateDirectory(Path.Combine(shared, dir, "tests"));
+            Directory.CreateDirectory(Path.Combine(shared, dir, "resources"));
+        });
+        return (await GetAsync()).Projects.First(p => p.Id == id);
+    }
+
+    public async Task ChangeProjectAsync(string opId, string id, string? name, bool? archived, int baseVersion, string actor)
+    {
+        var shared = Shared();
+        var catalog = Catalog(shared);
+        await catalog.RefreshAsync();
+        var action = archived is not null && name is null ? CatalogActions.ProjectArchive : CatalogActions.ProjectRename;
+        await PublishAsync(catalog, action, opId, id, new ChangePayload(id, name, archived, baseVersion), actor, s =>
+        {
+            var node = RequireNode(s.Projects, id, baseVersion);
+            if (name is not null) RequireUniqueName(s.Projects.Values, name, node.Id, null);
+        }, null);
+    }
+
+    public async Task<NodeView> CreateCategoryAsync(string opId, string projectId, string? parentId, string name, string actor)
+    {
+        var shared = Shared();
+        var project = await RequireOpenProjectAsync(shared, projectId);
+        var replayer = Project(shared, projectId);
+        await replayer.RefreshAsync();
+        var id = Guid.ParseExact(opId, "N").ToString("D");
+        if (replayer.Read(s => s.Categories.TryGetValue(id, out _)))
+        {
+            return replayer.Read(s => CatalogReducers.View(s.Categories[id]));
+        }
+        var dir = replayer.Read(s => UniqueDirectory(s.Categories.Values.Where(c => c.ParentId == parentId).Select(c => c.DirectoryName), name, id));
+        await PublishAsync(replayer, CatalogActions.CategoryCreate, opId, id, new CreatePayload(id, parentId, name, dir), actor, s =>
+        {
+            if (parentId is not null)
+            {
+                var parent = s.Categories.GetValueOrDefault(parentId)
+                    ?? throw new CommitConflictException(ErrorCodes.NotFound, "The parent category does not exist.");
+                if (parent.Archived)
+                {
+                    throw new CommitConflictException(ErrorCodes.Archived, "The parent category is archived.");
+                }
+            }
+            RequireUniqueName(s.Categories.Values, name, null, parentId);
+            RequireUniqueDirectory(s.Categories.Values.Where(c => c.ParentId == parentId), dir, null);
+        }, () => Directory.CreateDirectory(CategoryPath(shared, project, replayer, parentId, dir)));
+        await replayer.RefreshAsync();
+        return replayer.Read(s => CatalogReducers.View(s.Categories[id]));
+    }
+
+    public async Task ChangeCategoryAsync(string opId, string projectId, string categoryId, string? name, bool? archived, int baseVersion, string actor)
+    {
+        var shared = Shared();
+        var replayer = Project(shared, projectId);
+        await replayer.RefreshAsync();
+        var action = archived is not null && name is null ? CatalogActions.CategoryArchive : CatalogActions.CategoryRename;
+        await PublishAsync(replayer, action, opId, categoryId, new ChangePayload(categoryId, name, archived, baseVersion), actor, s =>
+        {
+            var node = RequireNode(s.Categories, categoryId, baseVersion);
+            if (name is not null) RequireUniqueName(s.Categories.Values, name, node.Id, node.ParentId);
+        }, null);
+    }
+
+    public async Task<NodeView> CreateFolderAsync(string opId, string projectId, string name, string actor)
+    {
+        var shared = Shared();
+        var project = await RequireOpenProjectAsync(shared, projectId);
+        var replayer = Project(shared, projectId);
+        await replayer.RefreshAsync();
+        var id = Guid.ParseExact(opId, "N").ToString("D");
+        if (replayer.Read(s => s.Folders.TryGetValue(id, out _)))
+        {
+            return replayer.Read(s => CatalogReducers.View(s.Folders[id]));
+        }
+        var dir = replayer.Read(s => UniqueDirectory(s.Folders.Values.Select(f => f.DirectoryName), name, id));
+        await PublishAsync(replayer, CatalogActions.FolderCreate, opId, id, new CreatePayload(id, null, name, dir), actor, s =>
+        {
+            RequireUniqueName(s.Folders.Values, name, null, null);
+            RequireUniqueDirectory(s.Folders.Values, dir, null);
+        }, () => Directory.CreateDirectory(Path.Combine(shared, project.DirectoryName, "resources", dir)));
+        await replayer.RefreshAsync();
+        return replayer.Read(s => CatalogReducers.View(s.Folders[id]));
+    }
+
+    public async Task ChangeFolderAsync(string opId, string projectId, string folderId, string? name, bool? archived, int baseVersion, string actor)
+    {
+        var shared = Shared();
+        var replayer = Project(shared, projectId);
+        await replayer.RefreshAsync();
+        var action = archived is not null && name is null ? CatalogActions.FolderArchive : CatalogActions.FolderRename;
+        await PublishAsync(replayer, action, opId, folderId, new ChangePayload(folderId, name, archived, baseVersion), actor, s =>
+        {
+            var node = RequireNode(s.Folders, folderId, baseVersion);
+            if (name is not null) RequireUniqueName(s.Folders.Values, name, node.Id, null);
+        }, null);
+    }
+
+    private async Task<Node> RequireOpenProjectAsync(string shared, string projectId)
+    {
+        var catalog = Catalog(shared);
+        await catalog.RefreshAsync();
+        var project = catalog.Read(s => s.Projects.GetValueOrDefault(projectId))
+            ?? throw new CommitConflictException(ErrorCodes.NotFound, "That vehicle does not exist.");
+        return project.Archived ? throw new CommitConflictException(ErrorCodes.Archived, "That vehicle is archived.") : project;
+    }
+
+    private static async Task PublishAsync<TState>(
+        ScopeReplayer<TState> replayer, string action, string opId, string targetId, object payload, string actor,
+        Action<TState> validate, Action? prepare)
+    {
+        var json = ChangeStore.Serialize(payload);
+        var digest = await SharedIo.RunAsync(() =>
+        {
+            var written = replayer.Changes.Write(opId, json);
+            prepare?.Invoke();
+            return written;
+        });
+        await replayer.Log.AppendAsync(opId, action, targetId, digest, actor, receipts =>
+        {
+            replayer.CatchUp(receipts);
+            replayer.Read(state =>
+            {
+                validate(state);
+                return true;
+            });
+        });
+    }
+
+    private static Node RequireNode(Dictionary<string, Node> nodes, string id, int baseVersion)
+    {
+        var node = nodes.GetValueOrDefault(id) ?? throw new CommitConflictException(ErrorCodes.NotFound, "That item does not exist.");
+        return node.Version == baseVersion
+            ? node
+            : throw new CommitConflictException(ErrorCodes.VersionConflict, "The item was changed by someone else.");
+    }
+
+    private static void RequireUniqueName(IEnumerable<Node> siblings, string name, string? exceptId, string? parentId)
+    {
+        if (siblings.Any(n => n.Id != exceptId && n.ParentId == parentId && string.Equals(n.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new CommitConflictException(ErrorCodes.NameConflict, "A sibling with that name already exists.");
+        }
+    }
+
+    private static void RequireUniqueDirectory(IEnumerable<Node> siblings, string directory, string? exceptId)
+    {
+        if (siblings.Any(n => n.Id != exceptId && string.Equals(n.DirectoryName, directory, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new CommitConflictException(ErrorCodes.NameConflict, "A sibling already uses that directory.");
+        }
+    }
+
+    // The directory takes the display name; if an earlier item (possibly renamed since) holds it, a stable suffix is added.
+    private static string UniqueDirectory(IEnumerable<string> taken, string name, string id)
+    {
+        var existing = taken.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return existing.Contains(name) ? $"{name}~{id[..8]}" : name;
+    }
+
+    private static string CategoryPath(string shared, Node project, ScopeReplayer<ProjectScopeState> replayer, string? parentId, string dir)
+    {
+        var chain = new List<string>();
+        for (var current = parentId; current is not null;)
+        {
+            var node = replayer.Read(s => s.Categories[current]);
+            chain.Insert(0, node.DirectoryName);
+            current = node.ParentId;
+        }
+        return Path.Combine([shared, project.DirectoryName, "tests", .. chain, dir]);
+    }
+
+    private void SaveCache(CatalogView view)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO catalog_cache (id, json, saved_at) VALUES (1, $json, $at)
+            ON CONFLICT(id) DO UPDATE SET json = excluded.json, saved_at = excluded.saved_at
+            """;
+        command.Parameters.AddWithValue("$json", JsonSerializer.Serialize(view, Json));
+        command.Parameters.AddWithValue("$at", time.GetUtcNow().ToString("O"));
+        command.ExecuteNonQuery();
+    }
+
+    private CatalogView? LoadCache()
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT json FROM catalog_cache WHERE id = 1";
+        return command.ExecuteScalar() is string json ? JsonSerializer.Deserialize<CatalogView>(json, Json) : null;
+    }
+}

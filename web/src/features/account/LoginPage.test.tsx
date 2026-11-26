@@ -1,4 +1,4 @@
-﻿import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -41,7 +41,7 @@ describe('Sign-in and registration', () => {
     await user.type(screen.getByLabelText('密码'), 'correct horse')
     await user.click(screen.getByRole('button', { name: '登录' }))
 
-    expect(await screen.findByRole('heading', { name: '车型资源库' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
   })
 
   it('sends the antiforgery token with sign-in and the remember choice', async () => {
@@ -53,7 +53,7 @@ describe('Sign-in and registration', () => {
     await user.type(screen.getByLabelText('密码'), 'correct horse')
     await user.click(screen.getByLabelText('记住登录'))
     await user.click(screen.getByRole('button', { name: '登录' }))
-    await screen.findByRole('heading', { name: '试验台账' })
+    await screen.findByRole('heading', { name: 'byd01' })
 
     const login = api.calls.find((c) => c.url === '/api/session/login')
     expect(login?.csrf).toBe('tok')

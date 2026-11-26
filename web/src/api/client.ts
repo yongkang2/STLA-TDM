@@ -9,6 +9,10 @@
   | 'device-not-approved'
   | 'already-approved'
   | 'last-admin'
+  | 'name-invalid'
+  | 'archived'
+  | 'lock-busy'
+  | 'log-corrupt'
   | 'forbidden'
   | 'version-conflict'
   | 'name-conflict'
@@ -35,6 +39,10 @@ const knownCodes: readonly ApiErrorCode[] = [
   'device-not-approved',
   'already-approved',
   'last-admin',
+  'name-invalid',
+  'archived',
+  'lock-busy',
+  'log-corrupt',
   'forbidden',
   'version-conflict',
   'name-conflict',

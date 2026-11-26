@@ -1,0 +1,69 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import * as api from '../../api/catalog.ts'
+import { useTeam } from '../team/useTeam.ts'
+import { CatalogContext, type CatalogState, type CatalogValue } from './catalogContext.ts'
+
+const pollIntervalMs = 20_000
+
+// Loads vehicles, categories, and resource folders once this computer is approved, and keeps them fresh.
+export function CatalogProvider({ children }: { children: ReactNode }) {
+  const { state: team } = useTeam()
+  const approved = team.status === 'ready' && team.team.state === 'approved'
+  const [state, setState] = useState<CatalogState>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (!approved) return
+    const controller = new AbortController()
+    const load = (initial: boolean) =>
+      api
+        .getCatalog(controller.signal)
+        .then((catalog) => setState({ status: 'ready', catalog }))
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted && initial) setState({ status: 'error', error })
+        })
+
+    void load(true)
+    const timer = window.setInterval(() => void load(false), pollIntervalMs)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+    }
+  }, [approved, attempt])
+
+  const refresh = useCallback(async () => {
+    setState({ status: 'ready', catalog: await api.getCatalog() })
+  }, [])
+
+  const value = useMemo<CatalogValue>(
+    () => ({
+      state,
+      createProject: async (name) => {
+        const project = await api.createProject(name)
+        await refresh()
+        return project
+      },
+      createCategory: async (projectId, name, parentId) => {
+        const node = await api.createCategory(projectId, name, parentId)
+        await refresh()
+        return node
+      },
+      createFolder: async (projectId, name) => {
+        const node = await api.createFolder(projectId, name)
+        await refresh()
+        return node
+      },
+      change: async (kind, projectId, id, change, baseVersion) => {
+        await api.changeNode(kind, projectId, id, change, baseVersion)
+        await refresh()
+      },
+      retry: () => {
+        setState({ status: 'loading' })
+        setAttempt((n) => n + 1)
+      },
+    }),
+    [state, refresh],
+  )
+
+  return <CatalogContext value={value}>{children}</CatalogContext>
+}

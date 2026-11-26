@@ -5,11 +5,20 @@ namespace StlaTdm.Api.Storage.SharedFolder;
 // The publish log of one scope (the workspace catalog, or one project). Appending a receipt is the single
 // commit point: the writer holds the log exclusively, validates against the receipts already there, appends
 // one record on the same handle, and flushes it to the file server before reporting success.
-public sealed class CommitLog(string scopeDirectory)
+public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
 {
     public static readonly TimeSpan InteractiveBudget = TimeSpan.FromSeconds(3);
 
     private string LogPath => Path.Combine(scopeDirectory, "commits.log");
+
+    // A vanished share must read as "disconnected", not as an empty log.
+    private void RequireShare()
+    {
+        if (sharedRoot is not null && !Directory.Exists(sharedRoot))
+        {
+            throw new DirectoryNotFoundException("The shared folder cannot be reached.");
+        }
+    }
 
     public static string CatalogDirectory(string shared) =>
         Path.Combine(shared, SharedFolderProbe.ControlDirectoryName, "catalog");
@@ -47,6 +56,7 @@ public sealed class CommitLog(string scopeDirectory)
         string opId, string action, string targetId, string digest, string actor,
         Action<IReadOnlyList<CommitRecord>>? validate, TimeSpan budget, TimeProvider time)
     {
+        RequireShare();
         Directory.CreateDirectory(scopeDirectory);
         var waited = Stopwatch.StartNew();
         var (stream, retries) = Acquire(budget);
@@ -88,6 +98,7 @@ public sealed class CommitLog(string scopeDirectory)
 
     private CommitLogContents ReadBlocking(TimeSpan budget)
     {
+        RequireShare();
         if (!File.Exists(LogPath))
         {
             return new CommitLogContents([], CommitLogState.Ok, 0);

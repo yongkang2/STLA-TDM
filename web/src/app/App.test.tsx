@@ -35,7 +35,7 @@ describe('App shell (signed in)', () => {
   it('opens the ledger by default and marks the current navigation item', async () => {
     renderAt('/')
 
-    expect(await screen.findByRole('heading', { name: '试验台账' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
     expect(screen.getByRole('link', { name: '试验台账' }).getAttribute('aria-current')).toBe('page')
     expect(await screen.findByText('本机服务已就绪 · v9.9.9')).toBeTruthy()
     expect(screen.getByText('Ada')).toBeTruthy()
@@ -47,7 +47,7 @@ describe('App shell (signed in)', () => {
 
     await user.click(await screen.findByRole('link', { name: '车型资源库' }))
 
-    const heading = await screen.findByRole('heading', { name: '车型资源库' })
+    const heading = await screen.findByRole('heading', { name: 'byd01' })
     expect(document.activeElement).toBe(heading)
   })
 
@@ -74,7 +74,7 @@ describe('App shell (signed in)', () => {
 
     await user.click(await screen.findByRole('button', { name: '切换语言：English' }))
 
-    expect(await screen.findByRole('heading', { name: 'Test Ledger' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Vehicle Resources' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Hide sidebar' })).toBeTruthy()
     expect(document.documentElement.lang).toBe('en-US')

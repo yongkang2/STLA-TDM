@@ -1,0 +1,189 @@
+import { Button, Dropdown, Select, Switch, Tag, Tree } from 'antd'
+import type { DataNode } from 'antd/es/tree'
+import { useMemo, useState } from 'react'
+import { matchPath, useLocation, useNavigate } from 'react-router'
+import type { NodeKind, NodeView, ProjectView } from '../../api/catalog.ts'
+import { useI18n } from '../../i18n/useI18n.ts'
+import { useTeam } from '../team/useTeam.ts'
+import { NameDialog, type NameDialogSpec } from './NameDialog.tsx'
+import { useCatalog } from './useCatalog.ts'
+
+function buildTree(nodes: NodeView[], parentId: string | null, showArchived: boolean, archivedLabel: string): DataNode[] {
+  return nodes
+    .filter((n) => n.parentId === parentId && (showArchived || !n.archived))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((n) => ({
+      key: n.id,
+      title: (
+        <span className={n.archived ? 'node-archived' : undefined}>
+          {n.name}
+          {n.archived && <Tag style={{ marginInlineStart: 8 }}>{archivedLabel}</Tag>}
+        </span>
+      ),
+      children: buildTree(nodes, n.id, showArchived, archivedLabel),
+    }))
+}
+
+// Vehicle picker, category tree (or resource folders), and the actions to create and maintain them.
+export function CatalogSidebar() {
+  const { t } = useI18n()
+  const { state, createProject, createCategory, createFolder, change } = useCatalog()
+  const { state: team } = useTeam()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const [showArchived, setShowArchived] = useState(false)
+  const [dialog, setDialog] = useState<NameDialogSpec | null>(null)
+
+  const ledger = matchPath('/experiments/:projectId/:itemId?', pathname)
+  const resources = matchPath('/resources/:projectId/:itemId?', pathname)
+  const section = resources ? 'resources' : 'experiments'
+  const params = (ledger ?? resources)?.params
+  const isAdmin = team.status === 'ready' && team.team.role === 'admin' && !team.team.offline
+
+  const catalog = state.status === 'ready' ? state.catalog : undefined
+  const projects = useMemo(
+    () => (catalog?.projects ?? []).filter((p) => showArchived || !p.archived),
+    [catalog, showArchived],
+  )
+  if (!catalog) return null
+
+  const project: ProjectView | undefined = catalog.projects.find((p) => p.id === params?.projectId)
+  const selected = project && params?.itemId ? (section === 'resources' ? project.folders : project.categories).find((n) => n.id === params.itemId) : undefined
+  const go = (projectId: string, itemId?: string) => void navigate(`/${section}/${projectId}${itemId ? `/${itemId}` : ''}`)
+
+  const open = (spec: NameDialogSpec) => setDialog(spec)
+  const rename = (kind: NodeKind, node: { id: string; name: string; version: number }, projectId: string) =>
+    open({
+      title: 'catalog.renameTitle',
+      okText: 'catalog.save',
+      initial: node.name,
+      note: 'catalog.renameNote',
+      submit: (name) => change(kind, projectId, node.id, { name }, node.version),
+    })
+  const archive = (kind: NodeKind, node: { id: string; archived: boolean; version: number }, projectId: string) =>
+    void change(kind, projectId, node.id, { archived: !node.archived }, node.version).catch(() => undefined)
+
+  const manage = [
+    project && {
+      key: 'rename-project',
+      label: t('catalog.renameVehicle'),
+      onClick: () => rename('project', project, project.id),
+    },
+    project && {
+      key: 'archive-project',
+      label: project.archived ? t('catalog.restoreVehicle') : t('catalog.archiveVehicle'),
+      onClick: () => archive('project', project, project.id),
+    },
+    project && selected && {
+      key: 'rename-item',
+      label: t('catalog.renameItem'),
+      onClick: () => rename(section === 'resources' ? 'folder' : 'category', selected, project.id),
+    },
+    project && selected && {
+      key: 'archive-item',
+      label: selected.archived ? t('catalog.restoreItem') : t('catalog.archiveItem'),
+      onClick: () => archive(section === 'resources' ? 'folder' : 'category', selected, project.id),
+    },
+  ].filter(Boolean) as { key: string; label: string; onClick: () => void }[]
+
+  return (
+    <div className="catalog-sidebar">
+      {catalog.stale && <p className="field-error" role="status">{t('catalog.stale')}</p>}
+      <label htmlFor="vehicle-select" className="sr-only">
+        {t('catalog.vehicle')}
+      </label>
+      <Select
+        id="vehicle-select"
+        style={{ width: '100%' }}
+        value={project?.id}
+        placeholder={t('catalog.vehicle')}
+        onChange={(id: string) => go(id)}
+        options={projects.map((p) => ({ value: p.id, label: p.archived ? `${p.name} · ${t('catalog.archivedTag')}` : p.name }))}
+      />
+      <div className="catalog-actions">
+        <Button
+          size="small"
+          onClick={() =>
+            open({
+              title: 'catalog.newVehicle',
+              okText: 'catalog.create',
+              submit: async (name) => {
+                const created = await createProject(name)
+                go(created.id)
+              },
+            })
+          }
+        >
+          {t('catalog.newVehicle')}
+        </Button>
+        {isAdmin && manage.length > 0 && (
+          <Dropdown menu={{ items: manage }} trigger={['click']}>
+            <Button size="small">{t('catalog.manage')}</Button>
+          </Dropdown>
+        )}
+      </div>
+
+      {project && section === 'experiments' && (
+        <>
+          <Button
+            size="small"
+            disabled={project.archived}
+            onClick={() =>
+              open({
+                title: 'catalog.newCategory',
+                okText: 'catalog.create',
+                submit: async (name) => {
+                  const created = await createCategory(project.id, name, selected?.id)
+                  go(project.id, created.id)
+                },
+              })
+            }
+          >
+            {selected ? t('catalog.newSubcategory') : t('catalog.newCategory')}
+          </Button>
+          <Tree
+            blockNode
+            defaultExpandAll
+            key={`${project.id}-${project.categories.length}-${showArchived}`}
+            treeData={buildTree(project.categories, null, showArchived, t('catalog.archivedTag'))}
+            selectedKeys={selected ? [selected.id] : []}
+            onSelect={(keys) => go(project.id, keys[0] as string | undefined)}
+          />
+        </>
+      )}
+
+      {project && section === 'resources' && (
+        <>
+          <Button
+            size="small"
+            disabled={project.archived}
+            onClick={() =>
+              open({
+                title: 'catalog.newFolder',
+                okText: 'catalog.create',
+                submit: async (name) => {
+                  const created = await createFolder(project.id, name)
+                  go(project.id, created.id)
+                },
+              })
+            }
+          >
+            {t('catalog.newFolder')}
+          </Button>
+          <Tree
+            blockNode
+            treeData={buildTree(project.folders, null, showArchived, t('catalog.archivedTag'))}
+            selectedKeys={selected ? [selected.id] : []}
+            onSelect={(keys) => go(project.id, keys[0] as string | undefined)}
+          />
+        </>
+      )}
+
+      <label className="catalog-archived">
+        <Switch size="small" checked={showArchived} onChange={setShowArchived} />
+        {t('catalog.showArchived')}
+      </label>
+      <NameDialog key={dialog ? dialog.title + (dialog.initial ?? '') : 'closed'} spec={dialog} onClose={() => setDialog(null)} />
+    </div>
+  )
+}

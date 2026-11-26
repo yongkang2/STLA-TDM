@@ -1,0 +1,94 @@
+using System.Security.Claims;
+using StlaTdm.Api.Features.Identity;
+using StlaTdm.Api.Features.Team;
+using StlaTdm.Api.Storage.SharedFolder;
+
+namespace StlaTdm.Api.Features.Catalog;
+
+public sealed record NameRequest(string? OpId, string? Name, string? ParentId);
+
+public sealed record ChangeRequest(string? OpId, string? Name, bool? Archived, int BaseVersion);
+
+public static class CatalogEndpoints
+{
+    public static void MapCatalog(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/catalog", (HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+            Guard(c, a, t, false, async _ => Results.Json(await s.GetAsync())));
+
+        app.MapPost("/api/projects", (NameRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+            Guard(c, a, t, false, async me =>
+            {
+                if (Invalid(r.Name) is { } bad) return bad;
+                return Results.Json(await s.CreateProjectAsync(Op(r.OpId), r.Name!.Trim(), me.MemberId!), statusCode: 201);
+            }));
+        app.MapPatch("/api/projects/{id}", (string id, ChangeRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+            Guard(c, a, t, true, async me =>
+            {
+                if (r.Name is not null && Invalid(r.Name) is { } bad) return bad;
+                await s.ChangeProjectAsync(Op(r.OpId), id, r.Name?.Trim(), r.Archived, r.BaseVersion, me.MemberId!);
+                return Results.NoContent();
+            }));
+
+        app.MapPost("/api/projects/{id}/categories", (string id, NameRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+            Guard(c, a, t, false, async me =>
+            {
+                if (Invalid(r.Name) is { } bad) return bad;
+                return Results.Json(await s.CreateCategoryAsync(Op(r.OpId), id, r.ParentId, r.Name!.Trim(), me.MemberId!), statusCode: 201);
+            }));
+        app.MapPatch("/api/projects/{id}/categories/{categoryId}", (string id, string categoryId, ChangeRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+            Guard(c, a, t, true, async me =>
+            {
+                if (r.Name is not null && Invalid(r.Name) is { } bad) return bad;
+                await s.ChangeCategoryAsync(Op(r.OpId), id, categoryId, r.Name?.Trim(), r.Archived, r.BaseVersion, me.MemberId!);
+                return Results.NoContent();
+            }));
+
+        app.MapPost("/api/projects/{id}/resource-folders", (string id, NameRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+            Guard(c, a, t, false, async me =>
+            {
+                if (Invalid(r.Name) is { } bad) return bad;
+                return Results.Json(await s.CreateFolderAsync(Op(r.OpId), id, r.Name!.Trim(), me.MemberId!), statusCode: 201);
+            }));
+        app.MapPatch("/api/projects/{id}/resource-folders/{folderId}", (string id, string folderId, ChangeRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+            Guard(c, a, t, true, async me =>
+            {
+                if (r.Name is not null && Invalid(r.Name) is { } bad) return bad;
+                await s.ChangeFolderAsync(Op(r.OpId), id, folderId, r.Name?.Trim(), r.Archived, r.BaseVersion, me.MemberId!);
+                return Results.NoContent();
+            }));
+    }
+
+    private static string Op(string? opId) => Guid.TryParse(opId, out var id) ? id.ToString("N") : Guid.NewGuid().ToString("N");
+
+    private static IResult? Invalid(string? name) =>
+        WindowsNameRules.IsValidSegment(name?.Trim())
+            ? null
+            : ApiResults.Error(400, ErrorCodes.NameInvalid, "The name cannot be used as a Windows folder name.", "name");
+
+    // Catalog changes need an approved computer (an administrator for renames and archiving) and a reachable share.
+    private static async Task<IResult> Guard(HttpContext context, AccountStore accounts, TeamService team, bool admin, Func<TeamStatus, Task<IResult>> action)
+    {
+        try
+        {
+            if (await TeamEndpoints.Deny(context, accounts, team, admin) is { } denied)
+            {
+                return denied;
+            }
+            var account = accounts.FindById(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!)!;
+            return await action(await team.GetStatusAsync(account));
+        }
+        catch (CommitConflictException e)
+        {
+            return ApiResults.Error(e.Code == ErrorCodes.NotFound ? 404 : 409, e.Code, e.Message);
+        }
+        catch (CommitLockBusyException e)
+        {
+            return ApiResults.Error(409, ErrorCodes.LockBusy, e.Message);
+        }
+        catch (SharedFolderException e)
+        {
+            return ApiResults.Error(409, e.Code, e.Message);
+        }
+    }
+}
