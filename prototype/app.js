@@ -57,14 +57,18 @@ let debounce;
 let composing = false;
 let dirty = false;
 let noticeTimer;
+let activeNotice;
 let returnFocus;
 
 const panel = $("panel");
 
 function tell(message) {
   clearTimeout(noticeTimer);
-  $("notice").textContent = message;
-  noticeTimer = setTimeout(() => { $("notice").textContent = ""; }, 3600);
+  if (activeNotice) activeNotice.textContent = "";
+  const target = panel.open ? $("panel-notice") : $("notice");
+  activeNotice = target;
+  target.textContent = message;
+  noticeTimer = setTimeout(() => { target.textContent = ""; }, 3600);
 }
 
 function navButton(label, current, action) {
@@ -99,6 +103,7 @@ function renderScope() {
 function resetFilters() {
   $("filters").reset();
   clearTimeout(debounce);
+  $("table-region").removeAttribute("aria-busy");
   query = "";
   page = 1;
   $("clear-query").hidden = true;
@@ -119,6 +124,13 @@ function matches(record) {
 
 function downloadLink(item) {
   return '<a href="' + escape(files.get(item.id)) + '" download="' + escape(item.name.split("/").pop()) + '">下载</a>';
+}
+
+function setFieldError(field, feedback, message) {
+  feedback.textContent = message;
+  field.setAttribute("aria-invalid", String(Boolean(message)));
+  if (message) field.setAttribute("aria-describedby", feedback.id);
+  else field.removeAttribute("aria-describedby");
 }
 
 function renderTable() {
@@ -159,7 +171,9 @@ function renderTable() {
       + r.attachments.length + "</td></tr>";
   });
   const invalidRange = !resource && $("date-from").value && $("date-to").value && $("date-from").value > $("date-to").value;
-  const emptyMessage = invalidRange ? "结束日期应晚于或等于起始日期" : candidates.length ? "没有匹配结果" : "这个分类还没有试验";
+  setFieldError($("date-to"), $("date-error"), invalidRange ? "结束日期应晚于或等于起始日期" : "");
+  $("reset-filters").hidden = !rows.length || !(query || dateActive || engineer || $("validity").value);
+  const emptyMessage = invalidRange ? "请更正试验日期范围" : candidates.length ? "没有匹配结果" : "这个分类还没有试验";
   $("table-body").innerHTML = rowCells.join("") || '<tr><td class="empty" colspan="' + columns.length + '">'
     + emptyMessage + (candidates.length ? ' <button type="button" id="clear-all">清除筛选</button>' : "") + "</td></tr>";
   $("result-count").textContent = pages > 1
@@ -172,6 +186,7 @@ function renderTable() {
 
 function commitQuery() {
   clearTimeout(debounce);
+  $("table-region").removeAttribute("aria-busy");
   query = $("query").value.trim().toLowerCase();
   page = 1;
   renderTable();
@@ -183,7 +198,7 @@ function showPanel(title, content, invoker) {
   panel.innerHTML = '<header class="panel-header"><div><p class="panel-path">'
     + escape(vehicle + "  /  " + category) + '</p><h1 id="panel-title" tabindex="-1">' + escape(title)
     + '</h1></div><button class="ghost icon" type="button" data-close aria-label="关闭">×</button></header>'
-    + '<div class="panel-body">' + content + "</div>";
+    + '<div class="panel-body">' + content + '</div><div class="toast" id="panel-notice" role="status" aria-atomic="true"></div>';
   if (!wasOpen) panel.showModal();
   (panel.querySelector("[autofocus]") || $("panel-title")).focus();
 }
@@ -206,11 +221,13 @@ function detail(record, invoker) {
 
   for (const kind of ["files", "directory"]) {
     $(kind).addEventListener("change", (event) => {
+      const count = event.target.files.length;
+      if (!count) return;
       for (const file of event.target.files) record.attachments.push(attachment(file.webkitRelativePath || file.name, file));
-      if (!event.target.files.length) return;
       renderTable();
       detail(record);
       $("pick-" + kind).focus();
+      tell("已添加 " + count + " 个文件");
     });
     $("pick-" + kind).addEventListener("click", () => $(kind).click());
   }
@@ -218,12 +235,12 @@ function detail(record, invoker) {
 
 function register() {
   showPanel("登记试验", '<form id="registration" novalidate>'
-    + '<label>试验名称<input name="name" required maxlength="160" autofocus aria-describedby="form-error"></label>'
-    + '<label>试验日期<input name="date" type="date" required aria-describedby="form-error"></label>'
-    + '<label>VIN<input name="vin" required maxlength="17" aria-describedby="form-error"></label>'
+    + '<label>试验名称<input name="name" required maxlength="160" autofocus aria-invalid="false"></label>'
+    + '<label>试验日期<input name="date" type="date" required aria-invalid="false"></label>'
+    + '<label>VIN<input name="vin" required maxlength="17" aria-invalid="false"></label>'
     + '<label>执行工程师<select name="engineer">' + engineers.map((name) => "<option>" + name + "</option>").join("") + "</select></label>"
     + '<label>Comment<textarea name="comment" maxlength="1000"></textarea></label>'
-    + '<p id="form-error" class="field-error" aria-live="polite"></p>'
+    + '<p id="form-error" class="field-error"></p>'
     + '<div class="actions"><button type="button" data-close>取消</button><button class="primary" type="submit">保存登记</button></div></form>', $("register"));
   const form = $("registration");
   const now = new Date();
@@ -237,11 +254,13 @@ function register() {
     data.vin = data.vin.trim().toUpperCase();
     const issue = !data.name ? ["name", "请输入试验名称。"] : !data.date ? ["date", "请选择试验日期。"]
       : !/^[A-Z0-9]{17}$/.test(data.vin) ? ["vin", "请输入 17 位字母或数字 VIN。"] : null;
-    for (const el of form.querySelectorAll("[aria-invalid]")) el.removeAttribute("aria-invalid");
+    const feedback = $("form-error");
+    for (const field of form.querySelectorAll('[aria-invalid="true"]')) setFieldError(field, feedback, "");
     if (issue) {
-      $("form-error").textContent = issue[1];
-      form.elements[issue[0]].setAttribute("aria-invalid", "true");
-      form.elements[issue[0]].focus();
+      const field = form.elements[issue[0]];
+      field.closest("label").after(feedback);
+      setFieldError(field, feedback, issue[1]);
+      field.focus();
       return;
     }
     const record = { ...data, id: "new-" + Date.now(), category, vehicle, validity: "待判定", attachments: [] };
@@ -324,18 +343,32 @@ $("navigation").addEventListener("click", (event) => {
     $("navigation").querySelector("[aria-current]").focus();
   }
 });
-$("query").addEventListener("compositionstart", () => { composing = true; clearTimeout(debounce); });
+$("query").addEventListener("compositionstart", () => {
+  composing = true;
+  clearTimeout(debounce);
+  $("table-region").removeAttribute("aria-busy");
+  renderTable();
+});
 $("query").addEventListener("compositionend", () => { composing = false; commitQuery(); });
 $("query").addEventListener("input", () => {
   $("clear-query").hidden = !$("query").value;
   clearTimeout(debounce);
-  if (!composing) debounce = setTimeout(commitQuery, 300);
+  if (composing) return;
+  $("table-region").setAttribute("aria-busy", "true");
+  $("result-count").textContent = "查找中…";
+  debounce = setTimeout(commitQuery, 300);
 });
 $("filters").addEventListener("submit", (event) => { event.preventDefault(); if (!composing) commitQuery(); });
 function clearQuery() {
   $("query").value = "";
   $("clear-query").hidden = true;
   commitQuery();
+  $("query").focus();
+}
+
+function clearFilters() {
+  resetFilters();
+  renderTable();
   $("query").focus();
 }
 
@@ -356,7 +389,7 @@ document.addEventListener("click", (event) => {
   const target = event.target.closest("a, button");
   if (!target) return;
   if (target.matches("[data-close]")) closePanel();
-  if (target.id === "clear-all") { resetFilters(); renderTable(); $("query").focus(); }
+  if (target.id === "clear-all") clearFilters();
   if (target.id === "sort-date") { ascending = !ascending; page = 1; renderTable(); $("sort-date").focus(); }
   if (target.dataset.record) {
     event.preventDefault();

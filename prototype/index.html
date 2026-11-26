@@ -42,7 +42,8 @@
         <button type="button" id="more-toggle" onclick="toggleFilter('more')" aria-controls="more" aria-expanded="false"><span id="more-label">更多筛选</span></button>
         <div class="subfilters" id="dates" hidden>
           <label>起始日期 <input id="date-from" type="date"></label>
-          <label>结束日期 <input id="date-to" type="date"></label>
+          <label>结束日期 <input id="date-to" type="date" aria-invalid="false"></label>
+          <span id="date-error" class="field-error" role="status"></span>
         </div>
         <div class="subfilters" id="more" hidden>
           <label>执行工程师 <select id="engineer"><option value="">全部</option><option>周晨</option><option>林骁</option><option>顾宁</option><option>陆遥</option></select></label>
@@ -50,6 +51,7 @@
       </form>
       <div class="result-strip">
         <span id="result-count" role="status" aria-atomic="true"></span>
+        <button id="reset-filters" class="ghost reset-filters" type="button" onclick="clearFilters()" hidden>清除筛选</button>
       </div>
       <div class="table-region" id="table-region" tabindex="0" role="region" aria-labelledby="page-title">
         <table id="records-table" aria-labelledby="page-title"><thead id="table-head"></thead><tbody id="table-body"></tbody></table>
