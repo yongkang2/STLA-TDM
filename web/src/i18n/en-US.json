@@ -1,0 +1,8 @@
+{
+  "app.title": "STLA-TDM",
+  "health.ready": "Local service ready · v{version}",
+  "health.unreachable": "Cannot reach the local service",
+  "health.httpError": "Local service returned {status}",
+  "locale.switch": "Switch language: {target}",
+  "locale.target": "中文"
+}

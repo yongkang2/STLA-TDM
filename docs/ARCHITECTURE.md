@@ -29,6 +29,7 @@ STLA-TDM/
 ├─ web/src/
 │  ├─ app/                     浏览器入口、路由、布局
 │  ├─ api/                     本机 API 的类型、请求和错误处理
+│  ├─ i18n/                    UI strings (en-US source, zh-CN) and the language switch
 │  └─ features/
 │     ├─ account/              登录、加入团队与审批
 │     ├─ catalog/              项目、分类与资源目录

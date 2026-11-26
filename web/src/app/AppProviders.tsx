@@ -1,11 +1,23 @@
 import { ConfigProvider, theme } from 'antd'
+import enUS from 'antd/locale/en_US'
 import zhCN from 'antd/locale/zh_CN'
 import type { ReactNode } from 'react'
+import { I18nProvider } from '../i18n/I18nProvider.tsx'
+import { useI18n } from '../i18n/useI18n.ts'
+
+function ThemedConfig({ children }: { children: ReactNode }) {
+  const { locale } = useI18n()
+  return (
+    <ConfigProvider locale={locale === 'zh-CN' ? zhCN : enUS} theme={{ algorithm: theme.darkAlgorithm }}>
+      {children}
+    </ConfigProvider>
+  )
+}
 
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
-    <ConfigProvider locale={zhCN} theme={{ algorithm: theme.darkAlgorithm }}>
-      {children}
-    </ConfigProvider>
+    <I18nProvider>
+      <ThemedConfig>{children}</ThemedConfig>
+    </I18nProvider>
   )
 }

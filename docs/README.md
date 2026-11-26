@@ -8,7 +8,7 @@ STLA-TDM 面向约 50 人的标定团队。工程师可以先登记试验，再�
 
 ## 2. 如何运行
 
-**当前仓库提供可交互的前端原型，并已建好首版应用的工程骨架（0.1.0）。** 骨架只含本机服务的健康检查接口和页面外壳，登记、上传等功能按开发计划逐项加入。
+**当前仓库提供可交互的前端原型，并已建好首版应用的工程骨架（0.1.0）。** 骨架只含本机服务的健康检查接口和页面外壳，登记、上传等功能按开发计划逐项加入。The page shell has a Chinese/English language switch at the top right; the first visit follows the browser language and the choice is remembered.
 
 **运行骨架。** 需要 .NET 10 SDK 和 Node.js 24。在仓库根目录执行以下命令后，浏览器打开 `http://127.0.0.1:5180`。开发前端时可在 `web` 目录运行 `npm run dev`，它把 `/api` 转发到本机服务。
 
