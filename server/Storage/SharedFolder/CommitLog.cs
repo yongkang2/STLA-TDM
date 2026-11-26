@@ -38,23 +38,35 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
     public Task<AppendResult> AppendAsync(
         string opId, string action, string targetId, string digest, string actor,
         Action<IReadOnlyList<CommitRecord>>? validate = null,
-        TimeSpan? budget = null, TimeProvider? time = null, string? takenOverBy = null)
+        TimeSpan? budget = null, TimeProvider? time = null, string? takenOverBy = null,
+        LogPosition? from = null, Func<string, CommitRecord?>? known = null)
     {
         var wait = budget ?? InteractiveBudget;
         return SharedIo.RunAsync(
-            () => AppendBlocking(opId, action, targetId, digest, actor, validate, wait, time ?? TimeProvider.System, takenOverBy),
+            () => AppendBlocking(opId, action, targetId, digest, actor, validate, wait, time ?? TimeProvider.System, takenOverBy, from, known),
             wait + TimeSpan.FromSeconds(7));
     }
 
     public Task<CommitLogContents> ReadAsync(TimeSpan? budget = null)
     {
         var wait = budget ?? InteractiveBudget;
-        return SharedIo.RunAsync(() => ReadBlocking(wait), wait + TimeSpan.FromSeconds(7));
+        return SharedIo.RunAsync(() => ReadBlocking(wait, 0, 1, null), wait + TimeSpan.FromSeconds(7));
     }
 
+    // Reads the receipts after a position a reader already holds (and, with `length`, only that many bytes), so catching up
+    // costs the size of what is new, not of the whole history.
+    public Task<CommitLogContents> ReadFromAsync(LogPosition from, long? length = null, TimeSpan? budget = null)
+    {
+        var wait = budget ?? InteractiveBudget;
+        return SharedIo.RunAsync(() => ReadBlocking(wait, from.Offset, from.Seq + 1, length), wait + TimeSpan.FromSeconds(7));
+    }
+
+    // With `from`, only the bytes after that position are read while holding the log: the history is covered by `known`
+    // (the caller's receipt index), and `validate` sees just the receipts that arrived since. Without it the whole log is read.
     private AppendResult AppendBlocking(
         string opId, string action, string targetId, string digest, string actor,
-        Action<IReadOnlyList<CommitRecord>>? validate, TimeSpan budget, TimeProvider time, string? takenOverBy)
+        Action<IReadOnlyList<CommitRecord>>? validate, TimeSpan budget, TimeProvider time, string? takenOverBy,
+        LogPosition? from, Func<string, CommitRecord?>? known)
     {
         RequireShare();
         Directory.CreateDirectory(scopeDirectory);
@@ -63,9 +75,24 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
         var held = Stopwatch.StartNew();
         using (stream)
         {
-            var data = new byte[stream.Length];
-            stream.ReadExactly(data);
-            var contents = CommitFormat.Decode(data);
+            long bytesRead = 0;
+            CommitLogContents Read(long offset, long firstSeq)
+            {
+                stream.Seek(offset, SeekOrigin.Begin);
+                var data = new byte[stream.Length - offset];
+                stream.ReadExactly(data);
+                bytesRead += data.Length;
+                return CommitFormat.DecodeFrom(data, offset, firstSeq);
+            }
+
+            var position = from is { } p && p.Offset <= stream.Length ? p : default;
+            var contents = Read(position.Offset, position.Seq + 1);
+            if (position.Seq > 0 && contents.State == CommitLogState.Corrupt && contents.Records.Count == 0)
+            {
+                // The position does not match this file (it was replaced, or the offset was wrong): read it all.
+                position = default;
+                contents = Read(0, 1);
+            }
             if (contents.State == CommitLogState.Corrupt)
             {
                 throw new SharedFolderException(ErrorCodes.LogCorrupt, "The publish log is damaged; publishing to this project is paused.");
@@ -76,32 +103,33 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
                 stream.SetLength(contents.ValidLength);
             }
 
-            var existing = contents.Records.FirstOrDefault(r => r.OpId == opId);
+            var existing = contents.Records.FirstOrDefault(r => r.OpId == opId) ?? (position.Seq > 0 ? known?.Invoke(opId) : null);
             if (existing is not null)
             {
                 if (existing.Digest != digest || existing.Action != action || existing.TargetId != targetId)
                 {
                     throw new CommitConflictException(ErrorCodes.NameConflict, "That operation ID was already used for different content.");
                 }
-                return new AppendResult(existing, true, Diagnostics(waited, held, retries));
+                return new AppendResult(existing, true, Diagnostics(waited, held, retries, bytesRead));
             }
 
             validate?.Invoke(contents.Records);
 
-            var record = new CommitRecord(contents.Records.Count + 1, opId, action, targetId, digest, actor, takenOverBy, time.GetUtcNow());
+            var lastSeq = contents.Records.Count > 0 ? contents.Records[^1].Seq : position.Seq;
+            var record = new CommitRecord(lastSeq + 1, opId, action, targetId, digest, actor, takenOverBy, time.GetUtcNow());
             stream.Seek(0, SeekOrigin.End);
             stream.Write(CommitFormat.Encode(record));
             stream.Flush(flushToDisk: true);
-            return new AppendResult(record, false, Diagnostics(waited, held, retries));
+            return new AppendResult(record, false, Diagnostics(waited, held, retries, bytesRead));
         }
     }
 
-    private CommitLogContents ReadBlocking(TimeSpan budget)
+    private CommitLogContents ReadBlocking(TimeSpan budget, long offset, long firstSeq, long? length)
     {
         RequireShare();
         if (!File.Exists(LogPath))
         {
-            return new CommitLogContents([], CommitLogState.Ok, 0);
+            return new CommitLogContents([], offset == 0 ? CommitLogState.Ok : CommitLogState.Diverged, 0);
         }
         var deadline = Stopwatch.StartNew();
         while (true)
@@ -109,9 +137,14 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
             try
             {
                 using var stream = new FileStream(LogPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                var data = new byte[stream.Length];
+                if (stream.Length < offset)
+                {
+                    return new CommitLogContents([], CommitLogState.Diverged, stream.Length);
+                }
+                var data = new byte[Math.Min(stream.Length - offset, length ?? long.MaxValue)];
+                stream.Seek(offset, SeekOrigin.Begin);
                 stream.ReadExactly(data);
-                return CommitFormat.Decode(data);
+                return CommitFormat.DecodeFrom(data, offset, firstSeq);
             }
             catch (IOException) when (IsBusy() && deadline.Elapsed < budget)
             {
@@ -123,7 +156,6 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
             }
         }
     }
-
     private (FileStream Stream, int Retries) Acquire(TimeSpan budget)
     {
         var clock = Stopwatch.StartNew();
@@ -149,6 +181,6 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
     // True while the file exists but someone else holds it; a missing folder or share is not "busy".
     private bool IsBusy() => File.Exists(LogPath);
 
-    private static CommitDiagnostics Diagnostics(Stopwatch waited, Stopwatch held, int retries) =>
-        new(waited.Elapsed.TotalMilliseconds - held.Elapsed.TotalMilliseconds, held.Elapsed.TotalMilliseconds, retries);
+    private static CommitDiagnostics Diagnostics(Stopwatch waited, Stopwatch held, int retries, long bytesRead) =>
+        new(waited.Elapsed.TotalMilliseconds - held.Elapsed.TotalMilliseconds, held.Elapsed.TotalMilliseconds, retries, bytesRead);
 }

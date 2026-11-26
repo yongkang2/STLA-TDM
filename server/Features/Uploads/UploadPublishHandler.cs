@@ -90,7 +90,7 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
         await SharedIo.RunAsync(() => Promote(p, pending, sharedPath, control, staging, finalDirectory));
 
         var digest = await SharedIo.RunAsync(() => replayer.Changes.Write(pending.OpId, pending.Payload));
-        var result = await replayer.Log.AppendAsync(
+        var result = await replayer.AppendAsync(
             pending.OpId, UploadActions.Publish, pending.TargetId, digest, memberId,
             receipts =>
             {

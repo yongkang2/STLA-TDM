@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Features.Catalog;
@@ -27,11 +28,14 @@ public sealed class Node
     public int Version { get; set; } = 1;
 }
 
+// The state classes are written into snapshots, so their collections are filled in place when a snapshot is read.
+[JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
 public sealed class CatalogState
 {
     public Dictionary<string, Node> Projects { get; } = [];
 }
 
+[JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
 public sealed class ProjectScopeState
 {
     public Dictionary<string, Node> Categories { get; } = [];
