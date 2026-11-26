@@ -1,9 +1,11 @@
 using StlaTdm.Api;
+using StlaTdm.Api.Features.Identity;
 using StlaTdm.Api.Storage;
 using StlaTdm.Api.Storage.Logging;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(sp => StorageContext.Open(StorageOptions.From(sp.GetRequiredService<IConfiguration>())));
+builder.Services.AddIdentityFeature();
 var app = builder.Build();
 
 try
@@ -19,10 +21,14 @@ catch (StorageStartupException e)
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseAuthentication();
+app.UseRequestGuard();
+app.UseAuthorization();
 
-app.MapGet("/api/health", () => new HealthResponse("STLA-TDM", AppInfo.Version));
-app.Map("/api/{**path}", () => Results.Json(new ApiErrorBody(ErrorCodes.NotFound, "API endpoint not found."), statusCode: StatusCodes.Status404NotFound));
-app.MapFallbackToFile("index.html");
+app.MapGet("/api/health", () => new HealthResponse("STLA-TDM", AppInfo.Version)).AllowAnonymous();
+app.MapIdentity();
+app.Map("/api/{**path}", () => ApiResults.Error(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "API endpoint not found.")).AllowAnonymous();
+app.MapFallbackToFile("index.html").AllowAnonymous();
 
 app.Run();
 return 0;

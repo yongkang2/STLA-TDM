@@ -1,11 +1,15 @@
 import { useEffect, useRef } from 'react'
 
+const duration = 2800
 const rings = [
   { tilt: -0.5, major: 1.62, minor: 0.5, count: 130, light: 1 },
   { tilt: 0.62, major: 1.36, minor: 0.82, count: 104, light: 0.8 },
   { tilt: -0.12, major: 1.86, minor: 0.42, count: 150, light: 0.6 },
   { tilt: 1.15, major: 1.1, minor: 0.62, count: 80, light: 0.5 },
 ]
+
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
+const span = (t: number, from: number, to: number) => Math.max(0, Math.min(1, (t - from) / (to - from)))
 
 function seeded(seed: number) {
   let a = seed
@@ -17,8 +21,8 @@ function seeded(seed: number) {
   }
 }
 
-// Still star-orbit scene; the login page's entrance animation is added with the login feature.
-function drawOrbit(g: CanvasRenderingContext2D, w: number, h: number) {
+// Draws the star-orbit scene at progress p (0 to 1); p = 1 is the still picture.
+function drawOrbit(g: CanvasRenderingContext2D, w: number, h: number, p: number) {
   const size = Math.min(w, h * 1.5) * 0.3
   const ox = w * 0.5
   const oy = h * 0.5
@@ -42,18 +46,18 @@ function drawOrbit(g: CanvasRenderingContext2D, w: number, h: number) {
     const x = rand() * w
     const y = rand() * h
     const r = 0.4 + rand() * 1.1
-    const a = 0.15 + rand() * 0.5
-    rand()
+    const a = (0.15 + rand() * 0.5) * easeOut(span(p, rand() * 0.5, 0.8))
     g.fillStyle = `rgba(200, 220, 255, ${a})`
     g.beginPath()
     g.arc(x, y, r, 0, Math.PI * 2)
     g.fill()
   }
 
+  const settle = 1 - easeOut(span(p, 0, 1))
   rings.forEach((ring, index) => {
     g.save()
     g.translate(ox, oy)
-    g.rotate(ring.tilt)
+    g.rotate(ring.tilt - 0.45 * settle * (index % 2 ? -1 : 1))
     const major = size * ring.major
     const minor = size * ring.minor
     g.strokeStyle = `rgba(160, 195, 255, ${0.16 * ring.light})`
@@ -63,9 +67,10 @@ function drawOrbit(g: CanvasRenderingContext2D, w: number, h: number) {
     g.stroke()
     for (let dot = 0; dot < ring.count; dot++) {
       const t = (Math.PI * 2 * dot) / ring.count
+      const arrival = span(p * 1.6 - (dot / ring.count) * 0.6 - index * 0.1, 0, 1)
       const depth = (Math.sin(t + index * 1.7) + 1) / 2
       const accent = dot % 17 === 0
-      const alpha = (0.18 + depth * 0.72) * ring.light
+      const alpha = easeOut(arrival) * (0.18 + depth * 0.72) * ring.light
       g.fillStyle = accent ? `rgba(225, 238, 255, ${alpha})` : `rgba(140, 180, 255, ${alpha})`
       g.beginPath()
       g.arc(Math.cos(t) * major, Math.sin(t) * minor, size * (accent ? 0.012 : 0.0035 + depth * 0.006), 0, Math.PI * 2)
@@ -75,15 +80,24 @@ function drawOrbit(g: CanvasRenderingContext2D, w: number, h: number) {
   })
 
   const core = g.createRadialGradient(ox, oy, 0, ox, oy, size * 0.5)
-  core.addColorStop(0, 'rgba(220, 235, 255, .5)')
-  core.addColorStop(0.3, 'rgba(110, 160, 255, .16)')
+  const level = easeOut(span(p, 0.1, 0.7))
+  core.addColorStop(0, `rgba(220, 235, 255, ${0.5 * level})`)
+  core.addColorStop(0.3, `rgba(110, 160, 255, ${0.16 * level})`)
   core.addColorStop(1, 'rgba(80, 130, 255, 0)')
   g.fillStyle = core
   g.fillRect(0, 0, w, h)
 }
 
-export function BrandScene() {
+interface BrandSceneProps {
+  // When set, the entrance animation plays on mount and again whenever `replayKey` changes.
+  animate?: boolean
+  replayKey?: number
+  className?: string
+}
+
+export function BrandScene({ animate = false, replayKey = 0, className = 'brand-scene' }: BrandSceneProps) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const progress = useRef(1)
 
   useEffect(() => {
     const canvas = ref.current
@@ -92,20 +106,40 @@ export function BrandScene() {
       return
     }
 
+    let frame = 0
     const render = () => {
       const box = canvas.getBoundingClientRect()
       const scale = Math.min(window.devicePixelRatio || 1, 2)
       canvas.width = Math.round(box.width * scale)
       canvas.height = Math.round(box.height * scale)
       g.setTransform(scale, 0, 0, scale, 0, 0)
-      drawOrbit(g, box.width, box.height)
+      drawOrbit(g, box.width, box.height, progress.current)
     }
 
-    render()
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    if (animate && !reduced) {
+      progress.current = 0
+      const start = performance.now()
+      const tick = (now: number) => {
+        progress.current = Math.min(1, (now - start) / duration)
+        render()
+        if (progress.current < 1) {
+          frame = requestAnimationFrame(tick)
+        }
+      }
+      frame = requestAnimationFrame(tick)
+    } else {
+      progress.current = 1
+      render()
+    }
+
     const observer = new ResizeObserver(render)
     observer.observe(canvas)
-    return () => observer.disconnect()
-  }, [])
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [animate, replayKey])
 
-  return <canvas ref={ref} className="brand-scene" aria-hidden="true" />
+  return <canvas ref={ref} className={className} aria-hidden="true" />
 }

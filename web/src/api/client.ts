@@ -4,6 +4,14 @@ export type ApiErrorCode =
   | 'version-conflict'
   | 'name-conflict'
   | 'not-found'
+  | 'unauthenticated'
+  | 'invalid-credentials'
+  | 'too-many-attempts'
+  | 'username-invalid'
+  | 'username-taken'
+  | 'display-name-invalid'
+  | 'password-too-short'
+  | 'locale-invalid'
   | 'unavailable'
   | 'unknown'
 
@@ -13,6 +21,14 @@ const knownCodes: readonly ApiErrorCode[] = [
   'version-conflict',
   'name-conflict',
   'not-found',
+  'unauthenticated',
+  'invalid-credentials',
+  'too-many-attempts',
+  'username-invalid',
+  'username-taken',
+  'display-name-invalid',
+  'password-too-short',
+  'locale-invalid',
   'unavailable',
   'unknown',
 ]
@@ -21,12 +37,14 @@ const knownCodes: readonly ApiErrorCode[] = [
 export class ApiError extends Error {
   readonly code: ApiErrorCode
   readonly status: number
+  readonly field?: string
 
-  constructor(code: ApiErrorCode, status: number, message?: string) {
+  constructor(code: ApiErrorCode, status: number, message?: string, field?: string) {
     super(message ?? code)
     this.name = 'ApiError'
     this.code = code
     this.status = status
+    this.field = field
   }
 }
 
@@ -34,10 +52,28 @@ function isKnownCode(value: unknown): value is ApiErrorCode {
   return knownCodes.includes(value as ApiErrorCode)
 }
 
+let csrfToken = ''
+let unauthenticatedHandler: (() => void) | undefined
+
+export function setCsrfToken(token: string) {
+  csrfToken = token
+}
+
+// Called when the server says the session ended, so the UI can return to sign-in.
+export function setUnauthenticatedHandler(handler: (() => void) | undefined) {
+  unauthenticatedHandler = handler
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = init?.method ?? 'GET'
+  const headers = new Headers(init?.headers)
+  if (method !== 'GET' && method !== 'HEAD') {
+    headers.set('X-CSRF-TOKEN', csrfToken)
+  }
+
   let response: Response
   try {
-    response = await fetch(path, init)
+    response = await fetch(path, { ...init, headers })
   } catch (cause) {
     if (init?.signal?.aborted) {
       throw cause
@@ -46,10 +82,29 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   }
 
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { code?: unknown; message?: unknown } | null
+    const body = (await response.json().catch(() => null)) as {
+      code?: unknown
+      message?: unknown
+      field?: unknown
+    } | null
     const code = isKnownCode(body?.code) ? body.code : 'unknown'
-    const message = typeof body?.message === 'string' ? body.message : undefined
-    throw new ApiError(code, response.status, message)
+    if (code === 'unauthenticated') {
+      unauthenticatedHandler?.()
+    }
+    throw new ApiError(
+      code,
+      response.status,
+      typeof body?.message === 'string' ? body.message : undefined,
+      typeof body?.field === 'string' ? body.field : undefined,
+    )
   }
-  return (await response.json()) as T
+  return (response.status === 204 ? undefined : await response.json()) as T
+}
+
+export function postJson<T>(path: string, body?: unknown): Promise<T> {
+  return apiFetch<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
 }

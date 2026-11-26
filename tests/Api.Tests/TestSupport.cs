@@ -1,5 +1,7 @@
 using System.Runtime.Versioning;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 [assembly: SupportedOSPlatform("windows")]
 
@@ -23,17 +25,41 @@ public sealed class TempDirectory : IDisposable
     }
 }
 
+public sealed class MutableTimeProvider : TimeProvider
+{
+    private DateTimeOffset _now = DateTimeOffset.UtcNow;
+
+    public override DateTimeOffset GetUtcNow() => _now;
+
+    public void Advance(TimeSpan by) => _now += by;
+}
+
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
-    private readonly TempDirectory _profile = new();
+    private readonly TempDirectory _profile;
+    private readonly bool _ownsProfile;
 
-    protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder) =>
+    public ApiFactory()
+    {
+        _profile = new TempDirectory();
+        _ownsProfile = true;
+    }
+
+    // Starts another instance on an existing profile, for example to simulate replacing the package.
+    internal ApiFactory(TempDirectory profile) => _profile = profile;
+
+    public MutableTimeProvider Time { get; } = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
         builder.UseSetting("Storage:ProfileDir", _profile.Path);
+        builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(Time));
+    }
 
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing)
+        if (disposing && _ownsProfile)
         {
             _profile.Dispose();
         }
