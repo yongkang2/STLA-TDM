@@ -6,69 +6,53 @@
   <title>STLA-TDM · 登录</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="login.js"></script>
-  <script defer src="auth-motion.js"></script>
+  <script defer src="brand-scene.js"></script>
 </head>
 <body>
   <main class="auth-shell">
-    <aside class="auth-scene" aria-label="试验数据管理">
-      <canvas id="brand-scene" aria-hidden="true"></canvas>
-      <div class="scene-copy">
-        <p class="scene-title">试验数据管理</p>
-        <p>登记标定试验，查找记录与原件。</p>
-      </div>
-      <button id="replay-scene" class="ghost auth-replay" type="button" onclick="replayBrandScene()" hidden>重播动效</button>
-    </aside>
+    <canvas id="brand-scene" data-motion="play" aria-hidden="true"></canvas>
 
-    <div class="auth-panel">
-      <div class="auth-content">
-        <span class="brand-mark login-brand"><img src="../docs/assets/stellantis-wordmark.png" alt="Stellantis" width="1199" height="848"></span>
-        <div class="auth-mode" role="group" aria-label="账号操作">
-          <button class="ghost" id="login-mode" type="button" aria-label="切换到登录" aria-pressed="true" onclick="setAuthMode('login')">登录</button>
-          <button class="ghost" id="register-mode" type="button" aria-label="切换到注册" aria-pressed="false" onclick="setAuthMode('register')">注册</button>
+    <div class="auth-content">
+      <span class="brand-mark login-brand"><img src="../docs/assets/stellantis-wordmark-light.png" alt="Stellantis" width="1199" height="848"></span>
+      <h1 id="auth-title" tabindex="-1">登录</h1>
+      <p id="auth-notice" class="auth-notice" role="status"></p>
+
+      <form class="auth-form" id="login-form" method="post" novalidate aria-labelledby="auth-title">
+        <div class="login-field">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-3.6 3.6-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/></svg>
+          <input id="username" name="username" placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false" required aria-invalid="false">
+          <label for="username">账号</label>
+          <p class="field-error" id="username-error"></p>
         </div>
-        <h1 id="auth-title" tabindex="-1">登录 STLA-TDM</h1>
-        <p id="auth-notice" class="auth-notice" role="status"></p>
+        <div class="login-field login-password">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+          <input id="password" name="password" type="password" placeholder=" " autocomplete="current-password" required aria-invalid="false">
+          <label for="password">密码</label>
+          <button class="link-button" type="button" aria-controls="password" onclick="togglePassword(this)">显示</button>
+          <p class="field-error" id="password-error"></p>
+        </div>
+        <button class="primary auth-submit" id="sign-in" type="submit">登录</button>
+        <button class="link-button login-demo" type="button" onclick="fillDemoAccount()">填入演示账号</button>
+      </form>
 
-        <form class="auth-form" id="login-form" method="post" novalidate aria-labelledby="auth-title">
-          <div class="login-field">
-            <label for="username">账号</label>
-            <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-invalid="false">
-            <p class="field-error" id="username-error"></p>
-          </div>
-          <div class="login-field">
-            <label for="password">密码</label>
-            <div class="login-password">
-              <input id="password" name="password" type="password" autocomplete="current-password" required aria-invalid="false">
-              <button class="ghost" type="button" aria-controls="password" onclick="togglePassword(this)">显示密码</button>
-            </div>
-            <p class="field-error" id="password-error"></p>
-          </div>
-          <button class="primary auth-submit" id="sign-in" type="submit">登录</button>
-          <div class="login-demo">
-            <span>本地演示</span>
-            <button class="ghost" type="button" onclick="fillDemoAccount()">填入演示账号</button>
-          </div>
-        </form>
+      <form class="auth-form" id="register-form" method="post" novalidate aria-labelledby="auth-title" hidden>
+        <div class="login-field">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-3.6 3.6-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/></svg>
+          <input id="new-username" name="username" placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required aria-invalid="false">
+          <label for="new-username">账号</label>
+          <p class="field-error" id="new-username-error"></p>
+        </div>
+        <div class="login-field login-password">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+          <input id="new-password" name="password" type="password" placeholder=" " autocomplete="new-password" required minlength="8" aria-invalid="false">
+          <label for="new-password">密码</label>
+          <button class="link-button" type="button" aria-controls="new-password" onclick="togglePassword(this)">显示</button>
+          <p class="field-error" id="new-password-error"></p>
+        </div>
+        <button class="primary auth-submit" type="submit">注册</button>
+      </form>
 
-        <form class="auth-form" id="register-form" method="post" novalidate aria-labelledby="auth-title" hidden>
-          <div class="login-field">
-            <label for="new-username">账号</label>
-            <input id="new-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required aria-invalid="false">
-            <p class="field-error" id="new-username-error"></p>
-          </div>
-          <div class="login-field">
-            <label for="new-password">密码</label>
-            <div class="login-password">
-              <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="8" aria-invalid="false" aria-describedby="password-help" data-help="password-help">
-              <button class="ghost" type="button" aria-controls="new-password" onclick="togglePassword(this)">显示密码</button>
-            </div>
-            <p class="login-help" id="password-help">至少 8 个字符</p>
-            <p class="field-error" id="new-password-error"></p>
-          </div>
-          <button class="primary auth-submit" type="submit">注册演示账号</button>
-          <p class="login-help">演示账号仅在当前页面有效。</p>
-        </form>
-      </div>
+      <p class="auth-footer"><span id="switch-label"></span> <button class="link-button" id="switch-mode" type="button"></button></p>
     </div>
   </main>
 </body>
