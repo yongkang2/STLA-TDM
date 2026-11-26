@@ -120,7 +120,7 @@ thead button { padding: 0; min-height: 1.75rem; font-weight: inherit; text-align
 tbody tr { border-bottom: 1px solid var(--divider); }
 tbody tr:hover { background: var(--subtle); }
 thead th:first-child { width: 26%; }
-tbody th { text-align: left; font-weight: 600; }
+tbody th { text-align: left; font-weight: 600; overflow-wrap: anywhere; }
 tbody a { text-decoration: none; }
 tbody a:hover, tbody a:focus-visible { text-decoration: underline; }
 td { height: 2.75rem; }
@@ -175,7 +175,13 @@ dialog::backdrop { background: #1a24404d; overflow: hidden; overscroll-behavior:
 .toast:not(:empty) { padding: .6rem .9rem; }
 .preview-table { min-width: 0; margin: .7rem 0; }
 .preview-table td { overflow-wrap: anywhere; }
-@media (max-width: 1199px) {
+@media (1024px <= width < 1200px) {
+  .workspace { --nav: 12rem; }
+  main { padding-inline: 1.5rem; }
+  .table-region table { min-width: 48rem; }
+  .table-region th, .table-region td { padding-inline: .6rem; }
+}
+@media (width < 1024px) {
   .workspace { display: block; }
   .nav-toggle { display: block; }
   .sidebar { display: none; border: 0; border-bottom: 1px solid var(--divider); }
@@ -201,7 +207,6 @@ dialog::backdrop { background: #1a24404d; overflow: hidden; overscroll-behavior:
   .ledger-table .wide-column { display: none; }
   .ledger-table thead th:first-child { width: auto; }
   .ledger-table th, .ledger-table td { padding-inline: .5rem; }
-  .ledger-table tbody th { overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) { #panel[open] { animation: none; } }
 @media (forced-colors: active) { * { scrollbar-color: auto; } :focus-visible { outline-color: Highlight; } }
