@@ -1,7 +1,6 @@
 "use strict";
 
 const scene = document.getElementById("brand-scene");
-const replay = document.getElementById("replay-scene");
 const drawing = scene.getContext("2d");
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 const orbits = [
@@ -86,12 +85,10 @@ function replayBrandScene() {
     return;
   }
   const start = performance.now();
-  replay.disabled = true;
   function tick(now) {
     phase = Math.min(1, (now - start) / duration);
     if (sceneWidth && sceneHeight) drawBrandScene(phase);
     if (phase < 1) frame = requestAnimationFrame(tick);
-    else replay.disabled = false;
   }
   frame = requestAnimationFrame(tick);
 }
@@ -99,19 +96,15 @@ function replayBrandScene() {
 if (drawing) {
   sizeBrandScene();
   new ResizeObserver(sizeBrandScene).observe(scene);
-  replay.hidden = reduced.matches;
-  reduced.addEventListener("change", () => {
-    replay.hidden = reduced.matches;
-    replay.disabled = false;
-    replayBrandScene();
+  reduced.addEventListener("change", replayBrandScene);
+  document.querySelector(".auth-shell").addEventListener("click", (event) => {
+    if (!event.target.closest(".auth-content")) replayBrandScene();
   });
   if (!reduced.matches) replayBrandScene();
   window.addEventListener("pagehide", () => cancelAnimationFrame(frame));
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
     phase = 1;
-    replay.hidden = reduced.matches;
-    replay.disabled = false;
     sizeBrandScene();
   });
 }

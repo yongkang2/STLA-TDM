@@ -296,6 +296,17 @@ button.sidebar-toggle svg { width: 1rem; height: 1rem; display: block; }
 }
 
 .auth-shell {
+  --primary: #c9d6ff;
+  --text: #f4f6fc;
+  --muted: #c3cbe0;
+  --divider: rgba(255, 255, 255, .2);
+  --border: rgba(255, 255, 255, .55);
+  --subtle: rgba(255, 255, 255, .1);
+  --selected: rgba(255, 255, 255, .16);
+  --selected-light: #e8edf9;
+  --focus: #a9c1ff;
+  --danger: #ffb4ba;
+  color: var(--text);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -305,26 +316,30 @@ button.sidebar-toggle svg { width: 1rem; height: 1rem; display: block; }
   background: var(--primary-pressed);
 }
 #brand-scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
-button.auth-replay {
+.auth-content { position: relative; width: min(100%, 25rem); padding: var(--space-xl); }
+.auth-content::before {
+  content: "";
   position: absolute;
-  top: var(--space-lg);
-  right: var(--space-lg);
-  padding-inline: var(--space-sm);
-  color: var(--surface);
-  border-color: color-mix(in srgb, var(--surface) 28%, transparent);
-}
-button.auth-replay:not(:disabled):hover {
-  background: color-mix(in srgb, var(--surface) 14%, transparent);
-  border-color: var(--surface);
-}
-button.auth-replay:focus-visible { outline-color: var(--surface); }
-.auth-content {
-  width: min(100%, 25rem);
-  padding: var(--space-xl);
-  background: var(--surface);
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--surface) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--surface) 16%, transparent);
   border-radius: var(--overlay-radius);
-  box-shadow: var(--overlay-shadow);
+  box-shadow: 0 var(--space-xs) var(--space-xl) color-mix(in srgb, var(--primary-pressed) 55%, black);
+  backdrop-filter: blur(16px);
 }
+.auth-shell input {
+  background: color-mix(in srgb, var(--surface) 8%, transparent);
+  color: var(--text);
+}
+.auth-shell input:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  box-shadow: 0 0 0 100px #22336f inset;
+}
+.auth-shell button.primary { background: var(--surface); border-color: var(--surface); color: var(--primary-pressed); }
+.auth-shell button.primary:hover:not(:disabled) { background: var(--selected-light); border-color: var(--selected-light); }
+.auth-shell button.primary:active:not(:disabled) { background: #d3dcf3; border-color: #d3dcf3; }
 .brand-mark.login-brand { display: block; margin-bottom: var(--space-xl); }
 .auth-mode {
   display: flex;
