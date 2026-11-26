@@ -8,7 +8,9 @@ namespace StlaTdm.Api.Tests;
 public class SnapshotTests : IDisposable
 {
     private readonly TempDirectory _temp = new();
-    private const int Total = 2_300;
+    // A snapshot every 100 receipts keeps the runs short; the production interval is 1,000.
+    private const int Every = 100;
+    private const int Total = 230;
 
     [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
     public sealed class Counters
@@ -18,7 +20,7 @@ public class SnapshotTests : IDisposable
 
     private string Scope(string name = "scope") => Path.Combine(_temp.Path, name);
 
-    private static ScopeReplayer<Counters> Replayer(string scope, int snapshotEvery = 1000, bool load = true) =>
+    private static ScopeReplayer<Counters> Replayer(string scope, int snapshotEvery = Every, bool load = true) =>
         new(scope, () => new Counters(), (state, receipt, body) => state.Values[body.GetProperty("key").GetString()!] = body.GetProperty("value").GetInt32(),
             snapshotEvery: snapshotEvery, loadSnapshots: load);
 
@@ -35,7 +37,7 @@ public class SnapshotTests : IDisposable
         for (var i = 1; i <= count; i++)
         {
             await Publish(writer, i, prefix);
-            if (i % 100 == 0) await writer.RefreshAsync();
+            if (i % 10 == 0) await writer.RefreshAsync();
         }
         await writer.RefreshAsync();
     }
@@ -74,7 +76,7 @@ public class SnapshotTests : IDisposable
         Assert.Equal(ValuesOf(full), ValuesOf(fast));
 
         // The history before the newest snapshot is not needed any more: remove those change files.
-        for (var i = 1; i <= 2_000; i++) File.Delete(Path.Combine(scope, "changes", $"op-{i:D6}.json"));
+        for (var i = 1; i <= 200; i++) File.Delete(Path.Combine(scope, "changes", $"op-{i:D6}.json"));
         var again = Replayer(scope, snapshotEvery: 0);
         await again.RefreshAsync();
         Assert.Equal(ValuesOf(full), ValuesOf(again));
@@ -97,7 +99,7 @@ public class SnapshotTests : IDisposable
         Assert.False(fresh.Replayed);
         Assert.Equal(Total + 1, fresh.Record.Seq);
         Assert.InRange(fresh.Diagnostics.BytesRead, 0, 1_000);
-        Assert.True(logLength > 100_000);
+        Assert.True(logLength > 20_000);
         // An operation older than every snapshot is recognised from the receipt index, without reading history.
         Assert.True(old.Replayed);
         Assert.Equal(10, old.Record.Seq);
@@ -134,10 +136,10 @@ public class SnapshotTests : IDisposable
         var a = Scope("a");
         var b = Scope("b");
         var writerA = Replayer(a);
-        await FillAsync(writerA, 1_100, "a");
+        await FillAsync(writerA, 110, "a");
         await WaitForSnapshotsAsync(a, 1);
         var writerB = Replayer(b, snapshotEvery: 0);
-        await FillAsync(writerB, 1_100, "b");
+        await FillAsync(writerB, 110, "b");
         Directory.CreateDirectory(SnapshotStore.Directory(b));
         foreach (var file in Directory.GetFiles(SnapshotStore.Directory(a))) File.Copy(file, Path.Combine(SnapshotStore.Directory(b), Path.GetFileName(file)));
 
@@ -154,16 +156,16 @@ public class SnapshotTests : IDisposable
     {
         var scope = Scope();
         var writer = Replayer(scope, snapshotEvery: 0);
-        await FillAsync(writer, 800);
+        await FillAsync(writer, 80);
         var reader = Replayer(scope, snapshotEvery: 0);
         await reader.RefreshAsync();
         var logPath = Path.Combine(scope, "commits.log");
-        var kept = CommitFormat.Decode(File.ReadAllBytes(logPath)).Records.Take(300).ToList();
+        var kept = CommitFormat.Decode(File.ReadAllBytes(logPath)).Records.Take(30).ToList();
         File.WriteAllBytes(logPath, kept.SelectMany(CommitFormat.Encode).ToArray());
 
         await reader.RefreshAsync();
 
-        Assert.Equal(300, reader.Applied);
+        Assert.Equal(30, reader.Applied);
         var expected = Replayer(scope, snapshotEvery: 0, load: false);
         await expected.RefreshAsync();
         Assert.Equal(ValuesOf(expected), ValuesOf(reader));
