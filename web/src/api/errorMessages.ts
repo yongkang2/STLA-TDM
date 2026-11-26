@@ -21,6 +21,7 @@ const errorKeys: Record<ApiErrorCode, MessageKey> = {
   'path-invalid': 'error.path-invalid',
   'upload-incomplete': 'error.upload-incomplete',
   'staging-missing': 'error.staging-missing',
+  withdrawn: 'error.withdrawn',
   forbidden: 'error.forbidden',
   'version-conflict': 'error.version-conflict',
   'name-conflict': 'error.name-conflict',

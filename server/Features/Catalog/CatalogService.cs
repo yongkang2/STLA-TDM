@@ -175,11 +175,17 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
 
     public async Task<Node> RequireOpenProjectAsync(string shared, string projectId)
     {
+        var project = await RequireProjectAsync(shared, projectId);
+        return project.Archived ? throw new CommitConflictException(ErrorCodes.Archived, "That vehicle is archived.") : project;
+    }
+
+    // Reading and downloading stay possible for archived vehicles.
+    public async Task<Node> RequireProjectAsync(string shared, string projectId)
+    {
         var catalog = Catalog(shared);
         await catalog.RefreshAsync();
-        var project = catalog.Read(s => s.Projects.GetValueOrDefault(projectId))
+        return catalog.Read(s => s.Projects.GetValueOrDefault(projectId))
             ?? throw new CommitConflictException(ErrorCodes.NotFound, "That vehicle does not exist.");
-        return project.Archived ? throw new CommitConflictException(ErrorCodes.Archived, "That vehicle is archived.") : project;
     }
 
     private static async Task PublishAsync<TState>(

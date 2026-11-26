@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../app/App.tsx'
 import { I18nProvider } from '../../i18n/I18nProvider.tsx'
 import { localeStorageKey } from '../../i18n/messages.ts'
-import { installFakeApi } from '../../test/fakeApi.ts'
+import { installFakeApi, type FakeTeam } from '../../test/fakeApi.ts'
 
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
@@ -13,7 +13,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  document.body.querySelectorAll('.ant-drawer').forEach((node) => node.remove())
+  document.body.querySelectorAll('.ant-drawer, .ant-popover').forEach((node) => node.remove())
   localStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -28,9 +28,10 @@ const published = {
 
 const relative = (file: File, path: string) => Object.defineProperty(file, 'webkitRelativePath', { value: path })
 
-async function openDrawer() {
+async function openDrawer(team?: Partial<FakeTeam>, seed?: (api: ReturnType<typeof installFakeApi>) => void) {
   localStorage.setItem(localeStorageKey, 'en-US')
-  const api = installFakeApi({ signedInAs: 'ada', experiments: [{ ...published }] })
+  const api = installFakeApi({ signedInAs: 'ada', experiments: [{ ...published }], ...(team ? { team } : {}) })
+  seed?.(api)
   render(
     <I18nProvider>
       <MemoryRouter initialEntries={['/experiments/p1/c1']}>
@@ -98,5 +99,74 @@ describe('Uploads', () => {
     expect(await within(drawer).findByText(/same name already exists/i)).toBeTruthy()
     await user.click(within(drawer).getByRole('button', { name: 'Dismiss' }))
     expect(within(drawer).queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('Download and withdrawal', () => {
+  const clicked: string[] = []
+
+  beforeEach(() => {
+    clicked.length = 0
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push(new URL(this.href).pathname + new URL(this.href).search)
+    })
+  })
+
+  const uploaded = async (team?: Partial<FakeTeam>) => {
+    const opened = await openDrawer(team)
+    await opened.user.upload(within(opened.drawer).getByLabelText('Add files'), new File(['abc'], 'trace.zip'))
+    await within(opened.drawer).findByText('trace.zip')
+    return opened
+  }
+
+  it('downloads the original of one item through the checked link', async () => {
+    const { api, user, drawer } = await uploaded()
+
+    await user.click(within(drawer).getByRole('button', { name: 'Download' }))
+
+    await waitFor(() => expect(clicked).toEqual([`/api/projects/p1/uploads/${api.uploads[0]!.itemId}/download`]))
+  })
+
+  it('lists the files of a folder with a download for each and marks empty folders', async () => {
+    const { api, user, drawer } = await openDrawer()
+    await user.upload(within(drawer).getByLabelText('Add folder'), [relative(new File(['1'], 'a.txt'), 'raw/sub/a.txt')])
+    await within(drawer).findByText('raw')
+
+    await user.click(within(drawer).getByRole('button', { name: 'Show files' }))
+    const list = await within(drawer).findByRole('list', { name: 'Files in raw' })
+    await user.click(within(list).getByRole('button', { name: /Download/ }))
+
+    await waitFor(() => expect(clicked).toEqual([`/api/projects/p1/uploads/${api.uploads[0]!.itemId}/download?path=sub%2Fa.txt`]))
+  })
+
+  it('refuses the download when the item was withdrawn elsewhere and shows why', async () => {
+    const { api, user, drawer } = await uploaded()
+    api.uploadFaults.withdrawnElsewhere = true
+
+    await user.click(within(drawer).getByRole('button', { name: 'Download' }))
+
+    expect(await within(drawer).findByRole('alert')).toHaveProperty('textContent', expect.stringContaining('withdrawn'))
+    expect(clicked).toEqual([])
+  })
+
+  it('withdraws an item after confirmation: it leaves the download list and the ledger count', async () => {
+    const { user, drawer } = await uploaded()
+
+    await user.click(within(drawer).getByRole('button', { name: 'Withdraw' }))
+    await user.click(document.querySelector<HTMLElement>('.ant-popconfirm .ant-btn-primary')!)
+
+    expect(await within(drawer).findByText(/Withdrawn by Ada/)).toBeTruthy()
+    expect(within(drawer).queryByRole('button', { name: 'Download' })).toBeNull()
+    expect(within(drawer).queryByRole('button', { name: 'Withdraw' })).toBeNull()
+    await waitFor(() => expect(within(screen.getByRole('table')).getByText('0')).toBeTruthy())
+  })
+
+  it('offers withdrawal only to the uploader or an administrator', async () => {
+    const { drawer } = await openDrawer({ role: 'member' }, (api) =>
+      api.uploads.push({ itemId: 'a'.repeat(32), projectId: 'p1', experimentId: 'e1', kind: 'file', rootName: 'old.zip', comment: null, entries: new Map([['', { kind: 'file', size: 3 }]]), published: true, uploadedBy: 'm9' }),
+    )
+
+    expect(await within(drawer).findByRole('button', { name: 'Download' })).toBeTruthy()
+    expect(within(drawer).queryByRole('button', { name: 'Withdraw' })).toBeNull()
   })
 })

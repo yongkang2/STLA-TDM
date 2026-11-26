@@ -14,6 +14,8 @@ public sealed record DirectoryRequest(string? Path);
 
 public sealed record CompleteUploadRequest(List<ExpectedEntry>? Entries);
 
+public sealed record WithdrawRequest(string? OpId);
+
 public static class UploadEndpoints
 {
     public static void MapUploads(this IEndpointRouteBuilder app)
@@ -44,6 +46,28 @@ public static class UploadEndpoints
 
         app.MapGet("/api/projects/{projectId}/experiments/{experimentId}/uploads", (string projectId, string experimentId, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
             Run(c, a, t, async (account, _) => Results.Json(await s.ListAsync(account, projectId, experimentId))));
+
+        app.MapGet("/api/projects/{projectId}/uploads/{itemId}/entries", (string projectId, string itemId, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
+            Run(c, a, t, async (_, _) => Results.Json(await x.EntriesAsync(projectId, itemId))));
+
+        app.MapGet("/api/projects/{projectId}/uploads/{itemId}/download", (string projectId, string itemId, string? path, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
+            Run(c, a, t, async (_, _) =>
+            {
+                switch (await x.PlanAsync(projectId, itemId, path))
+                {
+                    case FilePlan file:
+                        return Results.File(await x.OpenAsync(file), "application/octet-stream", file.FileName, enableRangeProcessing: true);
+                    case ZipPlan zip:
+                        // ZipArchive writes entry headers synchronously; this is one local request, so blocking its thread is fine.
+                        c.Features.Get<IHttpBodyControlFeature>()!.AllowSynchronousIO = true;
+                        return Results.Stream(output => x.WriteZipAsync(zip, output, c.RequestAborted), "application/zip", zip.FileName);
+                    default:
+                        throw new InvalidOperationException();
+                }
+            }));
+
+        app.MapPost("/api/projects/{projectId}/uploads/{itemId}/withdraw", (string projectId, string itemId, WithdrawRequest? r, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
+            Run(c, a, t, async (account, me) => Results.Json(await x.WithdrawAsync(account, me, projectId, itemId, r?.OpId))));
     }
 
     private static async Task<IResult> Run(HttpContext context, AccountStore accounts, TeamService team, Func<Account, TeamStatus, Task<IResult>> action)
@@ -59,6 +83,7 @@ public static class UploadEndpoints
             var status = e.Code switch
             {
                 ErrorCodes.NotFound => 404,
+                ErrorCodes.Forbidden => 403,
                 ErrorCodes.FieldInvalid or ErrorCodes.NameInvalid or ErrorCodes.PathInvalid => 400,
                 _ => 409,
             };

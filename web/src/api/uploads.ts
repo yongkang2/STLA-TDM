@@ -1,4 +1,4 @@
-import { apiFetch, postJson } from './client.ts'
+import { apiFetch, newOperationId, postJson } from './client.ts'
 
 export type UploadKind = 'file' | 'directory'
 
@@ -17,6 +17,14 @@ export interface UploadItem {
   withdrawnAt: string | null
   state: 'staging' | 'ready' | 'published' | 'failed'
   errorCode: string | null
+  withdrawalPending: boolean
+}
+
+export interface UploadEntry {
+  path: string
+  entryKind: UploadKind
+  size: number
+  sha256: string | null
 }
 
 export interface ExpectedEntry {
@@ -42,3 +50,12 @@ export const putUploadFile = (itemId: string, path: string, file: Blob) =>
 export const putUploadDirectory = (itemId: string, path: string) => postJson<unknown>(`/api/uploads/${itemId}/directories`, { path })
 
 export const completeUpload = (itemId: string, entries: ExpectedEntry[]) => postJson<UploadItem>(`/api/uploads/${itemId}/complete`, { entries })
+
+// Also tells whether the item is still downloadable: the server rechecks the latest published state.
+export const listUploadEntries = (projectId: string, itemId: string) => apiFetch<UploadEntry[]>(`/api/projects/${projectId}/uploads/${itemId}/entries`)
+
+export const withdrawUpload = (projectId: string, itemId: string) =>
+  postJson<UploadItem>(`/api/projects/${projectId}/uploads/${itemId}/withdraw`, { opId: newOperationId() })
+
+export const downloadUrl = (projectId: string, itemId: string, path?: string) =>
+  `/api/projects/${projectId}/uploads/${itemId}/download${path ? `?path=${encodeURIComponent(path)}` : ''}`

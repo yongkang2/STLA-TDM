@@ -21,6 +21,7 @@ public static class ErrorCodes
     public const string PathInvalid = "path-invalid";
     public const string UploadIncomplete = "upload-incomplete";
     public const string StagingMissing = "staging-missing";
+    public const string Withdrawn = "withdrawn";
     public const string Forbidden = "forbidden";
     public const string VersionConflict = "version-conflict";
     public const string NameConflict = "name-conflict";

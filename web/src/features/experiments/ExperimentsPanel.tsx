@@ -211,6 +211,8 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
         experiment={open}
         canEdit={canEdit}
         canJudge={canJudge}
+        memberId={me?.memberId ?? undefined}
+        isAdmin={isAdmin}
         onClose={() => setOpened(undefined)}
         onUploaded={reload}
         onEdit={() => setForm({ mode: 'edit' })}

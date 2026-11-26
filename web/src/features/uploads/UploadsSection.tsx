@@ -12,6 +12,7 @@ import {
 } from '../../api/uploads.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { UploadItemRow } from './UploadItemRow.tsx'
 import { formatBytes, jobsFromDrop, jobsFromFiles, jobsFromFolderPicker, type PendingJob } from './collect.ts'
 
 interface Row {
@@ -27,18 +28,21 @@ interface Props {
   projectId: string
   experimentId: string
   canUpload: boolean
+  memberId: string | undefined
+  isAdmin: boolean
   onChanged: () => void
 }
 
 const folderPickerAttributes = { webkitdirectory: '', directory: '' } as Record<string, string>
 
 // Files and folders of one test: pick or drop them, watch each item upload, retry the ones that failed.
-export function UploadsSection({ projectId, experimentId, canUpload, onChanged }: Props) {
-  const { t, locale } = useI18n()
+export function UploadsSection({ projectId, experimentId, canUpload, memberId, isAdmin, onChanged }: Props) {
+  const { t } = useI18n()
   const [items, setItems] = useState<UploadItem[]>([])
   const [rows, setRows] = useState<Row[]>([])
   const [comment, setComment] = useState('')
   const [failure, setFailure] = useState<string>()
+  const [notice, setNotice] = useState<string>()
   const filePicker = useRef<HTMLInputElement>(null)
   const folderPicker = useRef<HTMLInputElement>(null)
   // Items go up one after another so a large folder does not starve the others or the shared drive.
@@ -86,6 +90,7 @@ export function UploadsSection({ projectId, experimentId, canUpload, onChanged }
 
   const start = (jobs: PendingJob[]) => {
     if (jobs.length === 0) return
+    setNotice(undefined)
     const added = jobs.map<Row>((job) => ({ job, itemId: newOperationId(), sent: new Set(), sentBytes: 0, status: 'queued' }))
     setRows((current) => [...current, ...added])
     setComment('')
@@ -102,18 +107,10 @@ export function UploadsSection({ projectId, experimentId, canUpload, onChanged }
     void jobsFromDrop(event.dataTransfer, note).then(start)
   }
 
-  const format = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
-  const describe = (item: UploadItem) => {
-    if (item.state === 'published') {
-      return `${formatBytes(item.byteSize)} · ${t('uploads.entries', { count: item.entryCount })} · ${item.uploadedByName} · ${format(item.uploadedAt)}`
-    }
-    return `${formatBytes(item.byteSize)} · ${t('uploads.entries', { count: item.entryCount })}`
-  }
-
   return (
     <section className="uploads" aria-label={t('uploads.title')}>
       <h2>{t('uploads.title')}</h2>
-      {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginBottom: 12 }} />}
+      {(failure ?? notice) && <Alert type="error" showIcon title={failure ?? notice} role="alert" style={{ marginBottom: 12 }} />}
 
       {canUpload && (
         <div className="upload-drop" onDragOver={(event) => event.preventDefault()} onDrop={dropped}>
@@ -167,20 +164,17 @@ export function UploadsSection({ projectId, experimentId, canUpload, onChanged }
       ) : (
         <ul className="upload-list">
           {items.map((item) => (
-            <li key={item.itemId} className={item.withdrawn ? 'upload-withdrawn' : undefined}>
-              <div className="upload-name">
-                {item.rootName}
-                {item.kind === 'directory' && <span className="upload-tag">{t('uploads.folder')}</span>}
-              </div>
-              <div className="upload-meta">{describe(item)}</div>
-              {item.state !== 'published' && <div className="upload-meta">{t(`uploads.state.${item.state}` as MessageKey)}</div>}
-              {item.withdrawn && (
-                <div className="upload-meta">
-                  {t('uploads.withdrawnBy', { name: item.withdrawnByName ?? '', time: item.withdrawnAt ? format(item.withdrawnAt) : '' })}
-                </div>
-              )}
-              {item.comment && <div className="upload-comment">{item.comment}</div>}
-            </li>
+            <UploadItemRow
+              key={item.itemId}
+              projectId={projectId}
+              item={item}
+              canWithdraw={isAdmin || item.uploadedBy === memberId}
+              onChanged={() => {
+                refresh()
+                onChanged()
+              }}
+              onFailure={setNotice}
+            />
           ))}
         </ul>
       )}

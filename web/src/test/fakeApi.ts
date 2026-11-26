@@ -145,7 +145,7 @@ export function installFakeApi(
       Object.assign(workspace, { checkedAt: '2026-11-26T10:00:00Z', ...(checkResult === 'down' ? { state: 'disconnected' } : { state: 'connected' }) })
       return Response.json(workspace)
     }
-    if (url.startsWith('/api/uploads') || /\/experiments\/[^/]+\/uploads$/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
+    if (url.startsWith('/api/uploads') || /\/experiments\/[^/]+\/uploads$/.test(url) || /\/uploads\/[^/]+\/(entries|withdraw|download)/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
     if (url === '/api/catalog' || url.startsWith('/api/projects')) return respondCatalog(url, method, body, current !== undefined)
     if (url === '/api/sync') return current ? Response.json(sync) : error(401, 'unauthenticated')
     if (url === '/api/sync/retry') {
@@ -167,10 +167,12 @@ export function installFakeApi(
     comment: string | null
     entries: Map<string, { kind: string; size: number }>
     published: boolean
+    withdrawn?: boolean
+    uploadedBy?: string
   }
   const uploads: FakeUpload[] = []
   // `failNextPut` makes the next file with that relative path fail once, to exercise per-item retry.
-  const uploadFaults = { failNextPut: null as string | null }
+  const uploadFaults = { failNextPut: null as string | null, withdrawnElsewhere: false }
 
   const respondUploads = (url: string, method: string, body: Record<string, unknown> | undefined, blobSize: number | undefined): Response => {
     const [path, queryText] = url.split('?')
@@ -182,8 +184,8 @@ export function installFakeApi(
           .filter((u) => u.experimentId === listed[2])
           .map((u) => ({
             itemId: u.itemId, kind: u.kind, rootName: u.rootName, byteSize: [...u.entries.values()].reduce((s, e) => s + e.size, 0),
-            entryCount: u.entries.size, comment: u.comment, uploadedBy: 'm1', uploadedByName: 'Ada', uploadedAt: '2026-11-26T09:00:00Z',
-            withdrawn: false, withdrawnByName: null, withdrawnAt: null, state: u.published ? 'published' : 'staging', errorCode: null,
+            entryCount: u.entries.size, comment: u.comment, uploadedBy: u.uploadedBy ?? 'm1', uploadedByName: 'Ada', uploadedAt: '2026-11-26T09:00:00Z',
+            withdrawn: Boolean(u.withdrawn), withdrawnByName: u.withdrawn ? 'Ada' : null, withdrawnAt: u.withdrawn ? '2026-11-26T10:00:00Z' : null, withdrawalPending: false, state: u.published ? 'published' : 'staging', errorCode: null,
           })),
       )
     }
@@ -197,6 +199,21 @@ export function installFakeApi(
         })
       }
       return Response.json({ itemId: body?.itemId }, { status: 201 })
+    }
+    const access = /^\/api\/projects\/[^/]+\/uploads\/([^/]+)\/(entries|withdraw|download)$/.exec(path!)
+    if (access) {
+      const target = uploads.find((u) => u.itemId === access[1])
+      if (!target) return error(404, 'not-found')
+      if (access[2] === 'withdraw') {
+        if (team.role !== 'admin') return error(403, 'forbidden')
+        target.withdrawn = true
+        const owner = experiments.find((e) => e.id === target.experimentId)
+        if (owner) owner.attachmentCount = uploads.filter((u) => u.experimentId === target.experimentId && u.published && !u.withdrawn).length
+        return Response.json({ itemId: target.itemId, withdrawn: true })
+      }
+      if (target.withdrawn || uploadFaults.withdrawnElsewhere) return error(409, 'withdrawn')
+      if (access[2] === 'download') return new Response('data')
+      return Response.json([...target.entries].map(([p, e]) => ({ path: p, entryKind: e.kind, size: e.size, sha256: null })))
     }
     const route = /^\/api\/uploads\/([^/]+)\/(files|directories|complete)$/.exec(path!)
     const upload = uploads.find((u) => u.itemId === route?.[1])
@@ -219,7 +236,7 @@ export function installFakeApi(
     if (expected.join('\n') !== have.join('\n')) return error(409, 'upload-incomplete')
     upload.published = true
     const experiment = experiments.find((e) => e.id === upload.experimentId)
-    if (experiment) experiment.attachmentCount = uploads.filter((u) => u.experimentId === upload.experimentId && u.published).length
+    if (experiment) experiment.attachmentCount = uploads.filter((u) => u.experimentId === upload.experimentId && u.published && !u.withdrawn).length
     return Response.json({ itemId: upload.itemId, kind: upload.kind, rootName: upload.rootName, state: 'published' })
   }
 

@@ -252,4 +252,123 @@ public class UploadTests : IDisposable
 
         Assert.Equal(ErrorCodes.Archived, await CodeAsync(response));
     }
+
+    private async Task<string> PublishFileAsync(Ctx c, string name, byte[] data)
+    {
+        var id = await BeginAsync(c.Engineer, c, name, "file");
+        await Put(c.Engineer, id, data);
+        Assert.Equal(HttpStatusCode.OK, (await Complete(c.Engineer, id, ("", "file", data.Length))).StatusCode);
+        return id;
+    }
+
+    private async Task<Computer> AddMemberAsync(Ctx c, string name)
+    {
+        var member = await Computer.StartAsync(name, _share.Path);
+        _computers.Add(member);
+        await member.JoinAsync();
+        await c.Admin.ApproveAsync(Assert.Single(await c.Admin.RequestsAsync()));
+        return member;
+    }
+
+    private static string Item(Ctx c, string id, string tail) => $"/api/projects/{c.ProjectId}/uploads/{id}/{tail}";
+
+    [Fact]
+    public async Task Every_approved_member_downloads_the_original_and_a_folder_comes_as_a_zip_with_its_layout()
+    {
+        var c = await SetupAsync();
+        var data = Bytes(70_000, 7);
+        var fileId = await PublishFileAsync(c, "log.7z", data);
+        var folderId = await BeginAsync(c.Engineer, c, "raw data", "directory");
+        var b = Bytes(500, 2);
+        var d = Bytes(900, 3);
+        await Put(c.Engineer, folderId, b, "a/b.txt");
+        await Put(c.Engineer, folderId, d, "a/子目录/d.bin");
+        await c.Engineer.Browser.PostAsync($"/api/uploads/{folderId}/directories", new { path = "empty folder" });
+        await Complete(c.Engineer, folderId, ("a/b.txt", "file", b.Length), ("a/子目录/d.bin", "file", d.Length), ("empty folder", "directory", 0));
+
+        var file = await c.Admin.Browser.GetAsync(Item(c, fileId, "download"));
+        var one = await c.Admin.Browser.GetAsync(Item(c, folderId, "download") + "?path=" + Uri.EscapeDataString("a/子目录/d.bin"));
+        var zip = await c.Admin.Browser.GetAsync(Item(c, folderId, "download"));
+        var entries = await (await c.Admin.Browser.GetAsync(Item(c, folderId, "entries"))).Content.ReadFromJsonAsync<List<ManifestEntry>>(Json);
+
+        Assert.Equal(data, await file.Content.ReadAsByteArrayAsync());
+        Assert.Equal("log.7z", file.Content.Headers.ContentDisposition!.FileName);
+        Assert.Equal(d, await one.Content.ReadAsByteArrayAsync());
+        Assert.Equal(3, entries!.Count);
+        using var archive = new System.IO.Compression.ZipArchive(new MemoryStream(await zip.Content.ReadAsByteArrayAsync()));
+        Assert.Equal(["raw data/a/b.txt", "raw data/a/子目录/d.bin", "raw data/empty folder/"], archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal).ToArray());
+        using var inner = archive.GetEntry("raw data/a/子目录/d.bin")!.Open();
+        var copy = new MemoryStream();
+        await inner.CopyToAsync(copy);
+        Assert.Equal(d, copy.ToArray());
+    }
+
+    [Theory]
+    [InlineData("../log.7z")]
+    [InlineData("missing.bin")]
+    [InlineData("a/../b.txt")]
+    public async Task Only_files_listed_in_the_manifest_can_be_downloaded(string path)
+    {
+        var c = await SetupAsync();
+        var id = await BeginAsync(c.Engineer, c, "set", "directory");
+        var one = Bytes(100, 4);
+        await Put(c.Engineer, id, one, "a/b.txt");
+        await Complete(c.Engineer, id, ("a/b.txt", "file", one.Length));
+
+        var response = await c.Admin.Browser.GetAsync(Item(c, id, "download") + "?path=" + Uri.EscapeDataString(path));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_uploader_or_an_administrator_withdraws_but_another_member_cannot_and_the_original_stays()
+    {
+        var c = await SetupAsync();
+        var data = Bytes(2_000, 5);
+        var mine = await PublishFileAsync(c, "mine.zip", data);
+        var other = await AddMemberAsync(c, "Member Max");
+
+        var refused = await other.Browser.PostAsync(Item(c, mine, "withdraw"), new { opId = Op() });
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await other.Browser.GetAsync(Item(c, mine, "download"))).StatusCode);
+
+        var withdrawn = await c.Engineer.Browser.PostAsync(Item(c, mine, "withdraw"), new { opId = Op() });
+        Assert.Equal(HttpStatusCode.OK, withdrawn.StatusCode);
+        var view = await withdrawn.Content.ReadFromJsonAsync<UploadItemView>(Json);
+        Assert.True(view!.Withdrawn);
+        Assert.Equal("Engineer Eve", view.WithdrawnByName);
+
+        foreach (var who in new[] { other, c.Admin, c.Engineer })
+        {
+            var denied = await who.Browser.GetAsync(Item(c, mine, "download"));
+            Assert.Equal(HttpStatusCode.Conflict, denied.StatusCode);
+            Assert.Equal(ErrorCodes.Withdrawn, await CodeAsync(denied));
+        }
+        Assert.Equal(data, File.ReadAllBytes(Path.Combine(c.ExperimentDirectory, "upload-" + mine, "mine.zip")));
+        var list = await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments?categoryId={c.CategoryId}")).Content.ReadFromJsonAsync<ExperimentList>(Json);
+        Assert.Equal(0, Assert.Single(list!.Items).AttachmentCount);
+
+        var items = await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments/{c.ExperimentId}/uploads")).Content.ReadFromJsonAsync<List<UploadItemView>>(Json);
+        var kept = Assert.Single(items!);
+        Assert.True(kept.Withdrawn);
+        Assert.Equal("Engineer Eve", kept.UploadedByName);
+        Assert.NotNull(kept.WithdrawnAt);
+    }
+
+    [Fact]
+    public async Task An_administrator_can_withdraw_for_someone_else_and_the_name_becomes_free_again()
+    {
+        var c = await SetupAsync();
+        var id = await PublishFileAsync(c, "wrong.zip", Bytes(300, 6));
+
+        var withdrawn = await c.Admin.Browser.PostAsync(Item(c, id, "withdraw"), new { opId = Op() });
+        var again = await c.Admin.Browser.PostAsync(Item(c, id, "withdraw"), new { opId = Op() });
+        var corrected = await PublishFileAsync(c, "wrong.zip", Bytes(310, 8));
+
+        Assert.True((await withdrawn.Content.ReadFromJsonAsync<UploadItemView>(Json))!.Withdrawn);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        var items = await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments/{c.ExperimentId}/uploads")).Content.ReadFromJsonAsync<List<UploadItemView>>(Json);
+        Assert.Equal(2, items!.Count);
+        Assert.Single(items!, i => !i.Withdrawn && i.ItemId == corrected);
+    }
 }
