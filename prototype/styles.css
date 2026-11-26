@@ -303,7 +303,7 @@ button.sidebar-toggle svg { width: 1rem; height: 1rem; display: block; }
   --border: rgba(255, 255, 255, .55);
   --subtle: rgba(255, 255, 255, .1);
   --selected: rgba(255, 255, 255, .16);
-  --selected-light: #e8edf9;
+  --focus-solid: #3860c7;
   --focus: #a9c1ff;
   --danger: #ffb4ba;
   color: var(--text);
@@ -316,30 +316,33 @@ button.sidebar-toggle svg { width: 1rem; height: 1rem; display: block; }
   background: var(--primary-pressed);
 }
 #brand-scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
-.auth-content { position: relative; width: min(100%, 25rem); padding: var(--space-xl); }
-.auth-content::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: color-mix(in srgb, var(--surface) 7%, transparent);
-  border: 1px solid color-mix(in srgb, var(--surface) 16%, transparent);
+.auth-content {
+  position: relative;
+  width: min(100%, 25rem);
+  padding: var(--space-xl);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .05));
+  border: 1px solid rgba(255, 255, 255, .2);
   border-radius: var(--overlay-radius);
-  box-shadow: 0 var(--space-xs) var(--space-xl) color-mix(in srgb, var(--primary-pressed) 55%, black);
-  backdrop-filter: blur(16px);
+  box-shadow: 0 1.5rem 3rem rgba(3, 7, 28, .5), inset 0 1px 0 rgba(255, 255, 255, .2);
+  backdrop-filter: blur(22px) saturate(140%);
 }
 .auth-shell input {
-  background: color-mix(in srgb, var(--surface) 8%, transparent);
+  padding-inline: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
   color: var(--text);
 }
+.auth-shell input:hover { border-bottom-color: var(--text); }
 .auth-shell input:-webkit-autofill {
   -webkit-text-fill-color: var(--text);
   caret-color: var(--text);
-  box-shadow: 0 0 0 100px #22336f inset;
+  box-shadow: 0 0 0 100px #1b2a63 inset;
 }
-.auth-shell button.primary { background: var(--surface); border-color: var(--surface); color: var(--primary-pressed); }
-.auth-shell button.primary:hover:not(:disabled) { background: var(--selected-light); border-color: var(--selected-light); }
-.auth-shell button.primary:active:not(:disabled) { background: #d3dcf3; border-color: #d3dcf3; }
+.auth-shell button.primary { background: var(--focus-solid); border-color: var(--focus-solid); color: #fff; }
+.auth-shell button.primary:hover:not(:disabled) { background: #2f52ad; border-color: #2f52ad; }
+.auth-shell button.primary:active:not(:disabled) { background: #26438f; border-color: #26438f; }
 .brand-mark.login-brand { display: block; margin-bottom: var(--space-xl); }
 .auth-mode {
   display: flex;
@@ -354,19 +357,17 @@ button.sidebar-toggle svg { width: 1rem; height: 1rem; display: block; }
   padding-inline: var(--space-md);
   color: var(--muted);
 }
-.auth-mode button:not(:disabled):hover { border-color: transparent; }
+.auth-mode button:not(:disabled):hover { background: transparent; border-color: transparent; color: var(--text); }
 .auth-mode button[aria-pressed="true"],
 .auth-mode button[aria-pressed="true"]:not(:disabled):hover {
   border-bottom: 2px solid var(--primary);
   color: var(--primary);
   font-weight: 600;
 }
-#auth-title { margin-bottom: var(--space-lg); color: var(--text); }
-.auth-form { --control-height: 2.5rem; display: grid; gap: var(--space-md); }
+.auth-form { --control-height: 2.5rem; display: grid; gap: var(--space-lg); }
 .login-field { display: grid; gap: .25rem; }
-.login-field label { font-weight: 600; }
+.login-field label { color: var(--muted); font-weight: 500; }
 .login-field input { width: 100%; }
-.login-help { color: var(--muted); font: var(--text-meta) var(--font-ui); }
 .auth-notice { color: var(--primary); margin: calc(-1 * var(--space-xs)) 0 var(--space-md); }
 .auth-notice:empty { display: none; }
 .login-password { position: relative; }
@@ -385,8 +386,6 @@ button.sidebar-toggle svg { width: 1rem; height: 1rem; display: block; }
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--space-xs);
-  padding-top: var(--space-xs);
-  border-top: 1px solid var(--divider);
   color: var(--muted);
 }
 

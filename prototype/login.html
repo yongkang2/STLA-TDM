@@ -18,7 +18,7 @@
           <button class="ghost" id="login-mode" type="button" aria-label="切换到登录" aria-pressed="true" onclick="setAuthMode('login')">登录</button>
           <button class="ghost" id="register-mode" type="button" aria-label="切换到注册" aria-pressed="false" onclick="setAuthMode('register')">注册</button>
         </div>
-        <h1 id="auth-title" tabindex="-1">登录 STLA-TDM</h1>
+        <h1 id="auth-title" class="sr-only" tabindex="-1">登录 STLA-TDM</h1>
         <p id="auth-notice" class="auth-notice" role="status"></p>
 
         <form class="auth-form" id="login-form" method="post" novalidate aria-labelledby="auth-title">
@@ -50,14 +50,12 @@
           <div class="login-field">
             <label for="new-password">密码</label>
             <div class="login-password">
-              <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="8" aria-invalid="false" aria-describedby="password-help" data-help="password-help">
+              <input id="new-password" name="password" type="password" autocomplete="new-password" required minlength="8" aria-invalid="false">
               <button class="link-button" type="button" aria-controls="new-password" onclick="togglePassword(this)">显示密码</button>
             </div>
-            <p class="login-help" id="password-help">至少 8 个字符</p>
             <p class="field-error" id="new-password-error"></p>
           </div>
           <button class="primary auth-submit" type="submit">注册演示账号</button>
-          <p class="login-help">演示账号仅在当前页面有效。</p>
         </form>
     </div>
   </main>

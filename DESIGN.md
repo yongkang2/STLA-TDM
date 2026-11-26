@@ -112,7 +112,7 @@ components:
 
 ### Logo
 
-白色应用栏左侧使用用户提供的 [Stellantis 字标](docs/assets/stellantis-wordmark.png)，其右侧以细分隔线隔开应用名 `STLA-TDM`。登录与注册沿用同一字标。整个页面使用同一幅品牌蓝点阵背景，表单放在与背景同色系的半透明磨砂卡片中居中叠放，卡片内字标改为白色，使用由原图生成的 [白色透明底版本](docs/assets/stellantis-wordmark-light.png)，原图保持不变。文字、输入框和主按钮按深色背景取值，背景不分左右区域。点阵在页面打开时入场一次，约 1.85 秒，停在静态画面，点击背景空白处可再播放一次，界面不放播放按钮。系统开启减弱动态效果时直接显示静态点阵。字标桌面参考宽度 144 px，窄屏可缩到 120 px，按比例缩放，保留完整文字与星点，四周至少留 12 px。文档保留原图，界面按字标内容范围等比取景。字标、应用名和标题各出现一次，侧栏留给车型与分类。字标作为图像时提供 `Stellantis` 的文本替代。[官方字标示例](https://www.stellantis.com/en/news/press-releases/2020/november/a-logo-to-express-the-spirit-of-stellantis)
+白色应用栏左侧使用用户提供的 [Stellantis 字标](docs/assets/stellantis-wordmark.png)，其右侧以细分隔线隔开应用名 `STLA-TDM`。登录与注册沿用同一字标。整个页面使用同一幅深蓝抽象背景：一枚半透明玻璃球体，环绕其上的星点环，斜向的细光带，以及底部缓缓展开的流动光线，沿用 Stellantis 字标中的星点语言。表单放在居中的磨砂玻璃卡片中，卡片透出并模糊背景，没有实色底，输入框只保留底线，主按钮使用品牌蓝，卡片内字标改为白色，使用由原图生成的 [白色透明底版本](docs/assets/stellantis-wordmark-light.png)，原图保持不变。背景不分左右区域。动效在页面打开时入场一次，约 2.6 秒，停在静态画面，点击背景空白处可再播放一次，界面不放播放按钮。系统开启减弱动态效果时直接显示静态画面。字标桌面参考宽度 144 px，窄屏可缩到 120 px，按比例缩放，保留完整文字与星点，四周至少留 12 px。文档保留原图，界面按字标内容范围等比取景。字标、应用名和标题各出现一次，侧栏留给车型与分类。字标作为图像时提供 `Stellantis` 的文本替代。[官方字标示例](https://www.stellantis.com/en/news/press-releases/2020/november/a-logo-to-express-the-spirit-of-stellantis)
 
 ### 主题落地
 
