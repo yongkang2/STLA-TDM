@@ -8,9 +8,9 @@ The first release uses a local B/S architecture. Each engineer starts an ASP.NET
 
 ## 2. How to Run
 
-**The repository currently provides an interactive front-end prototype and the engineering skeleton of the first application release (0.1.0).** The skeleton contains only the local service health-check endpoint and the page shell; registration, upload, and other features are added one by one according to the development plan.
+**The repository currently provides an interactive front-end prototype and the engineering skeleton of the first application release (currently 0.2.0).** The skeleton contains the local service health-check endpoint, the page shell, and the local data root; registration, upload, and other features are added one by one according to the development plan.
 
-**Running the skeleton.** Requires the .NET 10 SDK and Node.js 24. Run the following commands from the repository root, then open `http://127.0.0.1:5180` in a browser. For front-end development, run `npm run dev` in the `web` folder; it forwards `/api` to the local service.
+**Running the skeleton.** Requires the .NET 10 SDK and Node.js 24. Run the following commands from the repository root, then open `http://127.0.0.1:5180` in a browser. For front-end development, run `npm run dev` in the `web` folder; it forwards `/api` to the local service. On startup the service creates `profile.json`, `instance.lock`, and `data\` (`state.sqlite`, `keys`, `cache`, `backups`, `logs`) under `%LOCALAPPDATA%\STLA-TDM`. Only one instance can run per Windows user; starting another shows a message and exits with code 2. For isolated testing, set the environment variable `STLA_TDM_DATA_DIR` to a local absolute path; UNC paths, mapped drives, and locations inside the program directory are rejected. If it differs from the bound directory, the service refuses to start and leaves both directories unchanged.
 
 ```powershell
 cd web; npm ci; npm run build; cd ..
