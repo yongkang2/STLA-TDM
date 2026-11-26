@@ -29,7 +29,10 @@ public static class UploadEndpoints
         app.MapPut("/api/uploads/{itemId}/files", (string itemId, string? path, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
         {
             // Originals can be many gigabytes; the body is streamed, never buffered or size-capped by the request limit.
-            c.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = null;
+            if (c.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+            {
+                limit.MaxRequestBodySize = null;
+            }
             return Run(c, a, t, async (account, _) => Results.Json(await s.PutFileAsync(account, itemId, path, c.Request.Body, c.RequestAborted)));
         });
 
