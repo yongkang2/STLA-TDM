@@ -36,6 +36,7 @@ public sealed class ProjectScopeState
 {
     public Dictionary<string, Node> Categories { get; } = [];
     public Dictionary<string, Node> Folders { get; } = [];
+    public Dictionary<string, Features.Experiments.Experiment> Experiments { get; } = [];
 }
 
 public sealed record CreatePayload(string Id, string? ParentId, string Name, string DirectoryName);
@@ -81,6 +82,9 @@ public static class CatalogReducers
                 break;
             case CatalogActions.FolderRename or CatalogActions.FolderArchive:
                 Change(state.Folders, body);
+                break;
+            case Features.Experiments.ExperimentActions.Create or Features.Experiments.ExperimentActions.Update or Features.Experiments.ExperimentActions.Validity:
+                Features.Experiments.ExperimentReducers.Apply(state, receipt, body);
                 break;
         }
     }

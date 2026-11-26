@@ -17,6 +17,7 @@ public static class ErrorCodes
     public const string Archived = "archived";
     public const string LockBusy = "lock-busy";
     public const string NameInvalid = "name-invalid";
+    public const string FieldInvalid = "field-invalid";
     public const string Forbidden = "forbidden";
     public const string VersionConflict = "version-conflict";
     public const string NameConflict = "name-conflict";

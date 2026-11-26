@@ -149,18 +149,48 @@ public sealed class TeamService(
 
     public async Task<MembersResponse> ListMembersAsync()
     {
-        var shared = SharedPath();
-        var current = await SharedIo.RunAsync(() => roster.ReadRoster(shared))
-            ?? throw new TeamException(ErrorCodes.TeamNotFound, "There is no team on this shared folder.");
-        return new MembersResponse(
-            current.Version,
-            current.Members
-                .Select(m => new MemberView(
-                    m.MemberId, m.DisplayName, m.Role, m.Enabled,
-                    current.Devices.Where(d => d.MemberId == m.MemberId)
-                        .Select(d => new DeviceView(d.DeviceId, d.LocalAccountId, d.DeviceName, d.ApprovalState, d.DecidedAt))
-                        .ToList()))
-                .ToList());
+        try
+        {
+            var shared = SharedPath();
+            var current = await SharedIo.RunAsync(() => roster.ReadRoster(shared))
+                ?? throw new TeamException(ErrorCodes.TeamNotFound, "There is no team on this shared folder.");
+            var response = new MembersResponse(
+                current.Version,
+                current.Members
+                    .Select(m => new MemberView(
+                        m.MemberId, m.DisplayName, m.Role, m.Enabled,
+                        current.Devices.Where(d => d.MemberId == m.MemberId)
+                            .Select(d => new DeviceView(d.DeviceId, d.LocalAccountId, d.DeviceName, d.ApprovalState, d.DecidedAt))
+                            .ToList()))
+                    .ToList());
+            SaveMembersCache(response);
+            return response;
+        }
+        catch (SharedFolderException) when (LoadMembersCache() is { } cached)
+        {
+            return cached;
+        }
+    }
+
+    private const string MembersCacheKey = "members_cache";
+
+    private void SaveMembersCache(MembersResponse members)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "INSERT INTO meta (key, value) VALUES ($key, $value) ON CONFLICT(key) DO UPDATE SET value = excluded.value";
+        command.Parameters.AddWithValue("$key", MembersCacheKey);
+        command.Parameters.AddWithValue("$value", System.Text.Json.JsonSerializer.Serialize(members));
+        command.ExecuteNonQuery();
+    }
+
+    private MembersResponse? LoadMembersCache()
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT value FROM meta WHERE key = $key";
+        command.Parameters.AddWithValue("$key", MembersCacheKey);
+        return command.ExecuteScalar() is string json ? System.Text.Json.JsonSerializer.Deserialize<MembersResponse>(json) : null;
     }
 
     public async Task<List<JoinRequest>> ListRequestsAsync()

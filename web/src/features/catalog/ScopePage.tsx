@@ -4,6 +4,7 @@ import { Navigate, useParams } from 'react-router'
 import type { NodeView } from '../../api/catalog.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { StatusScreen } from '../account/StatusScreen.tsx'
+import { ExperimentsPanel } from '../experiments/ExperimentsPanel.tsx'
 import { useCatalog } from './useCatalog.ts'
 
 // The page for a chosen vehicle and category (or resource folder). The ledger and the file lists
@@ -62,7 +63,11 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' })
       <h1 ref={heading} tabIndex={-1}>
         {trail.at(-1)}
       </h1>
-      <Empty description={t(section === 'experiments' ? 'catalog.noTestsYet' : 'catalog.noFilesYet')} />
+      {section === 'experiments' && item ? (
+        <ExperimentsPanel projectId={project.id} categoryId={item.id} canRegister={!project.archived && !item.archived} />
+      ) : (
+        <Empty description={t(section === 'experiments' ? 'ledger.chooseCategory' : 'catalog.noFilesYet')} />
+      )}
     </section>
   )
 }

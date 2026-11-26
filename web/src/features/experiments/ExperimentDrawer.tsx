@@ -1,0 +1,140 @@
+import { Alert, Button, Drawer, Radio } from 'antd'
+import { useState } from 'react'
+import { errorMessageKey } from '../../api/errorMessages.ts'
+import type { Experiment, Validity } from '../../api/experiments.ts'
+import { useI18n } from '../../i18n/useI18n.ts'
+import type { MessageKey } from '../../i18n/messages.ts'
+import { validityText } from './validity.ts'
+
+interface Props {
+  experiment: Experiment | undefined
+  canEdit: boolean
+  canJudge: boolean
+  onClose: () => void
+  onEdit: () => void
+  onJudge: (validity: Validity) => Promise<void>
+}
+
+function safeLink(url: string): string | undefined {
+  return /^https?:\/\//i.test(url) ? url : undefined
+}
+
+export function ExperimentDrawer({ experiment, canEdit, canJudge, onClose, onEdit, onJudge }: Props) {
+  const { t, locale } = useI18n()
+  const [choice, setChoice] = useState<Validity>()
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<string>()
+
+  const format = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  const published = experiment !== undefined && experiment.version > 0
+  const selected = choice ?? experiment?.validity
+
+  const save = async () => {
+    if (!choice) return
+    setBusy(true)
+    setFailure(undefined)
+    try {
+      await onJudge(choice)
+      setChoice(undefined)
+    } catch (error) {
+      setFailure(t(errorMessageKey(error)))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Drawer
+      open={experiment !== undefined}
+      onClose={() => {
+        setChoice(undefined)
+        setFailure(undefined)
+        onClose()
+      }}
+      size={480}
+      title={experiment?.name}
+      afterOpenChange={() => setFailure(undefined)}
+    >
+      {experiment && (
+        <>
+          {experiment.syncState !== 'synced' && (
+            <Alert type="warning" showIcon title={t(`ledger.sync.${experiment.syncState}` as MessageKey)} style={{ marginBottom: 16 }} />
+          )}
+          <dl className="status-details">
+            <dt>{t('ledger.col.date')}</dt>
+            <dd>{experiment.testDate}</dd>
+            <dt>{t('ledger.col.vin')}</dt>
+            <dd>{experiment.vin}</dd>
+            <dt>{t('ledger.col.model')}</dt>
+            <dd>{experiment.vehicleModel}</dd>
+            <dt>{t('ledger.col.executor')}</dt>
+            <dd>{experiment.executorName}</dd>
+            <dt>{t('ledger.col.validity')}</dt>
+            <dd>{t(validityText[experiment.validity])}</dd>
+            {experiment.batteryConfig && (
+              <>
+                <dt>{t('ledger.field.battery')}</dt>
+                <dd>{experiment.batteryConfig}</dd>
+              </>
+            )}
+            {experiment.dataset && (
+              <>
+                <dt>{t('ledger.field.dataset')}</dt>
+                <dd>{experiment.dataset}</dd>
+              </>
+            )}
+            {experiment.legacyUrl && (
+              <>
+                <dt>{t('ledger.field.legacy')}</dt>
+                <dd>
+                  {safeLink(experiment.legacyUrl) ? (
+                    <a href={safeLink(experiment.legacyUrl)} target="_blank" rel="noreferrer">
+                      {experiment.legacyUrl}
+                    </a>
+                  ) : (
+                    experiment.legacyUrl
+                  )}
+                </dd>
+              </>
+            )}
+            {experiment.comment && (
+              <>
+                <dt>{t('ledger.field.comment')}</dt>
+                <dd>{experiment.comment}</dd>
+              </>
+            )}
+            <dt>{t('ledger.registeredBy')}</dt>
+            <dd>
+              {experiment.registeredByName} · {format(experiment.createdAt)}
+            </dd>
+            <dt>{t('ledger.updatedAt')}</dt>
+            <dd>{format(experiment.updatedAt)}</dd>
+          </dl>
+
+          {!published && <p className="setup-intro">{t('ledger.waitingNote')}</p>}
+          {published && canJudge && (
+            <div className="judge">
+              <h2>{t('ledger.col.validity')}</h2>
+              <Radio.Group
+                value={selected}
+                onChange={(event) => setChoice(event.target.value as Validity)}
+                options={(Object.keys(validityText) as Validity[]).map((v) => ({ value: v, label: t(validityText[v]) }))}
+              />
+              <div className="setup-actions">
+                <Button type="primary" disabled={!choice || choice === experiment.validity} loading={busy} onClick={() => void save()}>
+                  {t('ledger.judge.save')}
+                </Button>
+              </div>
+              {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginTop: 12 }} />}
+            </div>
+          )}
+          {published && canEdit && (
+            <div className="setup-actions">
+              <Button onClick={onEdit}>{t('ledger.edit')}</Button>
+            </div>
+          )}
+        </>
+      )}
+    </Drawer>
+  )
+}

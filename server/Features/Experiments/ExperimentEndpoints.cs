@@ -1,0 +1,80 @@
+using System.Security.Claims;
+using StlaTdm.Api.Features.Catalog;
+using StlaTdm.Api.Features.Identity;
+using StlaTdm.Api.Features.Team;
+using StlaTdm.Api.Storage.SharedFolder;
+
+namespace StlaTdm.Api.Features.Experiments;
+
+public sealed record RegisterExperimentRequest(string? OpId, string? CategoryId, string? Validity, ExperimentFields? Fields);
+
+public sealed record UpdateExperimentRequest(string? OpId, int BaseVersion, ExperimentFields? Fields);
+
+public sealed record ValidityRequest(string? OpId, int BaseVersion, string? Validity);
+
+public static class ExperimentEndpoints
+{
+    public static void MapExperiments(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/projects/{projectId}/experiments");
+
+        group.MapGet("/", (string projectId, string? categoryId, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            Run(c, a, t, async (account, _) => Results.Json(await s.ListAsync(account, projectId, categoryId))));
+
+        group.MapGet("/{id}", (string projectId, string id, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            Run(c, a, t, async (account, _) => Results.Json(await s.GetAsync(account, projectId, id))));
+
+        group.MapPost("/", (string projectId, RegisterExperimentRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            Run(c, a, t, async (account, me) =>
+            {
+                if (r.Fields is null || string.IsNullOrWhiteSpace(r.CategoryId)) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Fields are required.", "fields");
+                return Results.Json(await s.RegisterAsync(account, me, projectId, Op(r.OpId), r.CategoryId, r.Validity, r.Fields), statusCode: 201);
+            }));
+
+        group.MapPut("/{id}", (string projectId, string id, UpdateExperimentRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            Run(c, a, t, async (account, me) =>
+            {
+                if (r.Fields is null) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Fields are required.", "fields");
+                return Results.Json(await s.UpdateAsync(account, me, projectId, id, Op(r.OpId), r.BaseVersion, r.Fields));
+            }));
+
+        group.MapPost("/{id}/validity", (string projectId, string id, ValidityRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            Run(c, a, t, async (account, me) =>
+                Results.Json(await s.SetValidityAsync(account, me, projectId, id, Op(r.OpId), r.BaseVersion, r.Validity ?? ""))));
+    }
+
+    private static string Op(string? opId) => Guid.TryParse(opId, out var id) ? id.ToString("N") : Guid.NewGuid().ToString("N");
+
+    private static async Task<IResult> Run(
+        HttpContext context, AccountStore accounts, TeamService team, Func<Account, TeamStatus, Task<IResult>> action)
+    {
+        try
+        {
+            if (await TeamEndpoints.Deny(context, accounts, team, admin: false) is { } denied)
+            {
+                return denied;
+            }
+            var account = accounts.FindById(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!)!;
+            return await action(account, await team.GetStatusAsync(account));
+        }
+        catch (ExperimentException e)
+        {
+            var status = e.Code switch
+            {
+                ErrorCodes.FieldInvalid => 400,
+                ErrorCodes.NotFound => 404,
+                ErrorCodes.Forbidden => 403,
+                _ => 409,
+            };
+            return ApiResults.Error(status, e.Code, e.Message, e.Field);
+        }
+        catch (CommitConflictException e)
+        {
+            return ApiResults.Error(e.Code == ErrorCodes.NotFound ? 404 : 409, e.Code, e.Message);
+        }
+        catch (SharedFolderException e)
+        {
+            return ApiResults.Error(409, e.Code, e.Message);
+        }
+    }
+}
