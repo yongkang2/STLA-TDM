@@ -9,7 +9,6 @@
 </head>
 <body>
   <header class="topbar">
-    <button id="nav-toggle" onclick="toggleNavigation()" class="nav-toggle" type="button" aria-expanded="false" aria-controls="sidebar" aria-label="车型与分类">☰</button>
     <span class="brand-mark"><img src="../docs/assets/stellantis-wordmark.png" alt="Stellantis" width="1199" height="848"></span>
     <span class="app-name">STLA-TDM</span>
     <div class="header-right"><span class="status neutral">演示数据</span><span class="account">周晨</span></div>
@@ -21,9 +20,12 @@
       <nav aria-label="试验与资源" id="navigation"></nav>
     </aside>
     <main>
-      <div id="path" class="path" aria-label="当前位置"></div>
+      <div class="scope-row">
+        <p id="path" class="path"></p>
+        <button id="nav-toggle" onclick="toggleNavigation()" class="nav-toggle ghost" type="button" aria-expanded="false" aria-controls="sidebar">车型与分类</button>
+      </div>
       <div class="title-row">
-        <h1 id="page-title"></h1>
+        <h1 id="page-title" tabindex="-1"></h1>
         <div class="actions" id="page-actions">
           <button id="import" onclick="importPreview()" type="button">导入 Excel</button>
           <button class="primary" id="register" onclick="register()" type="button"><span aria-hidden="true">＋</span> 登记试验</button>
@@ -35,9 +37,9 @@
           <input id="query" type="text" aria-label="VIN 或试验名称" placeholder="VIN 或试验名称" autocomplete="off">
           <button type="button" id="clear-query" onclick="clearQuery()" class="icon ghost" aria-label="清除搜索" hidden>×</button>
         </div>
-        <button type="button" id="dates-toggle" onclick="toggleFilter('dates')" aria-controls="dates" aria-expanded="false">试验日期 <span aria-hidden="true">⌄</span></button>
+        <button type="button" id="dates-toggle" onclick="toggleFilter('dates')" aria-controls="dates" aria-expanded="false"><span id="date-label">试验日期</span></button>
         <select id="validity" aria-label="有效性"><option value="">有效性</option><option>待判定</option><option>有效</option><option>无效</option></select>
-        <button type="button" id="more-toggle" onclick="toggleFilter('more')" aria-controls="more" aria-expanded="false">更多筛选</button>
+        <button type="button" id="more-toggle" onclick="toggleFilter('more')" aria-controls="more" aria-expanded="false"><span id="more-label">更多筛选</span></button>
         <div class="subfilters" id="dates" hidden>
           <label>起始日期 <input id="date-from" type="date"></label>
           <label>结束日期 <input id="date-to" type="date"></label>
@@ -46,8 +48,8 @@
           <label>执行工程师 <select id="engineer"><option value="">全部</option><option>周晨</option><option>林骁</option><option>顾宁</option><option>陆遥</option></select></label>
         </div>
       </form>
-      <div class="table-region" tabindex="0" role="region" aria-label="试验记录表">
-        <table aria-labelledby="page-title"><thead id="table-head"></thead><tbody id="table-body"></tbody></table>
+      <div class="table-region" id="table-region" tabindex="0" role="region" aria-labelledby="page-title">
+        <table id="records-table" aria-labelledby="page-title"><thead id="table-head"></thead><tbody id="table-body"></tbody></table>
       </div>
       <footer class="pagination">
         <span id="result-count" aria-live="polite"></span>

@@ -5,6 +5,7 @@ const escape = (value) => String(value).replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[c]));
 const headings = ["试验名称", "试验日期", "VIN", "车型", "执行工程师", "有效性", "附件"];
+const secondaryColumns = new Set([2, 3, 4, 6]);
 const vehicleGroups = {
   BYD01: { "低温标定": ["2026 冬试", "冷起动复验"], "能耗验证": ["道路负荷"] },
   LINK08: { "动力性": ["扭矩响应"], "能耗验证": ["道路负荷"] }
@@ -83,7 +84,8 @@ function renderNavigation() {
 
 function renderScope() {
   const group = Object.keys(vehicleGroups[vehicle]).find((key) => vehicleGroups[vehicle][key].includes(category));
-  $("path").textContent = resource ? vehicle : "试验台账  /  " + group;
+  $("path").textContent = resource ? vehicle : vehicle + " / 试验台账 / " + group;
+  $("records-table").classList.toggle("ledger-table", !resource);
   $("page-title").textContent = resource ? "车型资源库" : category;
   $("page-actions").hidden = resource;
   for (const id of ["dates-toggle", "validity", "more-toggle"]) $(id).hidden = resource;
@@ -120,6 +122,13 @@ function downloadLink(item) {
 }
 
 function renderTable() {
+  const dateActive = Boolean($("date-from").value || $("date-to").value);
+  const engineer = $("engineer").value;
+  $("date-label").textContent = dateActive ? "试验日期 · 已选" : "试验日期";
+  $("more-label").textContent = engineer ? "执行人 · " + engineer : "更多筛选";
+  $("dates-toggle").classList.toggle("filter-active", dateActive);
+  $("more-toggle").classList.toggle("filter-active", Boolean(engineer));
+  $("validity").classList.toggle("filter-active", Boolean($("validity").value));
   const candidates = resource ? resourceLists.get(vehicle) : records.filter((r) => r.vehicle === vehicle && r.category === category);
   const rows = candidates.filter((r) => resource ? r.name.toLowerCase().includes(query) : matches(r))
     .sort((a, b) => ascending ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
@@ -134,7 +143,8 @@ function renderTable() {
       return '<th scope="col" aria-sort="' + (ascending ? "ascending" : "descending")
         + '"><button class="ghost" type="button" id="sort-date">' + label + " " + (ascending ? "↑" : "↓") + "</button></th>";
     }
-    return '<th scope="col">' + (label || '<span class="sr-only">操作</span>') + "</th>";
+    const secondary = !resource && secondaryColumns.has(index) ? ' class="wide-column"' : "";
+    return '<th scope="col"' + secondary + ">" + (label || '<span class="sr-only">操作</span>') + "</th>";
   }).join("") + "</tr>";
   const rowCells = visible.map((r) => {
     if (resource) {
@@ -143,15 +153,18 @@ function renderTable() {
     }
     const tone = r.validity === "有效" ? "good" : r.validity === "无效" ? "bad" : "neutral";
     return '<tr><th scope="row"><a href="#record" data-record="' + escape(r.id) + '">' + escape(r.name)
-      + "</a></th>" + [r.date, r.vin, r.vehicle, r.engineer].map((value) => "<td>" + escape(value) + "</td>").join("")
-      + '<td><span class="status ' + tone + '">' + r.validity + "</span></td><td>"
+      + "</a></th><td>" + escape(r.date) + "</td>"
+      + [r.vin, r.vehicle, r.engineer].map((value) => '<td class="wide-column">' + escape(value) + "</td>").join("")
+      + '<td><span class="status ' + tone + '">' + r.validity + '</span></td><td class="wide-column">'
       + r.attachments.length + "</td></tr>";
   });
   const invalidRange = !resource && $("date-from").value && $("date-to").value && $("date-from").value > $("date-to").value;
   const emptyMessage = invalidRange ? "结束日期应晚于或等于起始日期" : candidates.length ? "没有匹配结果" : "这个分类还没有试验";
   $("table-body").innerHTML = rowCells.join("") || '<tr><td class="empty" colspan="' + columns.length + '">'
     + emptyMessage + (candidates.length ? ' <button type="button" id="clear-all">清除筛选</button>' : "") + "</td></tr>";
-  $("result-count").textContent = "共 " + rows.length + " 条";
+  $("result-count").textContent = pages > 1
+    ? (start + 1) + "–" + (start + visible.length) + " 项，共 " + rows.length + " 条"
+    : "共 " + rows.length + " 条";
   $("page-number").textContent = page;
   $("previous").disabled = page === 1;
   $("next").disabled = page === pages;
@@ -185,9 +198,9 @@ function detail(record, invoker) {
     '<li class="file-row"><span>' + escape(item.name) + "</span>" + downloadLink(item) + "</li>").join("");
   showPanel(record.name, "<section><dl class='fields'>" + fields + "</dl></section>"
     + (record.comment ? "<section><h2>Comment</h2><p>" + escape(record.comment) + "</p></section>" : "")
-    + '<section><h2>原件 <span class="neutral">(' + record.attachments.length + ')</span></h2>'
-    + '<div class="actions file-controls"><button type="button" id="pick-files">选择文件</button>'
-    + '<button type="button" id="pick-directory">选择文件夹</button></div>'
+    + '<section><div class="section-heading"><h2>原件 <span class="neutral">(' + record.attachments.length + ')</span></h2>'
+    + '<div class="actions file-controls"><button type="button" class="primary" id="pick-files">选择文件</button>'
+    + '<button type="button" id="pick-directory">选择文件夹</button></div></div>'
     + '<input hidden id="files" type="file" multiple><input hidden id="directory" type="file" webkitdirectory multiple>'
     + (fileRows ? '<ul class="file-list">' + fileRows + "</ul>" : '<p class="neutral">暂无附件</p>') + "</section>", invoker);
 
@@ -288,6 +301,7 @@ panel.addEventListener("close", () => {
 function toggleNavigation() {
   const open = $("sidebar").classList.toggle("is-open");
   $("nav-toggle").setAttribute("aria-expanded", String(open));
+  if (open) $("vehicle").focus();
 }
 $("vehicle").addEventListener("change", (event) => {
   vehicle = event.target.value;
@@ -302,7 +316,13 @@ $("navigation").addEventListener("click", (event) => {
   if (!resource) category = target.dataset.nav;
   resetFilters();
   renderScope();
-  $("navigation").querySelector("[aria-current]").focus();
+  if ($("sidebar").classList.contains("is-open") && $("nav-toggle").offsetWidth) {
+    $("sidebar").classList.remove("is-open");
+    $("nav-toggle").setAttribute("aria-expanded", "false");
+    $("page-title").focus();
+  } else {
+    $("navigation").querySelector("[aria-current]").focus();
+  }
 });
 $("query").addEventListener("compositionstart", () => { composing = true; clearTimeout(debounce); });
 $("query").addEventListener("compositionend", () => { composing = false; commitQuery(); });
@@ -328,6 +348,8 @@ for (const id of ["engineer", "validity", "date-from", "date-to", "page-size"]) 
 function turnPage(direction) {
   page += direction;
   renderTable();
+  $("table-region").focus({ preventScroll: true });
+  $("table-region").scrollIntoView({ block: "start" });
 }
 
 document.addEventListener("click", (event) => {
