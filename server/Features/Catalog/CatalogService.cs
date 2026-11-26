@@ -20,13 +20,13 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
     private ScopeReplayer<CatalogState> Catalog(string shared)
     {
         var dir = CommitLog.CatalogDirectory(shared);
-        return _catalogs.GetOrAdd(dir, d => new ScopeReplayer<CatalogState>(d, () => new CatalogState(), CatalogReducers.ApplyCatalog));
+        return _catalogs.GetOrAdd(dir, d => new ScopeReplayer<CatalogState>(d, () => new CatalogState(), CatalogReducers.ApplyCatalog, shared));
     }
 
     private ScopeReplayer<ProjectScopeState> Project(string shared, string projectId)
     {
         var dir = CommitLog.ProjectDirectory(shared, projectId);
-        return _projects.GetOrAdd(dir, d => new ScopeReplayer<ProjectScopeState>(d, () => new ProjectScopeState(), CatalogReducers.ApplyProject));
+        return _projects.GetOrAdd(dir, d => new ScopeReplayer<ProjectScopeState>(d, () => new ProjectScopeState(), CatalogReducers.ApplyProject, shared));
     }
 
     public async Task<CatalogView> GetAsync()
@@ -122,6 +122,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             RequireUniqueName(s.Categories.Values, name, null, parentId);
             RequireUniqueDirectory(s.Categories.Values.Where(c => c.ParentId == parentId), dir, null);
         }, () => Directory.CreateDirectory(CategoryPath(shared, project, replayer, parentId, dir)));
+        await replayer.RefreshAsync();
         return replayer.Read(s => CatalogReducers.View(s.Categories[id]));
     }
 
@@ -155,6 +156,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             RequireUniqueName(s.Folders.Values, name, null, null);
             RequireUniqueDirectory(s.Folders.Values, dir, null);
         }, () => Directory.CreateDirectory(Path.Combine(shared, project.DirectoryName, "resources", dir)));
+        await replayer.RefreshAsync();
         return replayer.Read(s => CatalogReducers.View(s.Folders[id]));
     }
 

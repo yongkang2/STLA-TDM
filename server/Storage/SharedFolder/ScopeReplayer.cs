@@ -3,14 +3,14 @@ using System.Text.Json;
 namespace StlaTdm.Api.Storage.SharedFolder;
 
 // Folds the receipts of one scope into a state, loading only the change files it has not seen yet.
-public sealed class ScopeReplayer<TState>(string scopeDirectory, Func<TState> create, Action<TState, CommitRecord, JsonElement> apply)
+public sealed class ScopeReplayer<TState>(string scopeDirectory, Func<TState> create, Action<TState, CommitRecord, JsonElement> apply, string? sharedRoot = null)
 {
     private readonly object _gate = new();
     private readonly ChangeStore _changes = new(scopeDirectory);
     private TState _state = create();
     private long _applied;
 
-    public CommitLog Log { get; } = new(scopeDirectory);
+    public CommitLog Log { get; } = new(scopeDirectory, sharedRoot);
     public ChangeStore Changes => _changes;
 
     // Reads the state under the same lock that protects updates.
