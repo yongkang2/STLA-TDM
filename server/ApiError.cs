@@ -8,6 +8,20 @@ public static class ErrorCodes
     public const string VersionConflict = "version-conflict";
     public const string NameConflict = "name-conflict";
     public const string NotFound = "not-found";
+    public const string Unauthenticated = "unauthenticated";
+    public const string InvalidCredentials = "invalid-credentials";
+    public const string TooManyAttempts = "too-many-attempts";
+    public const string UsernameInvalid = "username-invalid";
+    public const string UsernameTaken = "username-taken";
+    public const string DisplayNameInvalid = "display-name-invalid";
+    public const string PasswordTooShort = "password-too-short";
+    public const string LocaleInvalid = "locale-invalid";
 }
 
-public sealed record ApiErrorBody(string Code, string Message);
+public sealed record ApiErrorBody(string Code, string Message, string? Field = null);
+
+public static class ApiResults
+{
+    public static IResult Error(int status, string code, string message, string? field = null) =>
+        Results.Json(new ApiErrorBody(code, message, field), statusCode: status);
+}

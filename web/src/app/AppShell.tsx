@@ -4,6 +4,7 @@ import wordmark from '../assets/stellantis-wordmark-light.png'
 import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
 import { useI18n } from '../i18n/useI18n.ts'
+import { useAuth } from '../features/account/useAuth.ts'
 import { BrandScene } from './BrandScene.tsx'
 import { ServiceVersion } from './ServiceVersion.tsx'
 
@@ -14,6 +15,7 @@ const navItems: { to: string; label: MessageKey }[] = [
 
 export function AppShell() {
   const { t } = useI18n()
+  const { state, signOut } = useAuth()
   const [sidebarHidden, setSidebarHidden] = useState(false)
   const [narrowNavOpen, setNarrowNavOpen] = useState(false)
 
@@ -40,6 +42,14 @@ export function AppShell() {
         <span className="app-name">{t('app.title')}</span>
         <div className="header-right">
           <LanguageToggle />
+          {state.status === 'authenticated' && (
+            <>
+              <span className="account">{state.account.displayName}</span>
+              <button type="button" className="link-button" onClick={() => void signOut().catch(() => undefined)}>
+                {t('auth.signOut')}
+              </button>
+            </>
+          )}
         </div>
       </header>
       <div className={`workspace${sidebarHidden ? ' nav-collapsed' : ''}${narrowNavOpen ? ' narrow-nav-open' : ''}`}>

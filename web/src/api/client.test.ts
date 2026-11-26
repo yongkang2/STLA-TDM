@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, apiFetch } from './client.ts'
+import { ApiError, apiFetch, postJson, setCsrfToken, setUnauthenticatedHandler } from './client.ts'
 
 function stubFetch(result: Response | { rejectWith: unknown }) {
   vi.stubGlobal('fetch', vi.fn(() => ('rejectWith' in result ? Promise.reject(result.rejectWith) : Promise.resolve(result))))
@@ -8,6 +8,37 @@ function stubFetch(result: Response | { rejectWith: unknown }) {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('apiFetch', () => {
+  it('sends the antiforgery token on state-changing requests only', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json({}))))
+    setCsrfToken('abc')
+
+    await apiFetch('/api/x')
+    await postJson('/api/x', { a: 1 })
+
+    const calls = vi.mocked(fetch).mock.calls
+    expect(new Headers(calls[0]?.[1]?.headers).get('X-CSRF-TOKEN')).toBeNull()
+    expect(new Headers(calls[1]?.[1]?.headers).get('X-CSRF-TOKEN')).toBe('abc')
+  })
+
+  it('accepts an empty 204 response and keeps the field of a validation error', async () => {
+    stubFetch(new Response(null, { status: 204 }))
+    expect(await postJson('/api/x')).toBeUndefined()
+
+    stubFetch(Response.json({ code: 'username-taken', message: 'taken', field: 'username' }, { status: 409 }))
+    await expect(postJson('/api/x')).rejects.toMatchObject({ code: 'username-taken', field: 'username' })
+  })
+
+  it('tells the unauthenticated handler when the session has ended', async () => {
+    const handler = vi.fn()
+    setUnauthenticatedHandler(handler)
+    stubFetch(Response.json({ code: 'unauthenticated', message: 'x' }, { status: 401 }))
+
+    await apiFetch('/api/x').catch(() => undefined)
+
+    expect(handler).toHaveBeenCalledOnce()
+    setUnauthenticatedHandler(undefined)
+  })
+
   it('returns parsed JSON on success', async () => {
     stubFetch(Response.json({ ok: 1 }))
 
