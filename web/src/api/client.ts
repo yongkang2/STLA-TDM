@@ -18,6 +18,8 @@ export type ApiErrorCode =
   | 'upload-incomplete'
   | 'staging-missing'
   | 'withdrawn'
+  | 'recovery-failed'
+  | 'recovery-mode'
   | 'forbidden'
   | 'version-conflict'
   | 'name-conflict'
@@ -53,6 +55,8 @@ const knownCodes: readonly ApiErrorCode[] = [
   'upload-incomplete',
   'staging-missing',
   'withdrawn',
+  'recovery-failed',
+  'recovery-mode',
   'version-conflict',
   'name-conflict',
   'not-found',

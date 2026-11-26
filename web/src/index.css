@@ -742,3 +742,20 @@ button.nav-toggle {
 .resource-search {
   margin-bottom: var(--space-md);
 }
+
+.recovery {
+  display: grid;
+  gap: var(--space-md);
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: var(--space-xl) var(--space-lg);
+}
+
+.recovery h2 {
+  margin: var(--space-md) 0 var(--space-xs);
+}
+
+.recovery-details {
+  font-size: 0.875rem;
+  opacity: 0.85;
+}
