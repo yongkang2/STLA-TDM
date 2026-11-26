@@ -21,9 +21,11 @@ Project overview, product requirements, and architecture design live in `docs/`.
 
 ```text
 STLA-TDM/
-├─ AGENTS.md                   Agent entry point
-├─ DESIGN.md                   Frontend visual specification and theme values
-├─ UX-CONTRACT.md              UI interaction conventions and acceptance
+?? AGENTS.md                   Agent entry point
+?? DESIGN.md                   Frontend visual specification and theme values
+?? UX-CONTRACT.md              UI interaction conventions and acceptance
+?? Directory.Build.props       Product version and build options
+?? StlaTdm.slnx                Backend solution
 ├─ web/src/
 │  ├─ app/                     Browser entry, routing, layout
 │  ├─ api/                     Local API types, requests, and error handling
@@ -58,6 +60,8 @@ STLA-TDM/
    ├─ ARCHITECTURE.md          Technical decisions, data model, and coding conventions
    └─ CONTRIBUTING.md          Development collaboration and documentation maintenance rules
 ```
+
+The front-end `npm run build` outputs the pages to `server/wwwroot/` (ignored, not committed), which the local service hosts; unknown paths fall back to `index.html`. The `server/appsettings.json` Kestrel configuration pins the service address to `127.0.0.1:5180`, and `AllowedHosts` only admits loopback host names. The product version is maintained only in `Directory.Build.props`.
 
 For example, to change "who can determine validity", a developer edits the business rules in `server/Features/Experiments/` and adds permission test cases in `tests/Api.Tests/`. To adjust the list filter component, they go to `web/src/features/experiments/`. To add or reword UI text, they edit both files in `web/src/i18n/`.
 
