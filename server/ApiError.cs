@@ -13,6 +13,7 @@ public static class ErrorCodes
     public const string AlreadyApproved = "already-approved";
     public const string LastAdmin = "last-admin";
     public const string RosterCorrupt = "roster-corrupt";
+    public const string LogCorrupt = "log-corrupt";
     public const string Forbidden = "forbidden";
     public const string VersionConflict = "version-conflict";
     public const string NameConflict = "name-conflict";
