@@ -1,4 +1,4 @@
-import { Alert, Button, Table } from 'antd'
+import { Alert, Button, Input, Select, Table } from 'antd'
 import { useEffect, useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import {
@@ -7,7 +7,9 @@ import {
   setValidity,
   updateExperiment,
   type Experiment,
+  noFilters,
   type ExperimentFields,
+  type ExperimentFilters,
   type SyncState,
   type Validity,
 } from '../../api/experiments.ts'
@@ -20,29 +22,47 @@ import { ExperimentForm } from './ExperimentForm.tsx'
 import { validityText } from './validity.ts'
 
 const pollIntervalMs = 20_000
+const pageSize = 25
 
-// The tests of one category: list, registration, details, edits, and the validity judgement.
+// The tests of one category: filters, list, registration, details, edits, and the validity judgement.
 export function ExperimentsPanel({ projectId, categoryId, canRegister }: { projectId: string; categoryId: string; canRegister: boolean }) {
   const { t } = useI18n()
   const { state: team } = useTeam()
   const me = team.status === 'ready' ? team.team : undefined
   const [items, setItems] = useState<Experiment[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const [filters, setFilters] = useState<ExperimentFilters>(noFilters)
+  const [draftText, setDraftText] = useState('')
+  const [showMore, setShowMore] = useState(false)
   const [stale, setStale] = useState(false)
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<string>()
   const [members, setMembers] = useState<MemberView[]>([])
   const [reloadKey, setReloadKey] = useState(0)
-  const [openId, setOpenId] = useState<string>()
+  const [opened, setOpened] = useState<Experiment>()
   const [form, setForm] = useState<{ mode: 'create' | 'edit' }>()
+
+  // Typing waits 300 ms before it filters; Enter and clearing apply at once through the same state.
+  useEffect(() => {
+    if (draftText === filters.text) return
+    const timer = window.setTimeout(() => {
+      setFilters((current) => ({ ...current, text: draftText }))
+      setPage(1)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [draftText, filters.text])
 
   useEffect(() => {
     const controller = new AbortController()
     const load = () =>
-      listExperiments(projectId, categoryId, controller.signal)
+      listExperiments(projectId, categoryId, filters, page, pageSize, controller.signal)
         .then((list) => {
           setItems(list.items)
+          setTotal(list.total)
           setStale(list.stale)
           setFailure(undefined)
+          setOpened((current) => (current ? (list.items.find((e) => e.id === current.id) ?? current) : current))
         })
         .catch((error: unknown) => {
           if (!controller.signal.aborted) setFailure(t(errorMessageKey(error)))
@@ -55,7 +75,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
       controller.abort()
       window.clearInterval(timer)
     }
-  }, [projectId, categoryId, reloadKey, t])
+  }, [projectId, categoryId, filters, page, reloadKey, t])
 
   useEffect(() => {
     getMembers()
@@ -64,7 +84,17 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
   }, [])
 
   const reload = () => setReloadKey((key) => key + 1)
-  const open = items.find((e) => e.id === openId)
+  const change = (patch: Partial<ExperimentFilters>) => {
+    setFilters((current) => ({ ...current, ...patch }))
+    setPage(1)
+  }
+  const active = Object.values(filters).some(Boolean) || draftText !== ''
+  const clear = () => {
+    setDraftText('')
+    setFilters(noFilters)
+    setPage(1)
+  }
+  const open = opened
   const isAdmin = me?.role === 'admin'
   const canEdit = open !== undefined && (isAdmin || me?.memberId === open.registeredBy || me?.memberId === open.executorId)
   const canJudge = open !== undefined && (isAdmin || me?.memberId === open.executorId)
@@ -80,20 +110,73 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
           </Button>
         )}
       </div>
+      <form className="filters" role="search" onSubmit={(event) => { event.preventDefault(); change({ text: draftText }) }}>
+        <Input
+          allowClear
+          value={draftText}
+          aria-label={t('ledger.filter.text')}
+          placeholder={t('ledger.filter.text')}
+          onChange={(event) => setDraftText(event.target.value)}
+        />
+        <label>
+          {t('ledger.filter.from')} <Input type="date" value={filters.from} onChange={(event) => change({ from: event.target.value })} />
+        </label>
+        <label>
+          {t('ledger.filter.to')} <Input type="date" value={filters.to} onChange={(event) => change({ to: event.target.value })} />
+        </label>
+        <Select
+          aria-label={t('ledger.col.validity')}
+          style={{ minWidth: 140 }}
+          value={filters.validity}
+          onChange={(validity: Validity | '') => change({ validity })}
+          options={[
+            { value: '', label: t('ledger.col.validity') },
+            ...(Object.keys(validityText) as Validity[]).map((v) => ({ value: v, label: t(validityText[v]) })),
+          ]}
+        />
+        <Button aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>
+          {t('ledger.filter.more')}
+        </Button>
+        {showMore && (
+          <>
+            <Select
+              aria-label={t('ledger.col.executor')}
+              style={{ minWidth: 180 }}
+              value={filters.executorId}
+              onChange={(executorId: string) => change({ executorId })}
+              options={[{ value: '', label: t('ledger.col.executor') }, ...members.filter((m) => m.enabled).map((m) => ({ value: m.memberId, label: m.displayName }))]}
+            />
+            <Input
+              aria-label={t('ledger.col.model')}
+              placeholder={t('ledger.col.model')}
+              value={filters.model}
+              onChange={(event) => change({ model: event.target.value })}
+            />
+          </>
+        )}
+      </form>
+      <div className="result-strip">
+        <span role="status">{t('ledger.count', { count: total })}</span>
+        {active && (
+          <button type="button" className="link-button" onClick={clear}>
+            {t('ledger.filter.clear')}
+          </button>
+        )}
+      </div>
       {stale && <Alert type="warning" showIcon title={t('ledger.staleNote')} style={{ margin: '12px 0' }} />}
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ margin: '12px 0' }} />}
       <Table<Experiment>
         rowKey="id"
         loading={loading}
         dataSource={items}
-        pagination={{ pageSize: 25, hideOnSinglePage: true }}
-        locale={{ emptyText: t('catalog.noTestsYet') }}
+        pagination={{ current: page, pageSize, total, showSizeChanger: false, hideOnSinglePage: true, onChange: setPage }}
+        locale={{ emptyText: active ? t('ledger.noMatch') : t('catalog.noTestsYet') }}
         columns={[
           {
             title: t('ledger.col.name'),
             dataIndex: 'name',
             render: (name: string, row) => (
-              <button type="button" className="link-button" onClick={() => setOpenId(row.id)}>
+              <button type="button" className="link-button" onClick={() => setOpened(row)}>
                 {name}
               </button>
             ),
@@ -123,7 +206,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
         experiment={open}
         canEdit={canEdit}
         canJudge={canJudge}
-        onClose={() => setOpenId(undefined)}
+        onClose={() => setOpened(undefined)}
         onEdit={() => setForm({ mode: 'edit' })}
         onJudge={async (validity) => {
           if (!open) return
@@ -143,7 +226,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
             await updateExperiment(projectId, open.id, open.version, fields)
           } else {
             const created = await registerExperiment(projectId, categoryId, fields)
-            setOpenId(created.id)
+            setOpened(created)
           }
           reload()
         }}

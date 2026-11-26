@@ -1,0 +1,169 @@
+using System.Text;
+using Microsoft.Data.Sqlite;
+using StlaTdm.Api.Storage.Sqlite;
+
+namespace StlaTdm.Api.Features.Experiments;
+
+public sealed record ExperimentQuery(
+    string? CategoryId, string? Text, string? From, string? To, string? Validity, string? ExecutorId, string? Model, int Page, int PageSize)
+{
+    public const int MaxPageSize = 100;
+
+    public ExperimentQuery Normalized() => this with
+    {
+        Page = Math.Max(1, Page),
+        PageSize = Math.Clamp(PageSize <= 0 ? 25 : PageSize, 1, MaxPageSize),
+    };
+
+    // The same filters applied to a record that is not in the index yet (saved offline, waiting to sync).
+    public bool Matches(string categoryId, ExperimentFields f, string validity, IReadOnlyCollection<string>? categories)
+    {
+        if (CategoryId is not null && !(categories?.Contains(categoryId) ?? categoryId == CategoryId)) return false;
+        if (Text is { Length: > 0 } t && !f.Vin.Contains(t, StringComparison.OrdinalIgnoreCase) && !f.Name.Contains(t, StringComparison.OrdinalIgnoreCase)) return false;
+        if (From is not null && string.CompareOrdinal(f.TestDate, From) < 0) return false;
+        if (To is not null && string.CompareOrdinal(f.TestDate, To) > 0) return false;
+        if (Validity is not null && validity != Validity) return false;
+        if (ExecutorId is not null && f.ExecutorId != ExecutorId) return false;
+        return Model is not { Length: > 0 } m || f.VehicleModel.Contains(m, StringComparison.OrdinalIgnoreCase);
+    }
+}
+
+// Local, rebuildable copy of the published tests so that filtering and paging never touch the shared drive.
+public sealed class ExperimentIndex(StateDatabase database)
+{
+    public long Cursor(string projectId)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT seq FROM scope_cursor WHERE scope = $scope";
+        command.Parameters.AddWithValue("$scope", projectId);
+        return command.ExecuteScalar() is long seq ? seq : 0;
+    }
+
+    // Folds the tests changed since the cursor into the index and moves the cursor, in one transaction.
+    public void Apply(string projectId, long applied, IEnumerable<Experiment> changed)
+    {
+        using var connection = database.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        foreach (var e in changed)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT INTO experiment_index (project_id, id, category_id, name, test_date, vin, vehicle_model, executor_id, registered_by,
+                    created_at, updated_at, validity, battery_config, comment, dataset, legacy_url, version)
+                VALUES ($p, $id, $cat, $name, $date, $vin, $model, $exec, $reg, $created, $updated, $validity, $battery, $comment, $dataset, $legacy, $version)
+                ON CONFLICT(project_id, id) DO UPDATE SET name = excluded.name, test_date = excluded.test_date, vin = excluded.vin,
+                    vehicle_model = excluded.vehicle_model, executor_id = excluded.executor_id, updated_at = excluded.updated_at,
+                    validity = excluded.validity, battery_config = excluded.battery_config, comment = excluded.comment,
+                    dataset = excluded.dataset, legacy_url = excluded.legacy_url, version = excluded.version
+                """;
+            command.Parameters.AddWithValue("$p", projectId);
+            command.Parameters.AddWithValue("$id", e.Id);
+            command.Parameters.AddWithValue("$cat", e.CategoryId);
+            command.Parameters.AddWithValue("$name", e.Name);
+            command.Parameters.AddWithValue("$date", e.TestDate);
+            command.Parameters.AddWithValue("$vin", e.Vin);
+            command.Parameters.AddWithValue("$model", e.VehicleModel);
+            command.Parameters.AddWithValue("$exec", e.ExecutorId);
+            command.Parameters.AddWithValue("$reg", e.RegisteredBy);
+            command.Parameters.AddWithValue("$created", e.CreatedAt.ToString("O"));
+            command.Parameters.AddWithValue("$updated", e.UpdatedAt.ToString("O"));
+            command.Parameters.AddWithValue("$validity", e.Validity);
+            command.Parameters.AddWithValue("$battery", (object?)e.BatteryConfig ?? DBNull.Value);
+            command.Parameters.AddWithValue("$comment", (object?)e.Comment ?? DBNull.Value);
+            command.Parameters.AddWithValue("$dataset", (object?)e.Dataset ?? DBNull.Value);
+            command.Parameters.AddWithValue("$legacy", (object?)e.LegacyUrl ?? DBNull.Value);
+            command.Parameters.AddWithValue("$version", e.Version);
+            command.ExecuteNonQuery();
+        }
+
+        using var cursor = connection.CreateCommand();
+        cursor.Transaction = transaction;
+        cursor.CommandText = "INSERT INTO scope_cursor (scope, seq) VALUES ($scope, $seq) ON CONFLICT(scope) DO UPDATE SET seq = excluded.seq";
+        cursor.Parameters.AddWithValue("$scope", projectId);
+        cursor.Parameters.AddWithValue("$seq", applied);
+        cursor.ExecuteNonQuery();
+        transaction.Commit();
+    }
+
+    public (List<Experiment> Rows, int Total) Query(string projectId, ExperimentQuery q, IReadOnlyCollection<string>? categories, int skip, int take)
+    {
+        using var connection = database.OpenConnection();
+        var where = new StringBuilder("project_id = $p");
+        using var count = connection.CreateCommand();
+        using var select = connection.CreateCommand();
+        var parameters = new List<(string, object)> { ("$p", projectId) };
+
+        if (q.CategoryId is not null)
+        {
+            var ids = categories is { Count: > 0 } ? categories : [q.CategoryId];
+            where.Append(" AND category_id IN (").Append(string.Join(",", ids.Select((id, i) =>
+            {
+                parameters.Add(($"$c{i}", id));
+                return $"$c{i}";
+            }))).Append(')');
+        }
+        if (q.Text is { Length: > 0 } text)
+        {
+            where.Append(" AND (instr(lower(vin), lower($text)) > 0 OR instr(lower(name), lower($text)) > 0)");
+            parameters.Add(("$text", text));
+        }
+        if (q.From is not null) { where.Append(" AND test_date >= $from"); parameters.Add(("$from", q.From)); }
+        if (q.To is not null) { where.Append(" AND test_date <= $to"); parameters.Add(("$to", q.To)); }
+        if (q.Validity is not null) { where.Append(" AND validity = $validity"); parameters.Add(("$validity", q.Validity)); }
+        if (q.ExecutorId is not null) { where.Append(" AND executor_id = $exec"); parameters.Add(("$exec", q.ExecutorId)); }
+        if (q.Model is { Length: > 0 } model)
+        {
+            where.Append(" AND instr(lower(vehicle_model), lower($model)) > 0");
+            parameters.Add(("$model", model));
+        }
+
+        count.CommandText = $"SELECT COUNT(*) FROM experiment_index WHERE {where}";
+        select.CommandText = $"""
+            SELECT id, category_id, name, test_date, vin, vehicle_model, executor_id, registered_by, created_at, updated_at, validity,
+                   battery_config, comment, dataset, legacy_url, version
+            FROM experiment_index WHERE {where} ORDER BY test_date DESC, id LIMIT $take OFFSET $skip
+            """;
+        foreach (var (name, value) in parameters)
+        {
+            count.Parameters.AddWithValue(name, value);
+            select.Parameters.AddWithValue(name, value);
+        }
+        select.Parameters.AddWithValue("$take", take);
+        select.Parameters.AddWithValue("$skip", skip);
+
+        var total = Convert.ToInt32(count.ExecuteScalar());
+        using var reader = select.ExecuteReader();
+        var rows = new List<Experiment>();
+        while (reader.Read())
+        {
+            rows.Add(Read(reader));
+        }
+        return (rows, total);
+    }
+
+    public Experiment? Find(string projectId, string id)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT id, category_id, name, test_date, vin, vehicle_model, executor_id, registered_by, created_at, updated_at, validity,
+                   battery_config, comment, dataset, legacy_url, version
+            FROM experiment_index WHERE project_id = $p AND id = $id
+            """;
+        command.Parameters.AddWithValue("$p", projectId);
+        command.Parameters.AddWithValue("$id", id);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? Read(reader) : null;
+    }
+
+    private static Experiment Read(SqliteDataReader r) => new()
+    {
+        Id = r.GetString(0), CategoryId = r.GetString(1), Name = r.GetString(2), TestDate = r.GetString(3), Vin = r.GetString(4),
+        VehicleModel = r.GetString(5), ExecutorId = r.GetString(6), RegisteredBy = r.GetString(7),
+        CreatedAt = DateTimeOffset.Parse(r.GetString(8)), UpdatedAt = DateTimeOffset.Parse(r.GetString(9)), Validity = r.GetString(10),
+        BatteryConfig = r.IsDBNull(11) ? null : r.GetString(11), Comment = r.IsDBNull(12) ? null : r.GetString(12),
+        Dataset = r.IsDBNull(13) ? null : r.GetString(13), LegacyUrl = r.IsDBNull(14) ? null : r.GetString(14), Version = r.GetInt32(15),
+    };
+}

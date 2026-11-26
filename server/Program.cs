@@ -23,6 +23,7 @@ builder.Services.AddSingleton<RosterStore>();
 builder.Services.AddSingleton<IOperationHandler>(sp => new ExperimentOperationHandler(ExperimentActions.Create, sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>()));
 builder.Services.AddSingleton<IOperationHandler>(sp => new ExperimentOperationHandler(ExperimentActions.Update, sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>()));
 builder.Services.AddSingleton<IOperationHandler>(sp => new ExperimentOperationHandler(ExperimentActions.Validity, sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>()));
+builder.Services.AddSingleton(sp => new ExperimentIndex(sp.GetRequiredService<StorageContext>().Database));
 builder.Services.AddSingleton<ExperimentService>();
 builder.Services.AddSingleton(sp => new CatalogService(
     sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
