@@ -1,8 +1,11 @@
 import { Alert, Button, Input, Modal, Select, Table } from 'antd'
 import { apiFetch } from '../../api/client.ts'
+import { useSearchParams } from 'react-router'
 import { useEffect, useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import {
+  getExperiment,
+  ledgerExportUrl,
   listExperiments,
   registerExperiment,
   setValidity,
@@ -28,7 +31,9 @@ const pageSize = 25
 
 // The tests of one category: filters, list, registration, details, edits, and the validity judgement.
 export function ExperimentsPanel({ projectId, categoryId, canRegister }: { projectId: string; categoryId: string; canRegister: boolean }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
+  const [link, setLink] = useSearchParams()
+  const linkedId = link.get('test')
   const { state: team } = useTeam()
   const me = team.status === 'ready' ? team.team : undefined
   const [items, setItems] = useState<Experiment[]>([])
@@ -86,6 +91,26 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
       .catch(() => undefined)
   }, [])
 
+  const [linkFailure, setLinkFailure] = useState<string>()
+  useEffect(() => {
+    if (!linkedId) return
+    const controller = new AbortController()
+    getExperiment(projectId, linkedId, controller.signal)
+      .then((experiment) => {
+        if (controller.signal.aborted) return
+        if (experiment.categoryId !== categoryId || experiment.version < 1) {
+          setLinkFailure(t('error.not-found'))
+          return
+        }
+        setLinkFailure(undefined)
+        setOpened(experiment)
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setLinkFailure(t(errorMessageKey(error)))
+      })
+    return () => controller.abort()
+  }, [projectId, categoryId, linkedId, t])
+
   const reload = () => setReloadKey((key) => key + 1)
   const change = (patch: Partial<ExperimentFilters>) => {
     setFilters((current) => ({ ...current, ...patch }))
@@ -121,6 +146,9 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
   return (
     <div>
       <div className="title-row">
+        {total > 0 && (
+          <Button href={ledgerExportUrl(projectId, categoryId, filters, locale)} download>{t('ledger.exportExcel')}</Button>
+        )}
         {isAdmin && !me?.offline && (
           <Button loading={checking} onClick={() => void checkOriginals()}>{t('consistency.check')}</Button>
         )}
@@ -133,6 +161,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
           </>
         )}
       </div>
+      {linkFailure && <Alert type="error" title={linkFailure} role="alert" />}
       {checkFailure && <Alert type="error" title={checkFailure} role="alert" />}
       <Modal open={Boolean(check)} title={t('consistency.check')} footer={null} onCancel={() => setCheck(undefined)}>
         {check && (
@@ -253,7 +282,14 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
         canJudge={canJudge}
         memberId={me?.memberId ?? undefined}
         isAdmin={isAdmin}
-        onClose={() => setOpened(undefined)}
+        onClose={() => {
+          setOpened(undefined)
+          if (linkedId) {
+            const next = new URLSearchParams(link)
+            next.delete('test')
+            setLink(next, { replace: true })
+          }
+        }}
         onUploaded={reload}
         onEdit={() => setForm({ mode: 'edit' })}
         onJudge={async (validity) => {

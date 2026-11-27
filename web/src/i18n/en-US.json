@@ -327,5 +327,17 @@
   "consistency.path": "Path",
   "consistency.issue": "Issue",
   "consistency.missing": "Missing",
-  "consistency.mismatch": "Checksum mismatch"
+  "consistency.mismatch": "Checksum mismatch",
+  "ledger.exportExcel": "Export Excel",
+  "ledger.copyLink": "Copy test link",
+  "ledger.linkCopied": "Link copied",
+  "ledger.copyLinkFailed": "Could not copy the test link.",
+  "health.update": "Version {version} is available. Get it from your team’s package distribution location.",
+  "uploads.batchDownload": "Download selected ({count})",
+  "uploads.batchUnavailable": "Unavailable uploads: {names}",
+  "uploads.select": "Select {name}",
+  "catalog.recent": "Recent vehicles",
+  "catalog.favorites": "Favorite vehicles",
+  "catalog.addFavorite": "Add to favorites",
+  "catalog.removeFavorite": "Remove from favorites"
 }

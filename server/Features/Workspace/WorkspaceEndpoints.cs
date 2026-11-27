@@ -20,6 +20,26 @@ public static class WorkspaceEndpoints
     {
         var group = app.MapGroup("/api/workspace");
         group.MapGet("/", (WorkspaceStore store, SharedFolderMonitor monitor) => Results.Json(Describe(store, monitor)));
+        group.MapGet("/release", async (WorkspaceStore store, SharedFolderMonitor monitor) =>
+        {
+            if (store.Get() is not { } config || monitor.Current.State is not (SharedFolderState.Connected or SharedFolderState.ReadOnly))
+                return Results.NoContent();
+            try
+            {
+                var latest = await SharedIo.RunAsync(() =>
+                {
+                    var file = new FileInfo(Path.Combine(config.SharedPath, SharedFolderProbe.ControlDirectoryName, "latest-version.txt"));
+                    return file.Exists && file.Length <= 64 ? File.ReadAllText(file.FullName).Trim() : "";
+                }, TimeSpan.FromSeconds(2));
+                return Version.TryParse(latest, out var available) && Version.TryParse(AppInfo.Version, out var current) && available > current
+                    ? Results.Json(new { version = available.ToString() })
+                    : Results.NoContent();
+            }
+            catch (SharedFolderException)
+            {
+                return Results.NoContent();
+            }
+        });
         group.MapPost("/check", CheckNow);
         group.MapPut("/", Configure);
     }

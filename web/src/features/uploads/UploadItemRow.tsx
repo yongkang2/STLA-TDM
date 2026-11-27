@@ -12,6 +12,7 @@ interface Props {
   projectId: string
   item: UploadItem
   canWithdraw: boolean
+  selection?: React.ReactNode
   // Set when the item is shown outside its own folder, as in search results.
   location?: string
   matches?: string[]
@@ -20,7 +21,7 @@ interface Props {
 }
 
 // One published or unfinished item: its details, the download of the original, and the withdrawal.
-export function UploadItemRow({ projectId, item, canWithdraw, location, matches, onChanged, onFailure }: Props) {
+export function UploadItemRow({ projectId, item, canWithdraw, selection, location, matches, onChanged, onFailure }: Props) {
   const { t, locale } = useI18n()
   const [entries, setEntries] = useState<UploadEntry[]>()
   const [busy, setBusy] = useState(false)
@@ -79,6 +80,7 @@ export function UploadItemRow({ projectId, item, canWithdraw, location, matches,
   return (
     <li className={item.withdrawn ? 'upload-withdrawn' : undefined}>
       <div className="upload-name">
+        {selection}
         {item.rootName}
         {item.kind === 'directory' && <span className="upload-tag">{t('uploads.folder')}</span>}
       </div>

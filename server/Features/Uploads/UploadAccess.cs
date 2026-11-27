@@ -87,7 +87,55 @@ public sealed class UploadAccess(
     public async Task WriteZipAsync(ZipPlan plan, Stream output, CancellationToken cancellationToken)
     {
         await using var archive = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, cancellationToken);
-        var rootName = plan.Manifest.RootName;
+        await AddFolderAsync(archive, plan, "", cancellationToken);
+    }
+
+    public async Task<(List<DownloadPlan> Plans, List<string> Unavailable)> PlanBatchAsync(string projectId, string[] ids)
+    {
+        var plans = new List<DownloadPlan>();
+        var unavailable = new List<string>();
+        foreach (var id in ids)
+        {
+            try
+            {
+                var plan = await PlanAsync(projectId, id, null);
+                var present = await SharedIo.RunAsync(() => plan switch
+                {
+                    FilePlan file => File.Exists(file.Path),
+                    ZipPlan folder => Directory.Exists(folder.Root) && folder.Manifest.Entries.All(entry =>
+                    {
+                        var path = Path.Combine([folder.Root, .. entry.Path.Split('/')]);
+                        return entry.EntryKind == "directory" ? Directory.Exists(path) : File.Exists(path);
+                    }),
+                    _ => false,
+                });
+                if (present) plans.Add(plan);
+                else unavailable.Add(id);
+            }
+            catch (UploadException)
+            {
+                unavailable.Add(id);
+            }
+        }
+        return (plans, unavailable);
+    }
+
+    public async Task WriteBatchAsync(IReadOnlyList<DownloadPlan> plans, Stream output, CancellationToken cancellationToken)
+    {
+        await using var archive = await ZipArchive.CreateAsync(output, ZipArchiveMode.Create, leaveOpen: true, entryNameEncoding: null, cancellationToken);
+        for (var i = 0; i < plans.Count; i++)
+        {
+            var prefix = $"{i + 1:D2}/";
+            if (plans[i] is FilePlan file)
+                await AddFileAsync(archive, file, prefix + file.FileName, cancellationToken);
+            else if (plans[i] is ZipPlan folder)
+                await AddFolderAsync(archive, folder, prefix, cancellationToken);
+        }
+    }
+
+    private async Task AddFolderAsync(ZipArchive archive, ZipPlan plan, string prefix, CancellationToken cancellationToken)
+    {
+        var rootName = prefix + plan.Manifest.RootName;
         if (plan.Manifest.Entries.Count == 0) archive.CreateEntry(rootName + "/");
         foreach (var entry in plan.Manifest.Entries)
         {
@@ -98,11 +146,16 @@ public sealed class UploadAccess(
                 continue;
             }
             var source = Path.Combine([plan.Root, .. entry.Path.Split('/')]);
-            await using var file = await OpenAsync(new FilePlan(source, entry.Path, entry.Size));
-            var target = archive.CreateEntry(name, CompressionLevel.Fastest);
-            await using var stream = await target.OpenAsync(cancellationToken);
-            await file.CopyToAsync(stream, cancellationToken);
+            await AddFileAsync(archive, new FilePlan(source, entry.Path, entry.Size), name, cancellationToken);
         }
+    }
+
+    private async Task AddFileAsync(ZipArchive archive, FilePlan plan, string entryName, CancellationToken cancellationToken)
+    {
+        await using var file = await OpenAsync(plan);
+        var target = archive.CreateEntry(entryName, CompressionLevel.Fastest);
+        await using var stream = await target.OpenAsync(cancellationToken);
+        await file.CopyToAsync(stream, cancellationToken);
     }
 
     public async Task<object> CheckOriginalsAsync(string projectId, CancellationToken cancellationToken)

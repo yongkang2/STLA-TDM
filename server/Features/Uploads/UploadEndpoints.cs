@@ -57,6 +57,19 @@ public static class UploadEndpoints
         app.MapGet("/api/projects/{projectId}/resource-folders/{folderId}/uploads", (string projectId, string folderId, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
             Run(c, a, t, async (account, _) => Results.Json(await s.ListAsync(account, projectId, UploadParents.Folder, folderId))));
 
+        app.MapGet("/api/projects/{projectId}/uploads/batch-download", (string projectId, string[] item, bool? check, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
+            Run(c, a, t, async (_, _) =>
+            {
+                var ids = item.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                if (ids.Length is < 2 or > 50 || ids.Any(id => !Guid.TryParseExact(id, "N", out _)))
+                    return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Select between 2 and 50 upload items.");
+                var (plans, unavailable) = await x.PlanBatchAsync(projectId, ids);
+                if (check == true) return Results.Json(new { unavailable });
+                if (unavailable.Count > 0) return Results.Conflict(new { unavailable });
+                c.Features.Get<IHttpBodyControlFeature>()!.AllowSynchronousIO = true;
+                return Results.Stream(output => x.WriteBatchAsync(plans, output, c.RequestAborted), "application/zip", "STLA-TDM-uploads.zip");
+            }));
+
         app.MapGet("/api/projects/{projectId}/uploads/{itemId}/entries", (string projectId, string itemId, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
             Run(c, a, t, async (_, _) => Results.Json(await x.EntriesAsync(projectId, itemId))));
 

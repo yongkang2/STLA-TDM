@@ -92,9 +92,10 @@ public sealed class ExperimentService(
         }
     }
 
-    public async Task<ExperimentList> ListAsync(Account account, string projectId, ExperimentQuery input)
+    public async Task<ExperimentList> ListAsync(Account account, string projectId, ExperimentQuery input, bool export = false)
     {
         var q = input.Normalized();
+        if (export) q = q with { Page = 1, PageSize = LedgerWorkbook.MaxRows + 1 };
         using var inUse = cache.Use(projectId);
         var names = await MemberNamesAsync();
         var pending = PendingOperations(account.Id, projectId);

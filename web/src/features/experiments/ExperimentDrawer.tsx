@@ -28,6 +28,18 @@ export function ExperimentDrawer({ experiment, canEdit, canJudge, memberId, isAd
   const [choice, setChoice] = useState<Validity>()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string>()
+  const [copied, setCopied] = useState(false)
+
+  const copyLink = async (test: Experiment) => {
+    try {
+      const url = new URL(`/experiments/${test.projectId}/${test.categoryId}`, window.location.origin)
+      url.searchParams.set('test', test.id)
+      await navigator.clipboard.writeText(url.href)
+      setCopied(true)
+    } catch {
+      setFailure(t('ledger.copyLinkFailed'))
+    }
+  }
 
   const format = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   const published = experiment !== undefined && experiment.version > 0
@@ -52,11 +64,17 @@ export function ExperimentDrawer({ experiment, canEdit, canJudge, memberId, isAd
       open={experiment !== undefined}
       onClose={() => {
         setChoice(undefined)
+        setCopied(false)
         setFailure(undefined)
         onClose()
       }}
       size={480}
       title={experiment?.name}
+      extra={experiment && published && (
+        <Button size="small" onClick={() => void copyLink(experiment)}>
+          {t(copied ? 'ledger.linkCopied' : 'ledger.copyLink')}
+        </Button>
+      )}
       afterOpenChange={() => setFailure(undefined)}
     >
       {experiment && (

@@ -56,6 +56,15 @@ export function listExperiments(projectId: string, categoryId: string, filters: 
   return apiFetch<ExperimentList>(`/api/projects/${projectId}/experiments?${query}`, { signal })
 }
 
+export const getExperiment = (projectId: string, id: string, signal?: AbortSignal) =>
+  apiFetch<Experiment>(`/api/projects/${projectId}/experiments/${encodeURIComponent(id)}`, { signal })
+
+export function ledgerExportUrl(projectId: string, categoryId: string, filters: ExperimentFilters, locale: string) {
+  const query = new URLSearchParams({ categoryId, locale })
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key === 'text' ? 'q' : key, value)
+  return `/api/projects/${projectId}/experiments/export?${query}`
+}
+
 export const registerExperiment = (projectId: string, categoryId: string, fields: ExperimentFields) =>
   postJson<Experiment>(`/api/projects/${projectId}/experiments`, { opId: newOperationId(), categoryId, fields })
 

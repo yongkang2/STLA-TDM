@@ -1,6 +1,7 @@
 import { Button, Dropdown, Select, Switch, Tag, Tree } from 'antd'
 import type { DataNode } from 'antd/es/tree'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../account/useAuth.ts'
 import { matchPath, useLocation, useNavigate } from 'react-router'
 import type { NodeKind, NodeView, ProjectView } from '../../api/catalog.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
@@ -24,6 +25,18 @@ function buildTree(nodes: NodeView[], parentId: string | null, showArchived: boo
     }))
 }
 
+type VehicleShortcuts = { recent: string[]; favorites: string[] }
+
+function readShortcuts(key: string): VehicleShortcuts {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<VehicleShortcuts>
+    const ids = (value: unknown) => Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []
+    return { recent: ids(data.recent), favorites: ids(data.favorites) }
+  } catch {
+    return { recent: [], favorites: [] }
+  }
+}
+
 // Vehicle picker, category tree (or resource folders), and the actions to create and maintain them.
 export function CatalogSidebar() {
   const { t } = useI18n()
@@ -40,14 +53,44 @@ export function CatalogSidebar() {
   const params = (ledger ?? resources)?.params
   const isAdmin = team.status === 'ready' && team.team.role === 'admin' && !team.team.offline
 
+  const { state: auth } = useAuth()
+  const key = auth.status === 'authenticated' ? `stla-tdm-vehicles:${auth.account.id}` : undefined
+  const [shortcuts, setShortcuts] = useState(() => key ? readShortcuts(key) : { recent: [], favorites: [] })
   const catalog = state.status === 'ready' ? state.catalog : undefined
   const projects = useMemo(
     () => (catalog?.projects ?? []).filter((p) => showArchived || !p.archived),
     [catalog, showArchived],
   )
+  const project: ProjectView | undefined = catalog?.projects.find((p) => p.id === params?.projectId)
+  const currentProjectId = project?.id
+  useEffect(() => {
+    if (!currentProjectId || project?.archived) return
+    setShortcuts((current) => current.recent[0] === currentProjectId ? current
+      : { ...current, recent: [currentProjectId, ...current.recent.filter((id) => id !== currentProjectId)].slice(0, 5) })
+  }, [currentProjectId, project?.archived])
+  useEffect(() => {
+    try {
+      if (key) localStorage.setItem(key, JSON.stringify(shortcuts))
+    } catch {
+      // Shortcuts remain available until the page closes.
+    }
+  }, [key, shortcuts])
   if (!catalog) return null
 
-  const project: ProjectView | undefined = catalog.projects.find((p) => p.id === params?.projectId)
+  const options = (ids: string[]) => ids.flatMap((id) => {
+    const target = projects.find((p) => p.id === id && !p.archived)
+    return target ? [{ key: id, label: target.name, onClick: () => go(id) }] : []
+  })
+  const favorites = options(shortcuts.favorites)
+  const recent = options(shortcuts.recent)
+  const isFavorite = currentProjectId !== undefined && shortcuts.favorites.includes(currentProjectId)
+  const toggleFavorite = () => {
+    if (!currentProjectId) return
+    setShortcuts((current) => ({
+      ...current,
+      favorites: isFavorite ? current.favorites.filter((id) => id !== currentProjectId) : [...current.favorites, currentProjectId],
+    }))
+  }
   const selected = project && params?.itemId ? (section === 'resources' ? project.folders : project.categories).find((n) => n.id === params.itemId) : undefined
   const go = (projectId: string, itemId?: string) => void navigate(`/${section}/${projectId}${itemId ? `/${itemId}` : ''}`)
 
@@ -101,6 +144,21 @@ export function CatalogSidebar() {
         options={projects.map((p) => ({ value: p.id, label: p.archived ? `${p.name} · ${t('catalog.archivedTag')}` : p.name }))}
       />
       <div className="catalog-actions">
+        {favorites.length > 0 && (
+          <Dropdown menu={{ items: favorites }} trigger={['click']}>
+            <Button size="small">{t('catalog.favorites')}</Button>
+          </Dropdown>
+        )}
+        {recent.length > 0 && (
+          <Dropdown menu={{ items: recent }} trigger={['click']}>
+            <Button size="small">{t('catalog.recent')}</Button>
+          </Dropdown>
+        )}
+        {project && !project.archived && (
+          <Button size="small" onClick={toggleFavorite}>
+            {t(isFavorite ? 'catalog.removeFavorite' : 'catalog.addFavorite')}
+          </Button>
+        )}
         <Button
           size="small"
           onClick={() =>
