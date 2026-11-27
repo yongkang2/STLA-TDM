@@ -64,7 +64,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' })
         {trail.at(-1)}
       </h1>
       {section === 'experiments' && item ? (
-        <ExperimentsPanel projectId={project.id} categoryId={item.id} canRegister={!project.archived && !item.archived} />
+        <ExperimentsPanel key={`${project.id}/${item.id}`} projectId={project.id} categoryId={item.id} canRegister={!project.archived && !item.archived} />
       ) : section === 'resources' ? (
         <ResourcesPanel projectId={project.id} folderId={item?.id} canUpload={!project.archived && !item?.archived} archived={Boolean(item?.archived)} />
       ) : (

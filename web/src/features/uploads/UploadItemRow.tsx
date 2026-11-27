@@ -1,5 +1,5 @@
 import { Button, Popconfirm } from 'antd'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { downloadUrl, listUploadEntries, withdrawUpload, type UploadEntry, type UploadItem } from '../../api/uploads.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
@@ -12,7 +12,7 @@ interface Props {
   projectId: string
   item: UploadItem
   canWithdraw: boolean
-  selection?: React.ReactNode
+  selection?: ReactNode
   // Set when the item is shown outside its own folder, as in search results.
   location?: string
   matches?: string[]

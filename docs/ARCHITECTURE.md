@@ -286,3 +286,5 @@ Extensions fetch data from the query entry point of the relevant business module
 The diagnostic ZIP exports sanitized local log headers and the latest in-process publish-lock samples. The administrator consistency check uses the current workspace, the published manifest digest, and streamed SHA-256 reads of the originals. It reports mismatches without modifying the workspace.
 
 Ledger export reuses the authorized filtered query and emits an XLSX workbook with text cells. Test links carry the project, category and test identifiers and use the normal experiment authorization path. Batch download validates the selected items, then streams originals into one ZIP with a numbered directory for each item to preserve names and prevent collisions. The local client reads the optional version notice from the active share and stores account-scoped vehicle shortcuts in browser storage.
+
+The simulation records server timings for the shared index refresh and the SQLite query alongside end-to-end API latency.

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Identity;
@@ -92,21 +93,25 @@ public sealed class ExperimentService(
         }
     }
 
-    public async Task<ExperimentList> ListAsync(Account account, string projectId, ExperimentQuery input, bool export = false)
+    public async Task<ExperimentList> ListAsync(Account account, string projectId, ExperimentQuery input, bool export = false, Action<double, double>? onTiming = null)
     {
         var q = input.Normalized();
         if (export) q = q with { Page = 1, PageSize = LedgerWorkbook.MaxRows + 1 };
         using var inUse = cache.Use(projectId);
         var names = await MemberNamesAsync();
         var pending = PendingOperations(account.Id, projectId);
+        var started = Stopwatch.GetTimestamp();
         var online = await RefreshIndexAsync(projectId);
+        var refreshMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         var categories = Subtree(projectId, q.CategoryId);
 
         var waiting = PendingCreates(pending, projectId, q, categories, names).OrderByDescending(e => e.TestDate).ThenByDescending(e => e.CreatedAt).ToList();
         var skip = (q.Page - 1) * q.PageSize;
         var fromWaiting = waiting.Skip(skip).Take(q.PageSize).ToList();
+        started = Stopwatch.GetTimestamp();
         var (rows, total) = index.Query(projectId, q, categories, Math.Max(0, skip - waiting.Count), q.PageSize - fromWaiting.Count);
 
+        onTiming?.Invoke(refreshMs, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         var items = fromWaiting
             .Concat(rows.Select(e => View(e, projectId, names, pending.Any(o => o.TargetId == e.Id && o.Action != ExperimentActions.Create) ? OutboxStatus.Pending : "synced", null)))
             .ToList();
