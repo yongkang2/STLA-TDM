@@ -94,6 +94,7 @@ export function SharedStatus() {
           <dt>{t('sync.lastSynced')}</dt>
           <dd>{format(sync?.lastSuccessAt ?? null)}</dd>
         </dl>
+        <Button href="/api/diagnostics/download">{t('diagnostics.download')}</Button>
         {failure && <p role="alert" className="field-error">{failure}</p>}
       </Modal>
     </>

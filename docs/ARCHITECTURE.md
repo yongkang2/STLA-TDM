@@ -282,3 +282,5 @@ Check the permission matrix with different Windows accounts and record the effec
 | Automatic template-based reports | Reading registrations and published manifests by test ID; tracing inputs by test ID, upload item ID, and original-file SHA-256 | Result rules and template versions, trigger timing, and format are defined later. Emission original files keep their original format, and parsed results are stored separately. The first phase can be triggered locally by the user; running scheduled tasks while all computers are off requires an approved runtime environment. |
 
 Extensions fetch data from the query entry point of the relevant business module and reuse the existing permission and archive rules. The first-release directories, tables, and release package are all built for the current registration and sharing flows.
+
+The diagnostic ZIP exports sanitized local log headers and the latest in-process publish-lock samples. The administrator consistency check uses the current workspace, the published manifest digest, and streamed SHA-256 reads of the originals. It reports mismatches without modifying the workspace.

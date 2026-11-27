@@ -75,6 +75,30 @@ public class UploadTests : IDisposable
     }
 
     [Fact]
+    public async Task Consistency_check_requires_admin_and_reports_changed_originals()
+    {
+        var c = await SetupAsync();
+        var data = Bytes(512);
+        var id = await BeginAsync(c.Engineer, c, "check.bin", "file");
+        await Put(c.Engineer, id, data);
+        (await Complete(c.Engineer, id, ("", "file", data.Length))).EnsureSuccessStatusCode();
+        var url = $"/api/projects/{c.ProjectId}/maintenance/consistency";
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.Engineer.Browser.GetAsync(url)).StatusCode);
+
+        var clean = await (await c.Admin.Browser.GetAsync(url)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, clean.GetProperty("checkedItems").GetInt32());
+        Assert.Empty(clean.GetProperty("issues").EnumerateArray());
+
+        var path = Path.Combine(c.ExperimentDirectory, "upload-" + id, "check.bin");
+        File.WriteAllBytes(path, Bytes(512, seed: 2));
+        var changed = await (await c.Admin.Browser.GetAsync(url)).Content.ReadFromJsonAsync<JsonElement>();
+        var issue = Assert.Single(changed.GetProperty("issues").EnumerateArray());
+        Assert.Equal(id, issue.GetProperty("itemId").GetString());
+        Assert.Equal(ErrorCodes.UploadIncomplete, issue.GetProperty("code").GetString());
+        Assert.Equal(Bytes(512, seed: 2), File.ReadAllBytes(path));
+    }
+
+    [Fact]
     public async Task A_compressed_file_is_streamed_verified_moved_into_the_tests_folder_and_listed_for_everyone()
     {
         var c = await SetupAsync();

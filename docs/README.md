@@ -68,3 +68,5 @@ The application runs in the background without a console window. Closing the bro
 ## Documentation Maintenance
 
 Update the README when running or release methods change, the PRD when features or acceptance change, and the architecture document when the technical design changes. Deliver affected documents together with the project changes, written in English, and record in the commit message which documents were updated or why none needed updating. [Documentation sync rules](CONTRIBUTING.md#ship-documentation-with-project-changes)
+
+Open the shared-drive status dialog to download local diagnostics. An administrator can check original files from a project ledger. To check a restored copy, connect a test client to the restored test workspace first.

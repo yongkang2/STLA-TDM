@@ -319,5 +319,13 @@
   "error.password-too-short": "密码至少 8 位。",
   "error.locale-invalid": "不支持该语言。",
   "error.unavailable": "无法连接本机服务。请确认 STLA-TDM 仍在运行。",
-  "error.unknown": "操作未能完成，请重试。"
+  "error.unknown": "操作未能完成，请重试。",
+  "diagnostics.download": "下载诊断包",
+  "consistency.check": "核对项目原件",
+  "consistency.result": "已核对 {checked} 个上传项，发现 {issues} 处问题。",
+  "consistency.item": "上传项",
+  "consistency.path": "路径",
+  "consistency.issue": "问题",
+  "consistency.missing": "缺失",
+  "consistency.mismatch": "校验值不符"
 }

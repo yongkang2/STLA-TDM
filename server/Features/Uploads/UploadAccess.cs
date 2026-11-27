@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Json;
 using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Identity;
@@ -13,6 +14,8 @@ namespace StlaTdm.Api.Features.Uploads;
 public abstract record DownloadPlan;
 
 public sealed record FilePlan(string Path, string FileName, long Length) : DownloadPlan;
+
+public sealed record ConsistencyIssue(string ItemId, string Path, string Code);
 
 public sealed record ResourceHit(UploadItemView Item, string FolderId, string FolderName, List<string> Matches);
 
@@ -100,6 +103,58 @@ public sealed class UploadAccess(
             await using var stream = await target.OpenAsync(cancellationToken);
             await file.CopyToAsync(stream, cancellationToken);
         }
+    }
+
+    public async Task<object> CheckOriginalsAsync(string projectId, CancellationToken cancellationToken)
+    {
+        var shared = Shared();
+        await catalog.RequireProjectAsync(shared, projectId);
+        var replayer = catalog.Project(shared, projectId);
+        await replayer.RefreshAsync();
+        var ids = replayer.Read(s => s.Uploads.Keys.ToArray());
+        var issues = new List<ConsistencyIssue>();
+        foreach (var id in ids)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var (item, _) = await LocateAsync(projectId, id);
+            Manifest manifest;
+            try
+            {
+                manifest = await ReadManifestAsync(shared, projectId, id, item.ManifestDigest);
+            }
+            catch (UploadException e)
+            {
+                issues.Add(new ConsistencyIssue(id, "", e.Code));
+                continue;
+            }
+
+            var root = Path.Combine(item.ItemDirectory, item.RootName);
+            var entries = manifest.Entries;
+            if (item.Kind == "directory" && entries.Count == 0) entries = [new ManifestEntry("", "directory", 0, null)];
+            foreach (var entry in entries)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var path = entry.Path.Length == 0 ? root : Path.Combine([root, .. entry.Path.Split('/')]);
+                if (entry.EntryKind == "directory")
+                {
+                    if (!await SharedIo.RunAsync(() => Directory.Exists(path)))
+                        issues.Add(new ConsistencyIssue(id, entry.Path, ErrorCodes.NotFound));
+                    continue;
+                }
+                try
+                {
+                    await using var original = await OpenAsync(new FilePlan(path, item.RootName, entry.Size));
+                    var digest = Convert.ToHexString(await SHA256.HashDataAsync(original, cancellationToken));
+                    if (original.Length != entry.Size || !string.Equals(digest, entry.Sha256, StringComparison.OrdinalIgnoreCase))
+                        issues.Add(new ConsistencyIssue(id, entry.Path, ErrorCodes.UploadIncomplete));
+                }
+                catch (UploadException e)
+                {
+                    issues.Add(new ConsistencyIssue(id, entry.Path, e.Code));
+                }
+            }
+        }
+        return new { checkedItems = ids.Length, issues };
     }
 
     // Manifests never change once published, so the file names of a folder item are read once per digest.

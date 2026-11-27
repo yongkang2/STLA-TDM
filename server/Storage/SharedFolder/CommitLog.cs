@@ -181,6 +181,11 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
     // True while the file exists but someone else holds it; a missing folder or share is not "busy".
     private bool IsBusy() => File.Exists(LogPath);
 
-    private static CommitDiagnostics Diagnostics(Stopwatch waited, Stopwatch held, int retries, long bytesRead) =>
-        new(waited.Elapsed.TotalMilliseconds - held.Elapsed.TotalMilliseconds, held.Elapsed.TotalMilliseconds, retries, bytesRead);
+    private static CommitDiagnostics Diagnostics(Stopwatch waited, Stopwatch held, int retries, long bytesRead)
+    {
+        var duration = held.Elapsed.TotalMilliseconds;
+        var sample = new CommitDiagnostics(Math.Max(0, waited.Elapsed.TotalMilliseconds - duration), duration, retries, bytesRead);
+        Logging.DiagnosticBundle.Record(sample);
+        return sample;
+    }
 }

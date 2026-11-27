@@ -85,6 +85,9 @@ app.MapCatalog();
 app.MapExperiments();
 app.MapGet("/api/cache", (CacheBudget cache) => Results.Json(cache.Report()));
 app.MapUploads();
+app.MapGet("/api/diagnostics/download", (StorageContext storage) =>
+    Results.File(StlaTdm.Api.Storage.Logging.DiagnosticBundle.Create(storage.Paths.Logs), "application/zip", "STLA-TDM-diagnostics.zip"))
+    .RequireAuthorization();
 app.Map("/api/{**path}", () => ApiResults.Error(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "API endpoint not found.")).AllowAnonymous();
 app.MapFallbackToFile("index.html").AllowAnonymous();
 

@@ -91,6 +91,9 @@ public static class UploadEndpoints
         app.MapGet("/api/projects/{projectId}/maintenance", (string projectId, HttpContext c, AccountStore a, TeamService t, UploadMaintenance m) =>
             Run(c, a, t, async (_, _) => Results.Json(await m.ViewAsync(projectId)), admin: true));
 
+        app.MapGet("/api/projects/{projectId}/maintenance/consistency", (string projectId, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
+            Run(c, a, t, async (_, _) => Results.Json(await x.CheckOriginalsAsync(projectId, c.RequestAborted)), admin: true));
+
         app.MapPost("/api/projects/{projectId}/maintenance/cleanup", (string projectId, CleanupRequest? r, HttpContext c, AccountStore a, TeamService t, UploadMaintenance m) =>
             Run(c, a, t, async (_, _) =>
             {
