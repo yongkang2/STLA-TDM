@@ -27,7 +27,6 @@ STLA-TDM/
 ├─ .githooks/                  Local Git hooks
 ├─ AGENTS.md                   Repository-wide agent instruction entry point
 ├─ Directory.Build.props       Shared .NET version and build options
-├─ Start STLA-TDM dev.cmd      Local development launcher
 ├─ StlaTdm.slnx                .NET solution entry point
 ├─ docs/
 │  ├─ assets/                  Documentation images and design assets
