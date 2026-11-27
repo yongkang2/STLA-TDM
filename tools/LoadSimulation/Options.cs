@@ -42,7 +42,7 @@ public sealed class Options
         var queriers = Number("queriers", Math.Max(1, clients - uploaders - registrars));
         return new Options
         {
-            Package = values.TryGetValue("package", out var package) ? package : throw new ArgumentException("--package <folder with StlaTdm.Api.exe> is required."),
+            Package = values.TryGetValue("package", out var package) ? package : throw new ArgumentException("--package <folder with STLA-TDM.exe> is required."),
             Shared = values.TryGetValue("shared", out var shared) ? shared : throw new ArgumentException("--shared <test folder on the shared drive> is required."),
             Clients = clients, Queriers = queriers, Registrars = registrars, Uploaders = uploaders,
             Tests = Number("tests", 500), DurationSeconds = Number("duration", 300), RegisterIntervalSeconds = Number("register-interval", 15),

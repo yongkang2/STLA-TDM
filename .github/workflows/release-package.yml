@@ -32,11 +32,13 @@ jobs:
           $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
           $tag = "v$version"
           $zip = "artifacts/STLA-TDM-$version-win-x64.zip"
-          $sum = "$zip.sha256"
+          $exe = "artifacts/STLA-TDM.exe"
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --title "STLA-TDM $version" --target $env:GITHUB_SHA `
-              --notes "Windows release package $version. Download the zip, check it against the .sha256 file, extract it anywhere, and double-click Start STLA-TDM.cmd."
+              --notes "Download STLA-TDM.exe for Windows x64, keep it in a permanent local folder, and double-click it. It opens in your browser and creates a desktop shortcut. The ZIP contains the same executable; extract it before running. SHA-256 files are included. 下载 STLA-TDM.exe 并保存到固定的本机文件夹后双击启动。程序会打开浏览器并创建桌面快捷方式。ZIP 包含同一个 EXE，请先解压。"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          gh release upload $tag $zip $sum --clobber
+          gh release upload $tag $exe "$exe.sha256" $zip "$zip.sha256" --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Write-Host "Published $tag : https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
