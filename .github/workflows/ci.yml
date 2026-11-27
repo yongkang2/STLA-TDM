@@ -47,6 +47,7 @@ jobs:
         with:
           name: stla-tdm-win-x64
           path: |
+            artifacts/STLA-TDM.exe
             artifacts/*.zip
             artifacts/*.sha256
           if-no-files-found: error

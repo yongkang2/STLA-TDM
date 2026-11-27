@@ -1,5 +1,7 @@
 ## Changes and Verification
 
+<!-- Title: type(scope): short imperative English summary. Omit scope when unnecessary. Example: feat(ui): add a runnable ledger prototype. -->
+
 <!-- Summarize the changes, the actual verification results, and the environment. Write the PR in English. -->
 
 <!-- When changing the product version, state old version → new version and the reasoning for the level. For breaking changes, list the affected usages and how to migrate. -->

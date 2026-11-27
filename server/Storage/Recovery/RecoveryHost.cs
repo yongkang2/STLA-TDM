@@ -26,6 +26,10 @@ public static class RecoveryHost
         Directory.CreateDirectory(profileDir);
         using var instanceLock = InstanceLock.Acquire(Path.Combine(profileDir, "instance.lock"));
         var app = Build(builder, error, stopAfterAction: true);
+        if (app.Configuration.GetValue("Launch:OpenBrowser", false))
+        {
+            app.Lifetime.ApplicationStarted.Register(() => BrowserLauncher.Open(app.Urls.FirstOrDefault()));
+        }
         await app.RunAsync();
         return 0;
     }

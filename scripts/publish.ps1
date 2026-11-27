@@ -1,7 +1,6 @@
 <#
 .SYNOPSIS
-  Builds the front end and produces the Windows release package: a self-contained zip with the program, the runtime, the
-  pages, a launcher, and a checksum list. Then starts the package the way a person would and checks it.
+  Builds and checks the self-contained Windows executable, then produces the executable, a zip copy, and their checksums.
 
 .PARAMETER Runtime
   .NET runtime identifier of the package. Default win-x64.
@@ -51,7 +50,14 @@ function Get-FileHashes([string]$directory) {
 
 # Starts the program from the package folder with a throwaway profile, then checks what AC15 asks of a package.
 function Test-Package([string]$stage, [string]$version) {
-    $exe = Join-Path $stage 'StlaTdm.Api.exe'
+    $exe = Join-Path $stage 'STLA-TDM.exe'
+    $pe = [IO.BinaryReader]::new([IO.File]::OpenRead($exe))
+    try {
+        $pe.BaseStream.Position = 0x3c
+        $pe.BaseStream.Position = $pe.ReadInt32() + 24 + 68
+        if ($pe.ReadUInt16() -ne 2) { throw 'The executable must use the Windows GUI subsystem.' }
+    }
+    finally { $pe.Dispose() }
     $before = Get-FileHashes $stage
     $profile = Join-Path ([IO.Path]::GetTempPath()) ('stla-tdm-smoke-' + [guid]::NewGuid().ToString('N'))
     $log = Join-Path $profile 'console.log'
@@ -61,7 +67,7 @@ function Test-Package([string]$stage, [string]$version) {
         $port = Get-Random -Minimum 20000 -Maximum 60000
         $url = "http://127.0.0.1:$port"
         # The working directory is deliberately not the package folder: a shortcut may start it from anywhere.
-        $arguments = @("--Kestrel:Endpoints:Http:Url=$url", '--Launch:OpenBrowser=false', "--Storage:ProfileDir=$profile")
+        $arguments = @("--Kestrel:Endpoints:Http:Url=$url", '--Launch:OpenBrowser=false', "`"--Storage:ProfileDir=$profile`"")
         $process = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory ([IO.Path]::GetTempPath()) `
             -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
 
@@ -76,7 +82,11 @@ function Test-Package([string]$stage, [string]$version) {
 
         $page = Invoke-WebRequest -Uri "$url/" -UseBasicParsing -TimeoutSec 5
         if ($page.Content -notmatch 'id="root"') { throw 'The start page of the package is not the application page.' }
-        Write-Host '    start page served from the package'
+        $asset = [regex]::Match($page.Content, 'src="(/assets/[^"/]+\.js)"').Groups[1].Value
+        if (-not $asset) { throw 'The application page does not reference a bundled JavaScript entry point.' }
+        $script = Invoke-WebRequest -Uri "$url$asset" -UseBasicParsing -TimeoutSec 5
+        if ($script.Headers['Content-Type'] -notmatch 'javascript') { throw "The bundled JavaScript entry point was not served: $asset" }
+        Write-Host '    start page and JavaScript served from the executable'
 
         $listeners = @(Get-NetTCPConnection -State Listen -OwningProcess $process.Id)
         $addresses = @($listeners | ForEach-Object { $_.LocalAddress } | Sort-Object -Unique)
@@ -112,11 +122,18 @@ $versionNode = Select-Xml -Path (Join-Path $repo 'Directory.Build.props') -XPath
 if (-not $versionNode) { throw 'No <Version> in Directory.Build.props.' }
 $version = $versionNode.Node.InnerText.Trim()
 $name = "STLA-TDM-$version-$Runtime"
+$OutputRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputRoot)
 $stage = Join-Path $OutputRoot $name
 $zip = "$stage.zip"
+$download = Join-Path $OutputRoot 'STLA-TDM.exe'
 Write-Host "STLA-TDM $version for $Runtime -> $stage"
 
-if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+if (Test-Path -LiteralPath $stage) {
+    $existing = Get-Item -LiteralPath $stage
+    if ($existing.Parent.FullName -ne (Get-Item -LiteralPath $OutputRoot).FullName -or
+        ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Unmanaged staging path: $stage" }
+    Remove-Item -LiteralPath $existing.FullName -Recurse -Force
+}
 if (Test-Path $zip) { Remove-Item -Force $zip }
 New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
 
@@ -127,24 +144,16 @@ if (-not $SkipWeb) {
 }
 if (-not (Test-Path (Join-Path $repo 'server\wwwroot\index.html'))) { throw 'server\wwwroot\index.html is missing; build the pages first.' }
 
-Step 'Publishing the program with its runtime'
+Step 'Publishing a single Windows executable with its runtime and pages'
 Invoke-Tool 'dotnet' @('publish', 'server\StlaTdm.Api.csproj', '-c', 'Release', '-r', $Runtime, '--self-contained', 'true',
-    '-o', $stage, '-p:DebugType=none', '-p:DebugSymbols=false', '-p:UseAppHost=true', '-p:IsTransformWebConfigDisabled=true')
+    '-o', $stage, '-p:DebugType=none', '-p:DebugSymbols=false', '-p:OutputType=WinExe', '-p:PublishSingleFile=true',
+    '-p:IncludeAllContentForSelfExtract=true', '-p:EnableCompressionInSingleFile=true', '-p:IsTransformWebConfigDisabled=true')
 
-Step 'Adding the launcher and the first-run notes'
-Copy-Item -Path (Join-Path $repo 'scripts\package\*') -Destination $stage
-Set-Content -Path (Join-Path $stage 'version.txt') -Value $version -Encoding ASCII
-
-foreach ($required in @('StlaTdm.Api.exe', 'wwwroot\index.html', 'appsettings.json', 'appsettings.Production.json', 'Start STLA-TDM.cmd', 'README.txt', 'version.txt')) {
-    if (-not (Test-Path (Join-Path $stage $required))) { throw "The package is missing $required." }
+$files = @(Get-ChildItem -LiteralPath $stage -Force)
+if ($files.Count -ne 1 -or $files[0].Name -ne 'StlaTdm.Api.exe') {
+    throw "Expected a single executable from dotnet publish, found: $($files.Name -join ', ')"
 }
-$leftovers = @(Get-ChildItem -Path $stage -Recurse -File -Include '*.pdb', '*.Tests.dll', 'launchSettings.json')
-if ($leftovers.Count -gt 0) { throw "The package contains development files: $($leftovers.Name -join ', ')" }
-
-Step 'Writing the checksum list'
-$hashes = Get-FileHashes $stage
-$lines = $hashes.GetEnumerator() | ForEach-Object { '{0}  {1}' -f $_.Value, ($_.Key -replace '\\', '/') }
-Set-Content -Path (Join-Path $stage 'SHA256SUMS.txt') -Value $lines -Encoding ASCII
+Rename-Item -LiteralPath $files[0].FullName -NewName 'STLA-TDM.exe'
 
 if ($SkipSmokeTest) {
     Write-Host 'Skipping the start-up check.'
@@ -154,9 +163,11 @@ else {
     Test-Package $stage $version
 }
 
-Step 'Creating the zip'
-Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
-$zipHash = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash
-Set-Content -Path "$zip.sha256" -Value ('{0}  {1}' -f $zipHash, (Split-Path $zip -Leaf)) -Encoding ASCII
-$size = [math]::Round((Get-Item $zip).Length / 1MB, 1)
-Write-Host "Done: $zip ($size MB)" -ForegroundColor Green
+Step 'Writing the executable, zip and checksums'
+Copy-Item -LiteralPath (Join-Path $stage 'STLA-TDM.exe') -Destination $download -Force
+Compress-Archive -LiteralPath $download -DestinationPath $zip -CompressionLevel Optimal
+foreach ($file in @($download, $zip)) {
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
+    Set-Content -LiteralPath "$file.sha256" -Value ('{0}  {1}' -f $hash, (Split-Path $file -Leaf)) -Encoding ASCII
+    Write-Host "Done: $file" -ForegroundColor Green
+}

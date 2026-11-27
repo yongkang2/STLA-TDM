@@ -13,7 +13,6 @@ using StlaTdm.Api.Storage.Logging;
 using StlaTdm.Api.Storage.Recovery;
 using StlaTdm.Api.Storage.SharedFolder;
 
-// A published package is started from wherever its icon or shortcut points; its pages and settings sit next to the program.
 BrowserLauncher.UseProgramDirectoryWhenPublished();
 
 var builder = WebApplication.CreateBuilder(args);
@@ -94,7 +93,12 @@ app.MapFallbackToFile("index.html").AllowAnonymous();
 
 app.Lifetime.ApplicationStarted.Register(() =>
 {
-    if (app.Configuration.GetValue("Launch:OpenBrowser", false)) BrowserLauncher.Open(app.Urls.FirstOrDefault());
+    var openBrowser = app.Configuration.GetValue("Launch:OpenBrowser", false);
+    if (OperatingSystem.IsWindows() && app.Configuration.GetValue("Launch:CreateDesktopShortcut", openBrowser))
+    {
+        BrowserLauncher.CreateDesktopShortcut(app.Logger);
+    }
+    if (openBrowser) BrowserLauncher.Open(app.Urls.FirstOrDefault());
 });
 
 try
@@ -103,7 +107,9 @@ try
 }
 catch (IOException e) when (e.Message.Contains("address already in use", StringComparison.OrdinalIgnoreCase))
 {
-    Console.Error.WriteLine("[port-in-use] The local address STLA-TDM listens on is used by another program. Close that program, or start STLA-TDM with another address, for example: StlaTdm.Api.exe --Kestrel:Endpoints:Http:Url=http://127.0.0.1:5181");
+    const string message = "[port-in-use] Another program is using the STLA-TDM port. Close that program and try again.\n其他程序正在使用 STLA-TDM 的端口。请关闭该程序后重试。";
+    if (app.Configuration.GetValue("Launch:OpenBrowser", false)) BrowserLauncher.ShowStartupMessage(message);
+    else Console.Error.WriteLine(message);
     return 3;
 }
 return 0;
