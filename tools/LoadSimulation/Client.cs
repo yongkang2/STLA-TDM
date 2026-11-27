@@ -44,7 +44,9 @@ public sealed class Client : IDisposable
         Directory.CreateDirectory(profile);
         var temp = Path.Combine(root, "tmp-" + index);
         Directory.CreateDirectory(temp);
-        var start = new ProcessStartInfo(Path.Combine(options.Package, "StlaTdm.Api.exe"))
+        var executable = Path.Combine(options.Package, "STLA-TDM.exe");
+        if (!File.Exists(executable)) executable = Path.Combine(options.Package, "StlaTdm.Api.exe");
+        var start = new ProcessStartInfo(executable)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -54,6 +56,8 @@ public sealed class Client : IDisposable
         };
         start.Environment["TEMP"] = temp;
         start.Environment["TMP"] = temp;
+        // Share the runtime cache across simulated clients and keep it out of per-client upload measurements.
+        start.Environment["DOTNET_BUNDLE_EXTRACT_BASE_DIR"] = Path.Combine(root, "bundle");
         start.ArgumentList.Add($"--Kestrel:Endpoints:Http:Url=http://127.0.0.1:{port}");
         start.ArgumentList.Add("--Launch:OpenBrowser=false");
         start.ArgumentList.Add($"--Storage:ProfileDir={profile}");
