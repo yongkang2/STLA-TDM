@@ -63,11 +63,9 @@ export function CatalogSidebar() {
   )
   const project: ProjectView | undefined = catalog?.projects.find((p) => p.id === params?.projectId)
   const currentProjectId = project?.id
-  useEffect(() => {
-    if (!currentProjectId || project?.archived) return
-    setShortcuts((current) => current.recent[0] === currentProjectId ? current
-      : { ...current, recent: [currentProjectId, ...current.recent.filter((id) => id !== currentProjectId)].slice(0, 5) })
-  }, [currentProjectId, project?.archived])
+  if (currentProjectId && !project?.archived && shortcuts.recent[0] !== currentProjectId) {
+    setShortcuts({ ...shortcuts, recent: [currentProjectId, ...shortcuts.recent.filter((id) => id !== currentProjectId)].slice(0, 5) })
+  }
   useEffect(() => {
     try {
       if (key) localStorage.setItem(key, JSON.stringify(shortcuts))
