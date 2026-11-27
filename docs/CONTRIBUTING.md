@@ -14,7 +14,7 @@ English comes first for everything in the repository and on GitHub. This applies
 | --- | --- | --- |
 | Branch names | English, lowercase, hyphen-separated, with a type prefix such as `feature/`, `fix/`, or `docs/`. | `feature/language-switch` |
 | Commit messages | English subject in the imperative mood that says what changed. Add the reason in the body when it is not obvious. | `docs: add language conventions` |
-| Pull requests | English title and body, following the [PR template](../.github/PULL_REQUEST_TEMPLATE.md). Review comments are in English by default. | `Add UI language switch` |
+| Pull requests | Use an English title and body, following the [PR template](../.github/PULL_REQUEST_TEMPLATE.md). Format titles as `type(scope): imperative summary`; omit the scope when unnecessary. Common types are `feat`, `fix`, `docs`, `chore`, `test`, and `refactor`. Review comments are in English by default. | `feat(ui): add UI language switch` |
 | Documentation | Write and update all documents in English. A short Chinese gloss in parentheses is fine where it prevents ambiguity, for example a literal UI label or a company-specific term. | `Sign in (登录)` |
 | Code | Identifiers, comments, log messages, and error codes are in English. | `recordNotFound` |
 
