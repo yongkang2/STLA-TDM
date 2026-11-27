@@ -48,6 +48,11 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         await refresh()
         return node
       },
+      createTest: async (projectId, categoryId, name) => {
+        const test = await api.createTest(projectId, categoryId, name)
+        await refresh()
+        return test
+      },
       createFolder: async (projectId, name) => {
         const node = await api.createFolder(projectId, name)
         await refresh()

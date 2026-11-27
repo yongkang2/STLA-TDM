@@ -5,7 +5,7 @@ using StlaTdm.Api.Storage.Sqlite;
 namespace StlaTdm.Api.Features.Experiments;
 
 public sealed record ExperimentQuery(
-    string? CategoryId, string? Text, string? From, string? To, string? Validity, string? ExecutorId, string? Model, int Page, int PageSize)
+    string? CategoryId, string? Text, string? From, string? To, string? Validity, string? ExecutorId, string? Model, int Page, int PageSize, string? TestName = null)
 {
     public const int MaxPageSize = 100;
 
@@ -19,6 +19,7 @@ public sealed record ExperimentQuery(
     public bool Matches(string categoryId, ExperimentFields f, string validity, IReadOnlyCollection<string>? categories)
     {
         if (CategoryId is not null && !(categories?.Contains(categoryId) ?? categoryId == CategoryId)) return false;
+        if (TestName is not null && !string.Equals(f.Name.Trim(), TestName, StringComparison.OrdinalIgnoreCase)) return false;
         if (Text is { Length: > 0 } t && !f.Vin.Contains(t, StringComparison.OrdinalIgnoreCase) && !f.Name.Contains(t, StringComparison.OrdinalIgnoreCase)) return false;
         if (From is not null && string.CompareOrdinal(f.TestDate, From) < 0) return false;
         if (To is not null && string.CompareOrdinal(f.TestDate, To) > 0) return false;
@@ -106,6 +107,12 @@ public sealed class ExperimentIndex(StateDatabase database)
                 parameters.Add(($"$c{i}", id));
                 return $"$c{i}";
             }))).Append(')');
+        }
+        if (q.TestName is not null)
+        {
+            connection.CreateCollation("test_name", (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left?.Trim(), right?.Trim()));
+            where.Append(" AND name COLLATE test_name = $testName");
+            parameters.Add(("$testName", q.TestName));
         }
         if (q.Text is { Length: > 0 } text)
         {

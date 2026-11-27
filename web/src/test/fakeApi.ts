@@ -47,6 +47,7 @@ export interface FakeProject {
   version: number
   categories: FakeNode[]
   folders: FakeNode[]
+  tests?: { id: string; categoryId: string; name: string }[]
 }
 
 const node = (id: string, name: string, parentId: string | null = null): FakeNode => ({ id, parentId, name, directoryName: name, archived: false, version: 1 })
@@ -60,6 +61,7 @@ export const defaultProjects = (): FakeProject[] => [
     version: 1,
     categories: [node('c1', 'fighter'), node('c2', 'challenger'), node('c3', '2026 winter', 'c2')],
     folders: [node('f1', 'instructions')],
+    tests: [{ id: 't1', categoryId: 'c1', name: 'Cold start' }, { id: 't2', categoryId: 'c3', name: 'Winter test' }],
   },
 ]
 
@@ -157,6 +159,9 @@ export function installFakeApi(
   }
 
   const experiments: Record<string, unknown>[] = options.experiments ?? []
+  for (const record of experiments) {
+    record.testId ??= projects.find((project) => project.id === record.projectId)?.tests?.find((test) => test.categoryId === record.categoryId)?.id
+  }
 
   interface FakeUpload {
     itemId: string
@@ -263,7 +268,7 @@ export function installFakeApi(
         if (bad) return { row: r.row, status: 'invalid', id: null, field: bad, code: 'field-invalid' }
         const createdId = `e${experiments.length + 1}`
         experiments.push({
-          id: createdId, projectId, categoryId: body?.categoryId, ...r.fields, vin: String(r.fields.vin).trim().toUpperCase(),
+          id: createdId, projectId, categoryId: body?.categoryId, testId: body?.testId, ...r.fields, vin: String(r.fields.vin).trim().toUpperCase(),
           executorName: 'Ada', registeredBy: me, registeredByName: 'Ada', createdAt: '2026-11-26T08:00:00Z', updatedAt: '2026-11-26T08:00:00Z',
           validity: r.validity, version: 1, syncState: 'synced', syncError: null, attachmentCount: 0,
         })
@@ -275,8 +280,9 @@ export function installFakeApi(
       const query = new URLSearchParams(url.split('?')[1] ?? '')
       const text = (query.get('q') ?? '').toLowerCase()
       const wanted = query.get('validity')
+      const testId = query.get('testId')
       const matches = experiments.filter(
-        (e) => (!text || String(e.vin).toLowerCase().includes(text) || String(e.name).toLowerCase().includes(text)) && (!wanted || e.validity === wanted),
+        (e) => (!text || String(e.vin).toLowerCase().includes(text) || String(e.name).toLowerCase().includes(text)) && (!wanted || e.validity === wanted) && (!testId || e.testId === testId),
       )
       const page = Number(query.get('page') ?? 1)
       const size = Number(query.get('pageSize') ?? 25)
@@ -287,7 +293,7 @@ export function installFakeApi(
       const bad = invalid(f)
       if (bad) return error(400, 'field-invalid', bad)
       const created = {
-        id: `e${experiments.length + 1}`, projectId, categoryId: body?.categoryId, ...f, vin: String(f.vin).trim().toUpperCase(),
+        id: `e${experiments.length + 1}`, projectId, categoryId: body?.categoryId, testId: body?.testId, ...f, vin: String(f.vin).trim().toUpperCase(),
         executorName: 'Ada', registeredBy: me, registeredByName: 'Ada', createdAt: '2026-11-26T08:00:00Z', updatedAt: '2026-11-26T08:00:00Z',
         validity: 'pending', version: 1, syncState: 'synced', syncError: null,
       }
@@ -321,6 +327,20 @@ export function installFakeApi(
     const bad = (name: unknown) => typeof name !== 'string' || /[|/\\:*?"<>]/.test(name)
 
     if (url.includes('/experiments')) return respondExperiments(url, method, body)
+    const testProject = /^\/api\/projects\/([^/]+)\/tests$/.exec(url)?.[1]
+    if (testProject && method === 'POST') {
+      const target = projects.find((project) => project.id === testProject)
+      const parent = target?.categories.find((category) => category.id === body?.parentId)
+      if (!target || !parent) return error(404, 'not-found')
+      if (target.categories.some((category) => category.parentId === parent.id)) return error(409, 'category-not-leaf')
+      const name = String(body?.name).trim()
+      if (target.tests?.some((test) => test.categoryId === parent.id && test.name.toLowerCase() === name.toLowerCase()))
+        return error(409, 'name-conflict')
+      const created = { id: `t${nextId++}`, categoryId: parent.id, name }
+      target.tests ??= []
+      target.tests.push(created)
+      return Response.json(created, { status: 201 })
+    }
     const route = /^\/api\/projects(?:\/([^/]+)(?:\/(categories|resource-folders)(?:\/([^/]+))?)?)?$/.exec(url.split('?')[0]!)
     if (!route) return error(404, 'not-found')
     const [, projectId, kind, itemId] = route

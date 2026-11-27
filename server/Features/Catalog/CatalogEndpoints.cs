@@ -44,6 +44,17 @@ public static class CatalogEndpoints
                 return Results.NoContent();
             }));
 
+        app.MapPost("/api/projects/{id}/tests", (string id, NameRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+            Guard(c, a, t, false, async me =>
+            {
+                var name = r.Name?.Trim();
+                if (name is not { Length: >= 1 and <= 200 })
+                    return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Enter a test name of up to 200 characters.", "name");
+                if (string.IsNullOrWhiteSpace(r.ParentId))
+                    return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Select a test category.", "categoryId");
+                return Results.Json(await s.CreateTestAsync(Op(r.OpId), id, r.ParentId, name, me.MemberId!), statusCode: 201);
+            }));
+
         app.MapPost("/api/projects/{id}/resource-folders", (string id, NameRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
             Guard(c, a, t, false, async me =>
             {

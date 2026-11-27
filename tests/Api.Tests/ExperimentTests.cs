@@ -291,11 +291,67 @@ public class ExperimentTests : IDisposable
     {
         var s = await SetupAsync();
         var child = await (await s.Admin.Browser.PostAsync($"/api/projects/{s.ProjectId}/categories", new { opId = Op(), name = "spring", parentId = s.CategoryId })).Content.ReadFromJsonAsync<NodeView>(Json);
-        await RegisterManyAsync(s.Engineer, s, 2, s.CategoryId, s.EngineerId);
+        var rejected = await Register(s.Engineer, s, Fields(s.EngineerId));
+        Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+        Assert.Equal(ErrorCodes.CategoryNotLeaf, await CodeAsync(rejected));
         await RegisterManyAsync(s.Engineer, s, 3, child!.Id, s.EngineerId);
 
-        Assert.Equal(5, (await Query(s.Admin, s, $"categoryId={s.CategoryId}")).Total);
+        Assert.Equal(3, (await Query(s.Admin, s, $"categoryId={s.CategoryId}")).Total);
         Assert.Equal(3, (await Query(s.Admin, s, $"categoryId={child.Id}")).Total);
+    }
+
+    [Fact]
+    public async Task Tests_are_project_local_and_only_leaves_accept_records()
+    {
+        var s = await SetupAsync();
+        var root = $"/api/projects/{s.ProjectId}";
+        var categories = root + "/categories";
+        var tests = root + "/tests";
+        var childResponse = await s.Engineer.Browser.PostAsync(categories, new { opId = Op(), parentId = s.CategoryId, name = "Low temperature" });
+        var child = (await childResponse.Content.ReadFromJsonAsync<NodeView>(Json))!;
+        var tooDeep = await s.Engineer.Browser.PostAsync(categories, new { opId = Op(), parentId = child.Id, name = "Third level" });
+        Assert.Equal(ErrorCodes.CategoryDepth, await CodeAsync(tooDeep));
+        var nonLeaf = await s.Engineer.Browser.PostAsync(tests, new { opId = Op(), parentId = s.CategoryId, name = "Warm-up" });
+        Assert.Equal(ErrorCodes.CategoryNotLeaf, await CodeAsync(nonLeaf));
+
+        var created = await s.Engineer.Browser.PostAsync(tests, new { opId = Op(), parentId = child.Id, name = "Warm-up" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var test = (await created.Content.ReadFromJsonAsync<TestDefinition>(Json))!;
+        var duplicate = await s.Other.Browser.PostAsync(tests, new { opId = Op(), parentId = child.Id, name = "WARM-UP" });
+        Assert.Equal(ErrorCodes.NameConflict, await CodeAsync(duplicate));
+        var otherTest = await s.Engineer.Browser.PostAsync(tests, new { opId = Op(), parentId = child.Id, name = "Defrost" });
+        Assert.Equal(HttpStatusCode.Created, otherTest.StatusCode);
+        var defrost = (await otherTest.Content.ReadFromJsonAsync<TestDefinition>(Json))!;
+
+        foreach (var definition in new[] { test, defrost, test })
+        {
+            var record = await Created(await s.Engineer.Browser.PostAsync(root + "/experiments", new
+            {
+                opId = Op(), categoryId = child.Id, testId = definition.Id, fields = Fields(s.EngineerId, "Ignored client name"),
+            }));
+            Assert.Equal(definition.Name, record.Name);
+            Assert.Equal(definition.Id, record.TestId);
+        }
+        Assert.Equal(2, (await Query(s.Other, s, $"testId={test.Id}")).Total);
+        Assert.Equal(1, (await Query(s.Other, s, $"testId={defrost.Id}")).Total);
+    }
+
+    [Fact]
+    public async Task Existing_records_are_grouped_and_keep_their_original_ids()
+    {
+        var s = await SetupAsync();
+        var first = await Created(await Register(s.Engineer, s, Fields(s.EngineerId, "Warm-up")));
+        var second = await Created(await Register(s.Other, s, Fields(s.OtherId, "WARM-UP")));
+        var catalog = await (await s.Other.Browser.GetAsync("/api/catalog")).Content.ReadFromJsonAsync<CatalogView>(Json);
+        var test = Assert.Single(Assert.Single(catalog!.Projects).Tests!);
+        Assert.Equal(first.TestId, test.Id);
+        Assert.Equal(second.TestId, test.Id);
+        var records = await Query(s.Admin, s, $"testId={test.Id}");
+        Assert.Equal(new[] { first.Id, second.Id }.Order(), records.Items.Select(record => record.Id).Order());
+
+        var rejected = await s.Admin.Browser.PostAsync($"/api/projects/{s.ProjectId}/categories",
+            new { opId = Op(), parentId = s.CategoryId, name = "Too late" });
+        Assert.Equal(ErrorCodes.CategoryHasTests, await CodeAsync(rejected));
     }
 
     [Fact]

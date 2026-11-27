@@ -1,18 +1,20 @@
 import { Empty, Spin } from 'antd'
 import { useEffect, useRef } from 'react'
-import { Navigate, useParams } from 'react-router'
-import type { NodeView } from '../../api/catalog.ts'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router'
+import { categoryTrail, testPath, type NodeView } from '../../api/catalog.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { StatusScreen } from '../account/StatusScreen.tsx'
 import { ExperimentsPanel } from '../experiments/ExperimentsPanel.tsx'
 import { ResourcesPanel } from '../resources/ResourcesPanel.tsx'
 import { useCatalog } from './useCatalog.ts'
+import { LegacyRecordLink, ProjectTests } from './ProjectTests.tsx'
 
 // The page for a chosen vehicle and category (or resource folder): the ledger of tests, or the files of the folder.
 export function ScopePage({ section }: { section: 'experiments' | 'resources' }) {
   const { t } = useI18n()
   const { state, retry } = useCatalog()
-  const { projectId, itemId } = useParams()
+  const { projectId, itemId, testId } = useParams()
+  const [query] = useSearchParams()
   const heading = useRef<HTMLHeadingElement>(null)
   const firstRender = useRef(true)
 
@@ -23,7 +25,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' })
       return
     }
     heading.current?.focus()
-  }, [section, projectId, itemId])
+  }, [section, projectId, itemId, testId])
 
   if (state.status === 'error') return <StatusScreen state={state} retry={retry} />
   if (state.status === 'loading') {
@@ -53,22 +55,39 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' })
 
   const nodes: NodeView[] = section === 'experiments' ? project.categories : project.folders
   const item = nodes.find((n) => n.id === itemId)
+  const test = project.tests?.find((candidate) => candidate.id === testId && candidate.categoryId === item?.id)
+  const recordId = query.get('test')
+  if (section === 'experiments' && recordId && !testId)
+    return <LegacyRecordLink key={`${project.id}/${recordId}`} projectId={project.id} recordId={recordId} />
+  if (section === 'experiments' && testId && !test)
+    return <Empty description={t('error.not-found')} />
+
   const trail: string[] = [project.name]
   for (let node = item; node; node = nodes.find((n) => n.id === node?.parentId)) trail.splice(1, 0, node.name)
+  if (test) trail.push(test.name)
   const crumbs = [t(section === 'experiments' ? 'nav.ledger' : 'nav.resources'), ...trail.slice(0, -1)]
+  const canRegister = Boolean(item && !project.archived &&
+    !categoryTrail(project.categories, item.id).some((node) => node.archived) &&
+    !project.categories.some((node) => node.parentId === item.id))
 
   return (
     <section>
-      <p className="path">{crumbs.join(' › ')}</p>
+      <p className="path">
+        {section === 'experiments' && item ? (
+          <>{crumbs[0]} › <Link to={testPath(project.id)}>{project.name}</Link>
+            {crumbs.slice(2).map((crumb) => ` › ${crumb}`)}
+          </>
+        ) : crumbs.join(' › ')}
+      </p>
       <h1 ref={heading} tabIndex={-1}>
         {trail.at(-1)}
       </h1>
-      {section === 'experiments' && item ? (
-        <ExperimentsPanel key={`${project.id}/${item.id}`} projectId={project.id} categoryId={item.id} canRegister={!project.archived && !item.archived} />
-      ) : section === 'resources' ? (
+      {section === 'resources' ? (
         <ResourcesPanel projectId={project.id} folderId={item?.id} canUpload={!project.archived && !item?.archived} archived={Boolean(item?.archived)} />
+      ) : test ? (
+        <ExperimentsPanel key={test.id} projectId={project.id} test={test} canRegister={canRegister} />
       ) : (
-        <Empty description={t('ledger.chooseCategory')} />
+        <ProjectTests key={project.id} project={project} category={item} stale={state.catalog.stale} />
       )}
     </section>
   )

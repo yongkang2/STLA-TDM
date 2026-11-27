@@ -76,18 +76,18 @@ describe('Vehicle resource library', () => {
     const user = userEvent.setup()
 
     expect(await screen.findByText(/Choose a resource folder/)).toBeTruthy()
-    await user.type(screen.getByRole('textbox', { name: 'Search file names in this vehicle' }), 'PLAN')
+    await user.type(screen.getByRole('textbox', { name: 'Search file names in the project' }), 'PLAN')
     expect(await screen.findByText('Wiring plan.xlsx')).toBeTruthy()
     expect(screen.getByText('1 items found')).toBeTruthy()
     expect(screen.getByText('In folder: instructions')).toBeTruthy()
 
-    await user.clear(screen.getByRole('textbox', { name: 'Search file names in this vehicle' }))
-    await user.type(screen.getByRole('textbox', { name: 'Search file names in this vehicle' }), 'img_00')
+    await user.clear(screen.getByRole('textbox', { name: 'Search file names in the project' }))
+    await user.type(screen.getByRole('textbox', { name: 'Search file names in the project' }), 'img_00')
     expect(await screen.findByText('photos')).toBeTruthy()
     expect(screen.getByText('Matching file: day 1/IMG_0042.jpg')).toBeTruthy()
 
-    await user.clear(screen.getByRole('textbox', { name: 'Search file names in this vehicle' }))
-    await user.type(screen.getByRole('textbox', { name: 'Search file names in this vehicle' }), 'old.pdf')
+    await user.clear(screen.getByRole('textbox', { name: 'Search file names in the project' }))
+    await user.type(screen.getByRole('textbox', { name: 'Search file names in the project' }), 'old.pdf')
     expect(await screen.findByText('No files match "old.pdf".')).toBeTruthy()
   })
 

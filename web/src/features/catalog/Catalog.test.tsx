@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Modal } from 'antd'
 import { MemoryRouter } from 'react-router'
@@ -41,6 +41,8 @@ describe('Vehicles and categories', () => {
     expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
     expect(await screen.findByText('challenger')).toBeTruthy()
     expect(screen.getByText('2026 winter')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Cold start' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '新增记录' })).toBeNull()
   })
 
   it('shows the path of a nested category and opens it from the tree', async () => {
@@ -50,20 +52,20 @@ describe('Vehicles and categories', () => {
     await user.click(await screen.findByText('2026 winter'))
 
     expect(await screen.findByRole('heading', { name: '2026 winter' })).toBeTruthy()
-    expect(screen.getByText('试验台账 › byd01 › challenger')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'byd01' })).toBeTruthy()
   })
 
   it('asks to create the first vehicle when there are none', async () => {
     renderAt('/experiments', { projects: [] })
 
-    expect(await screen.findByText(/还没有车型/)).toBeTruthy()
+    expect(await screen.findByText(/新建项目后可添加试验/)).toBeTruthy()
   })
 
   it('creates a vehicle and opens it', async () => {
     const api = renderAt('/experiments')
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: '新建车型' }))
+    await user.click(await screen.findByRole('button', { name: '新建项目' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('名称'), 'link08')
     await user.click(within(dialog).getByRole('button', { name: /创\s?建/ }))
@@ -76,7 +78,7 @@ describe('Vehicles and categories', () => {
     renderAt('/experiments')
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: '新建车型' }))
+    await user.click(await screen.findByRole('button', { name: '新建项目' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('名称'), 'a|b')
     await user.click(within(dialog).getByRole('button', { name: /创\s?建/ }))
@@ -86,6 +88,32 @@ describe('Vehicles and categories', () => {
     await user.type(within(dialog).getByLabelText('名称'), 'BYD01')
     await user.click(within(dialog).getByRole('button', { name: /创\s?建/ }))
     expect(await within(dialog).findByText('同一位置已有同名项。请改名或取消。')).toBeTruthy()
+  })
+
+  it('opens a test from the project and only then offers record registration', async () => {
+    renderAt('/experiments/p1')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('link', { name: 'Cold start' }))
+    expect(await screen.findByRole('heading', { name: 'Cold start' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '新增记录' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '新建子分类' })).toBeNull()
+  })
+
+  it('can create a leaf category from the new test form and select it', async () => {
+    const api = renderAt('/experiments/p1')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '新建试验' }))
+    const testForm = await screen.findByRole('dialog')
+    await user.type(within(testForm).getByLabelText('试验名称'), 'Thermal validation')
+    await user.click(within(testForm).getByRole('button', { name: '新建分类' }))
+    await user.type(await screen.findByLabelText('名称', { exact: true }), 'Heat management')
+    const input = screen.getByLabelText('名称', { exact: true })
+    const categoryForm = input.closest<HTMLElement>('[role=dialog]')!
+    await user.click(within(categoryForm).getByRole('button', { name: /创\s?建/ }))
+    await waitFor(async () => user.click(within(testForm).getByRole('button', { name: /创\s?建/ })))
+    expect(await screen.findByRole('heading', { name: 'Thermal validation' })).toBeTruthy()
+    const category = api.projects[0]?.categories.find((item) => item.name === 'Heat management')
+    expect(api.projects[0]?.tests).toContainEqual(expect.objectContaining({ name: 'Thermal validation', categoryId: category?.id }))
   })
 
   it('creates a subcategory under the selected category', async () => {
@@ -106,7 +134,7 @@ describe('Vehicles and categories', () => {
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: /管\s?理/ }))
-    await user.click(await screen.findByText('重命名车型'))
+    await user.click(await screen.findByText('重命名项目'))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/共享盘上的目录名保持不变/)).toBeTruthy()
     await user.clear(within(dialog).getByLabelText('名称'))
@@ -125,10 +153,10 @@ describe('Vehicles and categories', () => {
 
     await screen.findByRole('heading', { name: 'byd01' })
     expect(screen.queryByRole('button', { name: /管\s?理/ })).toBeNull()
-    await user.click(screen.getByRole('combobox', { name: '车型' }))
+    await user.click(screen.getByRole('combobox', { name: '项目' }))
     expect(screen.queryByText(/old-model/)).toBeNull()
     await user.click(screen.getByRole('switch', { name: '显示已归档' }))
-    await user.click(screen.getByRole('combobox', { name: '车型' }))
+    await user.click(screen.getByRole('combobox', { name: '项目' }))
     expect((await screen.findAllByText(/old-model · 已归档/)).length).toBeGreaterThan(0)
   })
 
@@ -143,7 +171,7 @@ describe('Vehicles and categories', () => {
   it('shows the catalog in English', async () => {
     renderAt('/experiments', { locale: 'en-US' })
 
-    expect(await screen.findByRole('button', { name: 'New vehicle' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'New project' })).toBeTruthy()
     expect(screen.getByText('Show archived')).toBeTruthy()
   })
 })

@@ -47,7 +47,7 @@ export function CatalogSidebar() {
   const [showArchived, setShowArchived] = useState(false)
   const [dialog, setDialog] = useState<NameDialogSpec | null>(null)
 
-  const ledger = matchPath('/experiments/:projectId/:itemId?', pathname)
+  const ledger = matchPath('/experiments/:projectId/:itemId?/:testId?', pathname)
   const resources = matchPath('/resources/:projectId/:itemId?', pathname)
   const section = resources ? 'resources' : 'experiments'
   const params = (ledger ?? resources)?.params
@@ -189,14 +189,27 @@ export function CatalogSidebar() {
                 title: 'catalog.newCategory',
                 okText: 'catalog.create',
                 submit: async (name) => {
-                  const created = await createCategory(project.id, name, selected?.id)
+                  const created = await createCategory(project.id, name)
                   go(project.id, created.id)
                 },
               })
             }
           >
-            {selected ? t('catalog.newSubcategory') : t('catalog.newCategory')}
+            {t('catalog.newCategory')}
           </Button>
+          {selected && !selected.parentId && !selected.archived && !project.archived &&
+            !project.tests?.some((test) => test.categoryId === selected.id) && (
+              <Button size="small" onClick={() => open({
+                title: 'catalog.newSubcategory',
+                okText: 'catalog.create',
+                submit: async (name) => {
+                  const created = await createCategory(project.id, name, selected.id)
+                  go(project.id, created.id)
+                },
+              })}>
+                {t('catalog.newSubcategory')}
+              </Button>
+            )}
           <Tree
             blockNode
             defaultExpandAll

@@ -49,9 +49,10 @@ public sealed class ExperimentOperationHandler(string action, CatalogService cat
             case ExperimentActions.Create:
             {
                 var c = JsonSerializer.Deserialize<CreateExperiment>(operation.Payload, Json)!;
-                var category = state.Categories.GetValueOrDefault(c.CategoryId)
-                    ?? throw new CommitConflictException(ErrorCodes.NotFound, "The category does not exist.");
-                if (category.Archived) throw new CommitConflictException(ErrorCodes.Archived, "The category is archived.");
+                state.RequireLeaf(c.CategoryId);
+                if (c.TestId is { } testId &&
+                    (TestDefinition.For(c.CategoryId, c.Fields.Name).Id != testId || state.FindTest(testId) is null))
+                    throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist in this category.");
                 if (Member(c.Fields.ExecutorId) is null) throw new CommitConflictException(ErrorCodes.NotFound, "The executing engineer is not an active member.");
                 if (state.Experiments.ContainsKey(c.Id)) throw new CommitConflictException(ErrorCodes.NameConflict, "That registration already exists.");
                 break;

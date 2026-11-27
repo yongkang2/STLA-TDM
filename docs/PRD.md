@@ -4,11 +4,11 @@ Version v0.2 · First-release requirements and architecture finalized · 2026-11
 
 ## 1. Product Positioning
 
-STLA-TDM serves a calibration team of about 50 people. It is used to register tests, find raw data, and share vehicle-model materials. After finishing a test, a calibration engineer can register it first and upload files later. Team members start from a vehicle model and test category, then find the records and original files they need by VIN, test name, date, and validity.
+STLA-TDM serves a calibration team of about 50 people. Engineers organize work in projects, open a named test to record an execution, and upload the original results when available. Team members browse tests by category and filter a test's records by VIN, date, and validity.
 
 The current Excel ledger requires engineers to fill in entries one by one and to link data through hyperlinks. Missing fields or links make later lookups harder. The first release handles day-to-day registration with a small set of required fields, batch import, and attachment lists. Displayed content includes registration information, validity, Comment, and the file list. Emissions results are stored in the uploaded folders and archives, and engineers open the original files to view them.
 
-Each vehicle model or project has its own directory on the shared drive. Test data under it can be organized in multiple category levels, and a resource library is shared by all activities within the same vehicle model. A test progress board and template-based report generation are left for later versions.
+Each project has a name, its own test categories, and its own resource library. The project name is independent of vehicle models and VINs. A project has at most two category levels. A test belongs to one leaf category and its name is unique within that category. Once a category contains a test, it cannot have subcategories. See the [glossary](../GLOSSARY.md). A test progress board and template-based report generation are left for later versions.
 
 ## 2. Core Features
 
@@ -18,14 +18,14 @@ Acceptance IDs refer to [First Release Acceptance Criteria](#7-first-release-acc
 | --- | --- | --- |
 | Local account and device | After registering, users sign in with a password and may choose to stay signed in. Team access is decided by member and device approval; signing out ends the session on this computer. | AC01, AC02, Section 7.2 |
 | Team workspace | Approved calibration team members can view and download the team's test data and vehicle resources. Members can register and upload on behalf of colleagues; the app records the actual executor and the actual uploader separately. | AC02, AC05, AC09 |
-| Vehicle models and test categories | Engineers can create vehicle models, test categories, and subcategories, and register tests in the selected category. Administrators can change display names and archive items; existing shared-directory paths remain stable, and archived content can be viewed in the history view. | AC03, AC12, AC13 |
-| Manual registration | A record can be saved once test name, date, VIN, vehicle model, and executing engineer are filled in. High-voltage battery configuration and Comment are optional. Engineers decide, based on their actual work, which data a record groups together; several data sets from the same day can go into one record. | AC04, AC05, AC13 |
+| Projects, categories, and tests | Engineers create projects, add project-specific categories, and create named tests in leaf categories. They can add a category while creating a test. Opening a project shows tests grouped by category. Opening a specific test shows its records. Administrators can change display names and archive items; existing shared-directory paths remain stable, and archived content can be viewed in the history view. | AC03, AC12, AC13 |
+| Manual registration | One record belongs to the selected test and requires date, VIN, vehicle model, and executing engineer. High-voltage battery configuration and Comment are optional. Engineers register one record for one execution, including all its data captures and results. | AC04, AC05, AC13 |
 | Validity | Three states are provided: pending, valid, and invalid, maintained by the executing engineer. Registration, judgment, and upload can be done at different times. | AC05 |
-| Excel import | Preview in the current vehicle model and test category, then create records in bulk by row. Engineers can confirm the field mapping, skip unneeded or unrecognized columns, and in the preview fill in missing required values or skip the row. | AC06 |
+| Excel import | Preview the workbook in the selected test, then add one record for each accepted row. Engineers can confirm the field mapping, skip unneeded or unrecognized columns, and in the preview fill in missing required values or skip the row. | AC06 |
 | Test file upload | The same test can receive multiple supplementary uploads. Users can multi-select ZIP and 7z archives, or upload existing complete folders directly. Each folder name, internal hierarchy, and original file is preserved. | AC04, AC10, AC11 |
 | Upload records and corrections | Each upload records the uploader, time, files or directories, and an optional Comment. Uploaders can withdraw their own items, and administrators can assist. After withdrawal, the item is removed from the app's downloadable list, the original is kept according to the shared-drive retention policy, and the operation is logged. | AC04, AC09, AC16 |
-| Test search | Within the selected category, search by VIN, vehicle model, test name, date, executing engineer, and validity. The list shows the number of folders and archives for each record; opening the details shows the directory and lets users download the files they need. | AC07, Section 7.1 |
-| Vehicle resource library | Each vehicle model has one resource library containing multiple sibling folders. Engineers can browse by folder or search by file name, and upload and download Excel, PDF, Word, image, and archive files in their original format. | AC08, AC09 |
+| Test search | Within a selected test, search records by VIN, vehicle model, date, executing engineer, and validity. The list shows the number of folders and archives for each record; opening the details shows the directory and lets users download the files they need. | AC07, Section 7.1 |
+| Project resource library | Each project has one resource library containing multiple sibling folders. Engineers can browse by folder or search by file name, and upload and download Excel, PDF, Word, image, and archive files in their original format. | AC08, AC09 |
 | Offline field registration | Approved devices can save test records and Comments when the company network is unavailable. Registrations sync once the shared-drive connection is restored, after which original files can be uploaded. | AC02, AC10, Section 7.2 |
 | Interface language switch | Users can switch the UI between Simplified Chinese (中文) and English at any time from the app bar and from the login/register card. First launch follows the browser language (zh-* → Simplified Chinese, otherwise English). The choice is remembered on this computer for the local account/browser. Switching applies immediately without reloading and keeps entered form values, filters, selection, and scroll position. All UI text, component locale (Ant Design), date display formats, accessible names, and the page `lang` attribute follow the selected language. User-entered data (record names, VIN, file names, comments, vehicle/category names) is never translated. | AC17 |
 
@@ -35,24 +35,24 @@ When using the app on the company network for the first time, an engineer starts
 
 ### 3.1 Registering and Uploading After a Test
 
-1. The engineer enters a vehicle model or project and selects a test category, creating a category or subcategory if needed.
-2. Fill in test name, date, VIN, vehicle model, and executing engineer. The date defaults to today and can be changed for late registration. When registering for a colleague, select the actual executor.
+1. Open the project and select a named test from the category groups. To add a test, enter its name and choose an existing or new leaf category.
+2. Add a record to the test and fill in date, VIN, vehicle model, and executing engineer. The date defaults to today and can be changed for late registration. When registering for a colleague, select the actual executor.
 3. Save the registration. The executing engineer can judge validity immediately or save it as pending first.
 4. Open the same test, select the raw folders and ZIP or 7z archives to upload, and optionally add a Comment for this upload. Each upload item shows its own result, and all supplementary uploads belong to this record.
 5. Colleagues enter the test category, filter records, and expand the attachment directory to find the files they need. If engineers upload the wrong content, they can withdraw their own upload items and upload the correct content.
 
 ### 3.2 Bulk Record Creation via Excel
 
-1. The engineer first enters the target vehicle model and test category, then chooses to import Excel.
+1. The engineer first opens the target test, then chooses to import Excel.
 2. The program detects the header row and shows a preview. The engineer confirms the field mapping and can ignore Dataset, historical links, and other unneeded or unrecognized columns. If historical links are kept, they serve as a lookup entry within the record.
 3. Rows missing required values can be completed or skipped in the preview. Recognizable validity states are imported as given in the sheet; empty or unrecognized states are shown as pending.
-4. After confirmation, each qualifying row becomes an independent record in the current category. The result shows imported and skipped rows so omissions can be handled.
+4. After confirmation, each qualifying row becomes an independent record in the selected test. The result shows imported and skipped rows so omissions can be handled.
 
 ### 3.3 Uploading and Browsing Vehicle Resources
 
-1. The engineer enters the vehicle model's resource library and selects an existing folder or creates and names a new one.
+1. The engineer enters the project's resource library and selects an existing folder or creates and names a new one.
 2. Upload files in their original format; the program records the uploader and time.
-3. Colleagues browse by folder or search by file name in the same vehicle model's resource library and download the originals. Reorganizing directories or correcting files is done in STLA-TDM.
+3. Colleagues browse by folder or search by file name in the same project's resource library and download the originals. Reorganizing directories or correcting files is done in STLA-TDM.
 
 ### 3.4 Offline Field Registration
 
@@ -66,7 +66,7 @@ STLA-TDM uses a local B/S (browser/server) architecture. React, TypeScript, and 
 
 | Aspect | Requirement |
 | --- | --- |
-| Deployment and reuse | Each engineer downloads a Windows release package that bundles the .NET runtime and page assets, and starts it locally. The browser UI can reuse common components from Vehicle Manager, and the backend follows its business flows for local accounts, team approval, and offline sync. STLA-TDM uses its own runtime identifier and local data directory, and archives by vehicle model or project under the selected shared directory. |
+| Deployment and reuse | Each engineer downloads a Windows release package that bundles the .NET runtime and page assets, and starts it locally. The browser UI can reuse common components from Vehicle Manager, and the backend follows its business flows for local accounts, team approval, and offline sync. STLA-TDM uses its own runtime identifier and local data directory, and archives by project under the selected shared directory. |
 | Upgrade and data retention | Each Windows user always uses `%LOCALAPPDATA%\STLA-TDM\data`. After extracting a new program into a different directory, the existing account, device approval, workspace, and pending-sync operations remain in use. A still-valid "Remember login" in the same browser continues to work. If existing data cannot be recognized or a migration fails, a recovery entry is shown and the original data is preserved. |
 | Record and original-file storage | The client syncs test records, permission-related information, and file indexes. Test originals and resource originals are stored in the corresponding shared-drive directories and read on demand when downloaded. Test filtering, file counts, and pagination are served from records and indexes. |
 | File upload reliability | Files and directories are streamed directly to the shared drive, verified item by item, with progress shown. The first acceptance round uses ZIP and 7z files of about 100 MB and a complete folder containing empty subdirectories and many small files. Failed items can be retried after reselecting the source files; items that already succeeded remain available. |
@@ -78,7 +78,7 @@ STLA-TDM uses a local B/S (browser/server) architecture. React, TypeScript, and 
 
 ## 5. Shared Drive Directory Structure
 
-Top-level directories on the shared drive correspond to vehicle models or projects; the names below illustrate the hierarchy. A test can be placed under the current category or under one of its subcategories. A test's name and date are registration information, and engineers can name tests to match the actual test.
+Top-level directories on the shared drive correspond to projects. The names below illustrate the physical archive. Published records stay in their original category directories and share the logical test association in the ledger.
 
 ~~~text
 SharedFolder/
@@ -104,8 +104,9 @@ Authorized members can access the shared directory directly according to company
 
 | Field | Entry rule |
 | --- | --- |
-| Test name, test date | Required. The name is free-form; the date defaults to today and can be changed. |
-| VIN, vehicle model | Required. Record the VIN and vehicle model of the actual test vehicle. The vehicle model or project directory provides the archive location. |
+| Test name | Required when the named test is created. Its name is unique within its leaf category. |
+| Record date | Required. The date defaults to today and can be changed. |
+| VIN, vehicle model | Required. Record the VIN and vehicle model of the actual test vehicle. The project and category provide the archive location. |
 | Executing engineer | Required. Defaults to the current account; when registering on behalf of someone, the actual executing engineer can be selected. |
 | Validity | A new record can start as pending and be marked later by the executing engineer. |
 | High-voltage battery configuration, test Comment | Optional; can be added after registration. |
@@ -116,25 +117,25 @@ Authorized members can access the shared directory directly according to company
 | Operation | Permission |
 | --- | --- |
 | View and download | All approved members can view and download the team's tests and vehicle resources. |
-| Create objects | Engineers and administrators can create and name vehicle models or projects, test categories, subcategories, and resource folders. |
+| Create objects | Engineers and administrators can create and name projects, test categories, tests, and resource folders. |
 | Register, edit, and judge | Members can register, register on behalf of others, and upload supplementary files. The registrant and the executing engineer can correct basic test information; the test conclusion is judged by the executing engineer. Administrators can help handle records. |
 | File withdrawal | Uploaders can withdraw their own upload items; administrators can handle uploads within the team. Withdrawal updates the app's download status and history; the original stays at its original path. |
-| Category renaming and archiving | Administrators maintain display names and archive status of vehicle models, test categories, and resource folders. Existing shared-drive paths do not change when display names change. |
+| Category renaming and archiving | Administrators maintain display names and archive status of projects, test categories, and resource folders. Existing shared-drive paths do not change when display names change. |
 
 ## 7. First Release Acceptance Criteria
 
-This section lists the cases to execute at first-release delivery. Functional acceptance uses independent accounts, a test vehicle model, and a verifiable list of original files; each run records the version, test environment, and expected and actual results. Performance and package upgrade are covered separately in Sections 7.1 and 7.2. UI consistency, keyboard operation, and status feedback are checked against [UI acceptance](../UX-CONTRACT.md#ui-acceptance).
+This section lists the cases to execute at first-release delivery. Functional acceptance uses independent accounts, a test project, and a verifiable list of original files; each run records the version, test environment, and expected and actual results. Performance and package upgrade are covered separately in Sections 7.1 and 7.2. UI consistency, keyboard operation, and status feedback are checked against [UI acceptance](../UX-CONTRACT.md#ui-acceptance).
 
 | ID | Scenario | Procedure and pass criteria |
 | --- | --- | --- |
 | AC01 | Registration, password, and remember login | Register and sign in under a new Windows user; a wrong password does not grant access. After checking "Remember login" and closing the program, reopening with the same user and browser resumes the valid session. After signing out, opening a protected page again requires signing in. Inspect the local account record: the password field stores only a salted hash. |
 | AC02 | Team approval and revocation | Register two independent devices on the test shared drive. A device pending approval cannot view, download, or publish team data through the program. After administrator approval, access is granted. Then revoke one of them and let it reconnect with offline drafts: publishing must be rejected, the drafts kept, and the approval status shown in the UI. Regular members cannot rewrite the administrator's approval roster. |
-| AC03 | Vehicle models and categories | Create two independent vehicle models on the shared drive, and in one of them create sibling categories and subcategories. Create directories using Chinese characters and spaces; confirm each resource library finds the corresponding files, and that the shared directories created the first time match the app hierarchy. |
+| AC03 | Projects, categories, and tests | Create two projects with independent categories and resource libraries. In one project, create a top-level category and a subcategory, then two tests under the subcategory. The project shows the two tests grouped by category. Only a specific test opens its records. Verify that a third category level, a duplicate test name within the same category, creating a test or record under a non-leaf category, and subdividing a category that already has tests are rejected. Include Chinese characters and spaces. |
 | AC04 | Manual registration and supplementary upload | An engineer first saves a record without attachments, then uploads to the same record two folders with internal hierarchy plus ZIP and 7z files. Another member can filter to this record, find the files in their original hierarchy, and verify uploader, time, and Comment. Registering the same VIN, date, and name twice yields two records that can each receive uploads separately. |
 | AC05 | Registering on behalf and validity | A registers and uploads on behalf of B; verify registrant A, executing engineer B, and uploader A separately. A new record can be pending, and B can mark it valid or invalid. When another regular member tries to judge it, the attempt is rejected and the original state is kept. |
 | AC06 | Excel batch registration | For a sample sheet with unneeded columns, missing required values, and empty states, the preview allows adjusting the mapping and completing or skipping rows. Confirmed qualifying rows appear in the current test category, and empty states show as pending. Imported and skipped counts match the preview, and optional historical links are kept per the selected mapping. |
-| AC07 | Search and attachment counts | Put records with the same VIN and different dates, names, vehicle models, executors, and validity into two categories. Filter by each field and page through in the selected category; results must match the test list, attachment counts include only available items, and expanding details allows download per upload item. |
-| AC08 | Resource library | Create two resource folders in the same vehicle model and upload Excel, PDF, Word, image, and archive files. A member searches by file name and downloads; downloaded file contents match the uploaded originals. |
+| AC07 | Search and attachment counts | Put records with the same VIN and different dates, vehicle models, executors, and validity into two tests. Filter and page within the selected test. Only records associated with that test appear, attachment counts include only available items, and expanding details allows download per upload item. |
+| AC08 | Resource library | Create two resource folders in the same project and upload Excel, PDF, Word, image, and archive files. A member searches by file name and downloads; downloaded file contents match the uploaded originals. |
 | AC09 | Withdrawal and audit | Verify for both test attachments and vehicle resources. Another regular member cannot withdraw via the UI or the local API; the uploader or an administrator can. After the withdrawal is published, new downloads initiated from the app must be rejected. The downloading side must also recheck the latest published status before syncing. History keeps the uploader, withdrawer, and time; the original stays at its original path, and other files remain available. |
 | AC10 | Multi-user collaboration and offline | Verify on two approved Windows computers using the same shared directory. While offline, one side can save a registration, and after reconnecting the other side can find it. When two people upload supplementary files at the same time, each one's originals and upload records can be verified. Offline drafts survive closing and reopening the program, and after reconnecting the registration is published only once. |
 | AC11 | File upload interruption | In the company's standard browser, directly upload a folder containing nested empty directories, and verify directory entries, byte counts, and SHA-256 against the list. When an upload is interrupted, completed items are downloadable. After reselecting the source files and retrying the failed item, that item has exactly one successful upload record. |

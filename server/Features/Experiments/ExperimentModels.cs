@@ -26,6 +26,7 @@ public sealed class Experiment
 {
     public required string Id { get; init; }
     public required string CategoryId { get; init; }
+    public string? TestId { get; init; }
     public required string RegisteredBy { get; init; }
     public required DateTimeOffset CreatedAt { get; init; }
     public required string Name { get; set; }
@@ -50,7 +51,7 @@ public sealed record ExperimentFields(
     string Name, string TestDate, string Vin, string VehicleModel, string ExecutorId,
     string? BatteryConfig, string? Comment, string? Dataset, string? LegacyUrl);
 
-public sealed record CreateExperiment(string Id, string CategoryId, string RegisteredBy, string? Validity, ExperimentFields Fields);
+public sealed record CreateExperiment(string Id, string CategoryId, string RegisteredBy, string? Validity, ExperimentFields Fields, string? TestId = null);
 
 public sealed record UpdateExperiment(string Id, int BaseVersion, ExperimentFields Fields);
 
@@ -103,7 +104,7 @@ public static class ExperimentReducers
                 var c = body.Deserialize<CreateExperiment>(Json)!;
                 var e = new Experiment
                 {
-                    Id = c.Id, CategoryId = c.CategoryId, RegisteredBy = c.RegisteredBy, CreatedAt = receipt.At,
+                    Id = c.Id, CategoryId = c.CategoryId, TestId = c.TestId, RegisteredBy = c.RegisteredBy, CreatedAt = receipt.At,
                     Name = c.Fields.Name, TestDate = c.Fields.TestDate, Vin = c.Fields.Vin, VehicleModel = c.Fields.VehicleModel,
                     ExecutorId = c.Fields.ExecutorId, Validity = c.Validity ?? Validities.Pending, UpdatedAt = receipt.At,
                 };
@@ -118,7 +119,7 @@ public static class ExperimentReducers
                 var u = body.Deserialize<UpdateExperiment>(Json)!;
                 if (state.Experiments.TryGetValue(u.Id, out var e))
                 {
-                    Assign(e, u.Fields);
+                    Assign(e, e.TestId is null ? u.Fields : u.Fields with { Name = e.Name });
                     e.UpdatedAt = receipt.At;
                     e.LastSeq = receipt.Seq;
                     e.Version++;

@@ -46,7 +46,7 @@ export function App() {
             }
           />
           <Route
-            path="experiments/:projectId?/:itemId?"
+            path="experiments/:projectId?/:itemId?/:testId?"
             element={
               <RequireTeam>
                 <ScopePage section="experiments" />

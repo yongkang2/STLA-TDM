@@ -6,9 +6,9 @@ using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Features.Experiments;
 
-public sealed record RegisterExperimentRequest(string? OpId, string? CategoryId, string? Validity, ExperimentFields? Fields);
+public sealed record RegisterExperimentRequest(string? OpId, string? CategoryId, string? Validity, ExperimentFields? Fields, string? TestId = null);
 
-public sealed record ImportRequest(string? BatchId, string? CategoryId, List<ImportRow>? Rows);
+public sealed record ImportRequest(string? BatchId, string? CategoryId, List<ImportRow>? Rows, string? TestId = null);
 
 public sealed record UpdateExperimentRequest(string? OpId, int BaseVersion, ExperimentFields? Fields);
 
@@ -21,22 +21,22 @@ public static class ExperimentEndpoints
         var group = app.MapGroup("/api/projects/{projectId}/experiments");
 
         group.MapGet("/", (string projectId, string? categoryId, string? q, string? from, string? to, string? validity, string? executorId,
-            string? model, int? page, int? pageSize, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            string? model, int? page, int? pageSize, string? testId, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
             Run(c, a, t, async (account, _) =>
             {
                 var list = await s.ListAsync(account, projectId,
                     new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId), Blank(model), page ?? 1, pageSize ?? 25),
                     onTiming: (refresh, sqlite) => c.Response.Headers["Server-Timing"] =
-                        FormattableString.Invariant($"refresh;dur={refresh:F3}, sqlite;dur={sqlite:F3}"));
+                        FormattableString.Invariant($"refresh;dur={refresh:F3}, sqlite;dur={sqlite:F3}"), testId: Blank(testId));
                 return Results.Json(list);
             }));
 
         group.MapGet("/export", (string projectId, string? categoryId, string? q, string? from, string? to, string? validity,
-            string? executorId, string? model, string? locale, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            string? executorId, string? model, string? locale, string? testId, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
             Run(c, a, t, async (account, _) =>
             {
                 var list = await s.ListAsync(account, projectId,
-                    new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId), Blank(model), 1, 25), export: true);
+                    new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId), Blank(model), 1, 25), export: true, testId: Blank(testId));
                 if (list.Total > LedgerWorkbook.MaxRows)
                     return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Narrow the filters to fit the results in one Excel worksheet.");
                 return Results.File(LedgerWorkbook.Create(list.Items, locale == "zh-CN"),
@@ -50,14 +50,14 @@ public static class ExperimentEndpoints
             Run(c, a, t, async (account, me) =>
             {
                 if (r.Fields is null || string.IsNullOrWhiteSpace(r.CategoryId)) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Fields are required.", "fields");
-                return Results.Json(await s.RegisterAsync(account, me, projectId, Op(r.OpId), r.CategoryId, r.Validity, r.Fields), statusCode: 201);
+                return Results.Json(await s.RegisterAsync(account, me, projectId, Op(r.OpId), r.CategoryId, r.Validity, r.Fields, Blank(r.TestId)), statusCode: 201);
             }));
 
         group.MapPost("/import", (string projectId, ImportRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
             Run(c, a, t, async (account, me) =>
             {
                 if (string.IsNullOrWhiteSpace(r.CategoryId) || r.Rows is null) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "A category and rows are required.", "rows");
-                return Results.Json(await s.ImportAsync(account, me, projectId, r.CategoryId, r.BatchId ?? "", r.Rows));
+                return Results.Json(await s.ImportAsync(account, me, projectId, r.CategoryId, r.BatchId ?? "", r.Rows, Blank(r.TestId)));
             }));
 
         group.MapPut("/{id}", (string projectId, string id, UpdateExperimentRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>

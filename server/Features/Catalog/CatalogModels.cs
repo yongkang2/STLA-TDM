@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using StlaTdm.Api.Storage.SharedFolder;
@@ -9,6 +11,7 @@ public static class CatalogActions
     public const string ProjectCreate = "project.create";
     public const string ProjectRename = "project.rename";
     public const string ProjectArchive = "project.archive";
+    public const string TestCreate = "test.create";
     public const string CategoryCreate = "category.create";
     public const string CategoryRename = "category.rename";
     public const string CategoryArchive = "category.archive";
@@ -40,8 +43,38 @@ public sealed class ProjectScopeState
 {
     public Dictionary<string, Node> Categories { get; } = [];
     public Dictionary<string, Node> Folders { get; } = [];
+    public Dictionary<string, TestDefinition> Tests { get; } = [];
+
+    internal IEnumerable<TestDefinition> TestDefinitions() => Tests.Values
+        .Concat(Experiments.Values
+            .DistinctBy(e => (e.CategoryId, e.Name.Trim().ToUpperInvariant()))
+            .Select(e => TestDefinition.For(e.CategoryId, e.Name)))
+        .DistinctBy(test => test.Id);
+
+    internal TestDefinition? FindTest(string id) => Tests.GetValueOrDefault(id) ?? TestDefinitions().FirstOrDefault(test => test.Id == id);
+
+    internal Node RequireLeaf(string categoryId)
+    {
+        var category = Categories.GetValueOrDefault(categoryId)
+            ?? throw new CommitConflictException(ErrorCodes.NotFound, "The category does not exist.");
+        for (Node? node = category; node is not null; node = node.ParentId is { } parent ? Categories.GetValueOrDefault(parent) : null)
+            if (node.Archived) throw new CommitConflictException(ErrorCodes.Archived, "The category is archived.");
+        if (Categories.Values.Any(child => child.ParentId == categoryId))
+            throw new CommitConflictException(ErrorCodes.CategoryNotLeaf, "Select a category with no subcategories.");
+        return category;
+    }
     public Dictionary<string, Features.Experiments.Experiment> Experiments { get; } = [];
     public Dictionary<string, Features.Uploads.UploadItem> Uploads { get; } = [];
+}
+
+public sealed record TestDefinition(string Id, string CategoryId, string Name)
+{
+    // A legacy registration's name and category identify the same test as an explicitly created definition.
+    public static TestDefinition For(string categoryId, string name)
+    {
+        var key = SHA256.HashData(Encoding.UTF8.GetBytes(categoryId + "\0" + name.Trim().ToUpperInvariant()));
+        return new TestDefinition(Convert.ToHexStringLower(key.AsSpan(0, 16)), categoryId, name.Trim());
+    }
 }
 
 public sealed record CreatePayload(string Id, string? ParentId, string Name, string DirectoryName);
@@ -51,7 +84,7 @@ public sealed record ChangePayload(string Id, string? Name, bool? Archived, int 
 public sealed record NodeView(string Id, string? ParentId, string Name, string DirectoryName, bool Archived, int Version);
 
 public sealed record ProjectView(
-    string Id, string Name, string DirectoryName, bool Archived, int Version, List<NodeView> Categories, List<NodeView> Folders);
+    string Id, string Name, string DirectoryName, bool Archived, int Version, List<NodeView> Categories, List<NodeView> Folders, List<TestDefinition>? Tests = null);
 
 public sealed record CatalogView(List<ProjectView> Projects, bool Stale);
 
@@ -76,6 +109,10 @@ public static class CatalogReducers
     {
         switch (receipt.Action)
         {
+            case CatalogActions.TestCreate:
+                var test = body.Deserialize<TestDefinition>(Json)!;
+                state.Tests[test.Id] = test;
+                break;
             case CatalogActions.CategoryCreate:
                 Create(state.Categories, body);
                 break;

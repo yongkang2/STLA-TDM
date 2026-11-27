@@ -34,14 +34,14 @@ async function openDrawer(team?: Partial<FakeTeam>, seed?: (api: ReturnType<type
   seed?.(api)
   render(
     <I18nProvider>
-      <MemoryRouter initialEntries={['/experiments/p1/c1']}>
+      <MemoryRouter initialEntries={['/experiments/p1/c1/t1']}>
         <App />
       </MemoryRouter>
     </I18nProvider>,
   )
   const user = userEvent.setup()
   // The table ignores pointer input while it is still loading.
-  await waitFor(async () => user.click(await screen.findByRole('button', { name: 'Cold start' })))
+  await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
   const drawer = await screen.findByRole('dialog')
   return { api, user, drawer }
 }
