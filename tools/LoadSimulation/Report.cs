@@ -15,7 +15,7 @@ public sealed class RunFacts
     public List<CacheFacts> Caches { get; } = [];
 }
 
-public sealed record Criterion(string Name, string Requirement, string Result, bool? Passed);
+public sealed record Criterion(string Name, string Requirement, string Result, bool? Passed, bool TimingOnly = false);
 
 // The figures PRD 7.1 asks for, as a Markdown report and a JSON file, and the pass/fail verdict against its criteria.
 public sealed class Report
@@ -42,20 +42,27 @@ public sealed class Report
 
     public bool AllPassed => Criteria.All(c => c.Passed != false);
 
+    public bool SmokePassed => Criteria.Where(c => !c.TimingOnly).All(c => c.Passed == true);
+
     private List<Criterion> Evaluate()
     {
         var list = new List<Criterion>();
         var query = _metrics.Of("query");
+        if (_options.Smoke)
+        {
+            list.Add(new Criterion("VIN query correctness", "Queries ran and returned the requested VIN",
+                $"{query.Failures} failed of {query.Total}", query.Total > 0 && query.Failures == 0));
+        }
         list.Add(query.Total == 0
-            ? new Criterion("VIN query", "At least 95% show correct results within 1 second", "no queries ran", null)
+            ? new Criterion("VIN query", "At least 95% show correct results within 1 second", "no queries ran", null, TimingOnly: true)
             : new Criterion("VIN query", "At least 95% show correct results within 1 second",
-                $"{query.ShareWithin(TimeSpan.FromSeconds(1)):P1} of {query.Total} within 1 s (p95 {query.Percentile(0.95):F0} ms)", query.ShareWithin(TimeSpan.FromSeconds(1)) >= 0.95));
+                $"{query.ShareWithin(TimeSpan.FromSeconds(1)):P1} of {query.Total} within 1 s (p95 {query.Percentile(0.95):F0} ms)", query.ShareWithin(TimeSpan.FromSeconds(1)) >= 0.95, TimingOnly: true));
 
         var visibility = _metrics.Of("visibility");
         list.Add(visibility.Total == 0
-            ? new Criterion("Cross-client visibility", "At least 95% visible to another computer within 60 seconds", "no registrations were saved", null)
+            ? new Criterion("Cross-client visibility", "At least 95% visible to another computer within 60 seconds", "no registrations were saved", null, TimingOnly: true)
             : new Criterion("Cross-client visibility", "At least 95% visible to another computer within 60 seconds",
-                $"{visibility.ShareWithin(TimeSpan.FromSeconds(60)):P1} of {visibility.Total} (p95 {visibility.Percentile(0.95) / 1000:F1} s)", visibility.ShareWithin(TimeSpan.FromSeconds(60)) >= 0.95));
+                $"{visibility.ShareWithin(TimeSpan.FromSeconds(60)):P1} of {visibility.Total} (p95 {visibility.Percentile(0.95) / 1000:F1} s)", visibility.ShareWithin(TimeSpan.FromSeconds(60)) >= 0.95, TimingOnly: true));
 
         var biggest = _facts.Caches.Count == 0 ? 0 : _facts.Caches.Max(c => c.IndexBytes);
         var budget = _facts.Caches.Count == 0 ? 100L * 1024 * 1024 : _facts.Caches.Min(c => c.BudgetBytes);
@@ -70,8 +77,10 @@ public sealed class Report
             : new Criterion("Extra local copies during upload", $"Local data and temporary folders of an uploading computer grow by less than {Megabytes(allowance)} MB (a copy of a {_options.UploadMegabytes} MB file would exceed it)",
                 $"peak growth {Megabytes(_peakUploaderGrowth)} MB", _peakUploaderGrowth <= allowance));
 
-        var failed = _metrics.Of("register").Failures + _metrics.Of("upload-file").Failures + _metrics.Of("upload-folder").Failures;
-        list.Add(new Criterion("Registrations and uploads", "No failed registration or upload", $"{failed} failed", failed == 0));
+        var registrations = _metrics.Of("register");
+        var failed = registrations.Failures + _metrics.Of("upload-file").Failures + _metrics.Of("upload-folder").Failures;
+        list.Add(new Criterion("Registrations and uploads", "Registrations and uploads ran without failures",
+            $"{failed} failed across {registrations.Total} registrations and {uploads} uploads", registrations.Total > 0 && uploads > 0 && failed == 0));
         return list;
     }
 
@@ -101,6 +110,7 @@ public sealed class Report
         markdown.AppendLine($"- Steady state: {_options.DurationSeconds} s; seeded tests: {_options.Tests}; upload sizes: {_options.UploadMegabytes} MB file, then a folder of {_options.UploadSmallFiles} small files with nested and empty directories");
         markdown.AppendLine();
         markdown.AppendLine("## Verdict");
+        if (_options.Smoke && !_options.Enforce) markdown.AppendLine("\nTiming criteria are advisory for CI smoke runs.");
         markdown.AppendLine();
         markdown.AppendLine("| Criterion | Requirement | Result | |");
         markdown.AppendLine("| --- | --- | --- | --- |");

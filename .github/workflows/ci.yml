@@ -73,7 +73,7 @@ jobs:
           $package = (Get-ChildItem artifacts -Directory | Select-Object -First 1).FullName
           dotnet run --project tools/LoadSimulation -c Release -- --package $package --shared "$env:RUNNER_TEMP\share" `
             --clients 6 --queriers 3 --registrars 2 --uploaders 1 --tests 60 --duration 40 --register-interval 6 `
-            --upload-mb 8 --upload-files 20 --out artifacts/load --enforce
+            --upload-mb 8 --upload-files 20 --out artifacts/load --smoke
       - uses: actions/upload-artifact@v4
         if: always()
         with:

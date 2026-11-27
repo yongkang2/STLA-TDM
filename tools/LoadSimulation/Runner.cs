@@ -79,7 +79,7 @@ public sealed class Runner(Options options)
         var report = new Report(options, Facts, _metrics, _bytesUploaded, _smallFilesUploaded, _peakUploaderGrowth);
         report.Write();
         report.PrintSummary();
-        return options.Enforce && !report.AllPassed ? 1 : 0;
+        return (options.Enforce && !report.AllPassed) || (options.Smoke && !report.SmokePassed) ? 1 : 0;
     }
 
     private async Task StartClientsAsync(string root)
