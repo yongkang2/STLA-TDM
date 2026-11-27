@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using StlaTdm.Api.Features.Experiments;
+using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Workspace;
 using StlaTdm.Api.Storage.SharedFolder;
 using StlaTdm.Api.Storage.Sqlite;
@@ -8,7 +10,7 @@ namespace StlaTdm.Api.Features.Catalog;
 
 // Vehicles (projects), test categories, and resource folders. Every change is published to the shared
 // drive; reads replay the logs incrementally and fall back to the last copy when the drive is away.
-public sealed class CatalogService(WorkspaceStore workspace, StateDatabase database, TimeProvider time)
+public sealed class CatalogService(WorkspaceStore workspace, StateDatabase database, TimeProvider time, OutboxStore outbox)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly ConcurrentDictionary<string, ScopeReplayer<CatalogState>> _catalogs = new();
@@ -26,7 +28,23 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
     public ScopeReplayer<ProjectScopeState> Project(string shared, string projectId)
     {
         var dir = CommitLog.ProjectDirectory(shared, projectId);
-        return _projects.GetOrAdd(dir, d => new ScopeReplayer<ProjectScopeState>(d, () => new ProjectScopeState(), CatalogReducers.ApplyProject, shared));
+        return _projects.GetOrAdd(dir, d => new ScopeReplayer<ProjectScopeState>(d, () => new ProjectScopeState(),
+            CatalogReducers.ApplyProject, shared, snapshotFormat: ProjectScopeState.SnapshotFormat));
+    }
+
+    public async Task<CatalogView> GetForAccountAsync(string accountId)
+    {
+        var catalog = await GetAsync();
+        var pending = PendingTests(accountId).ToLookup(item => item.ProjectId, item => item.Test);
+        if (pending.Count == 0) return catalog;
+        return catalog with
+        {
+            Projects = catalog.Projects.Select(project => project with
+            {
+                Tests = (project.Tests ?? []).Concat(pending[project.Id].Where(test => project.Categories.Any(category => category.Id == test.CategoryId)))
+                    .DistinctBy(test => test.Id).OrderBy(test => test.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
+            }).ToList(),
+        };
     }
 
     public async Task<CatalogView> GetAsync()
@@ -136,7 +154,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             ?? throw new CommitConflictException(ErrorCodes.NotFound, "The parent category does not exist.");
         if (parent.Archived) throw new CommitConflictException(ErrorCodes.Archived, "The parent category is archived.");
         if (parent.ParentId is not null) throw new CommitConflictException(ErrorCodes.CategoryDepth, "A project has at most two category levels.");
-        if (state.Tests.Values.Any(test => test.CategoryId == parent.Id) || state.Experiments.Values.Any(record => record.CategoryId == parent.Id))
+        if (state.HasTests(parent.Id))
             throw new CommitConflictException(ErrorCodes.CategoryHasTests, "A category with tests cannot have subcategories.");
     }
 
@@ -149,14 +167,14 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         var test = TestDefinition.For(categoryId, name);
         await PublishAsync(replayer, CatalogActions.TestCreate, opId, test.Id, test, actor, state =>
         {
-            state.RequireLeaf(categoryId);
+            state.RequireOpenCategory(categoryId);
             if (state.FindTest(test.Id) is not null)
                 throw new CommitConflictException(ErrorCodes.NameConflict, "A test with that name already exists in the category.");
         }, null);
         return test;
     }
 
-    public async Task<TestDefinition> RequireTestAsync(string projectId, string testId, bool refresh = true)
+    public async Task<TestDefinition> RequireTestAsync(string projectId, string testId, bool refresh = true, string? draftAccountId = null)
     {
         try
         {
@@ -171,7 +189,19 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         var cached = LoadCache()?.Projects.FirstOrDefault(project => project.Id == projectId);
         var tests = cached is null ? [] : cached.Tests ?? LegacyCachedTests(projectId);
         return tests.FirstOrDefault(test => test.Id == testId)
+            ?? (draftAccountId is null ? null : PendingTests(draftAccountId)
+                .Where(item => item.ProjectId == projectId).Select(item => item.Test).FirstOrDefault(test => test.Id == testId))
             ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
+    }
+
+    private IEnumerable<(string ProjectId, TestDefinition Test)> PendingTests(string accountId)
+    {
+        foreach (var operation in outbox.List(accountId, OutboxStatus.Pending, OutboxStatus.Blocked, OutboxStatus.Conflict))
+        {
+            if (operation.Action != ExperimentActions.Create) continue;
+            var draft = JsonSerializer.Deserialize<CreateExperiment>(operation.Payload, Json)!;
+            yield return (operation.Scope, TestDefinition.For(draft.CategoryId, draft.Fields.Name) with { PendingOnly = true });
+        }
     }
 
     private List<TestDefinition> LegacyCachedTests(string projectId)

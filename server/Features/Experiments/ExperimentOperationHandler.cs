@@ -48,8 +48,10 @@ public sealed class ExperimentOperationHandler(string action, CatalogService cat
         {
             case ExperimentActions.Create:
             {
-                var c = JsonSerializer.Deserialize<CreateExperiment>(operation.Payload, Json)!;
-                state.RequireLeaf(c.CategoryId);
+                using var payload = JsonDocument.Parse(operation.Payload);
+                var c = payload.RootElement.Deserialize<CreateExperiment>(Json)!;
+                // Drafts created before named tests were introduced have no testId property at all.
+                state.RequireOpenCategory(c.CategoryId, requireLeaf: payload.RootElement.TryGetProperty("testId", out _));
                 if (c.TestId is { } testId &&
                     (TestDefinition.For(c.CategoryId, c.Fields.Name).Id != testId || state.FindTest(testId) is null))
                     throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist in this category.");

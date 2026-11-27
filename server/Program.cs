@@ -39,7 +39,8 @@ builder.Services.AddSingleton(sp => new UploadMaintenance(sp.GetRequiredService<
 builder.Services.AddHostedService<UploadTakeoverService>();
 builder.Services.AddSingleton<ExperimentService>();
 builder.Services.AddSingleton(sp => new CatalogService(
-    sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
+    sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>(),
+    sp.GetRequiredService<OutboxStore>()));
 builder.Services.AddSingleton(sp => new OutboxStore(sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<SyncEngine>(sp => new SyncEngine(
     sp.GetRequiredService<OutboxStore>(), sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<TeamService>(),

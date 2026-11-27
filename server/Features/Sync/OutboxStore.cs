@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using StlaTdm.Api.Features.Experiments;
 using StlaTdm.Api.Storage.Sqlite;
 
 namespace StlaTdm.Api.Features.Sync;
@@ -128,6 +129,21 @@ public sealed class OutboxStore(StateDatabase database, TimeProvider time)
 
     public void MarkConflict(string opId, string code) =>
         Update(opId, "status = 'conflict', last_error_code = $code", ("$code", code));
+
+    internal void RetryLegacyCategoryConflicts()
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE outbox SET status = 'pending', last_error_code = NULL, updated_at = $at
+            WHERE status = 'conflict' AND action = $action AND last_error_code = $code
+              AND json_type(payload, '$.testId') IS NULL
+            """;
+        command.Parameters.AddWithValue("$at", Now());
+        command.Parameters.AddWithValue("$action", ExperimentActions.Create);
+        command.Parameters.AddWithValue("$code", ErrorCodes.CategoryNotLeaf);
+        command.ExecuteNonQuery();
+    }
 
     public void RecordAttempt(string opId, string? code) =>
         Update(opId, "attempts = attempts + 1, last_error_code = $code", ("$code", code));

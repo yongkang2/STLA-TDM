@@ -99,6 +99,17 @@ describe('Vehicles and categories', () => {
     expect(screen.queryByRole('button', { name: '新建子分类' })).toBeNull()
   })
 
+  it('opens a draft-only test without offering new record registration', async () => {
+    const projects = defaultProjects()
+    projects[0]!.tests!.push({ id: 'draft-test', categoryId: 'c1', name: 'Saved offline', pendingOnly: true })
+    renderAt('/experiments/p1', { projects })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('link', { name: 'Saved offline' }))
+    expect(await screen.findByRole('heading', { name: 'Saved offline' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '新增记录' })).toBeNull()
+  })
+
   it('can create a leaf category from the new test form and select it', async () => {
     const api = renderAt('/experiments/p1')
     const user = userEvent.setup()

@@ -106,7 +106,7 @@ public sealed class ExperimentService(
         IReadOnlyCollection<string>? categories;
         if (testId is not null)
         {
-            var test = await catalog.RequireTestAsync(projectId, testId, refresh: false);
+            var test = await catalog.RequireTestAsync(projectId, testId, refresh: false, draftAccountId: account.Id);
             q = q with { CategoryId = test.CategoryId, TestName = test.Name };
             categories = [test.CategoryId];
         }
@@ -147,7 +147,6 @@ public sealed class ExperimentService(
     {
         if (testId is not null)
         {
-            await RequireOpenCategoryAsync(projectId, categoryId);
             var test = await RequireTestForCategoryAsync(projectId, categoryId, testId);
             input = input with { Name = test.Name };
         }
@@ -156,6 +155,7 @@ public sealed class ExperimentService(
         {
             throw new ExperimentException(ErrorCodes.FieldInvalid, "Unknown validity.", "validity");
         }
+        await RequireOpenCategoryAsync(projectId, categoryId);
         var id = Guid.ParseExact(opId, "N").ToString("D");
         var payload = new CreateExperiment(id, categoryId, me.MemberId!, validity, fields, testId);
         await SaveAndSyncAsync(account, me, projectId, opId, ExperimentActions.Create, id, 0, payload);
@@ -325,7 +325,7 @@ public sealed class ExperimentService(
             await catalog.RequireOpenProjectAsync(shared, projectId);
             var replayer = catalog.Project(shared, projectId);
             await replayer.RefreshAsync();
-            replayer.Read(s => s.RequireLeaf(categoryId));
+            replayer.Read(s => s.RequireOpenCategory(categoryId));
         }
         catch (SharedFolderException)
         {

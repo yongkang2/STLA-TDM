@@ -39,40 +39,82 @@ public sealed class CatalogState
 }
 
 [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
-public sealed class ProjectScopeState
+public sealed class ProjectScopeState : IJsonOnDeserialized
 {
+    public const int SnapshotFormat = 2;
+
+    private readonly Dictionary<string, (TestDefinition Test, int Count)> _recordTests = [];
+    private readonly HashSet<string> _categoriesWithTests = [];
+    private readonly HashSet<string> _categoriesWithChildren = [];
+
     public Dictionary<string, Node> Categories { get; } = [];
     public Dictionary<string, Node> Folders { get; } = [];
     public Dictionary<string, TestDefinition> Tests { get; } = [];
+    public Dictionary<string, Features.Experiments.Experiment> Experiments { get; } = [];
+    public Dictionary<string, Features.Uploads.UploadItem> Uploads { get; } = [];
 
     internal IEnumerable<TestDefinition> TestDefinitions() => Tests.Values
-        .Concat(Experiments.Values
-            .DistinctBy(e => (e.CategoryId, e.Name.Trim().ToUpperInvariant()))
-            .Select(e => TestDefinition.For(e.CategoryId, e.Name)))
-        .DistinctBy(test => test.Id);
+        .Concat(_recordTests.Values.Select(entry => entry.Test).Where(test => !Tests.ContainsKey(test.Id)));
 
-    internal TestDefinition? FindTest(string id) => Tests.GetValueOrDefault(id) ?? TestDefinitions().FirstOrDefault(test => test.Id == id);
+    internal TestDefinition? FindTest(string id) => Tests.GetValueOrDefault(id) ?? _recordTests.GetValueOrDefault(id).Test;
 
-    internal Node RequireLeaf(string categoryId)
+    internal bool HasTests(string categoryId) => _categoriesWithTests.Contains(categoryId);
+
+    internal void AddTest(TestDefinition test)
+    {
+        Tests[test.Id] = test;
+        _categoriesWithTests.Add(test.CategoryId);
+    }
+
+    internal void IndexCategory(Node category)
+    {
+        if (category.ParentId is { } parentId) _categoriesWithChildren.Add(parentId);
+    }
+
+    internal void IndexRecord(string categoryId, string name, string? previousName = null)
+    {
+        var test = TestDefinition.For(categoryId, name);
+        if (previousName is not null)
+        {
+            var previousId = TestDefinition.For(categoryId, previousName).Id;
+            if (previousId == test.Id) return;
+            var previous = _recordTests[previousId];
+            if (previous.Count == 1) _recordTests.Remove(previousId);
+            else _recordTests[previousId] = (previous.Test, previous.Count - 1);
+        }
+        var entry = _recordTests.GetValueOrDefault(test.Id);
+        _recordTests[test.Id] = (entry.Test ?? test, entry.Count + 1);
+        _categoriesWithTests.Add(categoryId);
+    }
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        foreach (var category in Categories.Values) IndexCategory(category);
+        foreach (var test in Tests.Values) _categoriesWithTests.Add(test.CategoryId);
+        foreach (var record in Experiments.Values) IndexRecord(record.CategoryId, record.Name);
+    }
+
+    internal Node RequireOpenCategory(string categoryId, bool requireLeaf = true)
     {
         var category = Categories.GetValueOrDefault(categoryId)
             ?? throw new CommitConflictException(ErrorCodes.NotFound, "The category does not exist.");
         for (Node? node = category; node is not null; node = node.ParentId is { } parent ? Categories.GetValueOrDefault(parent) : null)
             if (node.Archived) throw new CommitConflictException(ErrorCodes.Archived, "The category is archived.");
-        if (Categories.Values.Any(child => child.ParentId == categoryId))
+        if (requireLeaf && _categoriesWithChildren.Contains(categoryId))
             throw new CommitConflictException(ErrorCodes.CategoryNotLeaf, "Select a category with no subcategories.");
         return category;
     }
-    public Dictionary<string, Features.Experiments.Experiment> Experiments { get; } = [];
-    public Dictionary<string, Features.Uploads.UploadItem> Uploads { get; } = [];
 }
 
-public sealed record TestDefinition(string Id, string CategoryId, string Name)
+public sealed record TestDefinition(string Id, string CategoryId, string Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PendingOnly = false)
 {
+    internal static string NameKey(string name) => name.Trim().ToUpperInvariant();
+
     // A legacy registration's name and category identify the same test as an explicitly created definition.
     public static TestDefinition For(string categoryId, string name)
     {
-        var key = SHA256.HashData(Encoding.UTF8.GetBytes(categoryId + "\0" + name.Trim().ToUpperInvariant()));
+        var key = SHA256.HashData(Encoding.UTF8.GetBytes(categoryId + "\0" + NameKey(name)));
         return new TestDefinition(Convert.ToHexStringLower(key.AsSpan(0, 16)), categoryId, name.Trim());
     }
 }
@@ -111,10 +153,10 @@ public static class CatalogReducers
         {
             case CatalogActions.TestCreate:
                 var test = body.Deserialize<TestDefinition>(Json)!;
-                state.Tests[test.Id] = test;
+                state.AddTest(test);
                 break;
             case CatalogActions.CategoryCreate:
-                Create(state.Categories, body);
+                state.IndexCategory(Create(state.Categories, body));
                 break;
             case CatalogActions.CategoryRename or CatalogActions.CategoryArchive:
                 Change(state.Categories, body);
@@ -134,10 +176,10 @@ public static class CatalogReducers
         }
     }
 
-    private static void Create(Dictionary<string, Node> nodes, JsonElement body)
+    private static Node Create(Dictionary<string, Node> nodes, JsonElement body)
     {
         var payload = body.Deserialize<CreatePayload>(Json)!;
-        nodes[payload.Id] = new Node { Id = payload.Id, ParentId = payload.ParentId, Name = payload.Name, DirectoryName = payload.DirectoryName };
+        return nodes[payload.Id] = new Node { Id = payload.Id, ParentId = payload.ParentId, Name = payload.Name, DirectoryName = payload.DirectoryName };
     }
 
     private static void Change(Dictionary<string, Node> nodes, JsonElement body)

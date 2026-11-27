@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Tests;
@@ -42,9 +43,9 @@ public class SnapshotTests : IDisposable
         await writer.RefreshAsync();
     }
 
-    private static async Task WaitForSnapshotsAsync(string scope, int count)
+    private static async Task WaitForSnapshotsAsync(string scope, int count, int format = SnapshotStore.Format)
     {
-        var directory = SnapshotStore.Directory(scope);
+        var directory = SnapshotStore.Directory(scope, format);
         for (var i = 0; i < 200; i++)
         {
             if (Directory.Exists(directory) && Directory.GetFiles(directory, "*.snap").Length >= count) return;
@@ -56,6 +57,29 @@ public class SnapshotTests : IDisposable
     private static Dictionary<string, int> ValuesOf(ScopeReplayer<Counters> replayer) => replayer.Read(s => new Dictionary<string, int>(s.Values));
 
     public void Dispose() => _temp.Dispose();
+
+    [Fact]
+    public async Task A_project_recovers_a_named_test_that_a_legacy_snapshot_skipped()
+    {
+        var scope = Scope();
+        var legacy = new ScopeReplayer<Counters>(scope, () => new Counters(), (_, _, _) => { }, snapshotEvery: 1);
+        var test = TestDefinition.For("category", "Empty named test");
+        const string opId = "create-test";
+        var digest = legacy.Changes.Write(opId, ChangeStore.Serialize(test));
+        await legacy.AppendAsync(opId, CatalogActions.TestCreate, test.Id, digest, "member-1");
+        await legacy.RefreshAsync();
+        await WaitForSnapshotsAsync(scope, 1);
+
+        var writer = new ScopeReplayer<ProjectScopeState>(scope, () => new(), CatalogReducers.ApplyProject,
+            snapshotEvery: 1, snapshotFormat: ProjectScopeState.SnapshotFormat);
+        Assert.Equal(test, Assert.Single((await writer.RefreshAsync()).Tests.Values));
+        await WaitForSnapshotsAsync(scope, 1, ProjectScopeState.SnapshotFormat);
+
+        File.Delete(Path.Combine(scope, "changes", opId + ".json"));
+        var restarted = new ScopeReplayer<ProjectScopeState>(scope, () => new(), CatalogReducers.ApplyProject,
+            snapshotFormat: ProjectScopeState.SnapshotFormat);
+        Assert.Equal(test, Assert.Single((await restarted.RefreshAsync()).Tests.Values));
+    }
 
     [Fact]
     public async Task A_new_reader_continues_from_the_newest_snapshot_and_matches_a_full_replay()
