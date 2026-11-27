@@ -6,9 +6,9 @@ This contract applies to the calibration test workspace in a local browser on Wi
 
 | UI scope | Basis |
 | --- | --- |
-| Registration, Excel import, supplementary upload and lookup | [PRD user flows](docs/PRD.md#3-user-workflows) |
-| Permissions for members, devices and file operations | [PRD test fields and permissions](docs/PRD.md#6-test-fields-and-permissions) |
-| Saved locally, shared publishing, retries and conflicts | [Architecture: how registration, sync and upload are persisted](docs/ARCHITECTURE.md#6-how-registration-sync-and-upload-are-persisted) |
+| Registration, Excel import, supplementary upload and lookup | [PRD user flows](PRD.md#3-user-workflows) |
+| Permissions for members, devices and file operations | [PRD test fields and permissions](PRD.md#6-test-fields-and-permissions) |
+| Saved locally, shared publishing, retries and conflicts | [Architecture: how registration, sync and upload are persisted](ARCHITECTURE.md#6-how-registration-sync-and-upload-are-persisted) |
 
 The UI supports Simplified Chinese (`zh-CN`) and English (`en-US`). The component library, dates and accessible names follow the selected locale. On first launch, the UI follows the browser language: `zh-*` uses Chinese, anything else uses English. The user's choice is remembered and applied on later visits; see [Interface Language](#interface-language). Test dates show the local calendar date, and audit times are converted from UTC to local time. The accessibility target is [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/).
 
@@ -98,7 +98,7 @@ Sign-in and registration share one page, and signing in leads directly to the le
 - **Switching.** Switching is instant, with no reload or new sign-in. Form input, filters, selection, focus and scroll position are kept. UI text, the page title, the `lang` attribute of the document, component library text, date formats and accessible names update together.
 - **User data.** User data is never translated: test names, categories, folders, file names, VINs, comments and other stored values display as entered.
 - **Text length.** Layouts tolerate English strings about 30–50% longer than Chinese. At 1024 px, button labels, table headers, filters and app-bar items are never truncated; labels wrap or the layout reflows instead.
-- **Acceptance.** Verified by [PRD acceptance case AC17](docs/PRD.md#7-first-release-acceptance-criteria) and [Browser Acceptance](#browser-acceptance).
+- **Acceptance.** Verified by [PRD acceptance case AC17](PRD.md#7-first-release-acceptance-criteria) and [Browser Acceptance](#browser-acceptance).
 
 ## Canonical UI Map
 
@@ -131,7 +131,7 @@ When adding a page or changing an existing UI, review in the order of the table 
 ### Browser Acceptance
 
 - Compare the first-release test ledger, test details and vehicle resource library for consistent fonts, spacing and control states. The company-standard Windows browser is the primary acceptance environment. At 1440 px and 1024 px, check that the sidebar, filters, all ledger columns and the primary action are visible together, and at 200% zoom check navigation, scrolling and focus. Cover long Chinese text, full VINs and long file names.
-- Following the [PRD first-release acceptance cases](docs/PRD.md#7-first-release-acceptance-criteria), check keyboard registration, returning after a search, Excel preview, file selection and download. Cover test records without attachments, empty categories, no filter matches, clearing the search term and Chinese IME input, loading and failure. Status text matches the actual data, and pagination and focus are restored.
+- Following the [PRD first-release acceptance cases](PRD.md#7-first-release-acceptance-criteria), check keyboard registration, returning after a search, Excel preview, file selection and download. Cover test records without attachments, empty categories, no filter matches, clearing the search term and Chinese IME input, loading and failure. Status text matches the actual data, and pagination and focus are restored.
 - Check offline saving, awaiting publishing, permission denial, version conflicts and partial upload failure. Saved and published must be distinguishable. With a partial upload failure, the other published items remain viewable by authorized members. When rapidly opening and closing the drawer and with reduced motion, the list and focus stay consistent.
-- Check every page in both Chinese and English according to [PRD acceptance case AC17](docs/PRD.md#7-first-release-acceptance-criteria). Switching from the app bar and from the sign-in card is instant and keeps form input, filters, selection, focus and scroll position. No mixed-language leftovers appear in labels, messages, component library text, dates or accessible names; user data stays untranslated. At 1024 px, no English button label is truncated.
+- Check every page in both Chinese and English according to [PRD acceptance case AC17](PRD.md#7-first-release-acceptance-criteria). Switching from the app bar and from the sign-in card is instant and keeps form input, filters, selection, focus and scroll position. No mixed-language leftovers appear in labels, messages, component library text, dates or accessible names; user data stays untranslated. At 1024 px, no English button label is truncated.
 - With external internet access turned off, open the local program and check fonts, the logo, controls and the Chinese fallback. In the browser network panel, confirm that fonts and the logo are both loaded from the local service.
