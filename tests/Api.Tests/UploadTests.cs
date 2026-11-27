@@ -75,6 +75,20 @@ public class UploadTests : IDisposable
     }
 
     [Fact]
+    public async Task Version_notice_is_optional_and_only_reports_a_newer_package()
+    {
+        var c = await SetupAsync();
+        const string url = "/api/workspace/release";
+        Assert.Equal(HttpStatusCode.NoContent, (await c.Engineer.Browser.GetAsync(url)).StatusCode);
+        var marker = Path.Combine(_share.Path, SharedFolderProbe.ControlDirectoryName, "latest-version.txt");
+        File.WriteAllText(marker, "999.1.0");
+        var notice = await (await c.Engineer.Browser.GetAsync(url)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("999.1.0", notice.GetProperty("version").GetString());
+        File.WriteAllText(marker, AppInfo.Version);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.Engineer.Browser.GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
     public async Task Batch_download_streams_selected_items_and_rechecks_withdrawal()
     {
         var c = await SetupAsync();
