@@ -10,7 +10,7 @@ namespace StlaTdm.Api.Storage.SharedFolder;
 public sealed record SnapshotBody(
     int Format, long Seq, long Offset, long LastRecordOffset, CommitRecord LastRecord, List<CommitRecord> Receipts, JsonElement State, DateTimeOffset CreatedAt);
 
-// Read-only snapshots under `<scope>\snapshots\<seq>.snap`. A file is a digest line followed by the JSON body; it is written
+// Read-only snapshots under the scope's format-specific directory. A file is a digest line followed by the JSON body; it is written
 // completely under a temporary name and then moved into place without overwriting, so readers never see half a snapshot and
 // an existing snapshot of the same version is kept.
 public static class SnapshotStore
@@ -20,11 +20,12 @@ public static class SnapshotStore
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static string Directory(string scopeDirectory) => Path.Combine(scopeDirectory, "snapshots");
+    public static string Directory(string scopeDirectory, int format = Format) =>
+        Path.Combine(scopeDirectory, format == Format ? "snapshots" : $"snapshots-v{format}");
 
     public static void Write(string scopeDirectory, SnapshotBody body)
     {
-        var directory = Directory(scopeDirectory);
+        var directory = Directory(scopeDirectory, body.Format);
         System.IO.Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, $"{body.Seq:D12}.snap");
         if (File.Exists(path)) return;
@@ -42,18 +43,18 @@ public static class SnapshotStore
     }
 
     // Newest first. A file that is damaged, of another format, or cut off is skipped, never trusted.
-    public static IEnumerable<SnapshotBody> Candidates(string scopeDirectory)
+    public static IEnumerable<SnapshotBody> Candidates(string scopeDirectory, int format = Format)
     {
-        var directory = Directory(scopeDirectory);
+        var directory = Directory(scopeDirectory, format);
         if (!System.IO.Directory.Exists(directory)) yield break;
         foreach (var file in System.IO.Directory.GetFiles(directory, "*.snap").OrderByDescending(f => f, StringComparer.Ordinal))
         {
-            var body = TryRead(file);
+            var body = TryRead(file, format);
             if (body is not null) yield return body;
         }
     }
 
-    private static SnapshotBody? TryRead(string file)
+    private static SnapshotBody? TryRead(string file, int format)
     {
         try
         {
@@ -61,7 +62,7 @@ public static class SnapshotStore
             var newline = text.IndexOf('\n');
             if (newline < 0 || text[..newline] != Digest(text[(newline + 1)..])) return null;
             var body = JsonSerializer.Deserialize<SnapshotBody>(text[(newline + 1)..], Json);
-            return body is { Format: Format } && body.Seq == body.LastRecord.Seq ? body : null;
+            return body is not null && body.Format == format && body.Seq == body.LastRecord.Seq ? body : null;
         }
         catch (Exception e) when (e is JsonException or IOException)
         {
@@ -78,7 +79,7 @@ public static class SnapshotStore
 // looking at the log.
 public sealed class ScopeReplayer<TState>(
     string scopeDirectory, Func<TState> create, Action<TState, CommitRecord, JsonElement> apply, string? sharedRoot = null,
-    int snapshotEvery = SnapshotStore.DefaultInterval, bool loadSnapshots = true)
+    int snapshotEvery = SnapshotStore.DefaultInterval, bool loadSnapshots = true, int snapshotFormat = SnapshotStore.Format)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -165,7 +166,15 @@ public sealed class ScopeReplayer<TState>(
             {
                 throw new SharedFolderException(ErrorCodes.LogCorrupt, "The publish log is damaged; this scope is paused.");
             }
-            return await SharedIo.RunAsync(() => CatchUp(contents.Records));
+            return await SharedIo.RunAsync(() =>
+            {
+                CatchUp(contents.Records);
+                lock (_gate)
+                {
+                    StartSnapshotIfDue();
+                    return _state;
+                }
+            });
         }
     }
 
@@ -191,7 +200,6 @@ public sealed class ScopeReplayer<TState>(
                 _lastRecord = receipt;
                 _applied = receipt.Seq;
             }
-            StartSnapshotIfDue();
             return _state;
         }
     }
@@ -209,7 +217,7 @@ public sealed class ScopeReplayer<TState>(
 
     private async Task LoadSnapshotAsync()
     {
-        var candidates = await SharedIo.RunAsync(() => SnapshotStore.Candidates(scopeDirectory).Take(3).ToList());
+        var candidates = await SharedIo.RunAsync(() => SnapshotStore.Candidates(scopeDirectory, snapshotFormat).Take(3).ToList());
         foreach (var snapshot in candidates)
         {
             // The snapshot must continue this very log: the receipt it ends with has to be there, byte for byte.
@@ -251,7 +259,7 @@ public sealed class ScopeReplayer<TState>(
         try
         {
             body = new SnapshotBody(
-                SnapshotStore.Format, _applied, _offset, _lastRecordOffset, _lastRecord, _receipts.Values.OrderBy(r => r.Seq).ToList(),
+                snapshotFormat, _applied, _offset, _lastRecordOffset, _lastRecord, _receipts.Values.OrderBy(r => r.Seq).ToList(),
                 JsonSerializer.SerializeToElement(_state, Json), DateTimeOffset.UtcNow);
         }
         catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException)

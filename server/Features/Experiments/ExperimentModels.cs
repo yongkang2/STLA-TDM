@@ -112,6 +112,7 @@ public static class ExperimentReducers
                 e.LastSeq = receipt.Seq;
                 e.DirectoryName = $"{c.Fields.TestDate.Replace("-", "")}-{c.Id[..8]}";
                 state.Experiments[c.Id] = e;
+                state.IndexRecord(e.CategoryId, e.Name);
                 break;
             }
             case ExperimentActions.Update:
@@ -119,7 +120,9 @@ public static class ExperimentReducers
                 var u = body.Deserialize<UpdateExperiment>(Json)!;
                 if (state.Experiments.TryGetValue(u.Id, out var e))
                 {
+                    var previousName = e.Name;
                     Assign(e, e.TestId is null ? u.Fields : u.Fields with { Name = e.Name });
+                    if (previousName != e.Name) state.IndexRecord(e.CategoryId, e.Name, previousName);
                     e.UpdatedAt = receipt.At;
                     e.LastSeq = receipt.Seq;
                     e.Version++;

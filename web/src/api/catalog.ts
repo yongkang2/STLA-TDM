@@ -13,6 +13,7 @@ export interface TestDefinition {
   id: string
   categoryId: string
   name: string
+  pendingOnly?: boolean
 }
 
 export interface ProjectView {

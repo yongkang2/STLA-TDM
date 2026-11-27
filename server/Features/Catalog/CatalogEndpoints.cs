@@ -14,7 +14,7 @@ public static class CatalogEndpoints
     public static void MapCatalog(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/catalog", (HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
-            Guard(c, a, t, false, async _ => Results.Json(await s.GetAsync())));
+            Guard(c, a, t, false, async _ => Results.Json(await s.GetForAccountAsync(c.User.FindFirstValue(ClaimTypes.NameIdentifier)!))));
 
         app.MapPost("/api/projects", (NameRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
             Guard(c, a, t, false, async me =>

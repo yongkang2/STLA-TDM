@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.Data.Sqlite;
+using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Storage.Sqlite;
 
 namespace StlaTdm.Api.Features.Experiments;
@@ -19,8 +20,9 @@ public sealed record ExperimentQuery(
     public bool Matches(string categoryId, ExperimentFields f, string validity, IReadOnlyCollection<string>? categories)
     {
         if (CategoryId is not null && !(categories?.Contains(categoryId) ?? categoryId == CategoryId)) return false;
-        if (TestName is not null && !string.Equals(f.Name.Trim(), TestName, StringComparison.OrdinalIgnoreCase)) return false;
-        if (Text is { Length: > 0 } t && !f.Vin.Contains(t, StringComparison.OrdinalIgnoreCase) && !f.Name.Contains(t, StringComparison.OrdinalIgnoreCase)) return false;
+        if (TestName is not null && TestDefinition.NameKey(f.Name) != TestDefinition.NameKey(TestName)) return false;
+        if (Text is { Length: > 0 } t && !f.Vin.Contains(t, StringComparison.OrdinalIgnoreCase) &&
+            (TestName is not null || !f.Name.Contains(t, StringComparison.OrdinalIgnoreCase))) return false;
         if (From is not null && string.CompareOrdinal(f.TestDate, From) < 0) return false;
         if (To is not null && string.CompareOrdinal(f.TestDate, To) > 0) return false;
         if (Validity is not null && validity != Validity) return false;
@@ -110,13 +112,15 @@ public sealed class ExperimentIndex(StateDatabase database)
         }
         if (q.TestName is not null)
         {
-            connection.CreateCollation("test_name", (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left?.Trim(), right?.Trim()));
-            where.Append(" AND name COLLATE test_name = $testName");
-            parameters.Add(("$testName", q.TestName));
+            connection.CreateFunction<string, string>("test_name_key", TestDefinition.NameKey, isDeterministic: true);
+            where.Append(" AND test_name_key(name) = $testNameKey");
+            parameters.Add(("$testNameKey", TestDefinition.NameKey(q.TestName)));
         }
         if (q.Text is { Length: > 0 } text)
         {
-            where.Append(" AND (instr(lower(vin), lower($text)) > 0 OR instr(lower(name), lower($text)) > 0)");
+            where.Append(q.TestName is not null
+                ? " AND instr(lower(vin), lower($text)) > 0"
+                : " AND (instr(lower(vin), lower($text)) > 0 OR instr(lower(name), lower($text)) > 0)");
             parameters.Add(("$text", text));
         }
         if (q.From is not null) { where.Append(" AND test_date >= $from"); parameters.Add(("$from", q.From)); }

@@ -55,6 +55,7 @@ public sealed class SyncEngine(
         var offline = false;
         var lockBusy = false;
 
+        outbox.RetryLegacyCategoryConflicts();
         var queued = outbox.List(null, OutboxStatus.Pending, OutboxStatus.Blocked);
         if (queued.Count == 0)
         {

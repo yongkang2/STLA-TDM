@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import type { TestDefinition } from '../api/catalog.ts'
 import type { Locale } from '../i18n/messages.ts'
 
 export interface FakeAccount {
@@ -47,7 +48,7 @@ export interface FakeProject {
   version: number
   categories: FakeNode[]
   folders: FakeNode[]
-  tests?: { id: string; categoryId: string; name: string }[]
+  tests?: TestDefinition[]
 }
 
 const node = (id: string, name: string, parentId: string | null = null): FakeNode => ({ id, parentId, name, directoryName: name, archived: false, version: 1 })

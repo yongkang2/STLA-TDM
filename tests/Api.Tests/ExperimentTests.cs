@@ -6,6 +6,7 @@ using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Experiments;
 using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Team;
+using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Tests;
 
@@ -352,6 +353,78 @@ public class ExperimentTests : IDisposable
         var rejected = await s.Admin.Browser.PostAsync($"/api/projects/{s.ProjectId}/categories",
             new { opId = Op(), parentId = s.CategoryId, name = "Too late" });
         Assert.Equal(ErrorCodes.CategoryHasTests, await CodeAsync(rejected));
+    }
+
+    [Fact]
+    public async Task Test_scoped_filters_and_export_use_the_same_name_key_and_search_only_VIN()
+    {
+        var s = await SetupAsync();
+        var first = await Created(await Register(s.Engineer, s, Fields(s.EngineerId, "Scan 2026")));
+        var second = await Created(await Register(s.Other, s, Fields(s.OtherId, "\u017fcan 2026")));
+        var selection = $"testId={first.TestId}";
+
+        Assert.Equal(first.TestId, second.TestId);
+        Assert.Equal(new[] { first.Id, second.Id }.Order(), (await Query(s.Admin, s, selection)).Items.Select(row => row.Id).Order());
+        Assert.Empty((await Query(s.Admin, s, selection + "&q=2026")).Items);
+        Assert.Equal(2, (await Query(s.Admin, s, selection + "&q=54249")).Total);
+        Assert.Equal(2, (await Query(s.Admin, s, $"categoryId={s.CategoryId}&q=2026")).Total);
+
+        using var response = await s.Admin.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/export?{selection}&q=2026");
+        response.EnsureSuccessStatusCode();
+        using var zip = new System.IO.Compression.ZipArchive(await response.Content.ReadAsStreamAsync());
+        using var sheet = zip.GetEntry("xl/worksheets/sheet1.xml")!.Open();
+        var xml = System.Xml.Linq.XDocument.Load(sheet);
+        Assert.Single(xml.Descendants(xml.Root!.Name.Namespace + "row"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_legacy_draft_in_a_parent_category_stays_private_offline_and_publishes_once(bool wasRejected)
+    {
+        var s = await SetupAsync();
+        var child = await s.Admin.Browser.PostAsync($"/api/projects/{s.ProjectId}/categories",
+            new { opId = Op(), parentId = s.CategoryId, name = "Child" });
+        Assert.Equal(HttpStatusCode.Created, child.StatusCode);
+        await s.Engineer.Browser.GetAsync("/api/catalog");
+        var outbox = s.Engineer.Services.GetRequiredService<OutboxStore>();
+        var opId = Op();
+        var id = Guid.ParseExact(opId, "N").ToString("D");
+        const string name = "Unpublished legacy test";
+        var payload = ChangeStore.Serialize(new
+        {
+            id, categoryId = s.CategoryId, registeredBy = s.EngineerId, fields = Fields(s.EngineerId, name, comment: "field note"),
+        });
+        outbox.Enqueue(new Draft(Op(), s.Engineer.AccountId, id, "experiment", payload),
+            new OutboxOperation(opId, s.Engineer.AccountId, s.EngineerId, s.ProjectId, ExperimentActions.Create, id,
+                0, payload, OutboxStatus.Pending, 0, null, null, DateTimeOffset.UtcNow));
+        if (wasRejected) outbox.MarkConflict(opId, ErrorCodes.CategoryNotLeaf);
+
+        var otherCatalog = (await (await s.Other.Browser.GetAsync("/api/catalog")).Content.ReadFromJsonAsync<CatalogView>(Json))!;
+        Assert.Empty(Assert.Single(otherCatalog.Projects).Tests!);
+        var hidden = _share.Path + "-offline";
+        Directory.Move(_share.Path, hidden);
+        try
+        {
+            var stale = (await (await s.Engineer.Browser.GetAsync("/api/catalog")).Content.ReadFromJsonAsync<CatalogView>(Json))!;
+            Assert.True(stale.Stale);
+            var test = Assert.Single(Assert.Single(stale.Projects).Tests!);
+            Assert.True(test.PendingOnly);
+            var draft = Assert.Single((await Query(s.Engineer, s, $"testId={test.Id}")).Items);
+            Assert.Equal(id, draft.Id);
+            Assert.Equal("field note", draft.Comment);
+        }
+        finally
+        {
+            Directory.Move(hidden, _share.Path);
+        }
+
+        var sync = s.Engineer.Services.GetRequiredService<SyncEngine>();
+        Assert.Equal(1, (await sync.RunAsync()).Published);
+        Assert.Equal(0, (await sync.RunAsync()).Published);
+        Assert.Equal(id, Assert.Single((await ListAsync(s.Other, s)).Items).Id);
+        Assert.Equal(payload, Assert.Single(outbox.List(s.Engineer.AccountId, OutboxStatus.Published)).Payload);
+        Assert.Equal(HttpStatusCode.Conflict, (await Register(s.Engineer, s, Fields(s.EngineerId))).StatusCode);
     }
 
     [Fact]
