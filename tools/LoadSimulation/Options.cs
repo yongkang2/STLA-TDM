@@ -18,6 +18,7 @@ public sealed class Options
     public int BasePort { get; init; } = 21000;
     public string Out { get; init; } = Path.Combine("artifacts", "load-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
     public bool Enforce { get; init; }
+    public bool Smoke { get; init; }
     public bool Keep { get; init; }
 
     public static Options Parse(string[] args)
@@ -28,7 +29,7 @@ public sealed class Options
         {
             if (!args[i].StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException($"Unexpected argument {args[i]}.");
             var name = args[i][2..];
-            if (name is "enforce" or "keep") switches.Add(name);
+            if (name is "enforce" or "smoke" or "keep") switches.Add(name);
             else if (i + 1 < args.Length) values[name] = args[++i];
             else throw new ArgumentException($"--{name} needs a value.");
         }
@@ -48,7 +49,7 @@ public sealed class Options
             Tests = Number("tests", 500), DurationSeconds = Number("duration", 300), RegisterIntervalSeconds = Number("register-interval", 15),
             UploadMegabytes = Number("upload-mb", 100), UploadSmallFiles = Number("upload-files", 200), BasePort = Number("base-port", 21000),
             Out = values.TryGetValue("out", out var output) ? output : Path.Combine("artifacts", "load-" + DateTime.Now.ToString("yyyyMMdd-HHmmss")),
-            Enforce = switches.Contains("enforce"), Keep = switches.Contains("keep"),
+            Enforce = switches.Contains("enforce"), Smoke = switches.Contains("smoke"), Keep = switches.Contains("keep"),
         };
     }
 }
