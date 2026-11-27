@@ -66,6 +66,8 @@ public sealed class ExperimentOperationHandler(string action, CatalogService cat
                     throw new CommitConflictException(ErrorCodes.Forbidden, "Only the registrant, the executing engineer, or an administrator can edit this test.");
                 }
                 if (e.Version != u.BaseVersion) throw new CommitConflictException(ErrorCodes.VersionConflict, "The test was changed by someone else.");
+                if (e.TestId is not null && u.Fields.Name != e.Name)
+                    throw new CommitConflictException(ErrorCodes.FieldInvalid, "A record stays in its original test.");
                 if (Member(u.Fields.ExecutorId) is null) throw new CommitConflictException(ErrorCodes.NotFound, "The executing engineer is not an active member.");
                 break;
             }

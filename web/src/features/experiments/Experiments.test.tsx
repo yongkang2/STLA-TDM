@@ -94,7 +94,7 @@ describe('Test ledger', () => {
     await user.type(within(dialog).getByLabelText(/车型/), 'BYD Han')
     await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
 
-    expect(await within(await screen.findByRole('dialog', { name: 'Cold start' })).findByText('LVSHCAMB1CE054249')).toBeTruthy()
+    expect(await screen.findByRole('button', { name: '复制记录链接' })).toBeTruthy()
     expect(api.experiments[0]).toMatchObject({ name: 'Cold start', testId: 't1', vin: 'LVSHCAMB1CE054249', executorId: 'm1' })
   })
 

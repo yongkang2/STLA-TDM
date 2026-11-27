@@ -26,7 +26,13 @@ export function ProjectTests({ project, category, stale }: { project: ProjectVie
   const categoryOpen = (id: string) => !paths.get(id)?.some((node) => node.archived)
   const leaves = categories.filter((node) => categoryOpen(node.id) && !categories.some((item) => item.parentId === node.id))
   const leafId = leaves.some((node) => node.id === target) ? target : undefined
-  const groups = categories.filter((node) => tests.some((test) => test.categoryId === node.id) &&
+  const testsByCategory = new Map<string, typeof tests>()
+  for (const test of tests) {
+    const entries = testsByCategory.get(test.categoryId)
+    if (entries) entries.push(test)
+    else testsByCategory.set(test.categoryId, [test])
+  }
+  const groups = categories.filter((node) => testsByCategory.has(node.id) &&
     (category ? paths.get(node.id)?.some((ancestor) => ancestor.id === category.id) : project.archived || categoryOpen(node.id)))
 
   const showCreate = () => {
@@ -70,7 +76,7 @@ export function ProjectTests({ project, category, stale }: { project: ProjectVie
         <section key={node.id}>
           <h2>{nameOf(node.id)}</h2>
           <ul>
-            {tests.filter((test) => test.categoryId === node.id).map((test) => (
+            {testsByCategory.get(node.id)?.map((test) => (
               <li key={test.id}><Link to={testPath(project.id, node.id, test.id)}>{test.name}</Link></li>
             ))}
           </ul>
@@ -98,7 +104,7 @@ export function ProjectTests({ project, category, stale }: { project: ProjectVie
           <Form.Item label={t('catalog.categoryParent')} htmlFor="new-category-parent">
             <Select id="new-category-parent" allowClear placeholder={t('catalog.rootCategory')} value={categoryParent}
               onChange={setCategoryParent}
-              options={categories.filter((node) => !node.parentId && !node.archived && !tests.some((test) => test.categoryId === node.id))
+              options={categories.filter((node) => !node.parentId && !node.archived && !testsByCategory.has(node.id))
                 .map((node) => ({ value: node.id, label: node.name }))} />
           </Form.Item>
           <Button onClick={addCategory}>{t(categoryParent ? 'catalog.newSubcategory' : 'catalog.newCategory')}</Button>
