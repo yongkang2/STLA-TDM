@@ -45,7 +45,7 @@ describe('App shell (signed in)', () => {
     renderAt('/experiments')
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('link', { name: '车型资源库' }))
+    await user.click(await screen.findByRole('link', { name: '项目资源库' }))
 
     const heading = await screen.findByRole('heading', { name: 'byd01' })
     expect(document.activeElement).toBe(heading)
@@ -75,7 +75,7 @@ describe('App shell (signed in)', () => {
     await user.click(await screen.findByRole('button', { name: '切换语言：English' }))
 
     expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Vehicle Resources' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Project Resources' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Hide sidebar' })).toBeTruthy()
     expect(document.documentElement.lang).toBe('en-US')
     await waitFor(() => expect(api.accounts[0]?.preferredLocale).toBe('en-US'))

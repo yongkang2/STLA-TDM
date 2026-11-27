@@ -160,7 +160,7 @@ describe('Vehicles and categories', () => {
     expect((await screen.findAllByText(/old-model · 已归档/)).length).toBeGreaterThan(0)
   })
 
-  it('lists resource folders under Vehicle Resources', async () => {
+  it('lists resource folders under Project Resources', async () => {
     renderAt('/resources')
 
     expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
