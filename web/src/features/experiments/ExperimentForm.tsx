@@ -10,6 +10,7 @@ interface Props {
   open: boolean
   mode: 'create' | 'edit'
   initial?: Experiment
+  testName: string
   members: MemberView[]
   defaultExecutorId: string | null
   onClose: () => void
@@ -26,7 +27,7 @@ function today(): string {
 }
 
 // Registration and edit form. The date defaults to today and the executing engineer to the current member.
-export function ExperimentForm({ open, mode, initial, members, defaultExecutorId, onClose, onSubmit }: Props) {
+export function ExperimentForm({ open, mode, initial, testName, members, defaultExecutorId, onClose, onSubmit }: Props) {
   const { t } = useI18n()
   const [form] = Form.useForm<ExperimentFields>()
   const [busy, setBusy] = useState(false)
@@ -35,7 +36,6 @@ export function ExperimentForm({ open, mode, initial, members, defaultExecutorId
   useEffect(() => {
     if (!open) return
     form.setFieldsValue({
-      name: initial?.name ?? '',
       testDate: initial?.testDate ?? today(),
       vin: initial?.vin ?? '',
       vehicleModel: initial?.vehicleModel ?? '',
@@ -53,7 +53,7 @@ export function ExperimentForm({ open, mode, initial, members, defaultExecutorId
     setBusy(true)
     setFormError(undefined)
     try {
-      await onSubmit(values)
+      await onSubmit({ ...values, name: initial?.name ?? testName })
       onClose()
     } catch (error) {
       const message = t(errorMessageKey(error))
@@ -83,9 +83,6 @@ export function ExperimentForm({ open, mode, initial, members, defaultExecutorId
     >
       {formError && <Alert type="error" showIcon title={formError} role="alert" style={{ marginBottom: 12 }} />}
       <Form form={form} layout="vertical" requiredMark onFinish={() => void submit()}>
-        <Form.Item name="name" label={t('ledger.col.name')} rules={required}>
-          <Input autoComplete="off" />
-        </Form.Item>
         <Form.Item name="testDate" label={t('ledger.col.date')} rules={required}>
           <Input type="date" />
         </Form.Item>

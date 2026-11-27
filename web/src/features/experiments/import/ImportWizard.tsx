@@ -1,5 +1,6 @@
 import { Alert, Button, Checkbox, Input, Modal, Select, Steps, Table } from 'antd'
 import { useMemo, useState, type ChangeEvent } from 'react'
+import type { TestDefinition } from '../../../api/catalog.ts'
 import { newOperationId } from '../../../api/client.ts'
 import { errorMessageKey } from '../../../api/errorMessages.ts'
 import { importExperiments, type ImportResult, type Validity } from '../../../api/experiments.ts'
@@ -41,6 +42,7 @@ interface Props {
   open: boolean
   projectId: string
   categoryId: string
+  test: TestDefinition
   members: MemberView[]
   onClose: () => void
   onImported: () => void
@@ -52,7 +54,7 @@ interface Skipped {
 }
 
 // Reads a workbook in the browser, lets the person match columns, fix or skip rows in a preview, and sends the rows.
-export function ImportWizard({ open, projectId, categoryId, members, onClose, onImported }: Props) {
+export function ImportWizard({ open, projectId, categoryId, test, members, onClose, onImported }: Props) {
   const { t } = useI18n()
   const [step, setStep] = useState<Step>('file')
   const [sheet, setSheet] = useState<ParsedSheet>()
@@ -64,7 +66,7 @@ export function ImportWizard({ open, projectId, categoryId, members, onClose, on
   const [result, setResult] = useState<{ sent: ImportResult; skipped: Skipped[] }>()
 
   const active = useMemo(() => members.filter((m) => m.enabled), [members])
-  const shownFields = useMemo(() => importFields.filter((f) => requiredFields.includes(f) || f === 'validity' || mapping[f] !== undefined), [mapping])
+  const shownFields = useMemo(() => importFields.filter((f) => f !== 'name' && (requiredFields.includes(f) || f === 'validity' || mapping[f] !== undefined)), [mapping])
 
   const reset = () => {
     setStep('file')
@@ -126,7 +128,7 @@ export function ImportWizard({ open, projectId, categoryId, members, onClose, on
     setBusy(true)
     setFailure(undefined)
     try {
-      const sent = await importExperiments(projectId, categoryId, batchId, toSend)
+      const sent = await importExperiments(projectId, categoryId, batchId, toSend, test.id)
       const skipped: Skipped[] = []
       for (const row of rows) {
         const own = reason(row)
@@ -165,6 +167,7 @@ export function ImportWizard({ open, projectId, categoryId, members, onClose, on
         items={[{ title: t('import.step.file') }, { title: t('import.step.map') }, { title: t('import.step.review') }, { title: t('import.step.done') }]}
         style={{ marginBottom: 16 }}
       />
+      <p>{t('import.target', { name: test.name })}</p>
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginBottom: 12 }} />}
 
       {step === 'file' && (
@@ -184,7 +187,7 @@ export function ImportWizard({ open, projectId, categoryId, members, onClose, on
             size="small"
             pagination={false}
             rowKey="field"
-            dataSource={importFields.map((field) => ({ field }))}
+            dataSource={importFields.filter((field) => field !== 'name').map((field) => ({ field }))}
             columns={[
               {
                 title: t('import.field'),
@@ -219,9 +222,9 @@ export function ImportWizard({ open, projectId, categoryId, members, onClose, on
             <Button onClick={() => setStep('file')}>{t('import.back')}</Button>
             <Button
               type="primary"
-              disabled={Object.values(mapping).every((v) => v === undefined)}
+              disabled={Object.entries(mapping).every(([field, column]) => field === 'name' || column === undefined)}
               onClick={() => {
-                setRows(buildRows(sheet, mapping, active))
+                setRows(buildRows(sheet, mapping, active).map((row) => ({ ...row, values: { ...row.values, name: test.name } })))
                 setBatchId(newOperationId())
                 setStep('review')
               }}

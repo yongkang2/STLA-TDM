@@ -14,7 +14,7 @@ The UI supports Simplified Chinese (`zh-CN`) and English (`en-US`). The componen
 
 ## Home Page Skeleton
 
-The home page is the test ledger that an approved engineer sees after signing in. When a current vehicle and category exist, the first screen shows, in sequence, the current scope, available actions, filters and the first records. When no scope is selected yet, the ledger area prompts the user to choose a vehicle or category, and the list appears in the same area once selected.
+The home page is the test ledger that an approved engineer sees after signing in. Opening a project shows its named tests grouped by category. Category navigation narrows the test list. Opening a specific test shows its record filters, results and registration action. Registration is available only for tests in leaf categories. When there are no projects, the page points to New project.
 
 ~~~text
 App bar   Stellantis │ STLA-TDM          Shared-drive status  EN  Account
@@ -30,7 +30,8 @@ Left navigation                        Main area
 ### Navigation Hierarchy
 
 - **App level.** The app bar provides shared-drive status, the language toggle and the account entry. Sync details show the pending sync count and the last successful sync time, and allow a retry when one is possible.
-- **Vehicle level.** Select a vehicle or project first, then enter that vehicle's test ledger or vehicle resource library. After switching vehicles, the sidebar and main area use data from the same vehicle.
+- **Project level.** Select a project to see its tests grouped by category, or open its resource library.
+- **Test level.** Select a named test to view and add its records. The breadcrumb returns to the project overview.
 - **Content level.** The test ledger expands by category and subcategory; the current category opens a record list, and clicking a test name opens its details and originals. The vehicle resource library is organized by folder, and each sibling folder opens its own file list.
 
 ### Area Responsibilities

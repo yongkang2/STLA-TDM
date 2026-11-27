@@ -46,7 +46,8 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
                 projects.Add(replayer.Read(s => new ProjectView(
                     node.Id, node.Name, node.DirectoryName, node.Archived, node.Version,
                     s.Categories.Values.Select(CatalogReducers.View).ToList(),
-                    s.Folders.Values.Select(CatalogReducers.View).ToList())));
+                    s.Folders.Values.Select(CatalogReducers.View).ToList(),
+                    s.TestDefinitions().OrderBy(test => test.Name, StringComparer.CurrentCultureIgnoreCase).ToList())));
             }
             _ = catalogState;
             var view = new CatalogView(projects.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), false);
@@ -55,7 +56,12 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         }
         catch (SharedFolderException) when (LoadCache() is { } cached)
         {
-            return cached with { Stale = true };
+            return cached with
+            {
+                Stale = true, Projects = cached.Projects.Select(project => project.Tests is null
+                    ? project with { Tests = LegacyCachedTests(project.Id) }
+                    : project).ToList(),
+            };
         }
     }
 
@@ -107,23 +113,77 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         {
             return replayer.Read(s => CatalogReducers.View(s.Categories[id]));
         }
+        replayer.Read(s =>
+        {
+            RequireSubcategoryParent(s, parentId);
+            return true;
+        });
         var dir = replayer.Read(s => UniqueDirectory(s.Categories.Values.Where(c => c.ParentId == parentId).Select(c => c.DirectoryName), name, id));
         await PublishAsync(replayer, CatalogActions.CategoryCreate, opId, id, new CreatePayload(id, parentId, name, dir), actor, s =>
         {
-            if (parentId is not null)
-            {
-                var parent = s.Categories.GetValueOrDefault(parentId)
-                    ?? throw new CommitConflictException(ErrorCodes.NotFound, "The parent category does not exist.");
-                if (parent.Archived)
-                {
-                    throw new CommitConflictException(ErrorCodes.Archived, "The parent category is archived.");
-                }
-            }
+            RequireSubcategoryParent(s, parentId);
             RequireUniqueName(s.Categories.Values, name, null, parentId);
             RequireUniqueDirectory(s.Categories.Values.Where(c => c.ParentId == parentId), dir, null);
         }, () => Directory.CreateDirectory(CategoryPath(shared, project, replayer, parentId, dir)));
         await replayer.RefreshAsync();
         return replayer.Read(s => CatalogReducers.View(s.Categories[id]));
+    }
+
+    private static void RequireSubcategoryParent(ProjectScopeState state, string? parentId)
+    {
+        if (parentId is null) return;
+        var parent = state.Categories.GetValueOrDefault(parentId)
+            ?? throw new CommitConflictException(ErrorCodes.NotFound, "The parent category does not exist.");
+        if (parent.Archived) throw new CommitConflictException(ErrorCodes.Archived, "The parent category is archived.");
+        if (parent.ParentId is not null) throw new CommitConflictException(ErrorCodes.CategoryDepth, "A project has at most two category levels.");
+        if (state.Tests.Values.Any(test => test.CategoryId == parent.Id) || state.Experiments.Values.Any(record => record.CategoryId == parent.Id))
+            throw new CommitConflictException(ErrorCodes.CategoryHasTests, "A category with tests cannot have subcategories.");
+    }
+
+    public async Task<TestDefinition> CreateTestAsync(string opId, string projectId, string categoryId, string name, string actor)
+    {
+        var shared = Shared();
+        await RequireOpenProjectAsync(shared, projectId);
+        var replayer = Project(shared, projectId);
+        await replayer.RefreshAsync();
+        var test = TestDefinition.For(categoryId, name);
+        await PublishAsync(replayer, CatalogActions.TestCreate, opId, test.Id, test, actor, state =>
+        {
+            state.RequireLeaf(categoryId);
+            if (state.FindTest(test.Id) is not null)
+                throw new CommitConflictException(ErrorCodes.NameConflict, "A test with that name already exists in the category.");
+        }, null);
+        return test;
+    }
+
+    public async Task<TestDefinition> RequireTestAsync(string projectId, string testId, bool refresh = true)
+    {
+        try
+        {
+            var replayer = Project(Shared(), projectId);
+            if (refresh) await replayer.RefreshAsync();
+            if (replayer.Read(state => state.FindTest(testId)) is { } test) return test;
+        }
+        catch (SharedFolderException)
+        {
+            // A previously loaded test remains available for offline registration.
+        }
+        var cached = LoadCache()?.Projects.FirstOrDefault(project => project.Id == projectId);
+        var tests = cached is null ? [] : cached.Tests ?? LegacyCachedTests(projectId);
+        return tests.FirstOrDefault(test => test.Id == testId)
+            ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
+    }
+
+    private List<TestDefinition> LegacyCachedTests(string projectId)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT DISTINCT category_id, name FROM experiment_index WHERE project_id = $p";
+        command.Parameters.AddWithValue("$p", projectId);
+        using var rows = command.ExecuteReader();
+        var tests = new List<TestDefinition>();
+        while (rows.Read()) tests.Add(TestDefinition.For(rows.GetString(0), rows.GetString(1)));
+        return tests.DistinctBy(test => test.Id).ToList();
     }
 
     public async Task ChangeCategoryAsync(string opId, string projectId, string categoryId, string? name, bool? archived, int baseVersion, string actor)

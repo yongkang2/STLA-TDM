@@ -9,6 +9,12 @@ export interface NodeView {
   version: number
 }
 
+export interface TestDefinition {
+  id: string
+  categoryId: string
+  name: string
+}
+
 export interface ProjectView {
   id: string
   name: string
@@ -17,6 +23,7 @@ export interface ProjectView {
   version: number
   categories: NodeView[]
   folders: NodeView[]
+  tests?: TestDefinition[]
 }
 
 export interface Catalog {
@@ -32,6 +39,9 @@ export const createProject = (name: string) => postJson<ProjectView>('/api/proje
 
 export const createCategory = (projectId: string, name: string, parentId?: string) =>
   postJson<NodeView>(`/api/projects/${projectId}/categories`, { opId: newOperationId(), name, parentId })
+
+export const createTest = (projectId: string, categoryId: string, name: string) =>
+  postJson<TestDefinition>(`/api/projects/${projectId}/tests`, { opId: newOperationId(), parentId: categoryId, name })
 
 export const createFolder = (projectId: string, name: string) =>
   postJson<NodeView>(`/api/projects/${projectId}/resource-folders`, { opId: newOperationId(), name })
@@ -52,4 +62,15 @@ export function changeNode(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ opId: newOperationId(), baseVersion, ...change }),
   })
+}
+
+export function testPath(projectId: string, categoryId?: string, testId?: string) {
+  return ['/experiments', projectId, categoryId, testId].filter(Boolean).join('/')
+}
+
+export function categoryTrail(categories: NodeView[], id: string): NodeView[] {
+  const trail: NodeView[] = []
+  for (let node = categories.find((item) => item.id === id); node; node = categories.find((item) => item.id === node?.parentId))
+    trail.unshift(node)
+  return trail
 }

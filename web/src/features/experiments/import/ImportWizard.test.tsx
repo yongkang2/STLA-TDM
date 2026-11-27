@@ -38,7 +38,7 @@ async function openWizard() {
   const api = installFakeApi({ signedInAs: 'ada', experiments: [] })
   render(
     <I18nProvider>
-      <MemoryRouter initialEntries={['/experiments/p1/c1']}>
+      <MemoryRouter initialEntries={['/experiments/p1/c1/t1']}>
         <App />
       </MemoryRouter>
     </I18nProvider>,
@@ -56,7 +56,7 @@ describe('Excel import', () => {
 
     // The sheet's own columns are matched; the unrelated first column is not imported.
     expect(await within(dialog).findByText(/3 rows found/)).toBeTruthy()
-    expect(within(dialog).getByRole('combobox', { name: 'Test name' }).closest('.ant-select')!.textContent).toContain('Test name')
+    expect(within(dialog).queryByRole('combobox', { name: 'Test name' })).toBeNull()
     await user.click(within(dialog).getByRole('button', { name: 'Preview rows' }))
 
     // Row 3 has no model and an unknown engineer; row 4 is skipped by the person.
@@ -71,6 +71,7 @@ describe('Excel import', () => {
     const call = api.calls.find((c) => c.url.endsWith('/experiments/import'))!
     expect(call.body).toMatchObject({
       categoryId: 'c1',
+      testId: 't1',
       rows: [{ row: 2, validity: 'valid', fields: { name: 'Cold start', testDate: '2026-03-11', vin: 'LVSHCAMB1CE054249', vehicleModel: 'BYD Han', executorId: 'm1' } }],
     })
     expect(within(dialog).getByText(/Skipped by you/)).toBeTruthy()
@@ -104,7 +105,7 @@ describe('Excel import', () => {
     installFakeApi({ signedInAs: 'ada', experiments: [] })
     render(
       <I18nProvider>
-        <MemoryRouter initialEntries={['/experiments/p1/c1']}>
+        <MemoryRouter initialEntries={['/experiments/p1/c1/t1']}>
           <App />
         </MemoryRouter>
       </I18nProvider>,

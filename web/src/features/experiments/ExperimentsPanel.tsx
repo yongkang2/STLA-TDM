@@ -2,6 +2,7 @@ import { Alert, Button, Input, Modal, Select, Table } from 'antd'
 import { apiFetch } from '../../api/client.ts'
 import { useSearchParams } from 'react-router'
 import { useEffect, useState } from 'react'
+import type { TestDefinition } from '../../api/catalog.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import {
   getExperiment,
@@ -30,7 +31,8 @@ const pollIntervalMs = 20_000
 const pageSize = 25
 
 // The tests of one category: filters, list, registration, details, edits, and the validity judgement.
-export function ExperimentsPanel({ projectId, categoryId, canRegister }: { projectId: string; categoryId: string; canRegister: boolean }) {
+export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: string; test: TestDefinition; canRegister: boolean }) {
+  const { categoryId, id: testId } = test
   const { t, locale } = useI18n()
   const [link, setLink] = useSearchParams()
   const linkedId = link.get('test')
@@ -64,7 +66,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
   useEffect(() => {
     const controller = new AbortController()
     const load = () =>
-      listExperiments(projectId, categoryId, filters, page, pageSize, controller.signal)
+      listExperiments(projectId, categoryId, filters, page, pageSize, controller.signal, testId)
         .then((list) => {
           setItems(list.items)
           setTotal(list.total)
@@ -83,7 +85,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
       controller.abort()
       window.clearInterval(timer)
     }
-  }, [projectId, categoryId, filters, page, reloadKey, t])
+  }, [projectId, categoryId, filters, page, reloadKey, testId, t])
 
   useEffect(() => {
     getMembers()
@@ -98,7 +100,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
     getExperiment(projectId, linkedId, controller.signal)
       .then((experiment) => {
         if (controller.signal.aborted) return
-        if (experiment.categoryId !== categoryId || experiment.version < 1) {
+        if (experiment.categoryId !== categoryId || experiment.testId !== testId || experiment.version < 1) {
           setLinkFailure(t('error.not-found'))
           return
         }
@@ -109,7 +111,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
         if (!controller.signal.aborted) setLinkFailure(t(errorMessageKey(error)))
       })
     return () => controller.abort()
-  }, [projectId, categoryId, linkedId, t])
+  }, [projectId, categoryId, linkedId, testId, t])
 
   const reload = () => setReloadKey((key) => key + 1)
   const change = (patch: Partial<ExperimentFilters>) => {
@@ -147,7 +149,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
     <div>
       <div className="title-row">
         {total > 0 && (
-          <Button href={ledgerExportUrl(projectId, categoryId, filters, locale)} download>{t('ledger.exportExcel')}</Button>
+          <Button href={ledgerExportUrl(projectId, categoryId, filters, locale, testId)} download>{t('ledger.exportExcel')}</Button>
         )}
         {isAdmin && !me?.offline && (
           <Button loading={checking} onClick={() => void checkOriginals()}>{t('consistency.check')}</Button>
@@ -239,18 +241,17 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
         loading={loading}
         dataSource={items}
         pagination={{ current: page, pageSize, total, showSizeChanger: false, hideOnSinglePage: true, onChange: setPage }}
-        locale={{ emptyText: active ? t('ledger.noMatch') : t('catalog.noTestsYet') }}
+        locale={{ emptyText: active ? t('ledger.noMatch') : t('ledger.noRecords') }}
         columns={[
           {
-            title: t('ledger.col.name'),
-            dataIndex: 'name',
-            render: (name: string, row) => (
+            title: t('ledger.col.date'),
+            dataIndex: 'testDate',
+            render: (date: string, row) => (
               <button type="button" className="link-button" onClick={() => setOpened(row)}>
-                {name}
+                {date}
               </button>
             ),
           },
-          { title: t('ledger.col.date'), dataIndex: 'testDate' },
           { title: t('ledger.col.vin'), dataIndex: 'vin' },
           { title: t('ledger.col.model'), dataIndex: 'vehicleModel' },
           { title: t('ledger.col.executor'), dataIndex: 'executorName' },
@@ -298,10 +299,11 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
           reload()
         }}
       />
-      <ImportWizard open={importing} projectId={projectId} categoryId={categoryId} members={members} onClose={() => setImporting(false)} onImported={reload} />
+      <ImportWizard open={importing} projectId={projectId} categoryId={categoryId} test={test} members={members} onClose={() => setImporting(false)} onImported={reload} />
       <ExperimentForm
         open={form !== undefined}
         mode={form?.mode ?? 'create'}
+        testName={test.name}
         initial={form?.mode === 'edit' ? open : undefined}
         members={members}
         defaultExecutorId={me?.memberId ?? null}
@@ -310,7 +312,7 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
           if (form?.mode === 'edit' && open) {
             await updateExperiment(projectId, open.id, open.version, fields)
           } else {
-            const created = await registerExperiment(projectId, categoryId, fields)
+            const created = await registerExperiment(projectId, categoryId, fields, testId)
             setOpened(created)
           }
           reload()

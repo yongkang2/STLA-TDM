@@ -19,6 +19,7 @@ export interface Experiment extends ExperimentFields {
   id: string
   projectId: string
   categoryId: string
+  testId?: string
   executorName: string
   registeredBy: string
   registeredByName: string
@@ -50,8 +51,9 @@ export interface ExperimentFilters {
 
 export const noFilters: ExperimentFilters = { text: '', from: '', to: '', validity: '', executorId: '', model: '' }
 
-export function listExperiments(projectId: string, categoryId: string, filters: ExperimentFilters, page: number, pageSize: number, signal?: AbortSignal) {
+export function listExperiments(projectId: string, categoryId: string, filters: ExperimentFilters, page: number, pageSize: number, signal?: AbortSignal, testId?: string) {
   const query = new URLSearchParams({ categoryId, page: String(page), pageSize: String(pageSize) })
+  if (testId) query.set('testId', testId)
   for (const [key, value] of Object.entries(filters)) if (value) query.set(key === 'text' ? 'q' : key, value)
   return apiFetch<ExperimentList>(`/api/projects/${projectId}/experiments?${query}`, { signal })
 }
@@ -59,14 +61,15 @@ export function listExperiments(projectId: string, categoryId: string, filters: 
 export const getExperiment = (projectId: string, id: string, signal?: AbortSignal) =>
   apiFetch<Experiment>(`/api/projects/${projectId}/experiments/${encodeURIComponent(id)}`, { signal })
 
-export function ledgerExportUrl(projectId: string, categoryId: string, filters: ExperimentFilters, locale: string) {
+export function ledgerExportUrl(projectId: string, categoryId: string, filters: ExperimentFilters, locale: string, testId?: string) {
   const query = new URLSearchParams({ categoryId, locale })
+  if (testId) query.set('testId', testId)
   for (const [key, value] of Object.entries(filters)) if (value) query.set(key === 'text' ? 'q' : key, value)
   return `/api/projects/${projectId}/experiments/export?${query}`
 }
 
-export const registerExperiment = (projectId: string, categoryId: string, fields: ExperimentFields) =>
-  postJson<Experiment>(`/api/projects/${projectId}/experiments`, { opId: newOperationId(), categoryId, fields })
+export const registerExperiment = (projectId: string, categoryId: string, fields: ExperimentFields, testId?: string) =>
+  postJson<Experiment>(`/api/projects/${projectId}/experiments`, { opId: newOperationId(), categoryId, fields, testId })
 
 export const updateExperiment = (projectId: string, id: string, baseVersion: number, fields: ExperimentFields) =>
   apiFetch<Experiment>(`/api/projects/${projectId}/experiments/${id}`, {
@@ -97,4 +100,5 @@ export const importExperiments = (
   categoryId: string,
   batchId: string,
   rows: { row: number; validity: Validity; fields: ExperimentFields }[],
-) => postJson<ImportResult>(`/api/projects/${projectId}/experiments/import`, { batchId, categoryId, rows })
+  testId?: string,
+) => postJson<ImportResult>(`/api/projects/${projectId}/experiments/import`, { batchId, categoryId, rows, testId })

@@ -18,6 +18,9 @@ public static class ErrorCodes
     public const string LockBusy = "lock-busy";
     public const string NameInvalid = "name-invalid";
     public const string FieldInvalid = "field-invalid";
+    public const string CategoryNotLeaf = "category-not-leaf";
+    public const string CategoryDepth = "category-depth";
+    public const string CategoryHasTests = "category-has-tests";
     public const string PathInvalid = "path-invalid";
     public const string UploadIncomplete = "upload-incomplete";
     public const string StagingMissing = "staging-missing";

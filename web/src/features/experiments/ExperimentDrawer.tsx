@@ -32,7 +32,7 @@ export function ExperimentDrawer({ experiment, canEdit, canJudge, memberId, isAd
 
   const copyLink = async (test: Experiment) => {
     try {
-      const url = new URL(`/experiments/${test.projectId}/${test.categoryId}`, window.location.origin)
+      const url = new URL(`/experiments/${test.projectId}/${test.categoryId}${test.testId ? `/${test.testId}` : ''}`, window.location.origin)
       url.searchParams.set('test', test.id)
       await navigator.clipboard.writeText(url.href)
       setCopied(true)
