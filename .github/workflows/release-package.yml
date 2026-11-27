@@ -1,0 +1,42 @@
+# Builds the release package and publishes it to a GitHub release. Start it from the Actions tab: "Release package" -> "Run workflow".
+name: Release package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and check the package
+        shell: pwsh
+        run: ./scripts/publish.ps1
+
+      - name: Publish the package to a release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          $tag = "v$version"
+          $zip = "artifacts/STLA-TDM-$version-win-x64.zip"
+          $sum = "$zip.sha256"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "STLA-TDM $version" --target $env:GITHUB_SHA `
+              --notes "Windows release package $version. Download the zip, check it against the .sha256 file, extract it anywhere, and double-click Start STLA-TDM.cmd."
+          }
+          gh release upload $tag $zip $sum --clobber
+          Write-Host "Published $tag : https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
