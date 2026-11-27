@@ -1,4 +1,5 @@
-import { Alert, Button, Input, Select, Table } from 'antd'
+import { Alert, Button, Input, Modal, Select, Table } from 'antd'
+import { apiFetch } from '../../api/client.ts'
 import { useEffect, useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import {
@@ -97,6 +98,20 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
     setPage(1)
   }
   const open = opened
+  const [checking, setChecking] = useState(false)
+  const [check, setCheck] = useState<{ checkedItems: number; issues: { itemId: string; path: string; code: string }[] }>()
+  const [checkFailure, setCheckFailure] = useState<string>()
+  const checkOriginals = async () => {
+    setChecking(true)
+    setCheckFailure(undefined)
+    try {
+      setCheck(await apiFetch(`/api/projects/${projectId}/maintenance/consistency`))
+    } catch (error) {
+      setCheckFailure(t(errorMessageKey(error)))
+    } finally {
+      setChecking(false)
+    }
+  }
   const isAdmin = me?.role === 'admin'
   const canEdit = open !== undefined && (isAdmin || me?.memberId === open.registeredBy || me?.memberId === open.executorId)
   const canJudge = open !== undefined && (isAdmin || me?.memberId === open.executorId)
@@ -106,6 +121,9 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
   return (
     <div>
       <div className="title-row">
+        {isAdmin && !me?.offline && (
+          <Button loading={checking} onClick={() => void checkOriginals()}>{t('consistency.check')}</Button>
+        )}
         {canRegister && (
           <>
             <Button type="primary" onClick={() => setForm({ mode: 'create' })}>
@@ -115,6 +133,23 @@ export function ExperimentsPanel({ projectId, categoryId, canRegister }: { proje
           </>
         )}
       </div>
+      {checkFailure && <Alert type="error" title={checkFailure} role="alert" />}
+      <Modal open={Boolean(check)} title={t('consistency.check')} footer={null} onCancel={() => setCheck(undefined)}>
+        {check && (
+          <>
+            <p>{t('consistency.result', { checked: check.checkedItems, issues: check.issues.length })}</p>
+            <Table
+              dataSource={check.issues}
+              rowKey={(issue) => JSON.stringify([issue.itemId, issue.path])}
+              columns={[
+                { title: t('consistency.item'), dataIndex: 'itemId' },
+                { title: t('consistency.path'), dataIndex: 'path' },
+                { title: t('consistency.issue'), render: (_, issue) => t(issue.code === 'not-found' ? 'consistency.missing' : 'consistency.mismatch') },
+              ]}
+            />
+          </>
+        )}
+      </Modal>
       <form className="filters" role="search" onSubmit={(event) => { event.preventDefault(); change({ text: draftText }) }}>
         <Input
           allowClear

@@ -319,5 +319,13 @@
   "error.password-too-short": "Use at least 8 characters.",
   "error.locale-invalid": "That language is not supported.",
   "error.unavailable": "Cannot reach the local service. Check that STLA-TDM is still running.",
-  "error.unknown": "The operation could not be completed. Try again."
+  "error.unknown": "The operation could not be completed. Try again.",
+  "diagnostics.download": "Download diagnostics",
+  "consistency.check": "Check project originals",
+  "consistency.result": "Checked {checked} upload items. Found {issues} issues.",
+  "consistency.item": "Upload item",
+  "consistency.path": "Path",
+  "consistency.issue": "Issue",
+  "consistency.missing": "Missing",
+  "consistency.mismatch": "Checksum mismatch"
 }

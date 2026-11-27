@@ -171,3 +171,16 @@ Upgrade tests use two actual Windows release packages and synthetic accounts. Sh
 | Long history and retrying old operations | Prepare at least 10,000 publish receipts for one project, generate a snapshot, then append new changes. A new client catches up from the snapshot to the latest version, matching the result of a full replay. Retry an original operation older than the snapshot; the foreground still returns a result within the existing wait budget or saves it as pending sync. Reconciliation reads only the receipt index and the uncovered log tail, does not scan history from the beginning while holding the lock, and published items are not duplicated. |
 
 Using the 50-client load from Section 7.1, on the same shared drive with the same client version and operation mix, compare a single team-wide write lock against per-project locks. Fix one hotspot project while another project keeps registering, and repeat three rounds for each approach. Record P95 lock wait and hold times, lock-busy counts, time from local save to visibility for others, and counts of omissions, duplicates, and overwrites. With per-project locks, the median across three rounds of the P95 lock wait for publishing in the other project should be lower than the team-wide lock baseline, and both data sets must be complete.
+
+
+## Planned Pilot Extensions
+
+| ID | Feature | Acceptance |
+| --- | --- | --- |
+| PILOT01 | Diagnostic bundle | A signed-in operator downloads a ZIP with the version, sanitized events and publish-lock timing samples during an interrupted publish. |
+| PILOT02 | Administrator consistency check | On a project in the active workspace, compare published manifests and the original files' SHA-256. Report missing or mismatching entries without changing them. Use the same check after configuring the restored test workspace for AC14. |
+| PILOT03 | Version notice | After sign-in, a client older than the version recorded by the maintainer on the share displays the new version and where to obtain it. Opening the workspace succeeds offline. |
+| PILOT04 | Excel ledger export | Export all matches for the active filters to an XLSX workbook, including records beyond the current page. Verify the row count and contents against the ledger. |
+| PILOT05 | Experiment link | Copy a link on one computer and open the same experiment on a second approved computer. Verify that sign-in returns to the experiment and unauthorized access cannot display its data. |
+| PILOT06 | Batch download | Download selected published upload items in one streamed ZIP preserving their layouts. Verify that withdrawn and unavailable items are identified and never served. |
+| PILOT07 | Recent and favorite vehicles | Reopen a vehicle from the recent or favorite list after restarting the browser. Another local account sees its own lists. |
