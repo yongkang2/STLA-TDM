@@ -69,7 +69,7 @@ export function AppShell() {
               </NavLink>
             ))}
           </nav>
-          {team.status === 'ready' && team.team.state === 'approved' && <CatalogSidebar />}
+          {team.status === 'ready' && team.team.state === 'approved' && <CatalogSidebar key={state.status === 'authenticated' ? state.account.id : 'anonymous'} />}
           <ServiceVersion />
         </aside>
         <main>

@@ -22,8 +22,26 @@ public static class ExperimentEndpoints
 
         group.MapGet("/", (string projectId, string? categoryId, string? q, string? from, string? to, string? validity, string? executorId,
             string? model, int? page, int? pageSize, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
-            Run(c, a, t, async (account, _) => Results.Json(await s.ListAsync(
-                account, projectId, new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId), Blank(model), page ?? 1, pageSize ?? 25)))));
+            Run(c, a, t, async (account, _) =>
+            {
+                var list = await s.ListAsync(account, projectId,
+                    new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId), Blank(model), page ?? 1, pageSize ?? 25),
+                    onTiming: (refresh, sqlite) => c.Response.Headers["Server-Timing"] =
+                        FormattableString.Invariant($"refresh;dur={refresh:F3}, sqlite;dur={sqlite:F3}"));
+                return Results.Json(list);
+            }));
+
+        group.MapGet("/export", (string projectId, string? categoryId, string? q, string? from, string? to, string? validity,
+            string? executorId, string? model, string? locale, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            Run(c, a, t, async (account, _) =>
+            {
+                var list = await s.ListAsync(account, projectId,
+                    new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId), Blank(model), 1, 25), export: true);
+                if (list.Total > LedgerWorkbook.MaxRows)
+                    return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Narrow the filters to fit the results in one Excel worksheet.");
+                return Results.File(LedgerWorkbook.Create(list.Items, locale == "zh-CN"),
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "STLA-TDM-ledger.xlsx");
+            }));
 
         group.MapGet("/{id}", (string projectId, string id, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
             Run(c, a, t, async (account, _) => Results.Json(await s.GetAsync(account, projectId, id))));

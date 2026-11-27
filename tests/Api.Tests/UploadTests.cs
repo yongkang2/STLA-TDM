@@ -75,6 +75,70 @@ public class UploadTests : IDisposable
     }
 
     [Fact]
+    public async Task Version_notice_is_optional_and_only_reports_a_newer_package()
+    {
+        var c = await SetupAsync();
+        const string url = "/api/workspace/release";
+        Assert.Equal(HttpStatusCode.NoContent, (await c.Engineer.Browser.GetAsync(url)).StatusCode);
+        var marker = Path.Combine(_share.Path, SharedFolderProbe.ControlDirectoryName, "latest-version.txt");
+        File.WriteAllText(marker, "999.1.0");
+        var notice = await (await c.Engineer.Browser.GetAsync(url)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("999.1.0", notice.GetProperty("version").GetString());
+        File.WriteAllText(marker, AppInfo.Version);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.Engineer.Browser.GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Batch_download_streams_selected_items_and_rechecks_withdrawal()
+    {
+        var c = await SetupAsync();
+        var a = await BeginAsync(c.Admin, c, "a.bin", "file");
+        var b = await BeginAsync(c.Admin, c, "b.bin", "file");
+        foreach (var id in new[] { a, b })
+        {
+            (await Put(c.Admin, id, Bytes(128))).EnsureSuccessStatusCode();
+            (await Complete(c.Admin, id, ("", "file", 128))).EnsureSuccessStatusCode();
+        }
+
+        var url = $"/api/projects/{c.ProjectId}/uploads/batch-download?item={a}&item={b}";
+        using var response = await c.Engineer.Browser.GetAsync(url);
+        response.EnsureSuccessStatusCode();
+        using var zip = new System.IO.Compression.ZipArchive(await response.Content.ReadAsStreamAsync());
+        Assert.Equal(new[] { "01/a.bin", "02/b.bin" }, zip.Entries.Select(e => e.FullName));
+        Assert.All(zip.Entries, e => Assert.Equal(128, e.Length));
+
+        (await c.Admin.Browser.PostAsync($"/api/projects/{c.ProjectId}/uploads/{a}/withdraw", new { opId = Op() })).EnsureSuccessStatusCode();
+        var check = await (await c.Engineer.Browser.GetAsync(url + "&check=true")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(a, Assert.Single(check.GetProperty("unavailable").EnumerateArray()).GetString());
+        Assert.Equal(HttpStatusCode.Conflict, (await c.Engineer.Browser.GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Ledger_export_uses_the_filtered_ledger_and_writes_an_excel_workbook()
+    {
+        var c = await SetupAsync();
+        var memberId = (await c.Engineer.StatusAsync()).MemberId;
+        var rows = Enumerable.Range(1, 26).Select(row => new
+        {
+            row,
+            fields = new { name = "=literal", testDate = "2026-03-11", vin = $"LVSHCAMB1CE{row:D6}", vehicleModel = "BYD Han", executorId = memberId },
+        }).ToArray();
+        (await c.Engineer.Browser.PostAsync($"/api/projects/{c.ProjectId}/experiments/import",
+            new { batchId = Op(), categoryId = c.CategoryId, rows })).EnsureSuccessStatusCode();
+        var url = $"/api/projects/{c.ProjectId}/experiments/export?categoryId={c.CategoryId}&q=LVSH&pageSize=1";
+        using var response = await c.Engineer.Browser.GetAsync(url);
+        response.EnsureSuccessStatusCode();
+        using var zip = new System.IO.Compression.ZipArchive(await response.Content.ReadAsStreamAsync());
+        using var sheet = zip.GetEntry("xl/worksheets/sheet1.xml")!.Open();
+        var xml = System.Xml.Linq.XDocument.Load(sheet);
+        var ns = xml.Root!.Name.Namespace;
+        Assert.Equal(28, xml.Descendants(ns + "row").Count());
+        Assert.Contains(xml.Descendants(ns + "t"), cell => cell.Value == "LVSHCAMB1CE054249");
+        Assert.Contains(xml.Descendants(ns + "t"), cell => cell.Value == "=literal");
+        Assert.Empty(xml.Descendants(ns + "f"));
+    }
+
+    [Fact]
     public async Task Consistency_check_requires_admin_and_reports_changed_originals()
     {
         var c = await SetupAsync();

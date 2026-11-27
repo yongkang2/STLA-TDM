@@ -327,5 +327,17 @@
   "consistency.path": "路径",
   "consistency.issue": "问题",
   "consistency.missing": "缺失",
-  "consistency.mismatch": "校验值不符"
+  "consistency.mismatch": "校验值不符",
+  "ledger.exportExcel": "导出 Excel",
+  "ledger.copyLink": "复制试验链接",
+  "ledger.linkCopied": "已复制链接",
+  "ledger.copyLinkFailed": "无法复制试验链接。",
+  "health.update": "可更新至 {version}。请从团队的安装包分发位置获取。",
+  "uploads.batchDownload": "下载所选项（{count}）",
+  "uploads.batchUnavailable": "无法下载的上传项为 {names}",
+  "uploads.select": "选择 {name}",
+  "catalog.recent": "最近访问的车型",
+  "catalog.favorites": "收藏的车型",
+  "catalog.addFavorite": "收藏车型",
+  "catalog.removeFavorite": "取消收藏"
 }

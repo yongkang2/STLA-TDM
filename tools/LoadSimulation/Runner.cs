@@ -209,6 +209,17 @@ public sealed class Runner(Options options)
                 using var response = await client.GetAsync(ListUrl(vin, 25), timeout.Token);
                 var list = await response.Content.ReadFromJsonAsync<ListAnswer>(Client.Json, timeout.Token);
                 ok = response.IsSuccessStatusCode && list is not null && list.Items.Any(i => i.Vin == vin);
+                if (ok && response.Headers.TryGetValues("Server-Timing", out var headers))
+                {
+                    foreach (var entry in string.Join(",", headers).Split(',', StringSplitOptions.TrimEntries))
+                    {
+                        var timing = entry.Split(";dur=");
+                        if (timing.Length == 2 && timing[0] is ("refresh" or "sqlite") &&
+                            double.TryParse(timing[1], System.Globalization.CultureInfo.InvariantCulture, out var elapsed) &&
+                            double.IsFinite(elapsed) && elapsed is >= 0 and <= 10000)
+                            _metrics.Of($"query-{timing[0]}").Ok(TimeSpan.FromMilliseconds(elapsed));
+                    }
+                }
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
             {

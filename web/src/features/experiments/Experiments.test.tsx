@@ -78,6 +78,12 @@ describe('Test ledger', () => {
     expect(await within(drawer).findByText('first run')).toBeTruthy()
   })
 
+  it('opens a shared link at the matching test', async () => {
+    renderAt('/experiments/p1/c1?test=e1', { experiments: [existing] })
+    const drawer = await screen.findByRole('dialog')
+    expect(await within(drawer).findByText('LVSHCAMB1CE054249')).toBeTruthy()
+  })
+
   it('registers a test with the required fields and opens it', async () => {
     const api = renderAt('/experiments/p1/c1')
     const user = userEvent.setup()

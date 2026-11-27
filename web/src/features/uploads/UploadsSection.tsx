@@ -1,7 +1,7 @@
-import { Alert, Button, Input, Progress } from 'antd'
+import { Alert, Button, Checkbox, Input, Progress } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
-import { newOperationId } from '../../api/client.ts'
+import { apiFetch, newOperationId } from '../../api/client.ts'
 import {
   beginUpload,
   completeUpload,
@@ -46,6 +46,35 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
   const [comment, setComment] = useState('')
   const [failure, setFailure] = useState<string>()
   const [notice, setNotice] = useState<string>()
+  const [selected, setSelected] = useState<string[]>([])
+  const [downloading, setDownloading] = useState(false)
+  const live = items.filter((item) => item.state === 'published' && !item.withdrawn)
+  const selectedItems = live.filter((item) => selected.includes(item.itemId))
+  const batchDownload = async () => {
+    const query = new URLSearchParams(selectedItems.map((item) => ['item', item.itemId]))
+    const url = `/api/projects/${projectId}/uploads/batch-download?${query}`
+    setDownloading(true)
+    setNotice(undefined)
+    try {
+      const { unavailable } = await apiFetch<{ unavailable: string[] }>(url + '&check=true')
+      if (unavailable.length > 0) {
+        setNotice(t('uploads.batchUnavailable', {
+          names: selectedItems.filter((item) => unavailable.includes(item.itemId)).map((item) => item.rootName).join(', '),
+        }))
+        return
+      }
+      const link = document.createElement('a')
+      link.href = url
+      link.download = ''
+      document.body.append(link)
+      link.click()
+      link.remove()
+    } catch (error) {
+      setNotice(t(errorMessageKey(error)))
+    } finally {
+      setDownloading(false)
+    }
+  }
   const filePicker = useRef<HTMLInputElement>(null)
   const folderPicker = useRef<HTMLInputElement>(null)
   // Items go up one after another so a large folder does not starve the others or the shared drive.
@@ -162,6 +191,13 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
         </ul>
       )}
 
+      {live.length > 1 && (
+        <div className="setup-actions">
+          <Button loading={downloading} disabled={selectedItems.length < 2} onClick={() => void batchDownload()}>
+            {t('uploads.batchDownload', { count: selectedItems.length })}
+          </Button>
+        </div>
+      )}
       {items.length === 0 && rows.length === 0 ? (
         <p className="setup-intro">{t('uploads.none')}</p>
       ) : (
@@ -171,6 +207,17 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
               key={item.itemId}
               projectId={projectId}
               item={item}
+              selection={live.length > 1 && live.includes(item) && (
+                <Checkbox
+                  aria-label={t('uploads.select', { name: item.rootName })}
+                  checked={selected.includes(item.itemId)}
+                  disabled={!selected.includes(item.itemId) && selectedItems.length >= 50}
+                  onChange={(event) => setSelected((current) => event.target.checked
+                    ? [...current, item.itemId]
+                    : current.filter((id) => id !== item.itemId))}
+                  style={{ marginInlineEnd: 8 }}
+                />
+              )}
               canWithdraw={isAdmin || item.uploadedBy === memberId}
               onChanged={() => {
                 refresh()
