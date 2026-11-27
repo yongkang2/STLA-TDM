@@ -103,15 +103,25 @@ public class UploadTests : IDisposable
     public async Task Ledger_export_uses_the_filtered_ledger_and_writes_an_excel_workbook()
     {
         var c = await SetupAsync();
-        var url = $"/api/projects/{c.ProjectId}/experiments/export?categoryId={c.CategoryId}&q=LVSH";
+        var memberId = (await c.Engineer.StatusAsync()).MemberId;
+        var rows = Enumerable.Range(1, 26).Select(row => new
+        {
+            row,
+            fields = new { name = "=literal", testDate = "2026-03-11", vin = $"LVSHCAMB1CE{row:D6}", vehicleModel = "BYD Han", executorId = memberId },
+        }).ToArray();
+        (await c.Engineer.Browser.PostAsync($"/api/projects/{c.ProjectId}/experiments/import",
+            new { batchId = Op(), categoryId = c.CategoryId, rows })).EnsureSuccessStatusCode();
+        var url = $"/api/projects/{c.ProjectId}/experiments/export?categoryId={c.CategoryId}&q=LVSH&pageSize=1";
         using var response = await c.Engineer.Browser.GetAsync(url);
         response.EnsureSuccessStatusCode();
         using var zip = new System.IO.Compression.ZipArchive(await response.Content.ReadAsStreamAsync());
         using var sheet = zip.GetEntry("xl/worksheets/sheet1.xml")!.Open();
         var xml = System.Xml.Linq.XDocument.Load(sheet);
         var ns = xml.Root!.Name.Namespace;
-        Assert.Equal(2, xml.Descendants(ns + "row").Count());
+        Assert.Equal(28, xml.Descendants(ns + "row").Count());
         Assert.Contains(xml.Descendants(ns + "t"), cell => cell.Value == "LVSHCAMB1CE054249");
+        Assert.Contains(xml.Descendants(ns + "t"), cell => cell.Value == "=literal");
+        Assert.Empty(xml.Descendants(ns + "f"));
     }
 
     [Fact]
