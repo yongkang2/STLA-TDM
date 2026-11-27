@@ -17,48 +17,32 @@ Each computer runs one local web process that serves both the browser pages and 
 
 ## 2. Project Directory Structure
 
-Project overview, product requirements, and architecture design live in `docs/`. The repository root holds the frontend visual specification and interaction conventions, and `AGENTS.md` provides the entry point to project documentation. The tree below also lists the code, tests, and release scripts planned for the first release.
+Project and engineering documents live in `docs/`. `AGENTS.md` stays at the repository root as the entry point for repository-wide agent instructions; placing it under `docs/` would limit its scope to that subtree. Other root-level files are Git configuration or build and launch entry points; interactive examples, application code, tests, and tools each have their own directories. The tree omits `.git/`, generated output, and ignored artifacts.
 
 ```text
 STLA-TDM/
-?? AGENTS.md                   Agent entry point
-?? DESIGN.md                   Frontend visual specification and theme values
-?? UX-CONTRACT.md              UI interaction conventions and acceptance
-?? Directory.Build.props       Product version and build options
-?? StlaTdm.slnx                Backend solution
-├─ web/src/
-│  ├─ app/                     Browser entry, routing, layout
-│  ├─ api/                     Local API types, requests, and error handling
-│  ├─ i18n/                    Translation function, locale switching, and locale resources
-│  │  ├─ en-US.json            English strings (source/key language)
-│  │  └─ zh-CN.json            Simplified Chinese strings
-│  └─ features/
-│     ├─ account/              Sign-in, joining a team, and approval
-│     ├─ catalog/              Projects, categories, and resource directory
-│     ├─ experiments/          Ledger, details, Excel import preview
-│     └─ files/                Upload, per-item retry, download, and withdrawal
-├─ server/
-│  ├─ StlaTdm.Api.csproj
-│  ├─ Program.cs               Starts the local service, registers modules and routes
-│  ├─ Features/
-│  │  ├─ Identity/
-│  │  ├─ Catalog/
-│  │  ├─ Experiments/          Validation shared by manual registration and Excel import
-│  │  ├─ Files/
-│  │  └─ Sync/
-│  └─ Storage/
-│     ├─ Sqlite/               Parameterized queries, transactions, and Migrations/
-│     └─ SharedFolder/         Shared paths, publish locks, file moves
-├─ tests/
-│  ├─ Api.Tests/               Business rules, SQLite, and multi-client sync
-│  └─ Browser/                 End-to-end flows such as registration, lookup, and supplementary upload
-├─ scripts/publish.ps1         Builds the frontend and produces the Windows release package
-└─ docs/
-   ├─ assets/                  Logo assets and ledger mockups
-   ├─ README.md                Project overview, how to run, tech stack, and doc navigation
-   ├─ PRD.md                   Product requirements and acceptance criteria
-   ├─ ARCHITECTURE.md          Technical decisions, data model, and coding conventions
-   └─ CONTRIBUTING.md          Development collaboration and documentation maintenance rules
+├─ .gitattributes              Git file handling rules
+├─ .gitignore                  Generated and local files excluded from Git
+├─ .github/                    GitHub workflows and pull request templates
+├─ .githooks/                  Local Git hooks
+├─ AGENTS.md                   Repository-wide agent instruction entry point
+├─ Directory.Build.props       Shared .NET version and build options
+├─ StlaTdm.slnx                .NET solution entry point
+├─ docs/
+│  ├─ assets/                  Documentation images and design assets
+│  ├─ ARCHITECTURE.md          Technical decisions, modules, data model, and conventions
+│  ├─ CONTRIBUTING.md          Language, GitHub workflow, and documentation rules
+│  ├─ DESIGN.md                Frontend visual specification and theme values
+│  ├─ GLOSSARY.md              Project terminology
+│  ├─ PRD.md                   Product requirements and acceptance criteria
+│  ├─ README.md                Project overview, running instructions, and doc map
+│  └─ UX-CONTRACT.md           UI interaction conventions and acceptance
+├─ prototype/                  Standalone interactive login and ledger demos
+├─ scripts/                    Build and release scripts
+├─ server/                     ASP.NET Core local service
+├─ tests/                      Automated application tests
+├─ tools/LoadSimulation/       Load simulation utility
+└─ web/                        React and TypeScript browser application
 ```
 
 The front-end `npm run build` outputs the pages to `server/wwwroot/` (ignored, not committed), which the local service hosts; unknown non-`/api` paths fall back to `index.html`, while unknown `/api/*` paths return a JSON `not-found` error. The `server/appsettings.json` Kestrel configuration pins the service address to `127.0.0.1:5180`, and `AllowedHosts` only admits loopback host names. The product version is maintained only in `Directory.Build.props`.
@@ -194,7 +178,7 @@ The first implementation slice validates permissions, real directory selection, 
 
 Avoid unnecessary helper labels and explanations; let the layout itself do the explaining.
 
-The frontend uses the font sizes, colors, spacing, and motion from the [visual specification](../DESIGN.md), and handles lists, forms, and feedback according to the [UI interaction conventions](../UX-CONTRACT.md). The Ant Design theme and shared application styles are maintained in `web/src/app/`, and the wordmark and fonts are shipped with the local program. Before delivering UI changes, check structure, visual hierarchy, interaction states, content, and the component system against the [five-pass UI review](../UX-CONTRACT.md#five-pass-ui-review).
+The frontend uses the font sizes, colors, spacing, and motion from the [visual specification](DESIGN.md), and handles lists, forms, and feedback according to the [UI interaction conventions](UX-CONTRACT.md). The Ant Design theme and shared application styles are maintained in `web/src/app/`, and the wordmark and fonts are shipped with the local program. Before delivering UI changes, check structure, visual hierarchy, interaction states, content, and the component system against the [five-pass UI review](UX-CONTRACT.md#five-pass-ui-review).
 
 **Implementation status (0.3.0):** `web/src/app/theme.ts` holds the values from the DESIGN.md YAML and maps them to the Ant Design `ConfigProvider`; `web/src/index.css` holds the shared application styles and layout. Encode Sans and its license live in `web/public/fonts/` and the wordmark in `web/src/assets/`; both ship with the build output served by the local service. Routing uses `react-router`. `web/src/api/client.ts` provides `apiFetch`, which turns the server's `{ code, message }` body into an `ApiError`; the stable error codes match `ErrorCodes` in `server/ApiError.cs`, plus the browser-only `unavailable` (local service unreachable) and `unknown`. The UI renders each code through the `error.<code>` message keys, and the server `message` is an English diagnostic that is never shown directly. Front-end tests use Vitest and Testing Library (`npm test`). The login page's star-orbit entrance animation, the GSAP drawer, and the business pages are added with their features.
 

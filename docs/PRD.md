@@ -8,7 +8,7 @@ STLA-TDM serves a calibration team of about 50 people. Engineers organize work i
 
 The current Excel ledger requires engineers to fill in entries one by one and to link data through hyperlinks. Missing fields or links make later lookups harder. The first release handles day-to-day registration with a small set of required fields, batch import, and attachment lists. Displayed content includes registration information, validity, Comment, and the file list. Emissions results are stored in the uploaded folders and archives, and engineers open the original files to view them.
 
-Each project has a name, its own test categories, and its own resource library. The project name is independent of vehicle models and VINs. A project has at most two category levels. A test belongs to one leaf category and its name is unique within that category. Once a category contains a test, it cannot have subcategories. See the [glossary](../GLOSSARY.md). A test progress board and template-based report generation are left for later versions.
+Each project has a name, its own test categories, and its own resource library. The project name is independent of vehicle models and VINs. A project has at most two category levels. A test belongs to one leaf category and its name is unique within that category. Once a category contains a test, it cannot have subcategories. See the [glossary](GLOSSARY.md). A test progress board and template-based report generation are left for later versions.
 
 ## 2. Core Features
 
@@ -124,7 +124,7 @@ Authorized members can access the shared directory directly according to company
 
 ## 7. First Release Acceptance Criteria
 
-This section lists the cases to execute at first-release delivery. Functional acceptance uses independent accounts, a test project, and a verifiable list of original files; each run records the version, test environment, and expected and actual results. Performance and package upgrade are covered separately in Sections 7.1 and 7.2. UI consistency, keyboard operation, and status feedback are checked against [UI acceptance](../UX-CONTRACT.md#ui-acceptance).
+This section lists the cases to execute at first-release delivery. Functional acceptance uses independent accounts, a test project, and a verifiable list of original files; each run records the version, test environment, and expected and actual results. Performance and package upgrade are covered separately in Sections 7.1 and 7.2. UI consistency, keyboard operation, and status feedback are checked against [UI acceptance](UX-CONTRACT.md#ui-acceptance).
 
 | ID | Scenario | Procedure and pass criteria |
 | --- | --- | --- |
