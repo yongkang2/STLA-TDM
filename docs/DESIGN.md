@@ -14,6 +14,9 @@ colors:
   surface: "rgba(255,255,255,0.07)"
   surface-subtle: "rgba(255,255,255,0.07)"
   surface-overlay: "rgba(15,25,68,0.88)"
+  surface-modal: "rgba(19,31,80,0.97)"
+  scrim-drawer: "rgba(3,7,28,0.32)"
+  scrim-modal: "rgba(3,7,28,0.64)"
   divider: "rgba(255,255,255,0.14)"
   control-border: "rgba(255,255,255,0.45)"
   focus: "#A9C1FF"
@@ -123,7 +126,7 @@ The YAML in this file records the visual values. The static prototype centralize
 
 ## Colors
 
-- The page base is the same dark-blue abstract background as the sign-in page, shown statically without animation. The app bar, sidebar, ledger, drawers and confirmation dialogs are all translucent frosted-glass layers that show a blurred view of the background. `surface-subtle` is used for table headers and the sidebar, `divider` for separators, and `control-border` for input boundaries that must be identifiable. Drawers and confirmation dialogs use the more opaque `surface-overlay` to keep text legible.
+- The page base is the same dark-blue abstract background as the sign-in page, shown statically without animation. The app bar, sidebar, ledger, drawers and modals are all translucent frosted-glass layers that show a blurred view of the background. `surface-subtle` is used for table headers and the sidebar, `divider` for separators, and `control-border` for input boundaries that must be identifiable. Drawers use the more opaque `surface-overlay` and modals the near-solid `surface-modal` to keep text legible; see [Overlay Levels](#overlay-levels).
 - `primary` blue is for primary action buttons; `link` light blue is for record links, breadcrumb hover, the current location and emphasized text. The current category has a translucent white background and a 2 px left border. Focus uses a 2 px `focus` ring with an offset. Normal text has a contrast ratio of at least 4.5:1; control boundaries and focus indicators at least 3:1.
 - Validity is shown as a small status dot with text. Pending uses the secondary text color, valid uses `success` and invalid uses `danger`. The warning color marks states that need attention, such as awaiting sync. Validity, shared-drive connection and file status each display their own meaning.
 - The first release uses a dark glass theme, and browser controls render with the dark color scheme. In high-contrast mode, system focus and scrollbar colors apply so that text states remain distinguishable.
@@ -155,15 +158,31 @@ The same action always uses the same button, label, position and feedback. Each 
 
 The language toggle matches the other app-bar controls: a frosted-glass `surface` fill with a 1 px light edge, `rounded.control` corners and the same height as the other app-bar buttons (`control-height`). Its label uses `body` size at weight 600 in `text` and shows only the target language: "EN" while the UI is in Chinese, "中文" while it is in English. The target language name is written in its own language. Hover, pressed and focus states follow the other app-bar buttons, including the 2 px `focus` ring. The toggle keeps a fixed width so switching never shifts neighboring app-bar items. On the sign-in and registration card, the same control sits in the top-right corner inside the card padding.
 
+### Overlay Levels
+
+Overlays are chosen by how much they hold and whether the page must stay readable beside them; the rule and the current uses are in the [interaction contract](UX-CONTRACT.md#components-and-feedback). Each level looks different so the engineer can tell at a glance how far they are from the ledger.
+
+| Level | Surface | Scrim | Header |
+| --- | --- | --- | --- |
+| Page | Frosted-glass `surface` on the page background | None | Breadcrumb ending in the parent, for example the test an import belongs to, then the page title |
+| Drawer | `surface-overlay`, 1 px light left edge, shared shadow | Light `scrim-drawer`, the ledger stays readable | Muted `meta` context line (the test) above a `panel-title` heading (the record, such as date · VIN, or the form) |
+| Modal | Near-solid `surface-modal`, 1 px light edge, shared shadow | Dark `scrim-modal` | `section-title` heading only |
+
+A drawer's form keeps its Cancel and Save actions on a bar fixed to the bottom edge. Record forms in a drawer place short related fields in pairs (date and executing engineer, vehicle model and battery configuration) and give VINs, links and comments a full row. Implemented as `LayerDrawer` and `LayerModal` in `web/src/app/Layers.tsx`, with the values in `web/src/index.css`.
+
 ### Motion
 
 | Scenario | Behavior |
 | --- | --- |
 | Hover, press | CSS, about 120 ms, in place. Keyboard focus appears instantly. |
-| Open desktop details | About 200 ms, `power2.out`; the panel moves 12 px from the right into place while the scrim fades in. Closing takes about 150 ms. |
+| Open a drawer | About 200 ms, `power2.out`; the panel moves 12 px from the right into place while the scrim fades in. Closing takes about 150 ms. |
+| Open a modal | About 200 ms, `power2.out`; the dialog rises 8 px and fades in while the scrim fades in. Closing takes about 150 ms. |
+| Change page | The page body fades in and rises 8 px over about 200 ms. The app bar and sidebar stay still. |
+| Select a navigation item | One highlight with the 2 px `link` left border slides to the new item over about 200 ms. |
+| Hide or show the sidebar | The sidebar slides 16 px and fades out (about 150 ms) before the ledger takes its width; showing it slides it back in (about 200 ms). |
 | Shared drive, pending sync and upload progress | Text updates promptly to reflect the actual state. Progress follows real transfer and switches to the matching text while awaiting verification or publishing. |
 
-GSAP Core drives detail transitions that need coordination and interruption, with the entry point provided by the shared drawer. Only `x` and opacity are animated, to avoid table reflow. Rapid open/close cancels the previous tween and continues from the current state. Call `gsap.matchMedia()` scoped to the panel, and clean up with that instance's `revert()` on unmount. When `prefers-reduced-motion` applies, content switches directly and focus and actions are available immediately. The drawer is driven by the same transition, while Ant Design manages keyboard, scrim and focus. [GSAP media conditions and cleanup](https://gsap.com/docs/v3/GSAP/gsap.matchMedia()/)
+GSAP Core drives these transitions through `web/src/app/motion.ts`: one easing curve (`power2.out`) and three durations (120, 150, 200 ms). Only transform and opacity are animated, never width, height or position, so the table never reflows. Ant Design's own motion is turned off inside the shared layers, and it keeps managing keyboard, scrim and focus. The layer stays mounted until its exit finishes, and callers keep the last content on screen meanwhile. Rapid open and close cancels the previous tween and continues from the current state. Each layer's tweens are collected in a `gsap.context()` and reverted on unmount. When `prefers-reduced-motion: reduce` applies, the target state shows directly and focus and actions are available immediately. Front-end tests run with reduced motion. [GSAP context and cleanup](https://gsap.com/docs/v3/GSAP/gsap.context()/)
 
 ## Do's and Don'ts
 

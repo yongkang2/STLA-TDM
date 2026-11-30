@@ -1,6 +1,7 @@
 import { Alert, Button, Modal, Select, Table, Tag } from 'antd'
 import { useEffect, useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
+import { LayerModal } from '../../app/Layers.tsx'
 import {
   approveRequest,
   getMembers,
@@ -27,6 +28,7 @@ export function TeamPage() {
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<string>()
   const [approving, setApproving] = useState<JoinRequest>()
+  const [approveOpen, setApproveOpen] = useState(false)
   const [bindTo, setBindTo] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
@@ -106,7 +108,7 @@ export function TeamPage() {
             title: t('team.col.actions'),
             render: (_: unknown, request) => (
               <>
-                <Button type="link" onClick={() => { setApproving(request); setBindTo(undefined) }}>
+                <Button type="link" onClick={() => { setApproving(request); setBindTo(undefined); setApproveOpen(true) }}>
                   {t('team.approve')}
                 </Button>
                 <Button type="link" danger onClick={() => confirmReject(request)}>
@@ -145,16 +147,16 @@ export function TeamPage() {
         ]}
       />
 
-      <Modal
-        open={Boolean(approving)}
+      <LayerModal
+        open={approveOpen}
         title={approving ? t('team.approve.title', { name: approving.displayName }) : ''}
         okText={t('team.approve')}
         cancelText={t('common.cancel')}
         confirmLoading={busy}
-        onCancel={() => setApproving(undefined)}
+        onCancel={() => setApproveOpen(false)}
         onOk={() => {
           if (!approving) return
-          void act(() => approveRequest(approving.key, bindTo)).then(() => setApproving(undefined))
+          void act(() => approveRequest(approving.key, bindTo)).then(() => setApproveOpen(false))
         }}
       >
         <label htmlFor="bind-member">{t('team.approve.bind')}</label>
@@ -169,7 +171,7 @@ export function TeamPage() {
           ]}
         />
         <p className="setup-intro">{t('team.approve.help')}</p>
-      </Modal>
+      </LayerModal>
     </section>
   )
 }

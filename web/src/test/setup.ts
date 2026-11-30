@@ -1,9 +1,10 @@
 // jsdom has no matchMedia, which Ant Design's responsive layout (Form, Row) needs.
+// Tests run as with reduced motion: overlays and pages switch state at once, as they do for people who ask for it.
 if (typeof window !== 'undefined' && !window.matchMedia) {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: (query: string): MediaQueryList => ({
-      matches: false,
+      matches: query.includes('prefers-reduced-motion: reduce'),
       media: query,
       onchange: null,
       addListener: () => undefined,

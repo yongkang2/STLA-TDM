@@ -1,8 +1,9 @@
-import { Alert, Button, Input, Modal, Select, Table } from 'antd'
+import { Alert, Button, Input, Select, Table } from 'antd'
 import { apiFetch } from '../../api/client.ts'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useEffect, useState } from 'react'
-import type { TestDefinition } from '../../api/catalog.ts'
+import { testPath, type TestDefinition } from '../../api/catalog.ts'
+import { LayerDrawer } from '../../app/Layers.tsx'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import {
   getExperiment,
@@ -23,8 +24,6 @@ import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useTeam } from '../team/useTeam.ts'
 import { ExperimentDrawer } from './ExperimentDrawer.tsx'
-import { ExperimentForm } from './ExperimentForm.tsx'
-import { ImportWizard } from './import/ImportWizard.tsx'
 import { validityText } from './validity.ts'
 
 const pollIntervalMs = 20_000
@@ -50,8 +49,8 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const [members, setMembers] = useState<MemberView[]>([])
   const [reloadKey, setReloadKey] = useState(0)
   const [opened, setOpened] = useState<Experiment>()
-  const [form, setForm] = useState<{ mode: 'create' | 'edit' }>()
-  const [importing, setImporting] = useState(false)
+  const [form, setForm] = useState<'create' | 'edit'>()
+  const navigate = useNavigate()
 
   // Typing waits 300 ms before it filters; Enter and clearing apply at once through the same state.
   useEffect(() => {
@@ -127,12 +126,14 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const open = opened
   const [checking, setChecking] = useState(false)
   const [check, setCheck] = useState<{ checkedItems: number; issues: { itemId: string; path: string; code: string }[] }>()
+  const [checkOpen, setCheckOpen] = useState(false)
   const [checkFailure, setCheckFailure] = useState<string>()
   const checkOriginals = async () => {
     setChecking(true)
     setCheckFailure(undefined)
     try {
       setCheck(await apiFetch(`/api/projects/${projectId}/maintenance/consistency`))
+      setCheckOpen(true)
     } catch (error) {
       setCheckFailure(t(errorMessageKey(error)))
     } finally {
@@ -156,20 +157,22 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         )}
         {canRegister && (
           <>
-            <Button type="primary" onClick={() => setForm({ mode: 'create' })}>
+            <Button onClick={() => void navigate(`${testPath(projectId, categoryId, testId)}/import`)}>{t('import.button')}</Button>
+            <Button type="primary" onClick={() => setForm('create')}>
               {t('ledger.register')}
             </Button>
-            <Button onClick={() => setImporting(true)}>{t('import.button')}</Button>
           </>
         )}
       </div>
       {linkFailure && <Alert type="error" title={linkFailure} role="alert" />}
       {checkFailure && <Alert type="error" title={checkFailure} role="alert" />}
-      <Modal open={Boolean(check)} title={t('consistency.check')} footer={null} onCancel={() => setCheck(undefined)}>
+      <LayerDrawer open={checkOpen} size={640} context={test.name} title={t('consistency.check')} onClose={() => setCheckOpen(false)}>
         {check && (
           <>
             <p>{t('consistency.result', { checked: check.checkedItems, issues: check.issues.length })}</p>
             <Table
+              size="small"
+              pagination={{ pageSize: 20, hideOnSinglePage: true, showSizeChanger: false }}
               dataSource={check.issues}
               rowKey={(issue) => JSON.stringify([issue.itemId, issue.path])}
               columns={[
@@ -180,7 +183,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
             />
           </>
         )}
-      </Modal>
+      </LayerDrawer>
       <form className="filters" role="search" onSubmit={(event) => { event.preventDefault(); change({ text: draftText }) }}>
         <Input
           allowClear
@@ -259,8 +262,8 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
             title: t('ledger.col.validity'),
             dataIndex: 'validity',
             render: (validity: Validity) => (
-              <span>
-                <span className={`status-dot validity-${validity}`} aria-hidden="true" /> {t(validityText[validity])}
+              <span className="nowrap">
+                <span className={`status-dot validity-${validity}`} aria-hidden="true" />{t(validityText[validity])}
               </span>
             ),
           },
@@ -279,12 +282,27 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
 
       <ExperimentDrawer
         experiment={open}
+        testName={test.name}
+        form={form}
+        members={members}
+        defaultExecutorId={me?.memberId ?? null}
+        onCancelForm={() => setForm(undefined)}
+        onSubmitForm={async (fields: ExperimentFields) => {
+          if (form === 'edit' && open) {
+            await updateExperiment(projectId, open.id, open.version, fields)
+          } else {
+            setOpened(await registerExperiment(projectId, categoryId, fields, testId))
+          }
+          setForm(undefined)
+          reload()
+        }}
         canEdit={canEdit}
         canJudge={canJudge}
         memberId={me?.memberId ?? undefined}
         isAdmin={isAdmin}
         onClose={() => {
           setOpened(undefined)
+          setForm(undefined)
           if (linkedId) {
             const next = new URLSearchParams(link)
             next.delete('test')
@@ -292,29 +310,10 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
           }
         }}
         onUploaded={reload}
-        onEdit={() => setForm({ mode: 'edit' })}
+        onEdit={() => setForm('edit')}
         onJudge={async (validity) => {
           if (!open) return
           await setValidity(projectId, open.id, open.version, validity)
-          reload()
-        }}
-      />
-      <ImportWizard open={importing} projectId={projectId} categoryId={categoryId} test={test} members={members} onClose={() => setImporting(false)} onImported={reload} />
-      <ExperimentForm
-        open={form !== undefined}
-        mode={form?.mode ?? 'create'}
-        testName={test.name}
-        initial={form?.mode === 'edit' ? open : undefined}
-        members={members}
-        defaultExecutorId={me?.memberId ?? null}
-        onClose={() => setForm(undefined)}
-        onSubmit={async (fields: ExperimentFields) => {
-          if (form?.mode === 'edit' && open) {
-            await updateExperiment(projectId, open.id, open.version, fields)
-          } else {
-            const created = await registerExperiment(projectId, categoryId, fields, testId)
-            setOpened(created)
-          }
           reload()
         }}
       />

@@ -1,17 +1,20 @@
 import { Empty, Spin } from 'antd'
 import { useEffect, useRef } from 'react'
-import { Link, Navigate, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { categoryTrail, testPath, type NodeView } from '../../api/catalog.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { StatusScreen } from '../account/StatusScreen.tsx'
 import { ExperimentsPanel } from '../experiments/ExperimentsPanel.tsx'
+import { ImportWizard } from '../experiments/import/ImportWizard.tsx'
 import { ResourcesPanel } from '../resources/ResourcesPanel.tsx'
 import { useCatalog } from './useCatalog.ts'
 import { LegacyRecordLink, ProjectTests } from './ProjectTests.tsx'
 
 // The page for a chosen vehicle and category (or resource folder): the ledger of tests, or the files of the folder.
-export function ScopePage({ section }: { section: 'experiments' | 'resources' }) {
+// With `importing`, the same scope hosts the Excel import of one test as its own page.
+export function ScopePage({ section, importing = false }: { section: 'experiments' | 'resources'; importing?: boolean }) {
   const { t } = useI18n()
+  const navigate = useNavigate()
   const { state, retry } = useCatalog()
   const { projectId, itemId, testId } = useParams()
   const [query] = useSearchParams()
@@ -25,7 +28,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' })
       return
     }
     heading.current?.focus()
-  }, [section, projectId, itemId, testId])
+  }, [section, projectId, itemId, testId, importing])
 
   if (state.status === 'error') return <StatusScreen state={state} retry={retry} />
   if (state.status === 'loading') {
@@ -70,8 +73,25 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' })
     !categoryTrail(project.categories, item.id).some((node) => node.archived) &&
     !project.categories.some((node) => node.parentId === item.id))
 
+  if (importing) {
+    if (!test || !item || !canRegister || test.pendingOnly) return <Navigate to={testPath(project.id, item?.id, test?.id)} replace />
+    const back = testPath(project.id, item.id, test.id)
+    return (
+      <section className="scope">
+        <p className="path">
+          {crumbs[0]} › <Link to={testPath(project.id)}>{project.name}</Link>
+          {crumbs.slice(2).map((crumb) => ` › ${crumb}`)} › <Link to={back}>{test.name}</Link>
+        </p>
+        <h1 ref={heading} tabIndex={-1}>{t('import.title')}</h1>
+        <div className="scope-body">
+          <ImportWizard projectId={project.id} categoryId={item.id} test={test} onDone={() => void navigate(back)} />
+        </div>
+      </section>
+    )
+  }
+
   return (
-    <section>
+    <section className="scope">
       <p className="path">
         {section === 'experiments' && item ? (
           <>{crumbs[0]} › <Link to={testPath(project.id)}>{project.name}</Link>
@@ -82,13 +102,15 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' })
       <h1 ref={heading} tabIndex={-1}>
         {trail.at(-1)}
       </h1>
-      {section === 'resources' ? (
-        <ResourcesPanel projectId={project.id} folderId={item?.id} canUpload={!project.archived && !item?.archived} archived={Boolean(item?.archived)} />
-      ) : test ? (
-        <ExperimentsPanel key={test.id} projectId={project.id} test={test} canRegister={canRegister && !test.pendingOnly} />
-      ) : (
-        <ProjectTests key={project.id} project={project} category={item} stale={state.catalog.stale} />
-      )}
+      <div className="scope-body">
+        {section === 'resources' ? (
+          <ResourcesPanel projectId={project.id} folderId={item?.id} canUpload={!project.archived && !item?.archived} archived={Boolean(item?.archived)} />
+        ) : test ? (
+          <ExperimentsPanel key={test.id} projectId={project.id} test={test} canRegister={canRegister && !test.pendingOnly} />
+        ) : (
+          <ProjectTests key={project.id} project={project} category={item} stale={state.catalog.stale} />
+        )}
+      </div>
     </section>
   )
 }

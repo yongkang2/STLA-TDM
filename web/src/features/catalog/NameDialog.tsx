@@ -1,7 +1,8 @@
-import { Alert, Form, Input, Modal } from 'antd'
+import { Alert, Form, Input } from 'antd'
 import { useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
+import { LayerModal } from '../../app/Layers.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 
@@ -20,6 +21,14 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
   const [busy, setBusy] = useState(false)
   const [fieldError, setFieldError] = useState<string>()
   const [formError, setFormError] = useState<string>()
+  // A new request starts from its own initial name. The last request stays on screen while the dialog animates out.
+  const [view, setView] = useState(spec)
+  if (spec && spec !== view) {
+    setView(spec)
+    setName(spec.initial ?? '')
+    setFieldError(undefined)
+    setFormError(undefined)
+  }
 
   const submit = async () => {
     if (!spec || busy) return
@@ -44,22 +53,15 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
   }
 
   return (
-    <Modal
+    <LayerModal
       open={spec !== null}
-      title={spec ? t(spec.title) : ''}
-      okText={spec ? t(spec.okText) : ''}
+      title={view ? t(view.title) : ''}
+      okText={view ? t(view.okText) : ''}
       cancelText={t('common.cancel')}
       confirmLoading={busy}
       onOk={() => void submit()}
       onCancel={onClose}
       destroyOnHidden
-      afterOpenChange={(open) => {
-        if (open) {
-          setName(spec?.initial ?? '')
-          setFieldError(undefined)
-          setFormError(undefined)
-        }
-      }}
     >
       {formError && <Alert type="error" showIcon title={formError} role="alert" style={{ marginBottom: 12 }} />}
       <Form layout="vertical" onFinish={() => void submit()}>
@@ -72,7 +74,7 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
           <Input id="catalog-name" value={name} autoComplete="off" spellCheck={false} onChange={(event) => setName(event.target.value)} />
         </Form.Item>
       </Form>
-      {spec?.note && <p className="setup-intro">{t(spec.note)}</p>}
-    </Modal>
+      {view?.note && <p className="setup-intro">{t(view.note)}</p>}
+    </LayerModal>
   )
 }

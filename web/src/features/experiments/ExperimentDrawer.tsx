@@ -1,14 +1,25 @@
-import { Alert, Button, Drawer, Radio } from 'antd'
+import { Alert, Button, Radio } from 'antd'
 import { useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
-import type { Experiment, Validity } from '../../api/experiments.ts'
+import type { Experiment, ExperimentFields, Validity } from '../../api/experiments.ts'
+import type { MemberView } from '../../api/team.ts'
+import { LayerDrawer } from '../../app/Layers.tsx'
 import { useI18n } from '../../i18n/useI18n.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { UploadsSection } from '../uploads/UploadsSection.tsx'
+import { ExperimentForm } from './ExperimentForm.tsx'
 import { validityText } from './validity.ts'
 
 interface Props {
   experiment: Experiment | undefined
+  /** The test the record belongs to, shown above the drawer title. */
+  testName: string
+  /** Registering a new record or editing the open one replaces the details in the same drawer. */
+  form: 'create' | 'edit' | undefined
+  members: MemberView[]
+  defaultExecutorId: string | null
+  onCancelForm: () => void
+  onSubmitForm: (fields: ExperimentFields) => Promise<void>
   canEdit: boolean
   canJudge: boolean
   memberId: string | undefined
@@ -23,12 +34,17 @@ function safeLink(url: string): string | undefined {
   return /^https?:\/\//i.test(url) ? url : undefined
 }
 
-export function ExperimentDrawer({ experiment, canEdit, canJudge, memberId, isAdmin, onClose, onEdit, onJudge, onUploaded }: Props) {
+export function ExperimentDrawer({ experiment: liveExperiment, testName, form: liveForm, members, defaultExecutorId, onCancelForm, onSubmitForm, canEdit, canJudge, memberId, isAdmin, onClose, onEdit, onJudge, onUploaded }: Props) {
   const { t, locale } = useI18n()
   const [choice, setChoice] = useState<Validity>()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string>()
   const [copied, setCopied] = useState(false)
+  // The drawer keeps showing the last record or form while it animates out after the ledger has cleared them.
+  const open = liveExperiment !== undefined || liveForm !== undefined
+  const [shown, setShown] = useState({ experiment: liveExperiment, form: liveForm })
+  if (open && (shown.experiment !== liveExperiment || shown.form !== liveForm)) setShown({ experiment: liveExperiment, form: liveForm })
+  const { experiment, form } = open ? { experiment: liveExperiment, form: liveForm } : shown
 
   const copyLink = async (test: Experiment) => {
     try {
@@ -60,24 +76,35 @@ export function ExperimentDrawer({ experiment, canEdit, canJudge, memberId, isAd
   }
 
   return (
-    <Drawer
-      open={experiment !== undefined}
+    <LayerDrawer
+      open={open}
+      context={testName}
       onClose={() => {
         setChoice(undefined)
         setCopied(false)
         setFailure(undefined)
         onClose()
       }}
-      size={480}
-      title={experiment?.name}
-      extra={experiment && published && (
+      size={form ? 560 : 480}
+      title={form ? t(form === 'create' ? 'ledger.form.registerTitle' : 'ledger.form.editTitle') : experiment && `${experiment.testDate} · ${experiment.vin}`}
+      extra={!form && experiment && published && (
         <Button size="small" onClick={() => void copyLink(experiment)}>
           {t(copied ? 'ledger.linkCopied' : 'ledger.copyLink')}
         </Button>
       )}
-      afterOpenChange={() => setFailure(undefined)}
     >
-      {experiment && (
+      {form ? (
+        <ExperimentForm
+          key={form === 'edit' ? experiment?.id : 'create'}
+          mode={form}
+          initial={form === 'edit' ? experiment : undefined}
+          testName={testName}
+          members={members}
+          defaultExecutorId={defaultExecutorId}
+          onClose={onCancelForm}
+          onSubmit={onSubmitForm}
+        />
+      ) : experiment && (
         <>
           {experiment.syncState !== 'synced' && (
             <Alert type="warning" showIcon title={t(`ledger.sync.${experiment.syncState}` as MessageKey)} style={{ marginBottom: 16 }} />
@@ -158,6 +185,6 @@ export function ExperimentDrawer({ experiment, canEdit, canJudge, memberId, isAd
           {published && <UploadsSection projectId={experiment.projectId} scope={{ kind: 'experiment', id: experiment.id }} canUpload memberId={memberId} isAdmin={isAdmin} onChanged={onUploaded} />}
         </>
       )}
-    </Drawer>
+    </LayerDrawer>
   )
 }

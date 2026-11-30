@@ -1,10 +1,10 @@
-import { Alert, Button, Checkbox, Input, Modal, Select, Steps, Table } from 'antd'
-import { useMemo, useState, type ChangeEvent } from 'react'
+import { Alert, Button, Checkbox, Input, Select, Steps, Table } from 'antd'
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import type { TestDefinition } from '../../../api/catalog.ts'
 import { newOperationId } from '../../../api/client.ts'
 import { errorMessageKey } from '../../../api/errorMessages.ts'
 import { importExperiments, type ImportResult, type Validity } from '../../../api/experiments.ts'
-import type { MemberView } from '../../../api/team.ts'
+import { getMembers, type MemberView } from '../../../api/team.ts'
 import type { MessageKey } from '../../../i18n/messages.ts'
 import { useI18n } from '../../../i18n/useI18n.ts'
 import { validityText } from '../validity.ts'
@@ -39,13 +39,11 @@ const fieldLabel: Record<ImportField, MessageKey> = {
 }
 
 interface Props {
-  open: boolean
   projectId: string
   categoryId: string
   test: TestDefinition
-  members: MemberView[]
-  onClose: () => void
-  onImported: () => void
+  /** Leaves the import page and returns to the test's ledger. */
+  onDone: () => void
 }
 
 interface Skipped {
@@ -54,8 +52,10 @@ interface Skipped {
 }
 
 // Reads a workbook in the browser, lets the person match columns, fix or skip rows in a preview, and sends the rows.
-export function ImportWizard({ open, projectId, categoryId, test, members, onClose, onImported }: Props) {
+// It is a page of its own: the row-by-row table needs the full width and is not read against the ledger.
+export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
   const { t } = useI18n()
+  const [members, setMembers] = useState<MemberView[]>([])
   const [step, setStep] = useState<Step>('file')
   const [sheet, setSheet] = useState<ParsedSheet>()
   const [mapping, setMapping] = useState<Mapping>({})
@@ -68,19 +68,11 @@ export function ImportWizard({ open, projectId, categoryId, test, members, onClo
   const active = useMemo(() => members.filter((m) => m.enabled), [members])
   const shownFields = useMemo(() => importFields.filter((f) => f !== 'name' && (requiredFields.includes(f) || f === 'validity' || mapping[f] !== undefined)), [mapping])
 
-  const reset = () => {
-    setStep('file')
-    setSheet(undefined)
-    setMapping({})
-    setRows([])
-    setResult(undefined)
-    setFailure(undefined)
-    setBatchId(newOperationId())
-  }
-  const close = () => {
-    onClose()
-    reset()
-  }
+  useEffect(() => {
+    getMembers()
+      .then((roster) => setMembers(roster.members))
+      .catch(() => undefined)
+  }, [])
 
   const chooseFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -139,7 +131,6 @@ export function ImportWizard({ open, projectId, categoryId, test, members, onClo
       }
       setResult({ sent, skipped })
       setStep('result')
-      onImported()
     } catch (error) {
       setFailure(t(errorMessageKey(error)))
     } finally {
@@ -160,22 +151,25 @@ export function ImportWizard({ open, projectId, categoryId, test, members, onClo
   const missingCount = (field: ImportField) => rows.filter((r) => !r.skip && r.values[field].trim() === '').length
 
   return (
-    <Modal open={open} onCancel={close} title={t('import.title')} width={1100} footer={null} destroyOnHidden maskClosable={false}>
+    <section className="import-page" aria-label={t('import.title')}>
       <Steps
         size="small"
         current={stepIndex}
         items={[{ title: t('import.step.file') }, { title: t('import.step.map') }, { title: t('import.step.review') }, { title: t('import.step.done') }]}
-        style={{ marginBottom: 16 }}
+        style={{ marginBottom: 24, maxWidth: 720 }}
       />
-      <p>{t('import.target', { name: test.name })}</p>
+      <p className="setup-intro">{t('import.target', { name: test.name })}</p>
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginBottom: 12 }} />}
 
       {step === 'file' && (
         <div>
           <p className="setup-intro">{t('import.fileHint')}</p>
-          <Button loading={busy} onClick={() => document.getElementById('import-file')?.click()}>
-            {t('import.chooseFile')}
-          </Button>
+          <div className="setup-actions">
+            <Button onClick={onDone}>{t('common.cancel')}</Button>
+            <Button type="primary" loading={busy} onClick={() => document.getElementById('import-file')?.click()}>
+              {t('import.chooseFile')}
+            </Button>
+          </div>
           <input id="import-file" type="file" hidden accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label={t('import.chooseFile')} onChange={(e) => void chooseFile(e)} />
         </div>
       )}
@@ -371,12 +365,12 @@ export function ImportWizard({ open, projectId, categoryId, test, members, onClo
             />
           )}
           <div className="setup-actions">
-            <Button type="primary" onClick={close}>
-              {t('import.close')}
+            <Button type="primary" onClick={onDone}>
+              {t('import.backToTest')}
             </Button>
           </div>
         </div>
       )}
-    </Modal>
+    </section>
   )
 }

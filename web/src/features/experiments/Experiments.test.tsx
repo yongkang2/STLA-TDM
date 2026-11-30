@@ -136,6 +136,20 @@ describe('Test ledger', () => {
     expect(api.experiments[0]).toMatchObject({ validity: 'valid', version: 2 })
   })
 
+  it('edits a record in the same drawer and returns to its details on cancel', async () => {
+    renderAt('/experiments/p1/c1/t1', { experiments: [existing] })
+    const user = userEvent.setup()
+
+    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+    const drawer = await screen.findByRole('dialog')
+    await user.click(within(drawer).getByRole('button', { name: /编\s?辑/ }))
+
+    expect(await within(drawer).findByRole('form', { name: '编辑试验记录' })).toBeTruthy()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    await user.click(within(drawer).getByRole('button', { name: /取\s?消/ }))
+    expect(await within(drawer).findByRole('button', { name: '复制记录链接' })).toBeTruthy()
+  })
+
   it('shows neither edit nor judging to someone who is not involved', async () => {
     renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, executorId: 'm9', registeredBy: 'm9' }], team: { role: 'member' } })
     const user = userEvent.setup()

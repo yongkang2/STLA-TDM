@@ -120,7 +120,7 @@
   "import.reason.incomplete": "缺失或无效：{fields}",
   "import.reason.rejected": "未被接受：{field}",
   "import.reason.refused": "未能发布（例如分类已被归档）",
-  "import.close": "关闭",
+  "import.backToTest": "返回试验",
   "recovery.title": "STLA-TDM 无法打开本机数据",
   "recovery.reason.profile-mismatch": "本机数据属于另一个 Windows 用户或另一个产品，没有做任何改动。",
   "recovery.reason.data-dir-conflict": "你指定的数据目录与本机配置绑定的目录不一致，两个目录都没有被改动。",

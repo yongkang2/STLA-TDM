@@ -47,7 +47,8 @@ export function CatalogSidebar() {
   const [showArchived, setShowArchived] = useState(false)
   const [dialog, setDialog] = useState<NameDialogSpec | null>(null)
 
-  const ledger = matchPath('/experiments/:projectId/:itemId?/:testId?', pathname)
+  // The ledger pattern is a prefix so pages below a test, such as its Excel import, keep the vehicle and category selected.
+  const ledger = matchPath({ path: '/experiments/:projectId/:itemId?/:testId?', end: false }, pathname)
   const resources = matchPath('/resources/:projectId/:itemId?', pathname)
   const section = resources ? 'resources' : 'experiments'
   const params = (ledger ?? resources)?.params
@@ -252,7 +253,7 @@ export function CatalogSidebar() {
         <Switch size="small" checked={showArchived} onChange={setShowArchived} />
         {t('catalog.showArchived')}
       </label>
-      <NameDialog key={dialog ? dialog.title + (dialog.initial ?? '') : 'closed'} spec={dialog} onClose={() => setDialog(null)} />
+      <NameDialog spec={dialog} onClose={() => setDialog(null)} />
     </div>
   )
 }

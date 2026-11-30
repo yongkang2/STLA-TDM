@@ -1,9 +1,10 @@
-import { Alert, Button, Empty, Form, Input, Modal, Select, Spin } from 'antd'
+import { Alert, Button, Empty, Form, Input, Select, Spin } from 'antd'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { categoryTrail, testPath, type NodeView, type ProjectView } from '../../api/catalog.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { getExperiment, type Experiment } from '../../api/experiments.ts'
+import { LayerModal } from '../../app/Layers.tsx'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { NameDialog, type NameDialogSpec } from './NameDialog.tsx'
 import { useCatalog } from './useCatalog.ts'
@@ -72,17 +73,19 @@ export function ProjectTests({ project, category, stale }: { project: ProjectVie
         </div>
       )}
       {groups.length === 0 && <Empty description={t('catalog.noTestsYet')} />}
-      {groups.map((node) => (
-        <section key={node.id}>
-          <h2>{nameOf(node.id)}</h2>
-          <ul>
-            {testsByCategory.get(node.id)?.map((test) => (
-              <li key={test.id}><Link to={testPath(project.id, node.id, test.id)}>{test.name}</Link></li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      <Modal
+      <div className="test-groups">
+        {groups.map((node) => (
+          <section key={node.id}>
+            <h2>{nameOf(node.id)}</h2>
+            <ul>
+              {testsByCategory.get(node.id)?.map((test) => (
+                <li key={test.id}><Link to={testPath(project.id, node.id, test.id)}>{test.name}</Link></li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <LayerModal
         open={open}
         title={t('catalog.newTest')}
         okText={t('catalog.create')}
@@ -109,8 +112,8 @@ export function ProjectTests({ project, category, stale }: { project: ProjectVie
           </Form.Item>
           <Button onClick={addCategory}>{t(categoryParent ? 'catalog.newSubcategory' : 'catalog.newCategory')}</Button>
         </Form>
-      </Modal>
-      <NameDialog key={newCategory ? 'new-category' : 'closed'} spec={newCategory} onClose={() => setNewCategory(null)} />
+      </LayerModal>
+      <NameDialog spec={newCategory} onClose={() => setNewCategory(null)} />
     </div>
   )
 }

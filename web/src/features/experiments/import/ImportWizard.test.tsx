@@ -45,7 +45,8 @@ async function openWizard() {
   )
   const user = userEvent.setup()
   await waitFor(async () => user.click(await screen.findByRole('button', { name: 'Import Excel' })))
-  const dialog = await screen.findByRole('dialog')
+  // The import is a page of its own below the test, not an overlay on the ledger.
+  const dialog = await screen.findByRole('region', { name: 'Import tests from Excel' })
   await user.upload(within(dialog).getByLabelText('Choose an .xlsx file'), new File(['x'], 'ledger.xlsx'))
   return { api, user, dialog }
 }
@@ -77,6 +78,10 @@ describe('Excel import', () => {
     expect(within(dialog).getByText(/Skipped by you/)).toBeTruthy()
     expect(within(dialog).getByText(/Missing or not valid: Vehicle model, Executing engineer/)).toBeTruthy()
     expect(api.experiments).toHaveLength(1)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Back to test' }))
+    expect(await screen.findByRole('heading', { name: 'Cold start' })).toBeTruthy()
+    expect(await screen.findByText('1 records')).toBeTruthy()
   })
 
   it('fills a missing value for every row at once and then imports all of them, empty states as pending', async () => {
@@ -112,7 +117,8 @@ describe('Excel import', () => {
     )
     const user = userEvent.setup()
     await waitFor(async () => user.click(await screen.findByRole('button', { name: 'Import Excel' })))
-    const dialog = await screen.findByRole('dialog')
+    // The import is a page of its own below the test, not an overlay on the ledger.
+  const dialog = await screen.findByRole('region', { name: 'Import tests from Excel' })
 
     await user.upload(within(dialog).getByLabelText('Choose an .xlsx file'), new File(['x'], 'bad.xlsx'))
 
