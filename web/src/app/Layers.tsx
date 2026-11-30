@@ -1,0 +1,113 @@
+import { ConfigProvider, Drawer, Modal, type DrawerProps, type ModalProps } from 'antd'
+import gsap from 'gsap'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { motion, reducedMotion } from './motion.ts'
+
+/*
+ * Overlay layers, chosen by how much the content holds and whether the page must stay readable beside it:
+ *   - LayerDrawer (level 1): details, record forms and result lists that are read against the page; a light scrim keeps the ledger visible.
+ *   - LayerModal (level 2): short decisions that block until answered; a darker scrim and the most opaque surface.
+ *   - Long multi-step work gets its own route instead of an overlay.
+ * Ant Design keeps focus, Escape and the scrim; GSAP drives the entrance and exit so a quick close-and-reopen continues from where it is.
+ * The layer stays mounted while it animates out, so callers keep rendering the last content until it is gone.
+ */
+
+const noAntdMotion = { token: { motion: false } }
+
+function useLayerMotion(open: boolean, layerClass: string, panelSelector: string, from: gsap.TweenVars) {
+  const [mounted, setMounted] = useState(open)
+  const shown = useRef(false)
+  const scope = useRef<gsap.Context | null>(null)
+  if (open && !mounted) setMounted(true)
+
+  useEffect(() => () => scope.current?.revert(), [])
+
+  useLayoutEffect(() => {
+    if (!mounted) return
+    const root = document.querySelector(`.${layerClass}`)
+    const panel = root?.querySelector(panelSelector)
+    const mask = root?.querySelector('.ant-drawer-mask, .ant-modal-mask')
+    const targets = [panel, mask].filter(Boolean) as Element[]
+    const finish = () => {
+      shown.current = false
+      setMounted(false)
+    }
+    if (!panel || reducedMotion()) {
+      if (panel) gsap.set(targets, { clearProps: 'transform,opacity' })
+      if (open) shown.current = true
+      else finish()
+      return
+    }
+    scope.current ??= gsap.context(() => undefined)
+    scope.current.add(() => {
+      gsap.killTweensOf(targets)
+      if (open) {
+        if (!shown.current) {
+          gsap.set(panel, { ...from })
+          if (mask) gsap.set(mask, { opacity: 0 })
+        }
+        shown.current = true
+        gsap.to(panel, { x: 0, y: 0, opacity: 1, duration: motion.enter, ease: motion.ease })
+        if (mask) gsap.to(mask, { opacity: 1, duration: motion.enter, ease: motion.ease })
+      } else {
+        gsap.to(panel, { ...from, duration: motion.exit, ease: motion.ease })
+        gsap.to(mask ?? panel, { opacity: 0, duration: motion.exit, ease: motion.ease, onComplete: finish })
+      }
+    })
+  }, [open, mounted, layerClass, panelSelector, from])
+
+  return mounted
+}
+
+const drawerFrom = { x: 12, opacity: 0 }
+const modalFrom = { y: 8, opacity: 0 }
+
+export interface LayerDrawerProps extends Omit<DrawerProps, 'title' | 'open'> {
+  open: boolean
+  title: ReactNode
+  /** Where the layer comes from, such as the test a record belongs to. */
+  context?: ReactNode
+}
+
+export function LayerDrawer({ open, title, context, children, extra, footer, rootClassName, size = 480, ...rest }: LayerDrawerProps) {
+  const layerClass = `layer-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const mounted = useLayerMotion(open, layerClass, '.ant-drawer-content-wrapper', drawerFrom)
+  return (
+    <ConfigProvider theme={noAntdMotion}>
+      <Drawer
+        {...rest}
+        open={mounted}
+        size={size}
+        rootClassName={['layer-drawer', layerClass, rootClassName].filter(Boolean).join(' ')}
+        title={
+          <span className="layer-title">
+            {context && <span className="layer-context">{context}</span>}
+            <span className="layer-heading">{title}</span>
+          </span>
+        }
+        extra={extra}
+        footer={footer}
+      >
+        {children}
+      </Drawer>
+    </ConfigProvider>
+  )
+}
+
+export function LayerModal({ open, rootClassName, children, title, footer, ...rest }: Omit<ModalProps, 'open'> & { open: boolean }) {
+  const layerClass = `layer-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const mounted = useLayerMotion(open, layerClass, '.ant-modal', modalFrom)
+  return (
+    <ConfigProvider theme={noAntdMotion}>
+      <Modal
+        {...rest}
+        open={mounted}
+        title={title}
+        {...(footer !== undefined ? { footer } : {})}
+        rootClassName={['layer-modal', layerClass, rootClassName].filter(Boolean).join(' ')}
+      >
+        {children}
+      </Modal>
+    </ConfigProvider>
+  )
+}

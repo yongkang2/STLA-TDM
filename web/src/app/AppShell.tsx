@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import gsap from 'gsap'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import wordmark from '../assets/stellantis-wordmark-light.png'
 import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
 import type { MessageKey } from '../i18n/messages.ts'
@@ -9,6 +10,7 @@ import { CatalogSidebar } from '../features/catalog/CatalogSidebar.tsx'
 import { useTeam } from '../features/team/useTeam.ts'
 import { SharedStatus } from '../features/workspace/SharedStatus.tsx'
 import { BrandScene } from './BrandScene.tsx'
+import { enterContent, motion, reducedMotion } from './motion.ts'
 import { ServiceVersion } from './ServiceVersion.tsx'
 
 const navItems: { to: string; label: MessageKey }[] = [
@@ -25,6 +27,60 @@ export function AppShell() {
     : navItems
   const [sidebarHidden, setSidebarHidden] = useState(false)
   const [narrowNavOpen, setNarrowNavOpen] = useState(false)
+  const { pathname } = useLocation()
+  const nav = useRef<HTMLElement>(null)
+  const indicator = useRef<HTMLSpanElement>(null)
+  const sidebar = useRef<HTMLElement>(null)
+  const page = useRef<HTMLDivElement>(null)
+  const sidebarShown = useRef(!sidebarHidden)
+
+  // The selection highlight slides between navigation items instead of jumping.
+  useLayoutEffect(() => {
+    const mark = indicator.current
+    const active = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!mark) return
+    gsap.killTweensOf(mark)
+    if (!active) {
+      gsap.set(mark, { opacity: 0 })
+      return
+    }
+    const place = { y: active.offsetTop, height: active.offsetHeight }
+    if (reducedMotion() || gsap.getProperty(mark, 'opacity') === 0) gsap.set(mark, { ...place, opacity: 1 })
+    else gsap.to(mark, { y: place.y, duration: motion.enter, ease: motion.ease, onStart: () => void gsap.set(mark, { height: place.height }) })
+  }, [pathname, items.length, sidebarHidden])
+
+  useLayoutEffect(() => enterContent(page.current), [pathname])
+
+  // Showing the sidebar again slides it back in; hiding it slides it out before the ledger takes the width.
+  useLayoutEffect(() => {
+    if (sidebarHidden || sidebarShown.current) return
+    sidebarShown.current = true
+    if (sidebar.current && !reducedMotion())
+      gsap.fromTo(sidebar.current, { x: -16, opacity: 0 }, { x: 0, opacity: 1, duration: motion.enter, ease: motion.ease, clearProps: 'transform,opacity' })
+  }, [sidebarHidden])
+
+  const toggleSidebar = () => {
+    const panel = sidebar.current
+    if (sidebarHidden) {
+      setSidebarHidden(false)
+      return
+    }
+    sidebarShown.current = false
+    if (!panel || reducedMotion()) {
+      setSidebarHidden(true)
+      return
+    }
+    gsap.to(panel, {
+      x: -16,
+      opacity: 0,
+      duration: motion.exit,
+      ease: motion.ease,
+      onComplete: () => {
+        gsap.set(panel, { clearProps: 'transform,opacity' })
+        setSidebarHidden(true)
+      },
+    })
+  }
 
   return (
     <>
@@ -36,7 +92,7 @@ export function AppShell() {
           aria-controls="sidebar"
           aria-expanded={!sidebarHidden}
           aria-label={sidebarHidden ? t('nav.showSidebar') : t('nav.hideSidebar')}
-          onClick={() => setSidebarHidden((hidden) => !hidden)}
+          onClick={toggleSidebar}
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
             <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
@@ -61,8 +117,9 @@ export function AppShell() {
         </div>
       </header>
       <div className={`workspace${sidebarHidden ? ' nav-collapsed' : ''}${narrowNavOpen ? ' narrow-nav-open' : ''}`}>
-        <aside id="sidebar" className="sidebar">
-          <nav aria-label={t('nav.label')}>
+        <aside id="sidebar" className="sidebar" ref={sidebar}>
+          <nav aria-label={t('nav.label')} className="primary-nav" ref={nav}>
+            <span className="nav-indicator" ref={indicator} aria-hidden="true" />
             {items.map((item) => (
               <NavLink key={item.to} to={item.to} className="nav-item" onClick={() => setNarrowNavOpen(false)}>
                 {t(item.label)}
@@ -82,7 +139,9 @@ export function AppShell() {
           >
             {t('nav.vehicleAndCategory')}
           </button>
-          <Outlet />
+          <div className="page" ref={page}>
+            <Outlet />
+          </div>
         </main>
       </div>
     </>

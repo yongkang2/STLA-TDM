@@ -1,8 +1,9 @@
-import { Button, Modal } from 'antd'
+import { Button } from 'antd'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import type { SharedFolderState } from '../../api/workspace.ts'
+import { LayerDrawer } from '../../app/Layers.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useSync } from '../sync/useSync.ts'
@@ -54,25 +55,27 @@ export function SharedStatus() {
         {t('shared.drive')} · {t(stateText[workspace.state])}
         {waiting > 0 && ` · ${t('sync.waitingShort', { count: waiting })}`}
       </button>
-      <Modal
+      <LayerDrawer
         open={open}
+        size={420}
         title={t('shared.drive')}
-        onCancel={() => setOpen(false)}
-        footer={[
-          <Button key="check" onClick={() => void runCheck()} loading={checking} disabled={!workspace.configured}>
-            {t('shared.checkNow')}
-          </Button>,
-          <Button
-            key="change"
-            type="primary"
-            onClick={() => {
-              setOpen(false)
-              void navigate('/setup')
-            }}
-          >
-            {t('shared.change')}
-          </Button>,
-        ]}
+        onClose={() => setOpen(false)}
+        footer={
+          <div className="layer-actions">
+            <Button onClick={() => void runCheck()} loading={checking} disabled={!workspace.configured}>
+              {t('shared.checkNow')}
+            </Button>
+            <Button
+              type="primary"
+              onClick={() => {
+                setOpen(false)
+                void navigate('/setup')
+              }}
+            >
+              {t('shared.change')}
+            </Button>
+          </div>
+        }
       >
         <dl className="status-details">
           <dt>{t('shared.pathLabel')}</dt>
@@ -94,9 +97,9 @@ export function SharedStatus() {
           <dt>{t('sync.lastSynced')}</dt>
           <dd>{format(sync?.lastSuccessAt ?? null)}</dd>
         </dl>
-        <Button href="/api/diagnostics/download">{t('diagnostics.download')}</Button>
+        <Button href="/api/diagnostics/download" style={{ marginTop: 24 }}>{t('diagnostics.download')}</Button>
         {failure && <p role="alert" className="field-error">{failure}</p>}
-      </Modal>
+      </LayerDrawer>
     </>
   )
 }

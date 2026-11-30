@@ -120,7 +120,7 @@
   "import.reason.incomplete": "Missing or not valid: {fields}",
   "import.reason.rejected": "Not accepted: {field}",
   "import.reason.refused": "Could not be published (for example the category was archived)",
-  "import.close": "Close",
+  "import.backToTest": "Back to test",
   "recovery.title": "STLA-TDM cannot open its local data",
   "recovery.reason.profile-mismatch": "The local data belongs to another Windows user or product. Nothing was changed.",
   "recovery.reason.data-dir-conflict": "The data directory you asked for differs from the one this profile is bound to. Neither was changed.",
