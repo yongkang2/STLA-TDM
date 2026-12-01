@@ -5,15 +5,26 @@ STLA-TDM organizes calibration records and their original data.
 ## Language
 
 **Project**:
-A named workspace for related calibration work. A project name can be any name the team uses for the work.
+A named space containing a test-data ledger and related materials, including test data, ECU coding files, and tutorials. Its ledger registers individual **Test records** and associates them with their original data.
 _Avoid_: Vehicle model, VIN
 
-**Test category**:
-A project-specific classification for **Tests**, with up to two levels. A category with no children is a leaf category.
-_Avoid_: A separate test-type field
+**Project folder**:
+A folder within a **Project** for organizing related materials. Engineers choose its name and can create nested subfolders.
 
 **Test**:
-A named activity in one leaf **Test category**. Each name identifies one test within that category. A test can accumulate multiple **Test records**.
+An activity named on **Test records**. The same test can produce multiple data entries across dates.
 
 **Test record**:
-One registration of work done for a **Test**, with its date, executing engineer, vehicle model, VIN and original results. Several data captures that form one execution belong to the same record.
+One registered data entry (一笔数据) in a **Project**, with required vehicle identifier and test name, optional conditions and files, a **Submitting member**, and **Data validity**. Registering another data entry adds another record, and each entry may contain several files or archives.
+
+**HV battery configuration**:
+The high-voltage battery configuration associated with a **Test record**, recorded as a condition of that data entry. Changes to calibration or other conditions can be described in its Comment.
+
+**Data validity**:
+The judgment for an individual **Test record**, with three distinct states: pending, valid, and invalid. A newly registered entry starts as pending, and only its **Submitting member** can change its validity.
+
+**Submitting member**:
+The team member who creates a **Test record**, retained as its submission identity through later edits. The submitting member can differ from the optional executing engineer.
+
+**Record history**:
+The sequence of registration, field edits, **Data validity** changes, and file upload/withdrawal events for a **Test record**, identifying the operator and time and retaining field values before and after each edit.

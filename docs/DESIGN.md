@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: STLA-TDM
-description: "Calibration test ledger and vehicle resource library built on the Stellantis brand."
+description: "Existing STLA-TDM visual baseline for the test ledger and project files."
 colors:
   primary: "#3860C7"
   primary-hover: "#2F52AD"
@@ -110,15 +110,19 @@ components:
 
 ## Overview
 
-About 50 calibration engineers use a Windows browser to register tests, query the ledger and upload missing originals. The interface has the density of an enterprise tool, and the first screen goes from the selected category straight into the ledger. **Vehicle selection, the category tree and the table form one continuous lookup path.** An opened test record continues along this path, and its attachments are browsed by their original folder hierarchy. [Product requirements](PRD.md) · [Interaction contract](UX-CONTRACT.md)
+About 50 calibration engineers use a Windows browser to register individual data entries, find originals, and organize project materials. The [reviewed PRD](PRD.md) defines independent registration and project-file entry points, unified project search, nested folders, and traceable edits. Vehicle identifier is a record field. Business-page layout and interactions remain under discussion in the [interaction contract](UX-CONTRACT.md).
+
+The values and components below document the existing visual baseline. The revised business-page visual direction awaits UI/UX discussion. Account registration/sign-in and existing shared styling retain their current behavior within this requirements review.
 
 The brand follows the Stellantis website's **Encode Sans and dark-blue palette**, with a dark-blue base and a frosted-glass finish: `#0A1334` dark-blue background, translucent white interface layers, `#F2F5FC` body text, `#B9C3DC` secondary text, `#3860C7` primary-action blue and `#B4C8FF` link blue. Status colors and sizes are STLA-TDM workspace values. Illustrations use synthetic records. [Stellantis website](https://www.stellantis.com/en) · [Website page styles](https://www.stellantis.com/etc.clientlibs/stellantis-corporate/clientlibs/clientlib-site-page.min.acb18945266d6d08c0f3ee5e660d057e.css)
 
 ![STLA-TDM winter-test ledger, with the vehicle and category tree on the left and filters, the test record table and registration actions on the right](assets/experiment-workbench.png)
 
+This image illustrates the existing layout and earlier business hierarchy. The reviewed project/record/file workflow is described in the PRD; its new layout awaits discussion.
+
 ### Logo
 
-The left end of the app bar uses the [Stellantis wordmark](assets/stellantis-wordmark.png). Because the app bar is dark, the UI uses a [white, transparent-background version](assets/stellantis-wordmark-light.png) generated from the original, which stays unchanged. A thin divider separates the wordmark from the app name `STLA-TDM` on its right. Sign-in and registration use the same wordmark. The sign-in and registration page uses one full-page star-trail background: several tilted rings of star points, scattered stardust and a soft central glow on a dark-blue base, echoing the star-point language of the Stellantis wordmark. The form sits in a centered frosted-glass card that shows a blurred view of the background. Inside the card, in order: the wordmark, a short centered title "Sign in" (登录) or "Register" (注册), account and password fields with icons, the primary button, and a toggle link at the bottom, "No account yet? Register" (还没有账号？注册) or "Already have an account? Sign in" (已有账号？登录). The language toggle sits in the top-right corner of the card. Fields keep only an underline; the label floats up and stays visible when the field is focused or filled. The background has no left/right split. The animation plays once when the page opens, lasts about 2.8 s and stops on a static frame. Clicking an empty area of the background replays it once; the UI has no play button. When the system reduced-motion setting is on, the static frame shows directly. The wordmark's desktop reference width is 144 px and may shrink to 120 px on narrow screens. It scales proportionally, keeps its full text and star points, and has at least 12 px of clear space on every side. The docs keep the original image; the UI crops it proportionally to the wordmark's content bounds. The wordmark, app name and title each appear once, and the sidebar is reserved for vehicles and categories. When rendered as an image, the wordmark has the text alternative `Stellantis`. [Official wordmark example](https://www.stellantis.com/en/news/press-releases/2020/november/a-logo-to-express-the-spirit-of-stellantis)
+The left end of the app bar uses the [Stellantis wordmark](assets/stellantis-wordmark.png). Because the app bar is dark, the UI uses a [white, transparent-background version](assets/stellantis-wordmark-light.png) generated from the original, which stays unchanged. A thin divider separates the wordmark from the app name `STLA-TDM` on its right. Sign-in and registration use the same wordmark. The sign-in and registration page uses one full-page star-trail background: several tilted rings of star points, scattered stardust and a soft central glow on a dark-blue base, echoing the star-point language of the Stellantis wordmark. The form sits in a centered frosted-glass card that shows a blurred view of the background. Inside the card, in order: the wordmark, a short centered title "Sign in" (登录) or "Register" (注册), account and password fields with icons, the primary button, and a toggle link at the bottom, "No account yet? Register" (还没有账号？注册) or "Already have an account? Sign in" (已有账号？登录). The language toggle sits in the top-right corner of the card. Fields keep only an underline; the label floats up and stays visible when the field is focused or filled. The background has no left/right split. The animation plays once when the page opens, lasts about 2.8 s and stops on a static frame. Clicking an empty area of the background replays it once; the UI has no play button. When the system reduced-motion setting is on, the static frame shows directly. The wordmark's desktop reference width is 144 px and may shrink to 120 px on narrow screens. It scales proportionally, keeps its full text and star points, and has at least 12 px of clear space on every side. The docs keep the original image; the UI crops it proportionally to the wordmark's content bounds. The wordmark, app name and title each appear once, and the sidebar provides scope navigation. When rendered as an image, the wordmark has the text alternative `Stellantis`. [Official wordmark example](https://www.stellantis.com/en/news/press-releases/2020/november/a-logo-to-express-the-spirit-of-stellantis)
 
 ### Theme Implementation
 
@@ -127,20 +131,20 @@ The YAML in this file records the visual values. The static prototype centralize
 ## Colors
 
 - The page base is the same dark-blue abstract background as the sign-in page, shown statically without animation. The app bar, sidebar, ledger, drawers and modals are all translucent frosted-glass layers that show a blurred view of the background. `surface-subtle` is used for table headers and the sidebar, `divider` for separators, and `control-border` for input boundaries that must be identifiable. Drawers use the more opaque `surface-overlay` and modals the near-solid `surface-modal` to keep text legible; see [Overlay Levels](#overlay-levels).
-- `primary` blue is for primary action buttons; `link` light blue is for record links, breadcrumb hover, the current location and emphasized text. The current category has a translucent white background and a 2 px left border. Focus uses a 2 px `focus` ring with an offset. Normal text has a contrast ratio of at least 4.5:1; control boundaries and focus indicators at least 3:1.
+- `primary` blue is for primary action buttons; `link` light blue is for record links, breadcrumb hover, the current location and emphasized text. The selected navigation item has a translucent white background and a 2 px left border. Focus uses a 2 px `focus` ring with an offset. Normal text has a contrast ratio of at least 4.5:1; control boundaries and focus indicators at least 3:1.
 - Validity is shown as a small status dot with text. Pending uses the secondary text color, valid uses `success` and invalid uses `danger`. The warning color marks states that need attention, such as awaiting sync. Validity, shared-drive connection and file status each display their own meaning.
 - The first release uses a dark glass theme, and browser controls render with the dark color scheme. In high-contrast mode, system focus and scrollbar colors apply so that text states remain distinguishable.
 
 ## Typography
 
-Latin letters, VINs, dates and numbers use **Encode Sans**; Chinese falls back to Microsoft YaHei UI / Microsoft YaHei. The English UI uses Encode Sans throughout. The regular-width Encode Sans WOFF2 and its license ship with the Windows release package and are loaded by the local service. Pages use a fixed type scale and line heights and respect browser zoom. Titles, table headers and actions use weight 600, body text 400. Fixed-format dates and numbers prefer tabular figures. VINs and file names keep their original characters and can be viewed in full. [Encode Sans font and license](https://github.com/google/fonts/tree/main/ofl/encodesans)
+Latin letters, Vehicle identifiers, dates and numbers use **Encode Sans**; Chinese falls back to Microsoft YaHei UI / Microsoft YaHei. The English UI uses Encode Sans throughout. The regular-width Encode Sans WOFF2 and its license ship with the Windows release package and are loaded by the local service. Pages use a fixed type scale and line heights and respect browser zoom. Titles, table headers and actions use weight 600, body text 400. Fixed-format dates and numbers prefer tabular figures. Vehicle identifiers and file names keep their original characters and can be viewed in full. [Encode Sans font and license](https://github.com/google/fonts/tree/main/ofl/encodesans)
 
 ## Layout
 
-- On desktop, a 64 px app bar and a 232 px category area fix the structural boundaries. The workspace has 32 px side margins on desktop and 16 px on narrow screens. Common spacing values are 4, 8, 12, 16, 24 and 32 px, increasing with the information hierarchy.
-- From top to bottom, the page shows the breadcrumb, the current category title and actions, filters, result count, ledger and pagination. The title, first filter, table and footer share one left edge. The vehicle resource library uses the same structure, with filtering by file name.
-- Common controls are 36 px high, table headers 40 px, and table rows at least 44 px, growing with content. File names, dates and VINs each use a stable column alignment. Opening details preserves the list position; the desktop drawer reference width is 480 px.
-- On Windows PCs, the left category area and all ledger columns take priority. A button at the left end of the app bar hides the sidebar so the ledger fills the main area. From 1024 to 1199 CSS px, the sidebar is 192 px and the main area has 24 px margins. Below 1024 CSS px, vehicles and categories move into an expandable navigation, and details open in a separate view. Filters and actions may wrap. Horizontal table scrolling is confined to the table area, and the page scrolls vertically as normal. The page header and loading and error feedback preserve the layout.
+- On desktop, a 64 px app bar and a 232 px navigation area fix the structural boundaries. The workspace has 32 px side margins on desktop and 16 px on narrow screens. Common spacing values are 4, 8, 12, 16, 24 and 32 px, increasing with the information hierarchy.
+- From top to bottom, the page shows the breadcrumb, the current view title and actions, filters, result count, ledger and pagination. The title, first filter, table and footer share one left edge. The current project-file view uses the same structure, with filtering by file name. Detailed revised layouts remain open.
+- Common controls are 36 px high, table headers 40 px, and table rows at least 44 px, growing with content. File names, dates and vehicle identifiers each use a stable column alignment. Opening details preserves the list position; the desktop drawer reference width is 480 px.
+- On Windows PCs, the left navigation area and all ledger columns take priority. A button at the left end of the app bar hides the sidebar so the ledger fills the main area. From 1024 to 1199 CSS px, the sidebar is 192 px and the main area has 24 px margins. Below 1024 CSS px, project navigation moves into an expandable navigation, and details open in a separate view. Filters and actions may wrap. Horizontal table scrolling is confined to the table area, and the page scrolls vertically as normal. The page header and loading and error feedback preserve the layout.
 
 ## Elevation & Depth
 
@@ -164,11 +168,11 @@ Overlays are chosen by how much they hold and whether the page must stay readabl
 
 | Level | Surface | Scrim | Header |
 | --- | --- | --- | --- |
-| Page | Frosted-glass `surface` on the page background | None | Breadcrumb ending in the parent, for example the test an import belongs to, then the page title |
-| Drawer | `surface-overlay`, 1 px light left edge, shared shadow | Light `scrim-drawer`, the ledger stays readable | Muted `meta` context line (the test) above a `panel-title` heading (the record, such as date · VIN, or the form) |
+| Page | Frosted-glass `surface` on the page background | None | Breadcrumb ending in the parent, for example the project a ledger import belongs to, then the page title |
+| Drawer | `surface-overlay`, 1 px light left edge, shared shadow | Light `scrim-drawer`, the ledger stays readable | Muted `meta` context line (the project) above a `panel-title` heading (the record, such as vehicle identifier · test name, or the form) |
 | Modal | Near-solid `surface-modal`, 1 px light edge, shared shadow | Dark `scrim-modal` | `section-title` heading only |
 
-A drawer's form keeps its Cancel and Save actions on a bar fixed to the bottom edge. Record forms in a drawer place short related fields in pairs (date and executing engineer, vehicle model and battery configuration) and give VINs, links and comments a full row. Implemented as `LayerDrawer` and `LayerModal` in `web/src/app/Layers.tsx`, with the values in `web/src/index.css`.
+A drawer's form keeps its Cancel and Save actions on a bar fixed to the bottom edge. Final business-form layout remains under discussion. Vehicle identifier and test name are required; other fields are optional. Reused forms should keep labels, grouping, and errors legible. Implemented as `LayerDrawer` and `LayerModal` in `web/src/app/Layers.tsx`, with the values in `web/src/index.css`.
 
 ### Motion
 
@@ -186,6 +190,6 @@ GSAP Core drives these transitions through `web/src/app/motion.ts`: one easing c
 
 ## Do's and Don'ts
 
-- The ledger conveys relationships through category hierarchy, region position and alignment. Text serves orientation, actions, status and error recovery. See the [frontend development guidelines](ARCHITECTURE.md#frontend-development-conventions).
-- Titles use the current category or test name; buttons use verbs such as "Register test" (登记试验), "Upload files" (上传文件) and "Retry failed items" (重试失败项). Important status information stays next to the related object.
+- The ledger conveys project scope and record relationships through region position and alignment. Text serves orientation, actions, status and error recovery. See the [frontend development guidelines](ARCHITECTURE.md#frontend-development-conventions).
+- Titles identify the project view, folder, or record; buttons use verbs such as "Register test" (登记试验), "Upload files" (上传文件) and "Retry failed items" (重试失败项). Important status information stays next to the related object.
 - Brand expression is concentrated in the wordmark, the blue palette and the type scale. Data areas use uniform neutral colors, simple tables and real data.
