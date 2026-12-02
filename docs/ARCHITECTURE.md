@@ -35,6 +35,7 @@ STLA-TDM/
 ├─ Directory.Build.props       Shared .NET version and build options
 ├─ StlaTdm.slnx                .NET solution entry point
 ├─ docs/
+│  ├─ agents/                  Engineering skill tracker, triage, and domain conventions
 │  ├─ assets/                  Documentation images and design assets
 │  ├─ ARCHITECTURE.md          Technical decisions, modules, data model, and conventions
 │  ├─ CONTRIBUTING.md          Language, GitHub workflow, and documentation rules
