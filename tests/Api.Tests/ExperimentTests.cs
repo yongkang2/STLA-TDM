@@ -338,6 +338,44 @@ public class ExperimentTests : IDisposable
     }
 
     [Fact]
+    public async Task A_fresh_profile_reads_the_project_ledger_across_legacy_categories_without_merging_or_leaking_records()
+    {
+        var s = await SetupAsync();
+        var first = await Created(await Register(s.Engineer, s, new
+        {
+            name = "Warm-up", testDate = "2026-03-11", vin = "LVSHCAMB1CE054249", vehicleModel = "BYD Han",
+            executorId = s.EngineerId, batteryConfig = "FIGHTER", comment = "Original comment", dataset = "Historical dataset",
+            legacyUrl = @"\\old-server\share\capture",
+        }));
+        var category = (await (await s.Admin.Browser.PostAsync($"/api/projects/{s.ProjectId}/categories",
+            new { opId = Op(), name = "Summer" })).Content.ReadFromJsonAsync<NodeView>(Json))!;
+        var second = await Created(await s.Other.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments",
+            new { opId = Op(), categoryId = category.Id, fields = Fields(s.OtherId, "Warm-up") }));
+        var another = (await (await s.Admin.Browser.PostAsync("/api/projects", new { opId = Op(), name = "Another project" })).Content.ReadFromJsonAsync<ProjectView>(Json))!;
+        var otherCategory = (await (await s.Admin.Browser.PostAsync($"/api/projects/{another.Id}/categories",
+            new { opId = Op(), name = "Winter" })).Content.ReadFromJsonAsync<NodeView>(Json))!;
+        var privateRecord = await Created(await s.Admin.Browser.PostAsync($"/api/projects/{another.Id}/experiments",
+            new { opId = Op(), categoryId = otherCategory.Id, fields = Fields(s.AdminId, "Warm-up") }));
+
+        var fresh = await JoinedAsync("Fresh reader", s.Admin);
+        var ledger = await Query(fresh, s, "");
+        Assert.Equal(new[] { first.Id, second.Id }.Order(), ledger.Items.Select(row => row.Id).Order());
+        Assert.Equal(2, ledger.Total);
+        Assert.Equal(first.CategoryId, ledger.Items.Single(row => row.Id == first.Id).CategoryId);
+        Assert.Equal(second.TestId, ledger.Items.Single(row => row.Id == second.Id).TestId);
+        var oldLink = await fresh.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{first.Id}");
+        oldLink.EnsureSuccessStatusCode();
+        var details = (await oldLink.Content.ReadFromJsonAsync<ExperimentView>(Json))!;
+        Assert.Equal("Original comment", details.Comment);
+        Assert.Equal("Historical dataset", details.Dataset);
+        Assert.Equal(@"\\old-server\share\capture", details.LegacyUrl);
+        Assert.Equal("FIGHTER", details.BatteryConfig);
+        Assert.Equal(first.RegisteredBy, details.RegisteredBy);
+        Assert.Equal(first.CreatedAt, details.CreatedAt);
+        Assert.Equal(HttpStatusCode.NotFound, (await fresh.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{privateRecord.Id}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Existing_records_are_grouped_and_keep_their_original_ids()
     {
         var s = await SetupAsync();
@@ -411,6 +449,9 @@ public class ExperimentTests : IDisposable
             var test = Assert.Single(Assert.Single(stale.Projects).Tests!);
             Assert.True(test.PendingOnly);
             var draft = Assert.Single((await Query(s.Engineer, s, $"testId={test.Id}")).Items);
+            var projectDraft = Assert.Single((await Query(s.Engineer, s, "")).Items);
+            Assert.Equal(id, projectDraft.Id);
+            Assert.Equal(draft.TestId, projectDraft.TestId);
             Assert.Equal(id, draft.Id);
             Assert.Equal("field note", draft.Comment);
         }

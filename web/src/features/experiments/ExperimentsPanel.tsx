@@ -29,9 +29,10 @@ import { validityText } from './validity.ts'
 const pollIntervalMs = 20_000
 const pageSize = 25
 
-// The tests of one category: filters, list, registration, details, edits, and the validity judgement.
-export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: string; test: TestDefinition; canRegister: boolean }) {
-  const { categoryId, id: testId } = test
+// Project ledger, with the legacy test scope retained for existing links and registration.
+export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: string; test?: TestDefinition; canRegister: boolean }) {
+  const categoryId = test?.categoryId
+  const testId = test?.id
   const { t, locale } = useI18n()
   const [link, setLink] = useSearchParams()
   const linkedId = link.get('test')
@@ -99,7 +100,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
     getExperiment(projectId, linkedId, controller.signal)
       .then((experiment) => {
         if (controller.signal.aborted) return
-        if (experiment.categoryId !== categoryId || experiment.testId !== testId || experiment.version < 1) {
+        if ((categoryId && experiment.categoryId !== categoryId) || (testId && experiment.testId !== testId) || experiment.version < 1) {
           setLinkFailure(t('error.not-found'))
           return
         }
@@ -155,7 +156,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         {isAdmin && !me?.offline && (
           <Button loading={checking} onClick={() => void checkOriginals()}>{t('consistency.check')}</Button>
         )}
-        {canRegister && (
+        {canRegister && test && (
           <>
             <Button onClick={() => void navigate(`${testPath(projectId, categoryId, testId)}/import`)}>{t('import.button')}</Button>
             <Button type="primary" onClick={() => setForm('create')}>
@@ -166,7 +167,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
       </div>
       {linkFailure && <Alert type="error" title={linkFailure} role="alert" />}
       {checkFailure && <Alert type="error" title={checkFailure} role="alert" />}
-      <LayerDrawer open={checkOpen} size={640} context={test.name} title={t('consistency.check')} onClose={() => setCheckOpen(false)}>
+      <LayerDrawer open={checkOpen} size={640} context={test?.name ?? t('nav.ledger')} title={t('consistency.check')} onClose={() => setCheckOpen(false)}>
         {check && (
           <>
             <p>{t('consistency.result', { checked: check.checkedItems, issues: check.issues.length })}</p>
@@ -239,50 +240,61 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
       </div>
       {stale && <Alert type="warning" showIcon title={t('ledger.staleNote')} style={{ margin: '12px 0' }} />}
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ margin: '12px 0' }} />}
-      <Table<Experiment>
-        rowKey="id"
-        loading={loading}
-        dataSource={items}
-        pagination={{ current: page, pageSize, total, showSizeChanger: false, hideOnSinglePage: true, onChange: setPage }}
-        locale={{ emptyText: active ? t('ledger.noMatch') : t('ledger.noRecords') }}
-        columns={[
-          {
-            title: t('ledger.col.date'),
-            dataIndex: 'testDate',
-            render: (date: string, row) => (
-              <button type="button" className="link-button" onClick={() => setOpened(row)}>
-                {date}
-              </button>
-            ),
-          },
-          { title: t('ledger.col.vin'), dataIndex: 'vin' },
-          { title: t('ledger.col.model'), dataIndex: 'vehicleModel' },
-          { title: t('ledger.col.executor'), dataIndex: 'executorName' },
-          {
-            title: t('ledger.col.validity'),
-            dataIndex: 'validity',
-            render: (validity: Validity) => (
-              <span className="nowrap">
-                <span className={`status-dot validity-${validity}`} aria-hidden="true" />{t(validityText[validity])}
-              </span>
-            ),
-          },
-          {
-            title: t('ledger.col.files'),
-            dataIndex: 'attachmentCount',
-            align: 'right',
-          },
-          {
-            title: t('ledger.col.sync'),
-            dataIndex: 'syncState',
-            render: (state: SyncState) => syncText(state),
-          },
-        ]}
-      />
+      <div role="region" aria-label={t('nav.ledger')} tabIndex={0} style={{ overflowX: 'auto' }}>
+        <Table<Experiment>
+          scroll={{ x: 1130 }}
+          rowKey="id"
+          loading={loading}
+          dataSource={items}
+          pagination={{ current: page, pageSize, total, showSizeChanger: false, hideOnSinglePage: true, onChange: setPage }}
+          locale={{ emptyText: active ? t('ledger.noMatch') : t('ledger.noRecords') }}
+          columns={[
+            { title: t('ledger.col.vehicle'), dataIndex: 'vin', width: 190, rowScope: 'row' },
+            {
+              title: t('ledger.col.name'), dataIndex: 'name', width: 180,
+              render: (name: string, row) => (
+                <>
+                  <button type="button" className="link-button" onClick={() => setOpened(row)}>{name}</button>
+                  {row.syncState !== 'synced' && <div>{syncText(row.syncState)}</div>}
+                </>
+              ),
+            },
+            {
+              title: t('ledger.col.date'),
+              dataIndex: 'testDate',
+              render: (date: string, row) => (
+                <button type="button" className="link-button" onClick={() => setOpened(row)}>
+                  {date}
+                </button>
+              ),
+            },
+            { title: t('ledger.col.executor'), dataIndex: 'executorName' },
+            { title: t('ledger.field.battery'), dataIndex: 'batteryConfig' },
+            {
+              title: t('ledger.col.validity'),
+              dataIndex: 'validity',
+              render: (validity: Validity) => (
+                <span className="nowrap">
+                  <span className={`status-dot validity-${validity}`} aria-hidden="true" />{t(validityText[validity])}
+                </span>
+              ),
+            },
+            {
+              title: t('ledger.col.files'),
+              dataIndex: 'attachmentCount',
+              align: 'right',
+            },
+            {
+              title: t('ledger.field.comment'), dataIndex: 'comment', width: 210,
+              render: (comment: string | null) => comment && (comment.length > 80 ? `${comment.slice(0, 80)}…` : comment),
+            },
+          ]}
+        />
+      </div>
 
       <ExperimentDrawer
         experiment={open}
-        testName={test.name}
+        testName={open?.name ?? test?.name ?? ''}
         form={form}
         members={members}
         defaultExecutorId={me?.memberId ?? null}
@@ -290,7 +302,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         onSubmitForm={async (fields: ExperimentFields) => {
           if (form === 'edit' && open) {
             await updateExperiment(projectId, open.id, open.version, fields)
-          } else {
+          } else if (categoryId && testId) {
             setOpened(await registerExperiment(projectId, categoryId, fields, testId))
           }
           setForm(undefined)

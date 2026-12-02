@@ -14,7 +14,7 @@ The UI supports Simplified Chinese (`zh-CN`) and English (`en-US`). The componen
 
 ## Home Page Skeleton
 
-The home page is the test ledger that an approved engineer sees after signing in. Opening a project shows its named tests grouped by category. Category navigation narrows the test list. Opening a specific test shows its record filters, results and registration action. Registration is available only for tests in leaf categories. When there are no projects, the page points to New project.
+The home page is the project ledger that an approved engineer sees after signing in. Opening a project shows independent existing records across its categories and named tests. Its table follows spec #45: vehicle identifier, test name, date, engineer, battery configuration, validity, attachment count and shortened Comment; the full Comment is in the right-hand drawer. Closing details preserves the current filters and page. During the compatibility transition, category navigation still opens the legacy named-test list and its registration/import actions; the category/test-specific guidance below describes that retained path. Direct project registration is a subsequent slice. When there are no projects, the page points to New project.
 
 ~~~text
 App bar   Stellantis │ STLA-TDM          Shared-drive status  EN  Account

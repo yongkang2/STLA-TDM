@@ -27,6 +27,7 @@
   "ledger.col.name": "Test name",
   "ledger.col.sync": "Status",
   "ledger.col.validity": "Validity",
+  "ledger.col.vehicle": "Vehicle identifier",
   "ledger.col.vin": "VIN",
   "ledger.count": "{count} records",
   "ledger.edit": "Edit",

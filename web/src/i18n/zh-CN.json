@@ -27,6 +27,7 @@
   "ledger.col.name": "试验名称",
   "ledger.col.sync": "状态",
   "ledger.col.validity": "有效性",
+  "ledger.col.vehicle": "车辆标识",
   "ledger.col.vin": "VIN",
   "ledger.count": "共 {count} 笔记录",
   "ledger.edit": "编辑",

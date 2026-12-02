@@ -2,6 +2,14 @@
 
 Version v0.2 · First-release requirements and architecture finalized · 2026-11-25
 
+## Project Workspace Transition
+
+[Specification #45](https://github.com/yongkang2/STLA-TDM/issues/45) supersedes the category-first target where the two differ. One test record is one independent project data entry, including repeated captures with the same vehicle/name/date. Only vehicle identifier and test name will be required by the direct-registration slice; existing registration validation and permission rules remain until their own tickets implement that transition.
+
+**Implemented compatibility slice (#46; S11/S12).** Opening a project shows its existing records across categories and named tests, without combining registrations. The default columns are vehicle identifier, test name, date, executing engineer, battery configuration, validity, available attachment count and shortened Comment. The right-hand detail drawer retains the full Comment, historical Dataset/link and vehicle model, and closing it keeps filters and pagination. Existing category/test routes and record links remain usable; the legacy registration/import route is still available from the category navigation.
+
+Acceptance uses the real local HTTP API with isolated profiles/shared directories plus rendered application interactions in both locales: a fresh approved profile reads records from multiple historical categories in the owning project, stable IDs/metadata resolve, another project's entries are excluded, pending legacy drafts remain private/recoverable and publish once, and drawers retain list context. Original download/withdrawal and archive/maintenance regressions continue to apply. Local automated results do not establish company SMB acceptance; the two-computer run remains required. Subsequent #45 behavior is designed, not claimed implemented by this slice.
+
 ## 1. Product Positioning
 
 STLA-TDM serves a calibration team of about 50 people. Engineers organize work in projects, open a named test to record an execution, and upload the original results when available. Team members browse tests by category and filter a test's records by VIN, date, and validity.

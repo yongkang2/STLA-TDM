@@ -41,7 +41,7 @@ describe('Vehicles and categories', () => {
     expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
     expect(await screen.findByText('challenger')).toBeTruthy()
     expect(screen.getByText('2026 winter')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Cold start' })).toBeTruthy()
+    expect(await screen.findByRole('table')).toBeTruthy()
     expect(screen.queryByRole('button', { name: '新增记录' })).toBeNull()
   })
 
@@ -90,8 +90,8 @@ describe('Vehicles and categories', () => {
     expect(await within(dialog).findByText('同一位置已有同名项。请改名或取消。')).toBeTruthy()
   })
 
-  it('opens a test from the project and only then offers record registration', async () => {
-    renderAt('/experiments/p1')
+  it('keeps legacy test navigation and registration accessible from a category', async () => {
+    renderAt('/experiments/p1/c1')
     const user = userEvent.setup()
     await user.click(await screen.findByRole('link', { name: 'Cold start' }))
     expect(await screen.findByRole('heading', { name: 'Cold start' })).toBeTruthy()
@@ -102,7 +102,7 @@ describe('Vehicles and categories', () => {
   it('opens a draft-only test without offering new record registration', async () => {
     const projects = defaultProjects()
     projects[0]!.tests!.push({ id: 'draft-test', categoryId: 'c1', name: 'Saved offline', pendingOnly: true })
-    renderAt('/experiments/p1', { projects })
+    renderAt('/experiments/p1/c1', { projects })
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('link', { name: 'Saved offline' }))
@@ -111,7 +111,7 @@ describe('Vehicles and categories', () => {
   })
 
   it('can create a leaf category from the new test form and select it', async () => {
-    const api = renderAt('/experiments/p1')
+    const api = renderAt('/experiments/p1/c1')
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: '新建试验' }))
     const testForm = await screen.findByRole('dialog')

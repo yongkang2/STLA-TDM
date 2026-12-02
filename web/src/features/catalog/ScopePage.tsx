@@ -60,7 +60,7 @@ export function ScopePage({ section, importing = false }: { section: 'experiment
   const item = nodes.find((n) => n.id === itemId)
   const test = project.tests?.find((candidate) => candidate.id === testId && candidate.categoryId === item?.id)
   const recordId = query.get('test')
-  if (section === 'experiments' && recordId && !testId)
+  if (section === 'experiments' && recordId && itemId && !testId)
     return <LegacyRecordLink key={`${project.id}/${recordId}`} projectId={project.id} recordId={recordId} />
   if (section === 'experiments' && testId && !test)
     return <Empty description={t('error.not-found')} />
@@ -105,6 +105,8 @@ export function ScopePage({ section, importing = false }: { section: 'experiment
       <div className="scope-body">
         {section === 'resources' ? (
           <ResourcesPanel projectId={project.id} folderId={item?.id} canUpload={!project.archived && !item?.archived} archived={Boolean(item?.archived)} />
+        ) : !itemId ? (
+          <ExperimentsPanel key={project.id} projectId={project.id} canRegister={false} />
         ) : test ? (
           <ExperimentsPanel key={test.id} projectId={project.id} test={test} canRegister={canRegister && !test.pendingOnly} />
         ) : (

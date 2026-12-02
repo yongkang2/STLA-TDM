@@ -283,7 +283,7 @@ export function installFakeApi(
       const wanted = query.get('validity')
       const testId = query.get('testId')
       const matches = experiments.filter(
-        (e) => (!text || String(e.vin).toLowerCase().includes(text) || String(e.name).toLowerCase().includes(text)) && (!wanted || e.validity === wanted) && (!testId || e.testId === testId),
+        (e) => e.projectId === projectId && (!text || String(e.vin).toLowerCase().includes(text) || String(e.name).toLowerCase().includes(text)) && (!wanted || e.validity === wanted) && (!testId || e.testId === testId),
       )
       const page = Number(query.get('page') ?? 1)
       const size = Number(query.get('pageSize') ?? 25)
