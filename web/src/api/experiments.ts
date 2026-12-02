@@ -121,8 +121,8 @@ export interface ImportResult {
 
 export const importExperiments = (
   projectId: string,
-  categoryId: string,
+  categoryId: string | undefined,
   batchId: string,
-  rows: { row: number; validity: Validity; fields: ExperimentFields }[],
+  rows: { row: number; validity: Validity; evidence?: string; fields: ExperimentFields }[],
   testId?: string,
 ) => postJson<ImportResult>(`/api/projects/${projectId}/experiments/import`, { batchId, categoryId, rows, testId })

@@ -64,6 +64,14 @@ export function App() {
             }
           />
           <Route
+            path="experiments/:projectId/import"
+            element={
+              <RequireTeam>
+                <ScopePage section="experiments" importing />
+              </RequireTeam>
+            }
+          />
+          <Route
             path="experiments/:projectId/:itemId/:testId/import"
             element={
               <RequireTeam>

@@ -4,6 +4,7 @@ import { getExperimentHistory, type HistoryChange, type HistoryEntry, type Valid
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { validityText } from './validity.ts'
+import { EvidenceText } from './import/EvidenceText.tsx'
 
 interface Props {
   projectId: string
@@ -23,6 +24,7 @@ const fieldLabels: Record<string, MessageKey> = {
   dataset: 'ledger.field.dataset',
   legacyUrl: 'ledger.field.legacy',
   validity: 'ledger.col.validity',
+  validityEvidence: 'import.evidence',
 }
 
 const kindText: Record<HistoryEntry['kind'], MessageKey> = {
@@ -53,6 +55,7 @@ export function ExperimentHistory({ projectId, experimentId, version }: Props) {
   const time = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   const value = (change: HistoryChange, text: string | null) => {
     if (text === null) return <span className="history-empty">{t('ledger.history.empty')}</span>
+    if (change.field === 'validityEvidence') return <EvidenceText value={text} />
     if (change.field === 'validity' && text in validityText) {
       return (
         <span className="nowrap">

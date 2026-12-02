@@ -21,7 +21,8 @@ public sealed record ExperimentList(List<ExperimentView> Items, bool Stale, int 
 public sealed record ExperimentHistoryEntry(long Seq, DateTimeOffset At, string ActorId, string ActorName, string Kind, List<FieldChange> Changes);
 
 // One spreadsheet row to register. Row is the row number in the sheet, so the answer can point at it.
-public sealed record ImportRow(int Row, string? Validity, ExperimentFields? Fields);
+// `Evidence` is what the source row showed about validity (for example a fill color); it is kept in the record's history and never decides validity.
+public sealed record ImportRow(int Row, string? Validity, ExperimentFields? Fields, string? Evidence = null);
 
 public sealed record ImportRowResult(int Row, string Status, string? Id, string? Field, string? Code);
 
@@ -315,8 +316,9 @@ public sealed class ExperimentService(
     {
         if (!Guid.TryParse(batchId, out var batch)) throw new ExperimentException(ErrorCodes.FieldInvalid, "A batch ID is required.", "batchId");
         if (rows.Count is 0 or > MaxImportRows) throw new ExperimentException(ErrorCodes.FieldInvalid, $"Send between 1 and {MaxImportRows} rows.", "rows");
-        await RequireOpenCategoryAsync(projectId, categoryId);
-        var test = testId is null ? null : await RequireTestForCategoryAsync(projectId, categoryId, testId);
+        if (categoryId.Length > 0) await RequireOpenCategoryAsync(projectId, categoryId);
+        else await RequireOpenProjectAsync(projectId);
+        var test = testId is null || categoryId.Length == 0 ? null : await RequireTestForCategoryAsync(projectId, categoryId, testId);
         var active = await ActiveMembersAsync();
 
         var known = outbox.List(account.Id).Select(o => o.OpId).ToHashSet();
@@ -340,7 +342,7 @@ public sealed class ExperimentService(
             }
             var opId = ImportOperationId(batch, row.Row);
             var id = Guid.ParseExact(opId, "N").ToString("D");
-            Enqueue(account, me, projectId, opId, ExperimentActions.Create, id, 0, new CreateExperiment(id, categoryId, me.MemberId!, row.Validity, fields, testId), known);
+            Enqueue(account, me, projectId, opId, ExperimentActions.Create, id, 0, new CreateExperiment(id, categoryId, me.MemberId!, row.Validity, fields, test?.Id, Evidence(row.Evidence)), known);
             queued.Add((row.Row, opId, id));
         }
 
@@ -355,6 +357,8 @@ public sealed class ExperimentService(
         results.Sort((a, b) => a.Row.CompareTo(b.Row));
         return new ImportResult(results.Count(r => r.Status == "created"), results.Count(r => r.Status != "created"), results);
     }
+
+    private static string? Evidence(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim()[..Math.Min(text.Trim().Length, 100)];
 
     private static string ImportOperationId(Guid batch, int row)
     {

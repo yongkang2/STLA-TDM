@@ -166,8 +166,8 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         {isAdmin && !me?.offline && (
           <Button loading={checking} onClick={() => void checkOriginals()}>{t('consistency.check')}</Button>
         )}
-        {canRegister && test && (
-          <Button onClick={() => void navigate(`${testPath(projectId, categoryId, testId)}/import`)}>{t('import.button')}</Button>
+        {canRegister && (
+          <Button onClick={() => void navigate(test ? `${testPath(projectId, categoryId, testId)}/import` : `${testPath(projectId)}/import`)}>{t('import.button')}</Button>
         )}
         {canRegister && (
           <Button type="primary" onClick={openRegistration}>
