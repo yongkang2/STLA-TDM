@@ -1220,3 +1220,320 @@ h2 .anticon {
   outline: 2px solid #8296df;
   outline-offset: -2px;
 }
+
+/* Comparison-only structures share data and controls, not a common layout. */
+.overview {
+  padding-bottom: 126px;
+}
+.prototype-switcher {
+  position: fixed;
+  z-index: 20;
+  bottom: 22px;
+  left: calc(50% + 119px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid #404a65;
+  border-radius: 15px;
+  background: #202a43;
+  color: #fff;
+  box-shadow: 0 10px 32px #17213b33;
+}
+.prototype-switcher button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px;
+  color: #fff;
+  background: #ffffff12;
+}
+.prototype-switcher button:hover {
+  background: #ffffff25;
+}
+.variant-caption {
+  min-width: 180px;
+  text-align: center;
+}
+.variant-caption strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.variant-caption small {
+  display: block;
+  font-size: 10px;
+  color: #c7d0e6;
+  margin-top: 4px;
+}
+.variant-b {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 338px;
+  gap: 28px;
+  align-items: start;
+}
+.project-directory {
+  min-width: 0;
+}
+.project-directory > .section-header {
+  padding: 8px 0 24px;
+  border-bottom: 1px solid var(--line);
+}
+.project-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.project-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 30px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  text-align: left;
+}
+.project-row:hover {
+  background: #eaf0fc;
+}
+.project-row-copy {
+  min-width: 0;
+  flex: 1;
+}
+.project-row-copy strong {
+  display: block;
+  color: var(--brand);
+  font-size: 19px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.project-row-copy > span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+  line-height: 1.6;
+}
+.project-row-copy .row-stats {
+  margin-top: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.row-date {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.row-date time {
+  display: block;
+  margin-top: 6px;
+}
+.project-row > .anticon {
+  color: #9aa7c4;
+  font-size: 12px;
+}
+.context-column {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.context-column .calendar-section {
+  padding: 22px 18px;
+}
+.context-column .calendar-section h2 {
+  font-size: 13px;
+}
+.context-column .calendar-section h2 .anticon {
+  display: none;
+}
+.context-column .day {
+  height: 32px;
+}
+.context-column .calendar-legend {
+  gap: 12px;
+  font-size: 10px;
+}
+.context-column .activity-section {
+  border-left: 0;
+  border-top: 1px solid var(--line);
+  padding: 22px 20px;
+}
+.context-column .activity-item {
+  flex-wrap: wrap;
+  column-gap: 10px;
+}
+.context-column .activity-item time {
+  margin-left: 40px;
+  padding-top: 0;
+}
+.week-navigator {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 26px;
+}
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 22px;
+}
+.week-strip button {
+  padding: 16px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+}
+.week-strip button:hover {
+  background: #e8edf8;
+}
+.week-strip button.selected {
+  background: var(--brand);
+  color: white;
+  box-shadow: 0 6px 14px #24388220;
+}
+.week-strip span {
+  font-size: 11px;
+}
+.week-strip strong {
+  font-size: 26px;
+  font-weight: 550;
+}
+.week-strip small {
+  font-size: 10px;
+}
+.month-popover {
+  width: min(350px, calc(100vw - 60px));
+}
+.month-popover .calendar-section {
+  padding: 8px;
+}
+.activity-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 36px;
+  margin-top: 28px;
+}
+.activity-workspace > .activity-section {
+  border: 0;
+  background: transparent;
+  padding: 8px 0;
+}
+.activity-workspace .activity-item {
+  padding: 24px 0;
+}
+.activity-workspace .activity-copy strong {
+  font-size: 14px;
+}
+.activity-workspace .activity-copy > span {
+  font-size: 12px;
+}
+.activity-workspace .event-icon {
+  width: 36px;
+  height: 36px;
+}
+.activity-workspace .projects-section {
+  margin: 0;
+  padding: 8px 0 0 26px;
+  border-left: 1px solid var(--line);
+}
+.activity-workspace .projects-section .section-header {
+  flex-wrap: wrap;
+}
+.activity-workspace .project-grid {
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.activity-workspace .project-card {
+  padding: 16px;
+}
+.activity-workspace .project-card-top {
+  display: none;
+}
+.activity-workspace .project-updated {
+  padding-top: 9px;
+  margin-top: 12px;
+}
+@media (max-width: 1200px) {
+  .variant-b {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 20px;
+  }
+  .row-date {
+    display: none;
+  }
+  .project-row {
+    gap: 14px;
+  }
+  .activity-workspace {
+    grid-template-columns: minmax(0, 1fr) 250px;
+    gap: 24px;
+  }
+}
+@media (max-width: 1150px) {
+  .prototype-switcher {
+    left: calc(50% + 102px);
+  }
+}
+@media (max-width: 900px) {
+  .prototype-switcher {
+    left: calc(50% + 89px);
+  }
+  .variant-b {
+    grid-template-columns: 1fr;
+  }
+  .context-column {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .activity-workspace {
+    grid-template-columns: 1fr;
+  }
+  .activity-workspace .projects-section {
+    border-left: 0;
+    padding-left: 0;
+    margin-top: 16px;
+  }
+  .week-strip {
+    gap: 2px;
+  }
+}
+@media (max-width: 640px) {
+  .overview {
+    padding-bottom: 120px;
+  }
+  .prototype-switcher {
+    left: 50%;
+    bottom: 16px;
+    gap: 8px;
+  }
+  .variant-caption {
+    min-width: 166px;
+  }
+  .project-row {
+    padding-block: 24px;
+  }
+  .project-row-copy strong {
+    font-size: 17px;
+  }
+  .week-strip button {
+    padding: 13px 2px;
+  }
+  .week-strip strong {
+    font-size: 23px;
+  }
+  .week-strip small {
+    font-size: 9px;
+  }
+  .week-navigator {
+    padding-bottom: 18px;
+  }
+}

@@ -18,6 +18,7 @@ import {
   Form,
   Input,
   Modal,
+  Popover,
   Select,
   Segmented,
   Table,
@@ -57,7 +58,19 @@ import {
 import "antd/dist/reset.css";
 import "./style.css";
 
-// Interactive prototype of the approved overview and project workflow. All mutations stay in memory.
+// Three overview layouts on the same prototype page, selected by ?variant=A/B/C. State stays in memory.
+const comparisonEnabled =
+  import.meta.env.DEV || import.meta.env.MODE === "prototype";
+const variantKeys = ["A", "B", "C"];
+const variantNames = {
+  A: ["日历优先", "Calendar first"],
+  B: ["项目优先", "Projects first"],
+  C: ["动态优先", "Activity first"],
+};
+const readVariant = () => {
+  const value = new URLSearchParams(window.location.search).get("variant");
+  return comparisonEnabled && variantKeys.includes(value) ? value : "A";
+};
 const Language = createContext((zh) => zh);
 const useText = () => useContext(Language);
 const dateKey = (date) =>
@@ -308,6 +321,268 @@ function Activity({ events, selected, onOpen, projects }) {
   );
 }
 
+function ProjectCards({ projects, records, files, onOpen, onCreate }) {
+  const t = useText();
+  return (
+    <section className="projects-section">
+      <div className="section-header">
+        <h2>
+          {t("项目", "Projects")}
+          <span className="quiet-count">{projects.length}</span>
+        </h2>
+        <Button icon={<PlusOutlined aria-hidden="true" />} onClick={onCreate}>
+          {t("新建项目", "New project")}
+        </Button>
+      </div>
+      <div className="project-grid">
+        {projects.map((item) => (
+          <button
+            className="project-card"
+            key={item.id}
+            onClick={() => onOpen(item.id)}
+          >
+            <div className="project-card-top">
+              <span className="project-folder">
+                <FolderFilled aria-hidden="true" />
+              </span>
+              <ArrowRightOutlined aria-hidden="true" />
+            </div>
+            <h3>{item.name}</h3>
+            <p>
+              {item.description ||
+                t("项目资料与试验登记", "Project materials and test records")}
+            </p>
+            <div className="project-stats">
+              <span>
+                {
+                  records.filter((record) => record.projectId === item.id)
+                    .length
+                }{" "}
+                {t("笔登记", "records")}
+              </span>
+              <span>
+                {files.filter((file) => file.projectId === item.id).length}{" "}
+                {t("个文件", "files")}
+              </span>
+            </div>
+            <div className="project-updated">
+              {t("最近更新", "Updated")}
+              <time>{item.updated}</time>
+            </div>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function OverviewVariantA({ calendar, activity, projectProps }) {
+  return (
+    <div className="variant-a">
+      <div className="calendar-card">
+        {calendar}
+        {activity}
+      </div>
+      <ProjectCards {...projectProps} />
+    </div>
+  );
+}
+
+export function OverviewVariantB({ calendar, activity, projectProps }) {
+  const t = useText();
+  const { projects, records, files, onOpen, onCreate } = projectProps;
+  return (
+    <div className="variant-b">
+      <section className="project-directory">
+        <div className="section-header">
+          <h2>
+            {t("项目", "Projects")}
+            <span className="quiet-count">{projects.length}</span>
+          </h2>
+          <Button icon={<PlusOutlined aria-hidden="true" />} onClick={onCreate}>
+            {t("新建项目", "New project")}
+          </Button>
+        </div>
+        <ul className="project-rows">
+          {projects.map((item) => (
+            <li key={item.id}>
+              <button className="project-row" onClick={() => onOpen(item.id)}>
+                <span className="project-folder">
+                  <FolderFilled aria-hidden="true" />
+                </span>
+                <span className="project-row-copy">
+                  <strong>{item.name}</strong>
+                  <span>
+                    {item.description ||
+                      t(
+                        "项目资料与试验登记",
+                        "Project materials and test records",
+                      )}
+                  </span>
+                  <span className="row-stats">
+                    {records.filter((r) => r.projectId === item.id).length}{" "}
+                    {t("笔登记", "records")} ·{" "}
+                    {files.filter((f) => f.projectId === item.id).length}{" "}
+                    {t("个文件", "files")}
+                  </span>
+                </span>
+                <span className="row-date">
+                  {t("最近更新", "Updated")}
+                  <time>{item.updated}</time>
+                </span>
+                <ArrowRightOutlined aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <div className="context-column">
+        {calendar}
+        {activity}
+      </div>
+    </div>
+  );
+}
+
+function WeekNavigator({ selected, onSelect, events, calendar }) {
+  const t = useText();
+  const date = new Date(`${selected}T00:00:00`);
+  const monday = new Date(date);
+  monday.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  const days = Array.from(
+    { length: 7 },
+    (_, i) =>
+      new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i),
+  );
+  const moveWeek = (amount) => {
+    const next = new Date(date);
+    next.setDate(next.getDate() + amount * 7);
+    onSelect(dateKey(next));
+  };
+  return (
+    <section className="week-navigator">
+      <div className="section-header">
+        <h2>{t("操作日历", "Activity calendar")}</h2>
+        <div className="calendar-actions">
+          <Button
+            type="text"
+            aria-label={t("上一周", "Previous week")}
+            icon={<ArrowLeftOutlined aria-hidden="true" />}
+            onClick={() => moveWeek(-1)}
+          />
+          <Popover
+            trigger="click"
+            placement="bottomRight"
+            content={<div className="month-popover">{calendar}</div>}
+          >
+            <Button icon={<CalendarOutlined aria-hidden="true" />}>
+              {t("月历", "Month")}
+            </Button>
+          </Popover>
+          <Button
+            type="text"
+            aria-label={t("下一周", "Next week")}
+            icon={<ArrowRightOutlined aria-hidden="true" />}
+            onClick={() => moveWeek(1)}
+          />
+        </div>
+      </div>
+      <div className="week-strip">
+        {days.map((day, i) => {
+          const key = dateKey(day);
+          const count = events.filter((e) => e.date === key).length;
+          return (
+            <button
+              type="button"
+              key={key}
+              aria-pressed={key === selected}
+              onClick={() => onSelect(key)}
+              className={key === selected ? "selected" : ""}
+            >
+              <span>
+                {
+                  t(
+                    ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+                    ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+                  )[i]
+                }
+              </span>
+              <strong>{day.getDate()}</strong>
+              <small>
+                {count ? `${count} ${t("项变更", "changes")}` : "—"}
+              </small>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function OverviewVariantC({
+  calendar,
+  activity,
+  projectProps,
+  selected,
+  onSelect,
+  events,
+}) {
+  return (
+    <div className="variant-c">
+      <WeekNavigator
+        selected={selected}
+        onSelect={onSelect}
+        events={events}
+        calendar={calendar}
+      />
+      <div className="activity-workspace">
+        {activity}
+        <ProjectCards {...projectProps} />
+      </div>
+    </div>
+  );
+}
+
+function PrototypeSwitcher({ current, onChange, selected, filter }) {
+  const t = useText();
+  const move = (amount) =>
+    onChange(
+      variantKeys[
+        (variantKeys.indexOf(current) + amount + variantKeys.length) %
+          variantKeys.length
+      ],
+    );
+  return (
+    <nav
+      className="prototype-switcher"
+      aria-label={t("原型方案切换", "Prototype variants")}
+    >
+      <button
+        type="button"
+        aria-label={t("上一个方案", "Previous variant")}
+        onClick={() => move(-1)}
+      >
+        <ArrowLeftOutlined aria-hidden="true" />
+      </button>
+      <div className="variant-caption" role="status">
+        <strong>
+          {current} · {t(...variantNames[current])}
+        </strong>
+        <small>
+          {selected} · {filter}
+        </small>
+      </div>
+      <button
+        type="button"
+        aria-label={t("下一个方案", "Next variant")}
+        onClick={() => move(1)}
+      >
+        <ArrowRightOutlined aria-hidden="true" />
+      </button>
+    </nav>
+  );
+}
+
 function Prototype() {
   const [language, setLanguage] = useState("zh");
   const t = (zh, en) => (language === "zh" ? zh : en);
@@ -361,6 +636,50 @@ function Workspace({ language, setLanguage }) {
   const [folders, setFolders] = useState(initialFolders);
   const [events, setEvents] = useState(initialEvents);
   const [projectId, setProjectId] = useState(null);
+  const [variant, setVariant] = useState(readVariant);
+  const changeVariant = (value) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("variant", value);
+    window.history.replaceState(null, "", url);
+    setVariant(value);
+  };
+  useEffect(() => {
+    if (!comparisonEnabled || projectId) return;
+    const onKey = (event) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      )
+        return;
+      if (
+        event.target.closest(
+          'input, textarea, select, [contenteditable], .calendar-section, .week-navigator, .ant-select, [role="dialog"], .ant-popover, .ant-drawer',
+        )
+      )
+        return;
+      if (
+        document.querySelector(
+          '.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open',
+        )
+      )
+        return;
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      const direction = event.key === "ArrowRight" ? 1 : -1;
+      changeVariant(
+        variantKeys[
+          (variantKeys.indexOf(variant) + direction + variantKeys.length) %
+            variantKeys.length
+        ],
+      );
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [variant, projectId]);
   const [section, setSection] = useState("ledger");
   const [overviewFilter, setOverviewFilter] = useState("all");
   const [month, setMonth] = useState(new Date(demoToday));
@@ -754,6 +1073,43 @@ function Workspace({ language, setLanguage }) {
     },
   ];
 
+  const overviewProps = {
+    calendar: (
+      <Calendar
+        month={month}
+        setMonth={setMonth}
+        selected={selectedDate}
+        setSelected={setSelectedDate}
+        events={visibleEvents}
+        language={language}
+      />
+    ),
+    activity: (
+      <Activity
+        events={visibleEvents}
+        selected={selectedDate}
+        projects={projects}
+        onOpen={(event) => {
+          openProject(event.projectId, event.recordId ? "ledger" : "files");
+          if (event.recordId) openRecord(event.recordId);
+        }}
+      />
+    ),
+    projectProps: {
+      projects: visibleProjects,
+      records,
+      files,
+      onOpen: openProject,
+      onCreate: () => showNameDialog("project"),
+    },
+    selected: selectedDate,
+    onSelect: (value) => {
+      setSelectedDate(value);
+      setMonth(new Date(`${value}T00:00:00`));
+    },
+    events: visibleEvents,
+  };
+
   const sidebar = (
     <>
       <div className="brand">
@@ -893,87 +1249,21 @@ function Workspace({ language, setLanguage }) {
                 ]}
               />
             </div>
-            <div className="calendar-card">
-              <Calendar
-                month={month}
-                setMonth={setMonth}
+            {variant === "A" && <OverviewVariantA {...overviewProps} />}
+            {variant === "B" && <OverviewVariantB {...overviewProps} />}
+            {variant === "C" && <OverviewVariantC {...overviewProps} />}
+            {comparisonEnabled && (
+              <PrototypeSwitcher
+                current={variant}
+                onChange={changeVariant}
                 selected={selectedDate}
-                setSelected={setSelectedDate}
-                events={visibleEvents}
-                language={language}
+                filter={
+                  overviewFilter === "all"
+                    ? t("全部项目", "All projects")
+                    : projects.find((item) => item.id === overviewFilter)?.name
+                }
               />
-              <Activity
-                events={visibleEvents}
-                selected={selectedDate}
-                projects={projects}
-                onOpen={(event) => {
-                  openProject(
-                    event.projectId,
-                    event.recordId ? "ledger" : "files",
-                  );
-                  if (event.recordId) openRecord(event.recordId);
-                }}
-              />
-            </div>
-            <section className="projects-section">
-              <div className="section-header">
-                <h2>
-                  {t("项目", "Projects")}
-                  <span className="quiet-count">{visibleProjects.length}</span>
-                </h2>
-                <Button
-                  icon={<PlusOutlined aria-hidden="true" />}
-                  onClick={() => showNameDialog("project")}
-                >
-                  {t("新建项目", "New project")}
-                </Button>
-              </div>
-              <div className="project-grid">
-                {visibleProjects.map((item) => (
-                  <button
-                    className="project-card"
-                    key={item.id}
-                    onClick={() => openProject(item.id)}
-                  >
-                    <div className="project-card-top">
-                      <span className="project-folder">
-                        <FolderFilled aria-hidden="true" />
-                      </span>
-                      <ArrowRightOutlined aria-hidden="true" />
-                    </div>
-                    <h3>{item.name}</h3>
-                    <p>
-                      {item.description ||
-                        t(
-                          "项目资料与试验登记",
-                          "Project materials and test records",
-                        )}
-                    </p>
-                    <div className="project-stats">
-                      <span>
-                        {
-                          records.filter(
-                            (record) => record.projectId === item.id,
-                          ).length
-                        }{" "}
-                        {t("笔登记", "records")}
-                      </span>
-                      <span>
-                        {
-                          files.filter((file) => file.projectId === item.id)
-                            .length
-                        }{" "}
-                        {t("个文件", "files")}
-                      </span>
-                    </div>
-                    <div className="project-updated">
-                      {t("最近更新", "Updated")}
-                      <time>{item.updated}</time>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
+            )}
           </div>
         ) : (
           <div className="page-content project-page">
