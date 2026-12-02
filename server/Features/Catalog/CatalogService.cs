@@ -256,12 +256,14 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
     public async Task ChangeFolderAsync(string opId, string projectId, string folderId, string? name, bool? archived, int baseVersion, string actor)
     {
         var shared = Shared();
+        if (name is not null && archived is null) await RequireOpenProjectAsync(shared, projectId);
         var replayer = Project(shared, projectId);
         await replayer.RefreshAsync();
         var action = archived is not null && name is null ? CatalogActions.FolderArchive : CatalogActions.FolderRename;
         await PublishAsync(replayer, action, opId, folderId, new ChangePayload(folderId, name, archived, baseVersion), actor, s =>
         {
             var node = RequireNode(s.Folders, folderId, baseVersion);
+            if (name is not null && archived is null) s.RequireOpenFolder(folderId);
             if (name is not null) RequireUniqueName(s.Folders.Values, name, node.Id, node.ParentId);
         }, null);
     }
@@ -281,7 +283,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             ?? throw new CommitConflictException(ErrorCodes.NotFound, "That vehicle does not exist.");
     }
 
-    private static async Task PublishAsync<TState>(
+    internal static async Task PublishAsync<TState>(
         ScopeReplayer<TState> replayer, string action, string opId, string targetId, object payload, string actor,
         Action<TState> validate, Action? prepare)
     {
@@ -303,7 +305,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         });
     }
 
-    private static Node RequireNode(Dictionary<string, Node> nodes, string id, int baseVersion)
+    internal static Node RequireNode(Dictionary<string, Node> nodes, string id, int baseVersion)
     {
         var node = nodes.GetValueOrDefault(id) ?? throw new CommitConflictException(ErrorCodes.NotFound, "That item does not exist.");
         return node.Version == baseVersion
@@ -311,7 +313,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             : throw new CommitConflictException(ErrorCodes.VersionConflict, "The item was changed by someone else.");
     }
 
-    private static void RequireUniqueName(IEnumerable<Node> siblings, string name, string? exceptId, string? parentId)
+    internal static void RequireUniqueName(IEnumerable<Node> siblings, string name, string? exceptId, string? parentId)
     {
         if (siblings.Any(n => n.Id != exceptId && n.ParentId == parentId && string.Equals(n.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)))
         {

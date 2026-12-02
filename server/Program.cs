@@ -39,6 +39,7 @@ builder.Services.AddSingleton<UploadAccess>();
 builder.Services.AddSingleton(sp => new UploadMaintenance(sp.GetRequiredService<CatalogService>(), sp.GetServices<IOperationHandler>().OfType<UploadPublishHandler>().Single(), sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddHostedService<UploadTakeoverService>();
 builder.Services.AddSingleton<ExperimentService>();
+builder.Services.AddSingleton<OrganizationService>();
 builder.Services.AddSingleton(sp => new CatalogService(
     sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>(),
     sp.GetRequiredService<OutboxStore>()));

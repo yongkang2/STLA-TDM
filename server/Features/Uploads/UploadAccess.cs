@@ -44,7 +44,7 @@ public sealed class UploadAccess(
         {
             var item = s.Uploads.GetValueOrDefault(itemId) ?? throw new UploadException(ErrorCodes.NotFound, "That upload does not exist.");
             var parent = item.ParentKind == UploadParents.Folder
-                ? Path.Combine(shared, project.DirectoryName, "resources", s.Folders[item.ParentId].DirectoryName)
+                ? Path.Combine(shared, project.DirectoryName, "resources", s.Folders[item.StorageParentId ?? item.ParentId].DirectoryName)
                 : UploadPublishHandler.ExperimentDirectory(shared, project, s, s.Experiments[item.ParentId]);
             return new Located(Path.Combine(parent, "upload-" + itemId), item.RootName, item.Kind, item.ManifestDigest, item.ParentKind, item.ParentId, item.UploadedBy, item.Withdrawn);
         });

@@ -33,13 +33,14 @@ interface Props {
   canUpload: boolean
   memberId: string | undefined
   isAdmin: boolean
+  onMove?: (item: UploadItem) => void
   onChanged: () => void
 }
 
 const folderPickerAttributes = { webkitdirectory: '', directory: '' } as Record<string, string>
 
 // Files and folders of one test or resource folder: pick or drop them, watch each item upload, retry the ones that failed.
-export function UploadsSection({ projectId, scope, title, canUpload, memberId, isAdmin, onChanged }: Props) {
+export function UploadsSection({ projectId, scope, title, canUpload, memberId, isAdmin, onMove, onChanged }: Props) {
   const { t } = useI18n()
   const target = useMemo<UploadScope>(() => ({ kind: scope.kind, id: scope.id }), [scope.kind, scope.id])
   const [items, setItems] = useState<UploadItem[]>([])
@@ -231,6 +232,7 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
                 />
               )}
               canWithdraw={isAdmin || item.uploadedBy === memberId}
+              onMove={onMove}
               extra={item.uploadedBy === memberId && canUpload && (item.state === 'failed' || item.state === 'staging') && !rows.some((r) => r.itemId === item.itemId) && (
                 <div className="setup-actions">
                   <Button size="small" onClick={(event) => event.currentTarget.nextElementSibling instanceof HTMLInputElement && event.currentTarget.nextElementSibling.click()}>

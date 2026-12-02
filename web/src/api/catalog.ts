@@ -65,6 +65,34 @@ export function changeNode(
   })
 }
 
+export const moveFolder = (projectId: string, id: string, parentId: string | null, baseVersion: number) =>
+  postJson<void>(`/api/projects/${projectId}/resource-folders/${id}/move`, { opId: newOperationId(), parentId, baseVersion })
+
+export type OrganizationKind =
+  | 'folder-created'
+  | 'folder-renamed'
+  | 'folder-moved'
+  | 'material-added'
+  | 'material-moved'
+  | 'material-withdrawn'
+
+// Locations are folder names from the project root; a record original has none and names its record.
+export interface OrganizationEntry {
+  seq: number
+  at: string
+  actorId: string
+  actorName: string
+  kind: OrganizationKind
+  subjectId: string
+  subjectName: string
+  from: string[]
+  to: string[]
+  recordId: string | null
+}
+
+export const getOrganizationHistory = (projectId: string, signal?: AbortSignal) =>
+  apiFetch<OrganizationEntry[]>(`/api/projects/${projectId}/organization-history`, { signal })
+
 export function testPath(projectId: string, categoryId?: string, testId?: string) {
   return ['/experiments', projectId, categoryId, testId].filter(Boolean).join('/')
 }
