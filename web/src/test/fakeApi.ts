@@ -150,7 +150,7 @@ export function installFakeApi(
       Object.assign(workspace, { checkedAt: '2026-11-26T10:00:00Z', ...(checkResult === 'down' ? { state: 'disconnected' } : { state: 'connected' }) })
       return Response.json(workspace)
     }
-    if (url.startsWith('/api/uploads') || /\/(experiments|resource-folders)\/[^/]+\/uploads$/.test(url) || /\/resources\/search/.test(url) || /\/record-files/.test(url) || /\/uploads\/[^/]+\/(entries|withdraw|download)/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
+    if (url.startsWith('/api/uploads') || /\/(experiments|resource-folders)\/[^/]+\/uploads$/.test(url) || /\/resources\/search/.test(url) || /\/record-files/.test(url) || /\/uploads\/[^/]+\/(entries|withdraw|download|move)/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
     if (url === '/api/catalog' || url.startsWith('/api/projects')) return respondCatalog(url, method, body, current !== undefined)
     if (url === '/api/sync') return current ? Response.json(sync) : error(401, 'unauthenticated')
     if (url === '/api/sync/retry') {
@@ -181,6 +181,18 @@ export function installFakeApi(
     folder?: boolean
   }
   const uploads: FakeUpload[] = []
+  // Organization history, newest first like the real endpoint.
+  const history: Record<string, unknown>[] = []
+  const folderPath = (project: FakeProject, id: string | null): string[] => {
+    const names: string[] = []
+    for (let n = project.folders.find((f) => f.id === id); n; n = project.folders.find((f) => f.id === n?.parentId)) names.unshift(n.name)
+    return names
+  }
+  const record = (kind: string, subjectId: string, subjectName: string, from: string[], to: string[]) =>
+    history.unshift({
+      seq: 200 - history.length, at: '2026-11-27T09:00:00Z', actorId: team.role === 'admin' ? 'm1' : 'm2', actorName: team.role === 'admin' ? 'Ada' : 'Bob',
+      kind, subjectId, subjectName, from, to, recordId: null,
+    })
   // `failNextPut` makes the next file with that relative path fail once, to exercise per-item retry.
   const uploadFaults = { failNextPut: null as string | null, withdrawnElsewhere: false }
 
@@ -224,11 +236,26 @@ export function installFakeApi(
       }
       return Response.json({ itemId: body?.itemId }, { status: 201 })
     }
-    const access = /^\/api\/projects\/[^/]+\/uploads\/([^/]+)\/(entries|withdraw|download)$/.exec(path!)
+    const access = /^\/api\/projects\/([^/]+)\/uploads\/([^/]+)\/(entries|withdraw|download|move)$/.exec(path!)
     if (access) {
-      const target = uploads.find((u) => u.itemId === access[1])
+      const target = uploads.find((u) => u.itemId === access[2])
       if (!target) return error(404, 'not-found')
-      if (access[2] === 'withdraw') {
+      if (access[3] === 'move') {
+        const project = projects.find((p) => p.id === access[1])
+        const destination = project?.folders.find((f) => f.id === body?.folderId)
+        if (!target.folder) return error(409, 'record-original')
+        if (target.withdrawn) return error(409, 'withdrawn')
+        if (!destination) return error(404, 'not-found')
+        if (destination.archived) return error(409, 'archived')
+        if (destination.id === target.experimentId) return error(409, 'invalid-target')
+        if (uploads.some((u) => u.folder && u.published && !u.withdrawn && u.experimentId === destination.id && u.rootName.toLowerCase() === target.rootName.toLowerCase()))
+          return error(409, 'name-conflict')
+        const from = project ? folderPath(project, target.experimentId) : []
+        target.experimentId = destination.id
+        record('material-moved', target.itemId, target.rootName, from, project ? folderPath(project, destination.id) : [])
+        return new Response(null, { status: 204 })
+      }
+      if (access[3] === 'withdraw') {
         if (team.role !== 'admin') return error(403, 'forbidden')
         target.withdrawn = true
         const owner = experiments.find((e) => e.id === target.experimentId)
@@ -236,7 +263,7 @@ export function installFakeApi(
         return Response.json({ itemId: target.itemId, withdrawn: true })
       }
       if (target.withdrawn || uploadFaults.withdrawnElsewhere) return error(409, 'withdrawn')
-      if (access[2] === 'download') return new Response('data')
+      if (access[3] === 'download') return new Response('data')
       return Response.json([...target.entries].map(([p, e]) => ({ path: p, entryKind: e.kind, size: e.size, sha256: null })))
     }
     const route = /^\/api\/uploads\/([^/]+)\/(files|directories|complete)$/.exec(path!)
@@ -367,6 +394,27 @@ export function installFakeApi(
       target.tests.push(created)
       return Response.json(created, { status: 201 })
     }
+    const organization = /^\/api\/projects\/([^/]+)\/(organization-history|resource-folders\/([^/]+)\/move)$/.exec(url)
+    if (organization) {
+      const owner = projects.find((p) => p.id === organization[1])
+      if (!owner) return error(404, 'not-found')
+      if (organization[2] === 'organization-history') return Response.json(history)
+      const moved = owner.folders.find((f) => f.id === organization[3])
+      if (!moved) return error(404, 'not-found')
+      if (moved.version !== body?.baseVersion) return error(409, 'version-conflict')
+      const parentId = (body?.parentId as string | null | undefined) || null
+      const destination = parentId ? owner.folders.find((f) => f.id === parentId) : undefined
+      if (parentId && !destination) return error(404, 'not-found')
+      if (destination?.archived || moved.archived) return error(409, 'archived')
+      for (let n = destination; n; n = owner.folders.find((f) => f.id === n?.parentId)) if (n.id === moved.id) return error(409, 'invalid-target')
+      if (parentId === moved.parentId) return error(409, 'invalid-target')
+      if (clash(owner.folders, moved.name, parentId)) return error(409, 'name-conflict')
+      const from = folderPath(owner, moved.id)
+      moved.parentId = parentId
+      moved.version++
+      record('folder-moved', moved.id, moved.name, from, folderPath(owner, moved.id))
+      return new Response(null, { status: 204 })
+    }
     const route = /^\/api\/projects(?:\/([^/]+)(?:\/(categories|resource-folders)(?:\/([^/]+))?)?)?$/.exec(url.split('?')[0]!)
     if (!route) return error(404, 'not-found')
     const [, projectId, kind, itemId] = route
@@ -392,12 +440,21 @@ export function installFakeApi(
     }
 
     if (method === 'PATCH') {
-      if (team.role !== 'admin') return error(403, 'device-not-approved')
+      // Any approved member renames a folder; everything else stays with administrators.
+      if (team.role !== 'admin' && !(kind === 'resource-folders' && typeof body?.archived !== 'boolean')) return error(403, 'device-not-approved')
       const target = !kind ? project : (kind === 'categories' ? project?.categories : project?.folders)?.find((n) => n.id === itemId)
       if (!target) return error(404, 'not-found')
       if (target.version !== body?.baseVersion) return error(409, 'version-conflict')
       if (typeof body?.name === 'string') {
         if (bad(body.name)) return error(400, 'name-invalid', 'name')
+        const list = kind === 'categories' ? project?.categories : kind === 'resource-folders' ? project?.folders : undefined
+        if (list && (target as FakeNode).parentId !== undefined && list.some((n) => n.id !== target.id && n.parentId === (target as FakeNode).parentId && n.name.toLowerCase() === String(body.name).trim().toLowerCase()))
+          return error(409, 'name-conflict', 'name')
+        if (kind === 'resource-folders' && project && target.name !== body.name.trim()) {
+          const before = folderPath(project, target.id)
+          const renamed = body.name.trim()
+          record('folder-renamed', target.id, renamed, before, [...before.slice(0, -1), renamed])
+        }
         target.name = body.name.trim()
       }
       if (typeof body?.archived === 'boolean') target.archived = body.archived

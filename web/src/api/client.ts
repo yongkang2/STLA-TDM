@@ -26,6 +26,8 @@ export type ApiErrorCode =
   | 'forbidden'
   | 'version-conflict'
   | 'name-conflict'
+  | 'invalid-target'
+  | 'record-original'
   | 'not-found'
   | 'unauthenticated'
   | 'invalid-credentials'
@@ -65,6 +67,8 @@ const knownCodes: readonly ApiErrorCode[] = [
   'recovery-mode',
   'version-conflict',
   'name-conflict',
+  'invalid-target',
+  'record-original',
   'not-found',
   'unauthenticated',
   'invalid-credentials',

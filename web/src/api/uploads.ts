@@ -91,5 +91,8 @@ export const listUploadEntries = (projectId: string, itemId: string) => apiFetch
 export const withdrawUpload = (projectId: string, itemId: string) =>
   postJson<UploadItem>(`/api/projects/${projectId}/uploads/${itemId}/withdraw`, { opId: newOperationId() })
 
+export const moveUpload = (projectId: string, itemId: string, folderId: string) =>
+  postJson<void>(`/api/projects/${projectId}/uploads/${itemId}/move`, { opId: newOperationId(), folderId })
+
 export const downloadUrl = (projectId: string, itemId: string, path?: string) =>
   `/api/projects/${projectId}/uploads/${itemId}/download${path ? `?path=${encodeURIComponent(path)}` : ''}`

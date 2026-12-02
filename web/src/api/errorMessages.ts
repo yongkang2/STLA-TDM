@@ -30,6 +30,8 @@ const errorKeys: Record<ApiErrorCode, MessageKey> = {
   forbidden: 'error.forbidden',
   'version-conflict': 'error.version-conflict',
   'name-conflict': 'error.name-conflict',
+  'invalid-target': 'error.invalid-target',
+  'record-original': 'error.record-original',
   'not-found': 'error.not-found',
   unauthenticated: 'error.unauthenticated',
   'invalid-credentials': 'error.invalid-credentials',
