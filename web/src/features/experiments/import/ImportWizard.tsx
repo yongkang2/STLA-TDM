@@ -8,14 +8,15 @@ import { getMembers, type MemberView } from '../../../api/team.ts'
 import type { MessageKey } from '../../../i18n/messages.ts'
 import { useI18n } from '../../../i18n/useI18n.ts'
 import { validityText } from '../validity.ts'
+import { EvidenceText } from './EvidenceText.tsx'
 import {
   buildRows,
   guessMapping,
   importFields,
   maxImportRows,
   payloadRows,
-  problemFields,
   requiredFields,
+  rowProblems,
   type DraftRow,
   type ImportField,
   type Mapping,
@@ -40,9 +41,11 @@ const fieldLabel: Record<ImportField, MessageKey> = {
 
 interface Props {
   projectId: string
-  categoryId: string
-  test: TestDefinition
-  /** Leaves the import page and returns to the test's ledger. */
+  projectName: string
+  /** Set with `test` for the older flow that imports into one named test; without them rows go straight into the project. */
+  categoryId?: string
+  test?: TestDefinition
+  /** Leaves the import page and returns to the ledger it was opened from. */
   onDone: () => void
 }
 
@@ -51,10 +54,13 @@ interface Skipped {
   reason: string
 }
 
+const projectRequired: readonly ImportField[] = ['name', 'vin']
+
 // Reads a workbook in the browser, lets the person match columns, fix or skip rows in a preview, and sends the rows.
 // It is a page of its own: the row-by-row table needs the full width and is not read against the ledger.
-export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
+export function ImportWizard({ projectId, projectName, categoryId, test, onDone }: Props) {
   const { t } = useI18n()
+  const required = test ? requiredFields : projectRequired
   const [members, setMembers] = useState<MemberView[]>([])
   const [step, setStep] = useState<Step>('file')
   const [sheet, setSheet] = useState<ParsedSheet>()
@@ -66,7 +72,11 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
   const [result, setResult] = useState<{ sent: ImportResult; skipped: Skipped[] }>()
 
   const active = useMemo(() => members.filter((m) => m.enabled), [members])
-  const shownFields = useMemo(() => importFields.filter((f) => f !== 'name' && (requiredFields.includes(f) || f === 'validity' || mapping[f] !== undefined)), [mapping])
+  const shownFields = useMemo(
+    () => importFields.filter((f) => (f !== 'name' || !test) && (required.includes(f) || f === 'validity' || mapping[f] !== undefined)),
+    [mapping, required, test],
+  )
+  const hasEvidence = rows.some((r) => r.evidence !== undefined)
 
   useEffect(() => {
     getMembers()
@@ -102,25 +112,30 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
     setBatchId(newOperationId())
   }
   const setValue = (number: number, field: ImportField, value: string) =>
-    edit(number, (row) => ({ ...row, values: { ...row.values, [field]: value } }))
+    edit(number, (row) => ({ ...row, validityConfirmed: row.validityConfirmed || field === 'validity', values: { ...row.values, [field]: value } }))
 
   const fill = (field: ImportField, value: string) => {
     setRows((current) => current.map((r) => (!r.skip && r.values[field].trim() === '' ? { ...r, values: { ...r.values, [field]: value } } : r)))
     setBatchId(newOperationId())
   }
 
+  const fillValidity = (value: string) => {
+    setRows((current) => current.map((r) => (!r.skip && !r.validityConfirmed ? { ...r, validityConfirmed: true, values: { ...r.values, validity: value } } : r)))
+    setBatchId(newOperationId())
+  }
+
   const reason = (row: DraftRow): string | undefined => {
     if (row.skip) return t('import.reason.user')
-    const bad = problemFields(row.values)
+    const bad = rowProblems(row, required)
     return bad.length ? t('import.reason.incomplete', { fields: bad.map((f) => t(fieldLabel[f])).join(', ') }) : undefined
   }
 
   const send = async () => {
-    const toSend = payloadRows(rows)
+    const toSend = payloadRows(rows, required)
     setBusy(true)
     setFailure(undefined)
     try {
-      const sent = await importExperiments(projectId, categoryId, batchId, toSend, test.id)
+      const sent = await importExperiments(projectId, categoryId, batchId, toSend, test?.id)
       const skipped: Skipped[] = []
       for (const row of rows) {
         const own = reason(row)
@@ -138,9 +153,10 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
     }
   }
 
-  const ready = payloadRows(rows).length
+  const ready = payloadRows(rows, required).length
   const skippedByUser = rows.filter((r) => r.skip).length
-  const needFixing = rows.filter((r) => !r.skip && problemFields(r.values).length > 0).length
+  const needFixing = rows.filter((r) => !r.skip && rowProblems(r, required).length > 0).length
+  const unresolved = rows.filter((r) => !r.skip && !r.validityConfirmed).length
   const stepIndex = { file: 0, map: 1, review: 2, result: 3 }[step]
 
   const sample = (field: ImportField) => {
@@ -149,6 +165,7 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
   }
 
   const missingCount = (field: ImportField) => rows.filter((r) => !r.skip && r.values[field].trim() === '').length
+  const fillable = (['executorId', 'vehicleModel', 'testDate'] as const).filter((f) => required.includes(f) && missingCount(f) > 0)
 
   return (
     <section className="import-page" aria-label={t('import.title')}>
@@ -158,12 +175,12 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
         items={[{ title: t('import.step.file') }, { title: t('import.step.map') }, { title: t('import.step.review') }, { title: t('import.step.done') }]}
         style={{ marginBottom: 24, maxWidth: 720 }}
       />
-      <p className="setup-intro">{t('import.target', { name: test.name })}</p>
+      <p className="setup-intro">{test ? t('import.target', { name: test.name }) : t('import.targetProject', { name: projectName })}</p>
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginBottom: 12 }} />}
 
       {step === 'file' && (
         <div>
-          <p className="setup-intro">{t('import.fileHint')}</p>
+          <p className="setup-intro">{t(test ? 'import.fileHint' : 'import.fileHintProject')}</p>
           <div className="setup-actions">
             <Button onClick={onDone}>{t('common.cancel')}</Button>
             <Button type="primary" loading={busy} onClick={() => document.getElementById('import-file')?.click()}>
@@ -181,7 +198,7 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
             size="small"
             pagination={false}
             rowKey="field"
-            dataSource={importFields.filter((field) => field !== 'name').map((field) => ({ field }))}
+            dataSource={importFields.filter((field) => !test || field !== 'name').map((field) => ({ field }))}
             columns={[
               {
                 title: t('import.field'),
@@ -216,9 +233,9 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
             <Button onClick={() => setStep('file')}>{t('import.back')}</Button>
             <Button
               type="primary"
-              disabled={Object.entries(mapping).every(([field, column]) => field === 'name' || column === undefined)}
+              disabled={test ? Object.entries(mapping).every(([field, column]) => field === 'name' || column === undefined) : required.some((field) => mapping[field as ImportField] === undefined)}
               onClick={() => {
-                setRows(buildRows(sheet, mapping, active).map((row) => ({ ...row, values: { ...row.values, name: test.name } })))
+                setRows(buildRows(sheet, mapping, active).map((row) => (test ? { ...row, values: { ...row.values, name: test.name } } : row)))
                 setBatchId(newOperationId())
                 setStep('review')
               }}
@@ -232,10 +249,20 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
       {step === 'review' && (
         <div>
           <p role="status">{t('import.summary', { ready, fix: needFixing, skipped: skippedByUser })}</p>
-          {(['executorId', 'vehicleModel', 'testDate'] as const).some((f) => missingCount(f) > 0) && (
+          {hasEvidence && <p className="setup-intro">{t('import.evidenceNote')}</p>}
+          {(fillable.length > 0 || unresolved > 0) && (
             <fieldset className="import-fill">
               <legend>{t('import.fillTitle')}</legend>
-              {missingCount('executorId') > 0 && (
+              {unresolved > 0 && (
+                <Select
+                  style={{ minWidth: 200 }}
+                  aria-label={t('import.fillValidity', { count: unresolved })}
+                  placeholder={t('import.fillValidity', { count: unresolved })}
+                  options={(Object.keys(validityText) as Validity[]).map((v) => ({ value: v, label: t(validityText[v]) }))}
+                  onChange={(value: string) => fillValidity(value)}
+                />
+              )}
+              {fillable.includes('executorId') && (
                 <Select
                   style={{ minWidth: 200 }}
                   aria-label={t('import.fillField', { field: t(fieldLabel.executorId), count: missingCount('executorId') })}
@@ -244,7 +271,7 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
                   onChange={(value: string) => fill('executorId', value)}
                 />
               )}
-              {missingCount('vehicleModel') > 0 && (
+              {fillable.includes('vehicleModel') && (
                 <Input
                   style={{ maxWidth: 240 }}
                   aria-label={t('import.fillField', { field: t(fieldLabel.vehicleModel), count: missingCount('vehicleModel') })}
@@ -253,7 +280,7 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
                   onBlur={(e) => e.target.value && fill('vehicleModel', e.target.value)}
                 />
               )}
-              {missingCount('testDate') > 0 && (
+              {fillable.includes('testDate') && (
                 <Input
                   type="date"
                   style={{ maxWidth: 200 }}
@@ -282,7 +309,7 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
                 title: t(fieldLabel[field]),
                 key: field,
                 render: (_: unknown, row: DraftRow) => {
-                  const bad = !row.skip && problemFields(row.values).includes(field)
+                  const bad = !row.skip && rowProblems(row, required).includes(field)
                   const label = `${t(fieldLabel[field])} (${t('import.row')} ${row.number})`
                   if (field === 'executorId') {
                     return (
@@ -302,6 +329,7 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
                     return (
                       <Select
                         style={{ minWidth: 110 }}
+                        status={bad ? 'error' : undefined}
                         disabled={row.skip}
                         aria-label={label}
                         value={row.values.validity as Validity}
@@ -322,12 +350,15 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
                   )
                 },
               })),
+              ...(hasEvidence
+                ? [{ title: t('import.evidence'), key: 'evidence', render: (_: unknown, row: DraftRow) => <EvidenceText value={row.evidence} /> }]
+                : []),
               {
                 title: t('import.status'),
                 key: 'status',
                 fixed: 'right',
                 render: (_: unknown, row: DraftRow) => {
-                  const bad = problemFields(row.values)
+                  const bad = rowProblems(row, required)
                   if (row.skip) return t('import.status.skipped')
                   return bad.length ? t('import.status.fix', { fields: bad.map((f) => t(fieldLabel[f])).join(', ') }) : t('import.status.ready')
                 },
@@ -366,7 +397,7 @@ export function ImportWizard({ projectId, categoryId, test, onDone }: Props) {
           )}
           <div className="setup-actions">
             <Button type="primary" onClick={onDone}>
-              {t('import.backToTest')}
+              {t(test ? 'import.backToTest' : 'import.backToLedger')}
             </Button>
           </div>
         </div>

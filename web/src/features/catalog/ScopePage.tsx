@@ -73,6 +73,21 @@ export function ScopePage({ section, importing = false }: { section: 'experiment
     !categoryTrail(project.categories, item.id).some((node) => node.archived) &&
     !project.categories.some((node) => node.parentId === item.id))
 
+  if (importing && !itemId) {
+    if (project.archived) return <Navigate to={testPath(project.id)} replace />
+    return (
+      <section className="scope">
+        <p className="path">
+          {t('nav.ledger')} — <Link to={testPath(project.id)}>{project.name}</Link>
+        </p>
+        <h1 ref={heading} tabIndex={-1}>{t('import.title')}</h1>
+        <div className="scope-body">
+          <ImportWizard projectId={project.id} projectName={project.name} onDone={() => void navigate(testPath(project.id))} />
+        </div>
+      </section>
+    )
+  }
+
   if (importing) {
     if (!test || !item || !canRegister || test.pendingOnly) return <Navigate to={testPath(project.id, item?.id, test?.id)} replace />
     const back = testPath(project.id, item.id, test.id)
@@ -84,7 +99,7 @@ export function ScopePage({ section, importing = false }: { section: 'experiment
         </p>
         <h1 ref={heading} tabIndex={-1}>{t('import.title')}</h1>
         <div className="scope-body">
-          <ImportWizard projectId={project.id} categoryId={item.id} test={test} onDone={() => void navigate(back)} />
+          <ImportWizard projectId={project.id} projectName={project.name} categoryId={item.id} test={test} onDone={() => void navigate(back)} />
         </div>
       </section>
     )

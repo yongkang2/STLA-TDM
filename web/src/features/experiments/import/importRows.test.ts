@@ -94,7 +94,7 @@ describe('rows ready to send', () => {
     expect(problemFields(rows[1]!.values)).toEqual(['testDate', 'vehicleModel', 'executorId'])
     expect(problemFields(rows[2]!.values)).toEqual(['testDate'])
 
-    const fixed = { ...rows[1]!, values: { ...rows[1]!.values, testDate: '2026-03-12', vehicleModel: 'BYD Han', executorId: 'm1' } }
+    const fixed = { ...rows[1]!, validityConfirmed: true, values: { ...rows[1]!.values, testDate: '2026-03-12', vehicleModel: 'BYD Han', executorId: 'm1' } }
     const sent = payloadRows([rows[0]!, fixed, { ...rows[0]!, number: 9, skip: true }, rows[2]!])
 
     expect(sent.map((r) => r.row)).toEqual([2, 3])
