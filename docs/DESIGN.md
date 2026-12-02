@@ -108,11 +108,41 @@ components:
 
 # STLA-TDM Frontend Visual Specification
 
+## Approved Design Direction
+
+On 2026-12-02, the user adopted `Apple设计系统_AI使用指南.doc` as the business-page design guide and requested blue extracted from the Stellantis website. Apply this direction to the reviewed project, registration, search, history, and file workflows in the [PRD](PRD.md). Existing account screens and foundation mechanisms retain their current scope.
+
+### Design Reference and Brand Color
+
+Use Apple's Human Interface Guidelines, with macOS Tahoe 26 application interfaces as the visual reference for this Windows-browser product. Preserve the reviewed product workflows, clear information hierarchy, and actual desktop-browser keyboard behavior. The user-supplied guide provides the design criteria; ui-ux-pro-max supplies supporting platform and usability checks.
+
+The selected Stellantis website blue is **`#243882`**, RGB **36, 56, 130**, observed on 2026-12-02 in the official page stylesheet. The stylesheet uses it for links (`p a`), headings (`h2,h3`), selected navigation, and blue call-to-action backgrounds (`.cta-c44 a`). Its use as the business UI brand color is confirmed. Semantic roles, accessible contrast, hover/pressed variants, and the overall light/dark palette require design verification. The YAML above records the existing runtime palette; update shared tokens together with implementation when the adjusted UI is built. [Official website](https://www.stellantis.com/en) · [Inspected page stylesheet](https://www.stellantis.com/etc.clientlibs/stellantis-corporate/clientlibs/clientlib-site-page.min.2aec8d0a39dc247d845456262e3da505.css)
+
+### Typography, Controls, and Materials
+
+- Use clear system sans-serif typography for Chinese headings, body, and controls, with a stack such as `system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`. Check rendering on the actual Windows target. Use fonts and icons with verified web distribution rights.
+- Give content, navigation, and controls distinct visual roles. Tables, forms, and file lists prioritize legibility and useful density. Color is accompanied by labels or icons for validity and operation states.
+- Glass is a material treatment for selected floating navigation, toolbars, and control layers. Keep the main content clear. The exact glass scope, translucency, blur, and background treatment remain open for discussion with the user. The old full-page frosted-glass treatment is an existing implementation reference.
+- When transparent material is chosen, validate foreground contrast, edge separation, and the background visible through it. Provide solid-surface fallbacks for reduced transparency and static states for reduced motion.
+- Keep real controls, immediate feedback, field labels, validation, empty states, keyboard dismissal, and focus restoration. Map existing business components to the selected implementation before migration and preserve their functions.
+
+[Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) · [Apple materials guidance](https://developer.apple.com/design/human-interface-guidelines/materials) · [macOS Tahoe reference](https://www.apple.com/newsroom/2025/06/macos-tahoe-26-makes-the-mac-more-capable-productive-and-intelligent-than-ever/)
+
+### Implementation and Verification
+
+The guide identifies [applecn](https://github.com/STiXzoOR/applecn) as a community React implementation reference. Component-library selection and migration mapping require assessment against the existing React/Ant Design application. When a library is selected, use its actual components and theme and describe any composed adaptations accurately. Preserve the source license requirements. Keep a consistent macOS reference across the product's business views, including narrow layouts.
+
+Before implementing a representative page, inspect the official reference and the guide's [complete example](https://heydreamie.com/style-explore/assets/apple-style/homepage.html) and [file-organization example](https://heydreamie.com/style-explore/assets/apple-style/components.html?sheet=4&mode=interactive). Use them to assess structure, controls, typography, and material placement. Compare actual rendered pages with the agreed reference, check computed styles, and test desktop and 390 px layouts, Chinese text, long file names, overflow, keyboard, reduced motion, and reduced transparency. Retain screenshots and report the actual verification scope. Business data operations continue through the real application flow; isolated design demonstrations use test data.
+
+## Existing Implementation Baseline
+
+The remaining sections and the YAML palette describe the current implementation. The approved direction above governs the planned business-page adjustment. Detailed layout and material decisions are resolved through the [interaction discussion](UX-CONTRACT.md).
+
 ## Overview
 
 About 50 calibration engineers use a Windows browser to register individual data entries, find originals, and organize project materials. The [reviewed PRD](PRD.md) defines independent registration and project-file entry points, unified project search, nested folders, and traceable edits. Vehicle identifier is a record field. Business-page layout and interactions remain under discussion in the [interaction contract](UX-CONTRACT.md).
 
-The values and components below document the existing visual baseline. The revised business-page visual direction awaits UI/UX discussion. Account registration/sign-in and existing shared styling retain their current behavior within this requirements review.
+The values and components below document the existing visual baseline. The approved business-page direction is recorded above; detailed layout and glass treatment remain under discussion. Account registration/sign-in and existing shared styling retain their current behavior within this requirements review.
 
 The brand follows the Stellantis website's **Encode Sans and dark-blue palette**, with a dark-blue base and a frosted-glass finish: `#0A1334` dark-blue background, translucent white interface layers, `#F2F5FC` body text, `#B9C3DC` secondary text, `#3860C7` primary-action blue and `#B4C8FF` link blue. Status colors and sizes are STLA-TDM workspace values. Illustrations use synthetic records. [Stellantis website](https://www.stellantis.com/en) · [Website page styles](https://www.stellantis.com/etc.clientlibs/stellantis-corporate/clientlibs/clientlib-site-page.min.acb18945266d6d08c0f3ee5e660d057e.css)
 

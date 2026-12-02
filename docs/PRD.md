@@ -12,7 +12,7 @@ Each ledger row is one **test record**, representing one data entry (一笔数�
 
 The project has independent registration and project-file entry points. Engineers can save a record before uploading its data, then supplement it later. Project folders can be named and nested as needed. Unified project search covers registrations and materials by vehicle identifier, test name, or file name, alongside folder browsing.
 
-This adjustment covers business workflows and business-page UI/UX. Existing account sign-in and registration, device approval, local storage, sync, and locking mechanisms retain their current contracts. The ledger is the preliminary default project view. Detailed layout, interaction, and visual direction require further discussion. Progress dashboards and template-based automated reports are deferred until their requirements are clarified.
+This adjustment covers business workflows and business-page UI/UX. Existing account sign-in and registration, device approval, local storage, sync, and locking mechanisms retain their current contracts. The ledger is the preliminary default project view. Detailed layout, interaction, and glass treatment require further discussion. Progress dashboards and template-based automated reports are deferred until their requirements are clarified.
 
 ## 2. Core Features
 
@@ -192,7 +192,7 @@ Using the 50-client load from Section 7.1, on the same shared drive with the sam
 ## 8. Open Decisions and Deferred Features
 
 - Detailed business-page layout, navigation placement, information density, registration/detail containers, and file-browser interactions require further UI/UX discussion. The project ledger is the preliminary default view.
-- The current dark-blue glass style and shared components are the existing visual baseline. Their use in the adjusted business pages awaits discussion.
+- The Apple design guide and Stellantis website blue `#243882` are the approved business-page direction, recorded in [the visual specification](DESIGN.md#approved-design-direction). Glass placement and intensity, the overall light/dark palette, and component migration remain under discussion.
 - Date defaults, optional-field behavior, exact vehicle identifier rules, and full-VIN support remain to be specified.
 - Automatic attachment filing, date folders, and whether record attachments also appear in project-file browsing remain to be designed.
 - Existing schema/routes, migration of old categories and named tests, and physical folder move/rename behavior require technical design and compatibility checks.

@@ -1,6 +1,6 @@
 # STLA-TDM UI Interaction Contract
 
-The existing application has working business pages. This document aligns their intended behavior with the [requirements reviewed on 2026-12-01](PRD.md). Detailed layout and visual direction are still under discussion. [DESIGN.md](DESIGN.md) records the existing visual baseline and shared tokens. Account registration/sign-in, team approval, local persistence, synchronization, and locking retain their current contracts.
+The existing application has working business pages. This document aligns their intended behavior with the [requirements reviewed on 2026-12-01](PRD.md). The user-adopted Apple design guide and Stellantis website blue establish the [approved visual direction](DESIGN.md#approved-design-direction). Detailed layout and glass treatment remain under discussion. [DESIGN.md](DESIGN.md) also records existing runtime tokens separately from that direction. Account registration/sign-in, team approval, local persistence, synchronization, and locking retain their current contracts.
 
 ## Business Basis
 
