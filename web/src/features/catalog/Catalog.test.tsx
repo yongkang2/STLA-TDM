@@ -175,8 +175,8 @@ describe('Vehicles and categories', () => {
     renderAt('/resources')
 
     expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
-    expect(screen.getByText('instructions')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '新建文件夹' })).toBeTruthy()
+    expect(within(screen.getByRole('navigation', { name: '项目文件夹' })).getByRole('link', { name: 'instructions' })).toBeTruthy()
+    expect(within(screen.getByRole('main')).getByRole('button', { name: '新建文件夹' })).toBeTruthy()
   })
 
   it('shows the catalog in English', async () => {

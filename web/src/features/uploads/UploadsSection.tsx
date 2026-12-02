@@ -136,7 +136,7 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
   }
   const dropped = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
-    void jobsFromDrop(event.dataTransfer, note).then(start)
+    void jobsFromDrop(event.dataTransfer, note).then(start).catch((error: unknown) => setNotice(t(errorMessageKey(error))))
   }
 
   return (
@@ -170,11 +170,11 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
             return (
               <li key={row.job.key}>
                 <div className="upload-name">{row.job.name}</div>
-                <div className="upload-meta">
+                <div className="upload-meta" role="status">
                   {formatBytes(total)} · {t(`uploads.status.${row.status}` as MessageKey)}
                 </div>
                 {row.status !== 'failed' && (
-                  <Progress percent={total === 0 ? (row.status === 'verifying' ? 100 : 0) : Math.floor((row.sentBytes / total) * 100)} size="small" showInfo={false} />
+                  <Progress aria-label={t('uploads.progress', { name: row.job.name })} percent={total === 0 ? (row.status === 'verifying' ? 100 : 0) : Math.floor((row.sentBytes / total) * 100)} size="small" showInfo={false} />
                 )}
                 {row.status === 'failed' && (
                   <>

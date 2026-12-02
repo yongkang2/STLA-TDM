@@ -44,8 +44,8 @@ export const createCategory = (projectId: string, name: string, parentId?: strin
 export const createTest = (projectId: string, categoryId: string, name: string) =>
   postJson<TestDefinition>(`/api/projects/${projectId}/tests`, { opId: newOperationId(), parentId: categoryId, name })
 
-export const createFolder = (projectId: string, name: string) =>
-  postJson<NodeView>(`/api/projects/${projectId}/resource-folders`, { opId: newOperationId(), name })
+export const createFolder = (projectId: string, name: string, parentId?: string) =>
+  postJson<NodeView>(`/api/projects/${projectId}/resource-folders`, { opId: newOperationId(), name, parentId })
 
 export function changeNode(
   kind: NodeKind,

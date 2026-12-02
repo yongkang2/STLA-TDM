@@ -50,9 +50,11 @@ When using the app on the company network for the first time, an engineer starts
 
 ### 3.3 Uploading and Browsing Vehicle Resources
 
-1. The engineer enters the project's resource library and selects an existing folder or creates and names a new one.
-2. Upload files in their original format; the program records the uploader and time.
+1. The engineer enters the project's resource library, opens a folder through the child-folder list or breadcrumb, and creates a named folder at the root or within the current folder. Project folders support Chinese names, spaces, and nesting without a fixed category-depth limit.
+2. Upload ordinary materials independently of test records, as original files or complete folders; the program records uploader/time and preserves original names, nested contents, and empty directories (drag the folder to include empty directories; the browser picker cannot report them).
 3. Colleagues browse by folder or search by file name in the same project's resource library and download the originals. Reorganizing directories or correcting files is done in STLA-TDM.
+
+Acceptance for nested ordinary materials (issue #49): two approved local API clients create a project with no records, create nested folders, upload a document/image/archive or folder, and download identical bytes and a ZIP preserving nested/empty paths. Repeating completion after a lost answer returns the existing publication. An archived ancestor rejects new folders/uploads/publication while published originals stay downloadable; withdrawal and revocation still reject access. The rendered browser tests cover child navigation, naming, bilingual controls, dropped folder structure, and visible source-read failures. A real company-share run remains required by AC02/AC16.
 
 ### 3.4 Offline Field Registration
 

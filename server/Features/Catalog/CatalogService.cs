@@ -229,7 +229,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         }, null);
     }
 
-    public async Task<NodeView> CreateFolderAsync(string opId, string projectId, string name, string actor)
+    public async Task<NodeView> CreateFolderAsync(string opId, string projectId, string? parentId, string name, string actor)
     {
         var shared = Shared();
         var project = await RequireOpenProjectAsync(shared, projectId);
@@ -240,10 +240,12 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         {
             return replayer.Read(s => CatalogReducers.View(s.Folders[id]));
         }
+        if (parentId is not null) replayer.Read(s => s.RequireOpenFolder(parentId));
         var dir = replayer.Read(s => UniqueDirectory(s.Folders.Values.Select(f => f.DirectoryName), name, id));
-        await PublishAsync(replayer, CatalogActions.FolderCreate, opId, id, new CreatePayload(id, null, name, dir), actor, s =>
+        await PublishAsync(replayer, CatalogActions.FolderCreate, opId, id, new CreatePayload(id, parentId, name, dir), actor, s =>
         {
-            RequireUniqueName(s.Folders.Values, name, null, null);
+            if (parentId is not null) s.RequireOpenFolder(parentId);
+            RequireUniqueName(s.Folders.Values, name, null, parentId);
             RequireUniqueDirectory(s.Folders.Values, dir, null);
         }, () => Directory.CreateDirectory(Path.Combine(shared, project.DirectoryName, "resources", dir)));
         await replayer.RefreshAsync();
@@ -259,7 +261,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         await PublishAsync(replayer, action, opId, folderId, new ChangePayload(folderId, name, archived, baseVersion), actor, s =>
         {
             var node = RequireNode(s.Folders, folderId, baseVersion);
-            if (name is not null) RequireUniqueName(s.Folders.Values, name, node.Id, null);
+            if (name is not null) RequireUniqueName(s.Folders.Values, name, node.Id, node.ParentId);
         }, null);
     }
 

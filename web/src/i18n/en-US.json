@@ -348,5 +348,12 @@
   "error.category-not-leaf": "Choose a category with no subcategories.",
   "error.category-depth": "A project allows two category levels.",
   "error.category-has-tests": "This category already contains tests.",
-  "import.target": "Import records into {name}."
+  "import.target": "Import records into {name}.",
+  "resources.root": "All project files",
+  "resources.path": "Folder path",
+  "resources.newFolder": "New folder",
+  "resources.folders": "Project folders",
+  "resources.contents": "Folder contents",
+  "resources.noSubfolders": "No subfolders",
+  "uploads.progress": "Upload progress: {name}"
 }

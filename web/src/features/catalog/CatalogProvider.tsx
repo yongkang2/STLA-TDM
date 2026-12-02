@@ -53,8 +53,8 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         await refresh()
         return test
       },
-      createFolder: async (projectId, name) => {
-        const node = await api.createFolder(projectId, name)
+      createFolder: async (projectId, name, parentId) => {
+        const node = await api.createFolder(projectId, name, parentId)
         await refresh()
         return node
       },

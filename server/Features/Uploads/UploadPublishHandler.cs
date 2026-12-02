@@ -43,8 +43,7 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
     {
         if (p.ParentKind == UploadParents.Folder)
         {
-            var folder = state.Folders.GetValueOrDefault(p.ParentId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The resource folder does not exist.");
-            if (folder.Archived) throw new CommitConflictException(ErrorCodes.Archived, "The resource folder is archived.");
+            var folder = state.RequireOpenFolder(p.ParentId);
             return Path.Combine(shared, project.DirectoryName, "resources", folder.DirectoryName);
         }
         var e = state.Experiments.GetValueOrDefault(p.ParentId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");

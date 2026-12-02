@@ -59,7 +59,7 @@ public static class CatalogEndpoints
             Guard(c, a, t, false, async me =>
             {
                 if (Invalid(r.Name) is { } bad) return bad;
-                return Results.Json(await s.CreateFolderAsync(Op(r.OpId), id, r.Name!.Trim(), me.MemberId!), statusCode: 201);
+                return Results.Json(await s.CreateFolderAsync(Op(r.OpId), id, r.ParentId, r.Name!.Trim(), me.MemberId!), statusCode: 201);
             }));
         app.MapPatch("/api/projects/{id}/resource-folders/{folderId}", (string id, string folderId, ChangeRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
             Guard(c, a, t, true, async me =>

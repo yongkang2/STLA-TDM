@@ -359,7 +359,7 @@ export function installFakeApi(
       if (!project) return error(404, 'not-found')
       if (project.archived) return error(409, 'archived')
       const list = kind === 'categories' ? project.categories : project.folders
-      const parentId = kind === 'categories' ? ((body?.parentId as string | undefined) ?? null) : null
+      const parentId = (body?.parentId as string | undefined) ?? null
       if (clash(list, name, parentId)) return error(409, 'name-conflict')
       const created = node(`n${nextId++}`, name, parentId)
       list.push(created)
