@@ -45,7 +45,7 @@ First-time account registration, shared-folder setup, team creation or join requ
 4. Upload local files, archives, or complete folders now, or reopen the record later to supplement them. The program stores and associates the uploaded data automatically.
 5. Search or browse the ledger, open a record, and download its data. All team members can edit its basic information, and only its submitter can change validity. Open its history to trace changes.
 
-Registration is available at project level. Reusing a test name adds another data entry. Ordinary project folder navigation is independent of record creation. The physical layout of record attachments and their relationship to project-file browsing are open design decisions in Section 8.
+Registration is available at project level. Reusing a test name adds another data entry. Ordinary project folder navigation is independent of record creation. Record attachments are accessible through project-file browsing as the same data, with access back to the associated registration. Physical attachment filing remains an open design decision in Section 8.
 
 ### 3.2 Bulk Record Creation via Excel
 
@@ -191,10 +191,10 @@ Using the 50-client load from Section 7.1, on the same shared drive with the sam
 
 ## 8. Open Decisions and Deferred Features
 
-- Detailed business-page layout, navigation placement, information density, registration/detail containers, and file-browser interactions require further UI/UX discussion. The project ledger is the preliminary default view.
-- The Apple design guide and Stellantis website blue `#243882` are the approved business-page direction, recorded in [the visual specification](DESIGN.md#approved-design-direction). Glass placement and intensity, the overall light/dark palette, and component migration remain under discussion.
+- Project selection on the left, registration/files entries above the main area, the default project ledger, right-hand record drawers, default ledger columns, and main-area grouped search results are confirmed in the UX contract. The workspace Overview with activity calendar and project cards is also confirmed. Exact layout dimensions, density, and file-browser interactions require further discussion.
+- The Apple design guide and Stellantis website blue `#243882` are the approved business-page direction, recorded in [the visual specification](DESIGN.md#approved-design-direction). Light glass on navigation/toolbars with stable content backgrounds is confirmed as the prototype direction. Glass intensity, the overall light/dark palette, and component migration remain under discussion.
 - Date defaults, optional-field behavior, exact vehicle identifier rules, and full-VIN support remain to be specified.
-- Automatic attachment filing, date folders, and whether record attachments also appear in project-file browsing remain to be designed.
+- Automatic attachment filing and date folders remain to be designed. Record attachments must also be accessible through project-file browsing, with links back to their registration.
 - Existing schema/routes, migration of old categories and named tests, and physical folder move/rename behavior require technical design and compatibility checks.
 - Excel adaptation, historical links, and row-color mapping require review.
 - Progress dashboards and template-based automated reports are future work. Define their planning model, progress calculation, report templates, inputs, and generation timing before development.

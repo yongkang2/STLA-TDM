@@ -15,7 +15,7 @@ The UI supports Simplified Chinese and English. Component locale, date presentat
 
 ## Home Page Skeleton
 
-A project is the scope for a test-data ledger and ordinary project files. Opening the ledger first is the preliminary direction. Exact tab/sidebar placement, table columns and density, registration/detail containers, and file-browser layout require further discussion.
+A project is the scope for a test-data ledger and ordinary project files. On 2026-12-02, the user confirmed project selection on the left, with Test registration and Project files entries above the main area and the ledger as the default project view. Registration and details use a right-hand drawer, with adjusted width, field layout, and attachments. Detailed spacing, density, and file-browser interactions require further discussion.
 
 ### Navigation Hierarchy
 
@@ -23,7 +23,7 @@ A project is the scope for a test-data ledger and ordinary project files. Openin
 - The registration entry opens its ledger. Add a data entry directly, entering the test name on that record.
 - The project-file entry opens materials and folders. Engineers choose folder names and can create nested subfolders.
 - Unified search finds registrations and materials within the current project by vehicle identifier, test name, or file name. Results open the corresponding record or material in context.
-- Registration and file browsing have independent entry points. Attachment filing and whether uploaded record data also appears in ordinary folder browsing remain open technical and UX decisions.
+- Registration and file browsing have independent entry points. Record uploads are also accessible through project-file browsing as the same data, and file access can lead back to the associated registration. Physical attachment filing remains a technical design decision.
 
 ### Area Responsibilities
 
@@ -39,6 +39,8 @@ A project is the scope for a test-data ledger and ordinary project files. Openin
 
 ### Layout Decisions to Discuss
 
+The user confirmed Overview as the workspace entry before choosing a project. Its calendar selects a day of registration, upload, edit, and validity events; daily activity opens the associated content. The bottom cards represent projects such as STLA_m, and each opens that project's default ledger and file entry. The standalone preview is being redesigned to this behavior under the approved design direction.
+
 Use concrete engineer tasks to compare designs for registration, returning to search results, locating files, and supplementing data. Evaluate the current sidebar, table, drawer, and upload components as reuse candidates. Preserve the current account screens and foundation mechanisms within this review scope. See [PRD open decisions](PRD.md#8-open-decisions-and-deferred-features).
 
 ### Existing Sign-in Prototype
@@ -48,8 +50,8 @@ Sign-in and registration share one page, and signing in leads directly to the le
 ## Navigation and Data Lists
 
 - Show the current project and the location of a record or folder. Navigable breadcrumbs and stable object links should preserve context through renames and moves.
-- Ledger entries have required vehicle identifier and test name, optional conditions, validity, and associated files. Final columns and optional-field defaults remain under discussion.
-- Unified search covers registrations and materials. Keep folder browsing available. Distinguish result types and show enough context to open the correct item.
+- Ledger entries have required vehicle identifier and test name, optional conditions, validity, and associated files. Confirmed default columns are vehicle identifier, test name, date, engineer, battery configuration, validity, attachment count, and a shortened Comment with full text in details. Optional-field defaults remain under discussion.
+- Unified search is placed at the top of the project. Show its results in the main area, grouped as Test records and Project files, with links to the corresponding content. Keep folder browsing available.
 - Paginate data through the local API. Page-size controls, default sort, and treatment of empty optional dates require a decision during UI design. Preserve filters, page, scroll, and focus when returning from details.
 - Search has an accessible label and keyboard-operable clear control. Debounce typing by 300 ms, submit Enter immediately, pause during Chinese IME composition, and ignore superseded responses.
 - Keep existing results readable during refresh. Distinguish an empty project/folder, no search matches, loading, failed reads, cached offline data, and pending local changes. Show retry or clear-search actions where relevant.

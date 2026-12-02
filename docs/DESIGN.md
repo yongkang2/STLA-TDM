@@ -122,7 +122,7 @@ The selected Stellantis website blue is **`#243882`**, RGB **36, 56, 130**, obse
 
 - Use clear system sans-serif typography for Chinese headings, body, and controls, with a stack such as `system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`. Check rendering on the actual Windows target. Use fonts and icons with verified web distribution rights.
 - Give content, navigation, and controls distinct visual roles. Tables, forms, and file lists prioritize legibility and useful density. Color is accompanied by labels or icons for validity and operation states.
-- Glass is a material treatment for selected floating navigation, toolbars, and control layers. Keep the main content clear. The exact glass scope, translucency, blur, and background treatment remain open for discussion with the user. The old full-page frosted-glass treatment is an existing implementation reference.
+- Glass is a material treatment for selected floating navigation, toolbars, and control layers. Keep the main content clear. The user confirmed a prototype direction with light glass on navigation/toolbars and clear, stable table/content backgrounds. Translucency, blur, and background details remain to be compared in prototypes. The old full-page frosted-glass treatment is an existing implementation reference.
 - When transparent material is chosen, validate foreground contrast, edge separation, and the background visible through it. Provide solid-surface fallbacks for reduced transparency and static states for reduced motion.
 - Keep real controls, immediate feedback, field labels, validation, empty states, keyboard dismissal, and focus restoration. Map existing business components to the selected implementation before migration and preserve their functions.
 
