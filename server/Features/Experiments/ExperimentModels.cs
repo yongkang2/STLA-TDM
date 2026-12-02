@@ -47,10 +47,13 @@ public sealed class Experiment
 }
 
 // The editable registration fields. Every edit sends the full set, so an optional field can be cleared.
+// Name (the test name) and Vin (the vehicle identifier, a short team ID or a full VIN) are required; an empty TestDate,
+// VehicleModel or ExecutorId means "not provided", and the optional text fields are stored as null when blank.
 public sealed record ExperimentFields(
-    string Name, string TestDate, string Vin, string VehicleModel, string ExecutorId,
-    string? BatteryConfig, string? Comment, string? Dataset, string? LegacyUrl);
+    string Name = "", string TestDate = "", string Vin = "", string VehicleModel = "", string ExecutorId = "",
+    string? BatteryConfig = null, string? Comment = null, string? Dataset = null, string? LegacyUrl = null);
 
+// An empty CategoryId is a direct project entry that belongs to no legacy category.
 public sealed record CreateExperiment(string Id, string CategoryId, string RegisteredBy, string? Validity, ExperimentFields Fields, string? TestId = null);
 
 public sealed record UpdateExperiment(string Id, int BaseVersion, ExperimentFields Fields);
@@ -59,17 +62,16 @@ public sealed record SetValidity(string Id, int BaseVersion, string Validity);
 
 public static partial class ExperimentRules
 {
-    [GeneratedRegex(@"^[A-Za-z0-9-]{3,32}$")]
+    [GeneratedRegex(@"^[A-Za-z0-9._-]{1,32}$")]
     private static partial Regex VinPattern();
 
     // Returns the name of the first invalid field, or null when every field is acceptable.
     public static string? FirstInvalidField(ExperimentFields f)
     {
         if (f.Name.Trim().Length is < 1 or > 200) return "name";
-        if (!DateOnly.TryParseExact(f.TestDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) return "testDate";
+        if (f.TestDate.Length > 0 && !DateOnly.TryParseExact(f.TestDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) return "testDate";
         if (!VinPattern().IsMatch(f.Vin.Trim())) return "vin";
-        if (f.VehicleModel.Trim().Length is < 1 or > 100) return "vehicleModel";
-        if (string.IsNullOrWhiteSpace(f.ExecutorId)) return "executorId";
+        if (f.VehicleModel.Length > 100) return "vehicleModel";
         if (f.BatteryConfig?.Length > 200) return "batteryConfig";
         if (f.Comment?.Length > 2000) return "comment";
         if (f.Dataset?.Length > 200) return "dataset";
@@ -79,9 +81,11 @@ public static partial class ExperimentRules
 
     public static ExperimentFields Normalize(ExperimentFields f) => f with
     {
-        Name = f.Name.Trim(),
-        Vin = f.Vin.Trim().ToUpperInvariant(),
-        VehicleModel = f.VehicleModel.Trim(),
+        Name = (f.Name ?? "").Trim(),
+        TestDate = (f.TestDate ?? "").Trim(),
+        Vin = (f.Vin ?? "").Trim().ToUpperInvariant(),
+        VehicleModel = (f.VehicleModel ?? "").Trim(),
+        ExecutorId = (f.ExecutorId ?? "").Trim(),
         BatteryConfig = Blank(f.BatteryConfig),
         Comment = Blank(f.Comment),
         Dataset = Blank(f.Dataset),
@@ -110,7 +114,7 @@ public static class ExperimentReducers
                 };
                 Assign(e, c.Fields);
                 e.LastSeq = receipt.Seq;
-                e.DirectoryName = $"{c.Fields.TestDate.Replace("-", "")}-{c.Id[..8]}";
+                e.DirectoryName = $"{(c.Fields.TestDate.Length > 0 ? c.Fields.TestDate.Replace("-", "") : "undated")}-{c.Id[..8]}";
                 state.Experiments[c.Id] = e;
                 state.IndexRecord(e.CategoryId, e.Name);
                 break;

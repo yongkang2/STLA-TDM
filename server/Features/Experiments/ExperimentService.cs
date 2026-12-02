@@ -142,22 +142,26 @@ public sealed class ExperimentService(
             ?? throw new ExperimentException(ErrorCodes.NotFound, "The test does not exist.");
     }
 
+    // Registers one entry. An empty `categoryId` registers directly in the project: no category or named test is needed,
+    // and the entry always starts pending. The submitting member and the time of publishing are fixed by the receipt.
     public async Task<ExperimentView> RegisterAsync(
-        Account account, TeamStatus me, string projectId, string opId, string categoryId, string? validity, ExperimentFields input, string? testId = null)
+        Account account, TeamStatus me, string projectId, string opId, string? categoryId, ExperimentFields input, string? testId = null)
     {
-        if (testId is not null)
+        categoryId ??= "";
+        if (testId is not null && categoryId.Length > 0)
         {
             var test = await RequireTestForCategoryAsync(projectId, categoryId, testId);
             input = input with { Name = test.Name };
         }
-        var fields = Check(input);
-        if (validity is not null && !Validities.IsKnown(validity))
+        else
         {
-            throw new ExperimentException(ErrorCodes.FieldInvalid, "Unknown validity.", "validity");
+            testId = null;
         }
-        await RequireOpenCategoryAsync(projectId, categoryId);
+        var fields = Check(input);
+        if (categoryId.Length > 0) await RequireOpenCategoryAsync(projectId, categoryId);
+        else await RequireOpenProjectAsync(projectId);
         var id = Guid.ParseExact(opId, "N").ToString("D");
-        var payload = new CreateExperiment(id, categoryId, me.MemberId!, validity, fields, testId);
+        var payload = new CreateExperiment(id, categoryId, me.MemberId!, null, fields, testId);
         await SaveAndSyncAsync(account, me, projectId, opId, ExperimentActions.Create, id, 0, payload);
         return await GetAsync(account, projectId, id);
     }
@@ -279,7 +283,7 @@ public sealed class ExperimentService(
             var fields = ExperimentRules.Normalize(test is null ? row.Fields : row.Fields with { Name = test.Name });
             var bad = ExperimentRules.FirstInvalidField(fields)
                 ?? (row.Validity is not null && !Validities.IsKnown(row.Validity) ? "validity" : null)
-                ?? (active is not null && !active.Contains(fields.ExecutorId) ? "executorId" : null);
+                ?? (active is not null && fields.ExecutorId.Length > 0 && !active.Contains(fields.ExecutorId) ? "executorId" : null);
             if (bad is not null)
             {
                 results.Add(new ImportRowResult(row.Row, "invalid", null, bad, ErrorCodes.FieldInvalid));
@@ -314,6 +318,18 @@ public sealed class ExperimentService(
         var test = await catalog.RequireTestAsync(projectId, testId);
         return test.CategoryId == categoryId ? test
             : throw new ExperimentException(ErrorCodes.FieldInvalid, "The test belongs to a different category.", "categoryId");
+    }
+
+    // Checked up front only while the shared drive answers; a queued entry is checked again when it is published.
+    private async Task RequireOpenProjectAsync(string projectId)
+    {
+        try
+        {
+            await catalog.RequireOpenProjectAsync(Shared(), projectId);
+        }
+        catch (SharedFolderException)
+        {
+        }
     }
 
     // Checked up front only while the shared drive answers; a queued row is checked again when it is published.
@@ -359,14 +375,16 @@ public sealed class ExperimentService(
             yield return new ExperimentView(
                 c.Id, projectId, c.CategoryId, f.Name, f.TestDate, f.Vin, f.VehicleModel, f.ExecutorId, NameOf(names, f.ExecutorId),
                 c.RegisteredBy, NameOf(names, c.RegisteredBy), operation.CreatedAt, operation.CreatedAt, c.Validity ?? Validities.Pending,
-                f.BatteryConfig, f.Comment, f.Dataset, f.LegacyUrl, 0, operation.Status, operation.LastErrorCode, TestId: TestDefinition.For(c.CategoryId, f.Name).Id);
+                f.BatteryConfig, f.Comment, f.Dataset, f.LegacyUrl, 0, operation.Status, operation.LastErrorCode, TestId: TestIdOf(c.CategoryId, f.Name));
         }
     }
 
     private static ExperimentView View(Experiment e, string projectId, Dictionary<string, string> names, string syncState, string? error) => new(
         e.Id, projectId, e.CategoryId, e.Name, e.TestDate, e.Vin, e.VehicleModel, e.ExecutorId, NameOf(names, e.ExecutorId),
         e.RegisteredBy, NameOf(names, e.RegisteredBy), e.CreatedAt, e.UpdatedAt, e.Validity, e.BatteryConfig, e.Comment, e.Dataset,
-        e.LegacyUrl, e.Version, syncState, error, e.AttachmentCount, TestDefinition.For(e.CategoryId, e.Name).Id);
+        e.LegacyUrl, e.Version, syncState, error, e.AttachmentCount, TestIdOf(e.CategoryId, e.Name));
+
+    private static string? TestIdOf(string categoryId, string name) => categoryId.Length == 0 ? null : TestDefinition.For(categoryId, name).Id;
 
     private static string NameOf(Dictionary<string, string> names, string memberId) => names.GetValueOrDefault(memberId, memberId);
 

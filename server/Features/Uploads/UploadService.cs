@@ -72,9 +72,9 @@ public sealed class UploadService(
         await catalog.RequireOpenProjectAsync(shared, projectId);
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
-        var parent = replayer.Read(s => experiment is null ? s.RequireOpenFolder(parentId) : s.Categories.GetValueOrDefault(experiment.CategoryId))
-            ?? throw new UploadException(ErrorCodes.NotFound, "That resource folder does not exist.");
-        if (parent.Archived) throw new UploadException(ErrorCodes.Archived, experiment is null ? "The resource folder is archived." : "The category is archived.");
+        var parent = replayer.Read(s => experiment is null ? s.RequireOpenFolder(parentId) : s.Categories.GetValueOrDefault(experiment.CategoryId));
+        if (parent is null && experiment?.CategoryId is not "") throw new UploadException(ErrorCodes.NotFound, "That resource folder does not exist.");
+        if (parent?.Archived == true) throw new UploadException(ErrorCodes.Archived, experiment is null ? "The resource folder is archived." : "The category is archived.");
         if (replayer.Read(s => s.Uploads.Values.Any(u => u.ParentKind == parentKind && u.ParentId == parentId && !u.Withdrawn && string.Equals(u.RootName, name, StringComparison.OrdinalIgnoreCase))))
         {
             throw new UploadException(ErrorCodes.NameConflict, "An upload with that name already exists here. Rename it or withdraw the existing one.", "name");

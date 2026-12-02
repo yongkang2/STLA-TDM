@@ -50,12 +50,16 @@ public sealed class ExperimentOperationHandler(string action, CatalogService cat
             {
                 using var payload = JsonDocument.Parse(operation.Payload);
                 var c = payload.RootElement.Deserialize<CreateExperiment>(Json)!;
-                // Drafts created before named tests were introduced have no testId property at all.
-                state.RequireOpenCategory(c.CategoryId, requireLeaf: payload.RootElement.TryGetProperty("testId", out _));
-                if (c.TestId is { } testId &&
-                    (TestDefinition.For(c.CategoryId, c.Fields.Name).Id != testId || state.FindTest(testId) is null))
-                    throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist in this category.");
-                if (Member(c.Fields.ExecutorId) is null) throw new CommitConflictException(ErrorCodes.NotFound, "The executing engineer is not an active member.");
+                if (c.RegisteredBy != memberId) throw new CommitConflictException(ErrorCodes.Forbidden, "A registration can only be submitted by the member it names.");
+                if (c.CategoryId.Length > 0)
+                {
+                    // Drafts created before named tests were introduced have no testId property at all.
+                    state.RequireOpenCategory(c.CategoryId, requireLeaf: payload.RootElement.TryGetProperty("testId", out _));
+                    if (c.TestId is { } testId &&
+                        (TestDefinition.For(c.CategoryId, c.Fields.Name).Id != testId || state.FindTest(testId) is null))
+                        throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist in this category.");
+                }
+                if (c.Fields.ExecutorId.Length > 0 && Member(c.Fields.ExecutorId) is null) throw new CommitConflictException(ErrorCodes.NotFound, "The executing engineer is not an active member.");
                 if (state.Experiments.ContainsKey(c.Id)) throw new CommitConflictException(ErrorCodes.NameConflict, "That registration already exists.");
                 break;
             }
@@ -70,7 +74,7 @@ public sealed class ExperimentOperationHandler(string action, CatalogService cat
                 if (e.Version != u.BaseVersion) throw new CommitConflictException(ErrorCodes.VersionConflict, "The test was changed by someone else.");
                 if (e.TestId is not null && u.Fields.Name != e.Name)
                     throw new CommitConflictException(ErrorCodes.FieldInvalid, "A record stays in its original test.");
-                if (Member(u.Fields.ExecutorId) is null) throw new CommitConflictException(ErrorCodes.NotFound, "The executing engineer is not an active member.");
+                if (u.Fields.ExecutorId.Length > 0 && Member(u.Fields.ExecutorId) is null) throw new CommitConflictException(ErrorCodes.NotFound, "The executing engineer is not an active member.");
                 break;
             }
             case ExperimentActions.Validity:
