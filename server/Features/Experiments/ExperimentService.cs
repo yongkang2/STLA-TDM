@@ -173,10 +173,25 @@ public sealed class ExperimentService(
         Account account, TeamStatus me, string projectId, string id, string opId, int baseVersion, ExperimentFields input)
     {
         var fields = Check(input);
+        if (CorrectWaiting(account, projectId, id, fields))
+        {
+            return await GetAsync(account, projectId, id);
+        }
         var current = await RequirePublishedAsync(account, projectId, id);
         RequireEditor(me, current, judgeOnly: false);
         await SaveAndSyncAsync(account, me, projectId, opId, ExperimentActions.Update, id, baseVersion, new UpdateExperiment(id, baseVersion, fields));
         return await GetAsync(account, projectId, id);
+    }
+
+    // A registration that is still queued on this computer is corrected in place: the same operation (and so the same
+    // record ID) is published once, with the corrected values, instead of a registration followed by an edit.
+    private bool CorrectWaiting(Account account, string projectId, string id, ExperimentFields fields)
+    {
+        var waiting = PendingOperations(account.Id, projectId).FirstOrDefault(o => o.Action == ExperimentActions.Create && o.TargetId == id);
+        if (waiting is null) return false;
+        var created = JsonSerializer.Deserialize<CreateExperiment>(waiting.Payload, Json)!;
+        var payload = ChangeStore.Serialize(created with { Fields = created.TestId is null ? fields : fields with { Name = created.Fields.Name } });
+        return outbox.Revise(account.Id, waiting.OpId, id, payload);
     }
 
     public async Task<ExperimentView> SetValidityAsync(
