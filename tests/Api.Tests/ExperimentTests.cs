@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -233,7 +233,7 @@ public class ExperimentTests : IDisposable
 
         var edit = await s.Engineer.Browser.PutAsync($"/api/projects/{s.ProjectId}/experiments/{direct.Id}",
             new { opId = Op(), baseVersion = 1, fields = new { name = "Direct", vin = "A1", comment = "added later" } });
-        var judged = await s.Admin.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/{direct.Id}/validity", new { opId = Op(), baseVersion = 2, validity = "valid" });
+        var judged = await s.Engineer.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/{direct.Id}/validity", new { opId = Op(), baseVersion = 2, validity = "valid" });
 
         Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
         Assert.Equal(HttpStatusCode.OK, judged.StatusCode);
@@ -262,7 +262,7 @@ public class ExperimentTests : IDisposable
     }
 
     [Fact]
-    public async Task Registering_for_a_colleague_records_both_people_and_only_the_executor_or_an_administrator_can_judge()
+    public async Task Registering_for_a_colleague_records_both_people_and_only_the_submitter_can_judge()
     {
         var s = await SetupAsync();
         var created = await Created(await Register(s.Other, s, Fields(s.EngineerId)));
@@ -270,31 +270,95 @@ public class ExperimentTests : IDisposable
         Assert.Equal(s.EngineerId, created.ExecutorId);
         string Url(string id) => $"/api/projects/{s.ProjectId}/experiments/{id}/validity";
 
-        var denied = await s.Other.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 1, validity = "valid" });
-        var judged = await s.Engineer.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 1, validity = "valid" });
-        var reversed = await s.Admin.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 2, validity = "invalid" });
+        var byExecutor = await s.Engineer.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 1, validity = "valid" });
+        var byAdmin = await s.Admin.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 1, validity = "invalid" });
+        Assert.Equal(HttpStatusCode.Forbidden, byExecutor.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, byAdmin.StatusCode);
+        Assert.Equal(Validities.Pending, Assert.Single((await ListAsync(s.Admin, s)).Items).Validity);
 
-        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        var judged = await s.Other.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 1, validity = "valid" });
+        var reversed = await s.Other.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 2, validity = "invalid" });
+
         Assert.Equal(HttpStatusCode.OK, judged.StatusCode);
         Assert.Equal(HttpStatusCode.OK, reversed.StatusCode);
-        Assert.Equal(Validities.Invalid, Assert.Single((await ListAsync(s.Other, s)).Items).Validity);
+        Assert.Equal(Validities.Invalid, Assert.Single((await ListAsync(s.Engineer, s)).Items).Validity);
     }
 
     [Fact]
-    public async Task The_registrant_the_executor_and_an_administrator_can_edit_but_nobody_else()
+    public async Task Any_approved_member_can_edit_basic_fields_without_changing_the_submitter_or_the_validity()
+    {
+        var s = await SetupAsync();
+        var created = await Created(await Register(s.Other, s, Fields(s.EngineerId)));
+        await s.Other.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}/validity", new { opId = Op(), baseVersion = 1, validity = "valid" });
+        string Url() => $"/api/projects/{s.ProjectId}/experiments/{created.Id}";
+
+        var byAdmin = await s.Admin.Browser.PutAsync(Url(), new { opId = Op(), baseVersion = 2, fields = Fields(s.AdminId, "Renamed by admin", comment: "checked") });
+        var byExecutor = await s.Engineer.Browser.PutAsync(Url(), new { opId = Op(), baseVersion = 3, fields = Fields(s.AdminId, "Renamed by admin", comment: "executor note") });
+
+        Assert.Equal(HttpStatusCode.OK, byAdmin.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, byExecutor.StatusCode);
+        var item = Assert.Single((await ListAsync(s.Engineer, s)).Items);
+        Assert.Equal("executor note", item.Comment);
+        Assert.Equal(s.AdminId, item.ExecutorId);
+        Assert.Equal(s.OtherId, item.RegisteredBy);
+        Assert.Equal(Validities.Valid, item.Validity);
+        Assert.Equal(4, item.Version);
+    }
+
+    [Fact]
+    public async Task A_rejected_judgement_or_a_stale_edit_leaves_the_published_record_unchanged()
+    {
+        var s = await SetupAsync();
+        var created = await Created(await Register(s.Other, s, Fields(s.EngineerId)));
+
+        var rejected = await s.Engineer.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}/validity",
+            new { opId = Op(), baseVersion = 1, validity = "invalid" });
+        var stale = await s.Admin.Browser.PutAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}",
+            new { opId = Op(), baseVersion = 0, fields = Fields(s.EngineerId, "Stale") });
+
+        Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var item = Assert.Single((await ListAsync(s.Other, s)).Items);
+        Assert.Equal(Validities.Pending, item.Validity);
+        Assert.Equal("Cold start", item.Name);
+    }
+
+    [Fact]
+    public async Task The_history_lists_registration_edits_and_validity_with_operator_time_and_before_after_values()
+    {
+        var s = await SetupAsync();
+        var created = await Created(await Register(s.Other, s, Fields(s.EngineerId)));
+        s.Admin.Factory.Time.Advance(TimeSpan.FromMinutes(5));
+        await s.Admin.Browser.PutAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}",
+            new { opId = Op(), baseVersion = 1, fields = Fields(s.AdminId, "Cold start", comment: "checked") });
+        await s.Other.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}/validity", new { opId = Op(), baseVersion = 2, validity = "valid" });
+
+        var response = await s.Engineer.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}/history");
+        var history = (await response.Content.ReadFromJsonAsync<List<ExperimentHistoryEntry>>(Json))!;
+
+        Assert.Equal(["registered", "edited", "validity"], history.Select(h => h.Kind).ToArray());
+        Assert.Equal([s.OtherId, s.AdminId, s.OtherId], history.Select(h => h.ActorId).ToArray());
+        Assert.Equal("Other Olga", history[0].ActorName);
+        Assert.True(history[1].At > history[0].At);
+        var edit = history[1].Changes;
+        Assert.Contains(edit, c => c.Field == "executorId" && c.Before == "Engineer Eve" && c.After == "Admin Ada");
+        Assert.Contains(edit, c => c.Field == "comment" && c.Before is null && c.After == "checked");
+        Assert.DoesNotContain(edit, c => c.Field == "name");
+        var judged = Assert.Single(history[2].Changes);
+        Assert.Equal(("validity", "pending", "valid"), (judged.Field, judged.Before, judged.After));
+    }
+
+    [Fact]
+    public async Task A_record_without_published_history_answers_an_empty_history_and_an_unknown_one_is_not_found()
     {
         var s = await SetupAsync();
         var created = await Created(await Register(s.Engineer, s, Fields(s.EngineerId)));
-        string Url() => $"/api/projects/{s.ProjectId}/experiments/{created.Id}";
 
-        var stranger = await s.Other.Browser.PutAsync(Url(), new { opId = Op(), baseVersion = 1, fields = Fields(s.EngineerId, "Hacked") });
-        var admin = await s.Admin.Browser.PutAsync(Url(), new { opId = Op(), baseVersion = 1, fields = Fields(s.EngineerId, "Renamed by admin", comment: "checked") });
+        var known = await s.Admin.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}/history");
+        var unknown = await s.Admin.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{Guid.NewGuid()}/history");
 
-        Assert.Equal(HttpStatusCode.Forbidden, stranger.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
-        var item = Assert.Single((await ListAsync(s.Engineer, s)).Items);
-        Assert.Equal("Renamed by admin", item.Name);
-        Assert.Equal(2, item.Version);
+        Assert.Equal("registered", Assert.Single((await known.Content.ReadFromJsonAsync<List<ExperimentHistoryEntry>>(Json))!).Kind);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
     }
 
     [Fact]

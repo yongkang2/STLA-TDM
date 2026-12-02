@@ -17,6 +17,9 @@ public sealed record ExperimentView(
 
 public sealed record ExperimentList(List<ExperimentView> Items, bool Stale, int Total, int Page, int PageSize);
 
+// A history event for the drawer: members by name, and the executor's before/after values as names too.
+public sealed record ExperimentHistoryEntry(long Seq, DateTimeOffset At, string ActorId, string ActorName, string Kind, List<FieldChange> Changes);
+
 // One spreadsheet row to register. Row is the row number in the sheet, so the answer can point at it.
 public sealed record ImportRow(int Row, string? Validity, ExperimentFields? Fields);
 
@@ -197,15 +200,37 @@ public sealed class ExperimentService(
             : throw new ExperimentException(ErrorCodes.VersionConflict, "This test is still waiting to sync.");
     }
 
+    // Any approved member may correct the basic fields; the submitter and the validity never change through an edit.
+    // Only the member who submitted the record may judge it.
     private static void RequireEditor(TeamStatus me, ExperimentView e, bool judgeOnly)
     {
-        var admin = me.Role == Roles.Admin;
-        var allowed = judgeOnly ? admin || me.MemberId == e.ExecutorId : admin || me.MemberId == e.RegisteredBy || me.MemberId == e.ExecutorId;
-        if (!allowed)
+        if (judgeOnly && me.MemberId != e.RegisteredBy)
         {
-            throw new ExperimentException(ErrorCodes.Forbidden, "You cannot change this test.");
+            throw new ExperimentException(ErrorCodes.Forbidden, "Only the member who submitted the record can judge its validity.");
         }
     }
+
+    // The published events of one record, oldest first. A record that is only queued locally has none yet.
+    public async Task<List<ExperimentHistoryEntry>> HistoryAsync(Account account, string projectId, string id)
+    {
+        await GetAsync(account, projectId, id);
+        var names = await MemberNamesAsync();
+        List<HistoryEvent> events;
+        try
+        {
+            var replayer = catalog.Project(Shared(), projectId);
+            await replayer.RefreshAsync();
+            events = replayer.Read(s => s.Experiments.GetValueOrDefault(id)?.History.ToList()) ?? [];
+        }
+        catch (SharedFolderException)
+        {
+            events = [];
+        }
+        return events.Select(h => new ExperimentHistoryEntry(h.Seq, h.At, h.ActorId, NameOf(names, h.ActorId), h.Kind,
+            h.Changes.Select(c => c.Field == "executorId" ? c with { Before = NameOrNull(names, c.Before), After = NameOrNull(names, c.After) } : c).ToList())).ToList();
+    }
+
+    private static string? NameOrNull(Dictionary<string, string> names, string? memberId) => memberId is null ? null : NameOf(names, memberId);
 
     private static ExperimentFields Check(ExperimentFields input)
     {
