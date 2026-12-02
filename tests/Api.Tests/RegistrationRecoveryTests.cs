@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -181,5 +181,109 @@ public class RegistrationRecoveryTests : IDisposable
         Assert.Equal(1, (await (await c.Engineer.Browser.GetAsync("/api/sync")).Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("blocked").GetInt32());
         Assert.Equal(TeamStates.Revoked, await c.Engineer.StateAsync());
         Assert.Null((await ViewAsync(c.Colleague, c, record.Id)).Comment);
+    }
+
+    // A computer whose program can be closed and started again on the same profile.
+    private async Task<(ApiFactory Factory, TestBrowser Browser, string Username, TempDirectory Profile)> JoinRestartableAsync(Computer admin, string name)
+    {
+        var profile = new TempDirectory();
+        var username = "u" + Guid.NewGuid().ToString("N")[..10];
+        var factory = new ApiFactory(profile);
+        var browser = new TestBrowser(factory);
+        await browser.RegisterAsync(username, displayName: name);
+        await browser.LoginAsync(username);
+        Assert.Equal(HttpStatusCode.OK, (await browser.PutAsync("/api/workspace", new { sharedPath = _share.Path })).StatusCode);
+        await browser.PostAsync("/api/team/join");
+        await admin.ApproveAsync((await admin.RequestsAsync()).Single(r => r.DisplayName == name));
+        return (factory, browser, username, profile);
+    }
+
+    [Fact]
+    public async Task Offline_work_for_a_colleague_with_empty_optional_fields_survives_restarting_the_program_and_publishes_once()
+    {
+        var c = await SetupAsync();
+        var (first, firstBrowser, username, profile) = await JoinRestartableAsync(c.Admin, "Rita Restart");
+        using var _ = profile;
+        var me = (await (await firstBrowser.GetAsync("/api/team")).Content.ReadFromJsonAsync<TeamStatusResponse>(Json))!.MemberId!;
+        string recordId;
+        string accountId;
+        using (first)
+        {
+            await firstBrowser.GetAsync($"/api/projects/{c.ProjectId}/experiments");
+            Disconnect();
+            var created = await firstBrowser.PostAsync($"/api/projects/{c.ProjectId}/experiments",
+                new { opId = Op(), fields = new { name = "Charge", vin = "7", executorId = c.ColleagueId } });
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            recordId = (await created.Content.ReadFromJsonAsync<ExperimentView>(Json))!.Id;
+            var corrected = await firstBrowser.PutAsync($"/api/projects/{c.ProjectId}/experiments/{recordId}",
+                new { opId = Op(), baseVersion = 0, fields = new { name = "Charge", vin = "7", executorId = c.ColleagueId, comment = "after restart check" } });
+            Assert.Equal(HttpStatusCode.OK, corrected.StatusCode);
+            accountId = (await firstBrowser.RefreshSessionAsync()).Account!.Id;
+        }
+
+        Reconnect();
+        using var second = new ApiFactory(profile);
+        var again = new TestBrowser(second);
+        await again.LoginAsync(username);
+        var waiting = Assert.Single((await (await again.GetAsync($"/api/projects/{c.ProjectId}/experiments")).Content.ReadFromJsonAsync<ExperimentList>(Json))!.Items);
+        Assert.Equal((recordId, "pending", "after restart check"), (waiting.Id, waiting.SyncState, waiting.Comment));
+        await second.Services.GetRequiredService<SyncEngine>().RunAsync();
+        await second.Services.GetRequiredService<SyncEngine>().RunAsync();
+
+        var published = Assert.Single(await LedgerAsync(c.Colleague, c));
+        Assert.Equal((recordId, me, c.ColleagueId, "", null, "after restart check", 1), (published.Id, published.RegisteredBy, published.ExecutorId, published.TestDate, published.BatteryConfig, published.Comment, published.Version));
+        Assert.Empty(second.Services.GetRequiredService<OutboxStore>().List(accountId, OutboxStatus.Pending, OutboxStatus.Conflict, OutboxStatus.Blocked));
+        Assert.Equal(["registered"], (await HistoryAsync(c.Colleague, c, recordId)).Select(h => h.Kind).ToArray());
+    }
+
+    [Fact]
+    public async Task A_publish_whose_outcome_was_uncertain_is_retried_without_adding_a_second_record_or_history_entry()
+    {
+        var c = await SetupAsync();
+        var record = await PublishedRecordAsync(c.Engineer, c);
+        (await EditAsync(c.Engineer, c, record.Id, 1, new { name = "Cold start", vin = "A1", comment = "once" })).EnsureSuccessStatusCode();
+        var published = Outbox(c.Engineer).List(c.Engineer.AccountId, OutboxStatus.Published);
+        Assert.Equal(2, published.Count);
+
+        foreach (var operation in published) Outbox(c.Engineer).SetStatus(operation.OpId, OutboxStatus.Pending);
+        await SyncAsync(c.Engineer);
+        await SyncAsync(c.Engineer);
+
+        var ledger = await LedgerAsync(c.Colleague, c);
+        Assert.Equal((record.Id, 2, "once"), (Assert.Single(ledger).Id, ledger[0].Version, ledger[0].Comment));
+        Assert.Equal(["registered", "edited"], (await HistoryAsync(c.Colleague, c, record.Id)).Select(h => h.Kind).ToArray());
+        Assert.Empty(Outbox(c.Engineer).List(c.Engineer.AccountId, OutboxStatus.Pending));
+    }
+
+    [Fact]
+    public async Task Drafts_queued_before_the_ledger_change_keep_their_operation_and_record_ids_and_unsafe_ones_are_set_aside_not_converted()
+    {
+        var c = await SetupAsync();
+        var category = (await (await c.Admin.Browser.PostAsync($"/api/projects/{c.ProjectId}/categories", new { opId = Op(), name = "winter" })).Content.ReadFromJsonAsync<NodeView>(Json))!;
+        var record = await PublishedRecordAsync(c.Colleague, c, "Colleague run");
+        var outbox = Outbox(c.Engineer);
+        var createOp = Op();
+        var createId = Guid.ParseExact(createOp, "N").ToString("D");
+        var createPayload = ChangeStore.Serialize(new
+        {
+            id = createId, categoryId = category.Id, registeredBy = c.EngineerId,
+            fields = new { name = "Legacy test", testDate = "2026-03-11", vin = "LVSHCAMB1CE054249", vehicleModel = "BYD Han", executorId = c.EngineerId },
+        });
+        outbox.Enqueue(new Draft(Op(), c.Engineer.AccountId, createId, "experiment", createPayload),
+            new OutboxOperation(createOp, c.Engineer.AccountId, c.EngineerId, c.ProjectId, ExperimentActions.Create, createId, 0, createPayload, OutboxStatus.Pending, 0, null, null, DateTimeOffset.UtcNow));
+        var judgeOp = Op();
+        var judgePayload = ChangeStore.Serialize(new { id = record.Id, baseVersion = 1, validity = "valid" });
+        outbox.Enqueue(null, new OutboxOperation(judgeOp, c.Engineer.AccountId, c.EngineerId, c.ProjectId, ExperimentActions.Validity, record.Id, 1, judgePayload, OutboxStatus.Pending, 0, null, null, DateTimeOffset.UtcNow));
+
+        var result = await c.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+
+        Assert.Equal((1, 1), (result.Published, result.Conflicts));
+        var migrated = Assert.Single(outbox.List(c.Engineer.AccountId, OutboxStatus.Published), o => o.OpId == createOp);
+        Assert.Equal(createPayload, migrated.Payload);
+        var seen = Assert.Single(await LedgerAsync(c.Colleague, c), e => e.Id == createId);
+        Assert.Equal((category.Id, c.EngineerId, "Legacy test"), (seen.CategoryId, seen.RegisteredBy, seen.Name));
+        var kept = Assert.Single(outbox.List(c.Engineer.AccountId, OutboxStatus.Conflict));
+        Assert.Equal((judgeOp, ErrorCodes.Forbidden), (kept.OpId, kept.LastErrorCode));
+        Assert.Equal(Validities.Pending, (await ViewAsync(c.Colleague, c, record.Id)).Validity);
     }
 }
