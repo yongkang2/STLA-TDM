@@ -62,6 +62,24 @@ export function listExperiments(projectId: string, categoryId: string | undefine
 export const getExperiment = (projectId: string, id: string, signal?: AbortSignal) =>
   apiFetch<Experiment>(`/api/projects/${projectId}/experiments/${encodeURIComponent(id)}`, { signal })
 
+export interface HistoryChange {
+  field: string
+  before: string | null
+  after: string | null
+}
+
+export interface HistoryEntry {
+  seq: number
+  at: string
+  actorId: string
+  actorName: string
+  kind: 'registered' | 'edited' | 'validity'
+  changes: HistoryChange[]
+}
+
+export const getExperimentHistory = (projectId: string, id: string, signal?: AbortSignal) =>
+  apiFetch<HistoryEntry[]>(`/api/projects/${projectId}/experiments/${encodeURIComponent(id)}/history`, { signal })
+
 export function ledgerExportUrl(projectId: string, categoryId: string | undefined, filters: ExperimentFilters, locale: string, testId?: string) {
   const query = new URLSearchParams({ locale })
   if (categoryId) query.set('categoryId', categoryId)

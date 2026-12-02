@@ -150,8 +150,9 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
     }
   }
   const isAdmin = me?.role === 'admin'
-  const canEdit = open !== undefined && (isAdmin || me?.memberId === open.registeredBy || me?.memberId === open.executorId)
-  const canJudge = open !== undefined && (isAdmin || me?.memberId === open.executorId)
+  // Any approved member edits basic fields; only the submitting member judges.
+  const canEdit = open !== undefined
+  const canJudge = open !== undefined && me?.memberId === open.registeredBy
 
   const syncText = (state: SyncState) => (state === 'synced' ? undefined : t(`ledger.sync.${state}` as MessageKey))
 

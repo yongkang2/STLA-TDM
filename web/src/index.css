@@ -301,8 +301,33 @@ button.link-button:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.judge {
+.judge,
+.history {
   margin-top: var(--space-lg);
+}
+
+.history-list {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-list > li {
+  padding-block-end: var(--space-sm);
+  border-block-end: 1px solid var(--border);
+}
+
+.history-changes {
+  display: grid;
+  gap: var(--space-xs);
+  margin-block-start: var(--space-xs);
+  overflow-wrap: anywhere;
+}
+
+.history-empty {
+  color: var(--muted);
 }
 
 .uploads {
