@@ -17,6 +17,8 @@ Each computer runs one local web process that serves both the browser pages and 
 
 ## 2. Project Directory Structure
 
+`prototype/overview/` contains an isolated React/Ant Design overview and project-workflow prototype. Its in-memory data is independent of application accounts, APIs, databases, and locks. See its [run/export guide](../prototype/overview/README.md). The reviewed requirements are tracked in PR #43.
+
 Project and engineering documents live in `docs/`. `AGENTS.md` stays at the repository root as the entry point for repository-wide agent instructions; placing it under `docs/` would limit its scope to that subtree. Other root-level files are Git configuration or build and launch entry points; interactive examples, application code, tests, and tools each have their own directories. The tree omits `.git/`, generated output, and ignored artifacts.
 
 ```text
