@@ -1,0 +1,27 @@
+.project-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 560px;
+  margin-bottom: 16px;
+}
+
+.search-group {
+  margin-top: 24px;
+}
+
+.search-count {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted, #5b6470);
+}
+
+.search-records {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.search-records li {
+  padding: 6px 0;
+}

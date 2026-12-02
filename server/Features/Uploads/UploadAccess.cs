@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Identity;
+using StlaTdm.Api.Features.Search;
 using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Team;
 using StlaTdm.Api.Features.Workspace;
@@ -242,6 +243,60 @@ public sealed class UploadAccess(
             }
         }
         return hits.OrderBy(h => h.FolderName, StringComparer.CurrentCultureIgnoreCase).ThenBy(h => h.Item.RootName, StringComparer.CurrentCultureIgnoreCase).Take(MaxSearchHits).ToList();
+    }
+
+    // Project-wide file search for the grouped search: ordinary library files and record originals by name, with the
+    // context each opens in. An unreachable shared drive yields an empty, stale page instead of a failure.
+    public async Task<(SearchPage<SearchFile> Page, bool Stale)> SearchFilesAsync(string projectId, string query, int page, int pageSize)
+    {
+        try
+        {
+            var shared = Shared();
+            await catalog.RequireProjectAsync(shared, projectId);
+            var library = await uploads.ListLibraryAsync(projectId);
+            var originals = await uploads.ListRecordOriginalsAsync(projectId, null);
+            var replayer = catalog.Project(shared, projectId);
+            await replayer.RefreshAsync();
+            var (folders, digests) = replayer.Read(s => (
+                s.Folders.ToDictionary(f => f.Key, f => (f.Value.Name, f.Value.ParentId)),
+                s.Uploads.ToDictionary(u => u.Key, u => u.Value.ManifestDigest)));
+
+            List<string> PathOf(string folderId)
+            {
+                var path = new List<string>();
+                for (var id = folderId; !string.IsNullOrEmpty(id) && folders.TryGetValue(id, out var f) && path.Count < 32; id = f.ParentId)
+                {
+                    path.Insert(0, f.Name);
+                }
+                return path;
+            }
+
+            var candidates = library
+                .Select(i => new SearchFile(i, SearchSources.Folder, null, null, null, null, i.ParentId, PathOf(i.ParentId), []))
+                .Concat(originals.Select(o => new SearchFile(o.Item, SearchSources.Record, o.RecordId, o.Vin, o.TestName, o.TestDate, null, [], [])));
+            var hits = new List<SearchFile>();
+            foreach (var candidate in candidates)
+            {
+                var matches = new List<string>();
+                if (candidate.Item.Kind == "directory")
+                {
+                    foreach (var path in await FolderFilesAsync(shared, projectId, candidate.Item.ItemId, digests[candidate.Item.ItemId]))
+                    {
+                        if (path.Split('/')[^1].Contains(query, StringComparison.OrdinalIgnoreCase) && matches.Count < 5) matches.Add(path);
+                    }
+                }
+                if (matches.Count > 0 || candidate.Item.RootName.Contains(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    hits.Add(candidate with { Matches = matches });
+                }
+            }
+            var ordered = hits.OrderBy(h => h.Item.RootName, StringComparer.CurrentCultureIgnoreCase).ThenBy(h => h.Item.ItemId, StringComparer.Ordinal).ToList();
+            return (new SearchPage<SearchFile>(ordered.Skip((page - 1) * pageSize).Take(pageSize).ToList(), ordered.Count, page, pageSize), false);
+        }
+        catch (SharedFolderException)
+        {
+            return (new SearchPage<SearchFile>([], 0, page, pageSize), true);
+        }
     }
 
     private async Task<string[]> FolderFilesAsync(string shared, string projectId, string itemId, string digest)

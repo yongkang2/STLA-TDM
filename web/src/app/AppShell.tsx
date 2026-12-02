@@ -7,6 +7,7 @@ import type { MessageKey } from '../i18n/messages.ts'
 import { useI18n } from '../i18n/useI18n.ts'
 import { useAuth } from '../features/account/useAuth.ts'
 import { CatalogSidebar } from '../features/catalog/CatalogSidebar.tsx'
+import { ProjectSearchBar } from '../features/search/ProjectSearchBar.tsx'
 import { useTeam } from '../features/team/useTeam.ts'
 import { SharedStatus } from '../features/workspace/SharedStatus.tsx'
 import { BrandScene } from './BrandScene.tsx'
@@ -28,6 +29,7 @@ export function AppShell() {
   const [sidebarHidden, setSidebarHidden] = useState(false)
   const [narrowNavOpen, setNarrowNavOpen] = useState(false)
   const { pathname } = useLocation()
+  const projectId = /^\/(?:experiments|resources|search)\/([^/]+)/.exec(pathname)?.[1]
   const nav = useRef<HTMLElement>(null)
   const indicator = useRef<HTMLSpanElement>(null)
   const sidebar = useRef<HTMLElement>(null)
@@ -140,6 +142,7 @@ export function AppShell() {
             {t('nav.vehicleAndCategory')}
           </button>
           <div className="page" ref={page}>
+            {projectId && team.status === 'ready' && team.team.state === 'approved' && <ProjectSearchBar projectId={projectId} />}
             <Outlet />
           </div>
         </main>

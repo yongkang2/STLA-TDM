@@ -150,7 +150,7 @@ export function installFakeApi(
       Object.assign(workspace, { checkedAt: '2026-11-26T10:00:00Z', ...(checkResult === 'down' ? { state: 'disconnected' } : { state: 'connected' }) })
       return Response.json(workspace)
     }
-    if (url.startsWith('/api/uploads') || /\/(experiments|resource-folders)\/[^/]+\/uploads$/.test(url) || /\/resources\/search/.test(url) || /\/record-files/.test(url) || /\/uploads\/[^/]+\/(entries|withdraw|download)/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
+    if (url.startsWith('/api/uploads') || /\/(experiments|resource-folders)\/[^/]+\/uploads$/.test(url) || /\/resources\/search/.test(url) || /\/record-files/.test(url) || /\/uploads\/[^/]+\/(entries|withdraw|download)/.test(url) || /^\/api\/projects\/[^/]+\/search(\?|$)/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
     if (url === '/api/catalog' || url.startsWith('/api/projects')) return respondCatalog(url, method, body, current !== undefined)
     if (url === '/api/sync') return current ? Response.json(sync) : error(401, 'unauthenticated')
     if (url === '/api/sync/retry') {
@@ -195,6 +195,30 @@ export function installFakeApi(
     })
     const listed = /^\/api\/projects\/([^/]+)\/(experiments|resource-folders)\/([^/]+)\/uploads$/.exec(path!)
     if (listed) return Response.json(uploads.filter((u) => u.experimentId === listed[3] && Boolean(u.folder) === (listed[2] === 'resource-folders')).map(view))
+    if (/^\/api\/projects\/[^/]+\/search$/.test(path!)) {
+      const raw = (query.get('q') ?? '').trim()
+      const q = raw.toLowerCase()
+      const size = Number(query.get('pageSize') ?? 10)
+      const slice = <T,>(all: T[], pageParam: string | null) => {
+        const page = Number(pageParam ?? 1)
+        return { items: all.slice((page - 1) * size, page * size), total: all.length, page, pageSize: size }
+      }
+      const projectId = /^\/api\/projects\/([^/]+)\//.exec(path!)![1]
+      const records = experiments.filter((e) => e.projectId === projectId && [e.vin, e.name].some((v) => String(v).toLowerCase().includes(q)))
+      const files = uploads
+        .filter((u) => u.projectId === projectId && u.published && !u.withdrawn)
+        .map((u) => ({ u, matches: [...u.entries].filter(([p, e]) => e.kind === 'file' && p && p.toLowerCase().includes(q)).map(([p]) => p) }))
+        .filter(({ u, matches }) => u.rootName.toLowerCase().includes(q) || matches.length > 0)
+        .map(({ u, matches }) => {
+          const record = u.folder ? undefined : experiments.find((e) => e.id === u.experimentId)
+          return {
+            item: view(u), source: u.folder ? 'folder' : 'record', recordId: record ? u.experimentId : null, vin: record?.vin ?? null,
+            testName: record?.name ?? null, testDate: record?.testDate ?? null, folderId: u.folder ? u.experimentId : null,
+            folderPath: u.folder ? ['instructions'] : [], matches,
+          }
+        })
+      return Response.json({ query: raw, stale: false, records: slice(records, query.get('recordPage')), files: slice(files, query.get('filePage')) })
+    }
     if (/^\/api\/projects\/[^/]+\/resources\/search$/.test(path!)) {
       const q = (query.get('q') ?? '').toLowerCase()
       const hits = uploads
