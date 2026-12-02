@@ -72,7 +72,7 @@ Acceptance for nested ordinary materials (issue #49): two approved local API cli
 
 ### 3.4 Offline Field Registration
 
-Keep the existing offline workflow. Approved devices save registrations and Comments locally with pending-sync status. On reconnection, permissions and versions are rechecked and each operation publishes once. Originals can then be uploaded. Retain drafts through restart, conflict, or revocation.
+Keep the existing offline workflow. Approved devices save registrations and Comments locally with pending-sync status. On reconnection, permissions and versions are rechecked and each operation publishes once. Originals can then be uploaded. Retain drafts through restart, conflict, or revocation. A registration still waiting to sync can be corrected, and edits and validity judgements made offline queue in order; each waiting change shows whether it is waiting for the drive, a busy log, an unapproved computer, or a conflict needing attention. Drafts queued before an upgrade keep their IDs and publish once.
 
 ## 4. Technical Requirements
 
