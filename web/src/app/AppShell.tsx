@@ -1,5 +1,6 @@
+import { ConfigProvider } from 'antd'
 import gsap from 'gsap'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import wordmark from '../assets/stellantis-wordmark-light.png'
 import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
@@ -9,11 +10,12 @@ import { useAuth } from '../features/account/useAuth.ts'
 import { CatalogSidebar } from '../features/catalog/CatalogSidebar.tsx'
 import { useTeam } from '../features/team/useTeam.ts'
 import { SharedStatus } from '../features/workspace/SharedStatus.tsx'
-import { BrandScene } from './BrandScene.tsx'
 import { enterContent, motion, reducedMotion } from './motion.ts'
 import { ServiceVersion } from './ServiceVersion.tsx'
+import { lightAntdTheme } from './theme.ts'
 
 const navItems: { to: string; label: MessageKey }[] = [
+  { to: '/overview', label: 'nav.overview' },
   { to: '/experiments', label: 'nav.ledger' },
   { to: '/resources', label: 'nav.resources' },
 ]
@@ -51,6 +53,12 @@ export function AppShell() {
 
   useLayoutEffect(() => enterContent(page.current), [pathname])
 
+  // Portaled overlays sit outside the shell, so the light surfaces are switched on at the document root.
+  useLayoutEffect(() => {
+    document.documentElement.classList.add('shell-light')
+    return () => document.documentElement.classList.remove('shell-light')
+  }, [])
+
   // Showing the sidebar again slides it back in; hiding it slides it out before the ledger takes the width.
   useLayoutEffect(() => {
     if (sidebarHidden || sidebarShown.current) return
@@ -83,8 +91,7 @@ export function AppShell() {
   }
 
   return (
-    <>
-      <BrandScene />
+    <ConfigProvider theme={lightAntdTheme}>
       <header className="topbar">
         <button
           type="button"
@@ -99,9 +106,6 @@ export function AppShell() {
             <path d="M9.5 4.5v15" />
           </svg>
         </button>
-        <span className="brand-mark">
-          <img src={wordmark} alt={t('brand.stellantis')} width={1199} height={848} />
-        </span>
         <span className="app-name">{t('app.title')}</span>
         <div className="header-right">
           <SharedStatus />
@@ -118,6 +122,9 @@ export function AppShell() {
       </header>
       <div className={`workspace${sidebarHidden ? ' nav-collapsed' : ''}${narrowNavOpen ? ' narrow-nav-open' : ''}`}>
         <aside id="sidebar" className="sidebar" ref={sidebar}>
+          <span className="brand-mark" role="img" aria-label={t('brand.stellantis')}>
+            <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
+          </span>
           <nav aria-label={t('nav.label')} className="primary-nav" ref={nav}>
             <span className="nav-indicator" ref={indicator} aria-hidden="true" />
             {items.map((item) => (
@@ -144,6 +151,6 @@ export function AppShell() {
           </div>
         </main>
       </div>
-    </>
+    </ConfigProvider>
   )
 }

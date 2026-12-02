@@ -52,7 +52,7 @@ describe('Vehicles and categories', () => {
     await user.click(await screen.findByText('2026 winter'))
 
     expect(await screen.findByRole('heading', { name: '2026 winter' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'byd01' })).toBeTruthy()
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'byd01' })).toBeTruthy()
   })
 
   it('asks to create the first vehicle when there are none', async () => {
@@ -164,11 +164,11 @@ describe('Vehicles and categories', () => {
 
     await screen.findByRole('heading', { name: 'byd01' })
     expect(screen.queryByRole('button', { name: /管\s?理/ })).toBeNull()
-    await user.click(screen.getByRole('combobox', { name: '项目' }))
-    expect(screen.queryByText(/old-model/)).toBeNull()
+    const list = () => within(screen.getByRole('region', { name: '项目列表' }))
+    expect(list().queryByText(/old-model/)).toBeNull()
     await user.click(screen.getByRole('switch', { name: '显示已归档' }))
-    await user.click(screen.getByRole('combobox', { name: '项目' }))
-    expect((await screen.findAllByText(/old-model · 已归档/)).length).toBeGreaterThan(0)
+    expect(list().getByRole('link', { name: /old-model/ })).toBeTruthy()
+    expect(list().getByText('已归档')).toBeTruthy()
   })
 
   it('lists resource folders under Project Resources', async () => {
