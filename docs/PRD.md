@@ -63,10 +63,12 @@ Historical Dataset text and links may be retained as source metadata. The refere
 
 ### 3.3 Uploading and Browsing Project Files
 
-1. Open a project's file area and create or select a folder. Examples include ECU coding, tutorials, FIGHTER, and CHALLENGER. Create subfolders as needed.
-2. Upload local materials through the program and browse or download them in their original formats.
-3. Team members can rename folders and move materials between folders. Their history records the operator, time, and affected locations.
-4. Use unified project search to find a file or related registration. File moves must preserve existing record associations and download access.
+1. Open a project's file area, open a folder through the child-folder list or breadcrumb, and create a named folder at the root or within the current folder. Examples include ECU coding, tutorials, FIGHTER, and CHALLENGER. Folders support Chinese names, spaces, and nesting without a fixed category-depth limit.
+2. Upload ordinary materials independently of test records, as original files or complete folders; the program records uploader/time and preserves original names, nested contents, and empty directories (drag the folder to include empty directories; the browser picker cannot report them).
+3. Team members can rename folders and move materials between folders. Their history records the operator, time, and affected locations. (Planned: #51.)
+4. Use unified project search to find a file or related registration. File moves must preserve existing record associations and download access. (Planned: #52.)
+
+Acceptance for nested ordinary materials (issue #49): two approved local API clients create a project with no records, create nested folders, upload a document/image/archive or folder, and download identical bytes and a ZIP preserving nested/empty paths. Repeating completion after a lost answer returns the existing publication. An archived ancestor rejects new folders/uploads/publication while published originals stay downloadable; withdrawal and revocation still reject access. The rendered browser tests cover child navigation, naming, bilingual controls, dropped folder structure, and visible source-read failures. A real company-share run remains required by AC02/AC16.
 
 ### 3.4 Offline Field Registration
 

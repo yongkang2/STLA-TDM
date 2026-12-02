@@ -618,6 +618,47 @@ public class UploadTests : IDisposable
     }
 
     [Fact]
+    public async Task Ordinary_materials_need_no_record_and_nested_folder_downloads_keep_contents_and_empty_directories()
+    {
+        var c = await SetupAsync();
+        var project = (await (await c.Engineer.Browser.PostAsync("/api/projects", new { name = "项目 materials" })).Content.ReadFromJsonAsync<ProjectView>(Json))!;
+        c = c with { ProjectId = project.Id };
+        var root = await FolderAsync(c.Engineer, c, "教程");
+        var folder = (await (await c.Engineer.Browser.PostAsync($"/api/projects/{c.ProjectId}/resource-folders", new { name = "ECU coding", parentId = root.Id })).Content.ReadFromJsonAsync<NodeView>(Json))!;
+        var data = Bytes(4096, 38);
+        var fileId = await PublishInFolderAsync(c.Engineer, c, folder.Id, "说明 image.png", data);
+        var id = await BeginInFolderAsync(c.Engineer, c, folder.Id, "原始 data", "directory");
+        (await Put(c.Engineer, id, data, "day 1/照片.png")).EnsureSuccessStatusCode();
+        (await c.Engineer.Browser.PostAsync($"/api/uploads/{id}/directories", new { path = "empty 子目录" })).EnsureSuccessStatusCode();
+        (await Complete(c.Engineer, id, ("day 1/照片.png", "file", data.Length), ("empty 子目录", "directory", 0))).EnsureSuccessStatusCode();
+        (await Complete(c.Engineer, id, ("day 1/照片.png", "file", data.Length), ("empty 子目录", "directory", 0))).EnsureSuccessStatusCode();
+
+        Assert.Equal(2, (await FolderItemsAsync(c.Admin, c, folder.Id)).Count);
+        Assert.Equal(data, await (await c.Admin.Browser.GetAsync(Item(c, fileId, "download"))).Content.ReadAsByteArrayAsync());
+        var downloaded = await c.Admin.Browser.GetAsync(Item(c, id, "download"));
+        downloaded.EnsureSuccessStatusCode();
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(await downloaded.Content.ReadAsByteArrayAsync()));
+        Assert.Equal(["原始 data/day 1/照片.png", "原始 data/empty 子目录/"], zip.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal).ToArray());
+        using var original = zip.GetEntry("原始 data/day 1/照片.png")!.Open();
+        using var copy = new MemoryStream();
+        await original.CopyToAsync(copy);
+        Assert.Equal(data, copy.ToArray());
+        var ledger = (await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments")).Content.ReadFromJsonAsync<ExperimentList>(Json))!;
+        Assert.Empty(ledger.Items);
+        var pending = await BeginInFolderAsync(c.Engineer, c, folder.Id, "late.zip", "file");
+        (await Put(c.Engineer, pending, data)).EnsureSuccessStatusCode();
+        (await c.Admin.Browser.PatchAsync($"/api/projects/{c.ProjectId}/resource-folders/{root.Id}", new { archived = true, baseVersion = root.Version })).EnsureSuccessStatusCode();
+        var blocked = await c.Engineer.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, folderId = folder.Id, name = "blocked.zip", kind = "file" });
+        Assert.Equal(ErrorCodes.Archived, await CodeAsync(blocked));
+        Assert.Equal(ErrorCodes.Archived, await CodeAsync(await Complete(c.Engineer, pending, ("", "file", data.Length))));
+        Assert.Equal(HttpStatusCode.OK, (await c.Admin.Browser.GetAsync(Item(c, id, "download"))).StatusCode);
+        (await c.Admin.Browser.PostAsync(Item(c, id, "withdraw"), new { opId = Op() })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await c.Engineer.Browser.GetAsync(Item(c, id, "download"))).StatusCode);
+        (await c.Admin.RevokeAsync(c.Engineer)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.Engineer.Browser.GetAsync(Item(c, fileId, "download"))).StatusCode);
+    }
+
+    [Fact]
     public async Task Resource_files_are_uploaded_into_folders_downloaded_in_their_original_form_and_found_by_file_name()
     {
         var c = await SetupAsync();

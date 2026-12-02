@@ -72,7 +72,7 @@ public sealed class UploadService(
         await catalog.RequireOpenProjectAsync(shared, projectId);
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
-        var parent = replayer.Read(s => experiment is null ? s.Folders.GetValueOrDefault(parentId) : s.Categories.GetValueOrDefault(experiment.CategoryId))
+        var parent = replayer.Read(s => experiment is null ? s.RequireOpenFolder(parentId) : s.Categories.GetValueOrDefault(experiment.CategoryId))
             ?? throw new UploadException(ErrorCodes.NotFound, "That resource folder does not exist.");
         if (parent.Archived) throw new UploadException(ErrorCodes.Archived, experiment is null ? "The resource folder is archived." : "The category is archived.");
         if (replayer.Read(s => s.Uploads.Values.Any(u => u.ParentKind == parentKind && u.ParentId == parentId && !u.Withdrawn && string.Equals(u.RootName, name, StringComparison.OrdinalIgnoreCase))))
@@ -132,7 +132,7 @@ public sealed class UploadService(
     // verify its size and SHA-256, writes the manifest, and queues the publish.
     public async Task<UploadItemView> CompleteAsync(Account account, TeamStatus me, string itemId, List<ExpectedEntry> expected)
     {
-        var session = RequireSession(account, itemId);
+        var session = RequireSession(account, itemId, allowPublished: true);
         var shared = Shared();
         var recorded = store.Entries(itemId);
 
@@ -140,11 +140,24 @@ public sealed class UploadService(
         var have = recorded.Select(e => (Path: e.RelPath, Kind: e.EntryKind, e.Size)).ToHashSet();
         if (!want.SetEquals(have))
         {
-            store.SetState(itemId, UploadStates.Failed, ErrorCodes.UploadIncomplete);
+            if (session.State != UploadStates.Published) store.SetState(itemId, UploadStates.Failed, ErrorCodes.UploadIncomplete);
             var missing = want.Except(have).Select(e => e.Path).Take(5);
             throw new UploadException(ErrorCodes.UploadIncomplete, "Some items are missing or have a different size: " + string.Join(", ", missing));
         }
         if (session.Kind == "file" && (recorded.Count != 1 || recorded[0].RelPath != "")) throw new UploadException(ErrorCodes.UploadIncomplete, "A file upload must contain exactly one file.");
+
+        // The first response may have been lost after publication; staging may already have been promoted.
+        if (session.State is UploadStates.Ready or UploadStates.Published)
+        {
+            try
+            {
+                if (await ViewAsync(account, session.ProjectId, itemId) is { State: UploadStates.Published } published) return published;
+            }
+            catch (Exception e) when (session.State != UploadStates.Published && e is CommitLockBusyException or SharedFolderException)
+            {
+                // A busy/unreachable ledger must still allow the original staged item to queue for publication.
+            }
+        }
 
         var root = Path.Combine(StagingRoot(shared, session.ProjectId, itemId), "data", session.RootName);
         await SharedIo.RunAsync(() =>
@@ -245,11 +258,11 @@ public sealed class UploadService(
         u.UploadedAt, u.Withdrawn, u.WithdrawnBy is null ? null : names.GetValueOrDefault(u.WithdrawnBy, u.WithdrawnBy), u.WithdrawnAt,
         UploadStates.Published, null, ParentId: u.ParentId);
 
-    private UploadSession RequireSession(Account account, string itemId)
+    private UploadSession RequireSession(Account account, string itemId, bool allowPublished = false)
     {
         var session = store.Get(itemId);
         if (session is null || session.AccountId != account.Id) throw new UploadException(ErrorCodes.NotFound, "Unknown upload.");
-        if (session.State == UploadStates.Published) throw new UploadException(ErrorCodes.NameConflict, "This upload was already published.");
+        if (!allowPublished && session.State == UploadStates.Published) throw new UploadException(ErrorCodes.NameConflict, "This upload was already published.");
         return session;
     }
 

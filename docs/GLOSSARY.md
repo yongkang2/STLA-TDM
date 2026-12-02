@@ -9,7 +9,8 @@ A named space containing a test-data ledger and related materials, including tes
 _Avoid_: Vehicle model, VIN
 
 **Project folder**:
-A folder within a **Project** for organizing related materials. Engineers choose its name and can create nested subfolders.
+A user-named folder within a **Project** for organizing materials, independent of test registration. It may contain subfolders without a fixed category-depth limit; its logical location and stable original-file storage identity are separate.
+_Avoid_: Test category, required battery taxonomy
 
 **Test category**:
 A historical project classification of **Tests**, with up to two levels. Categories are retained for older records and navigation; choosing one is not required to browse a project's records.

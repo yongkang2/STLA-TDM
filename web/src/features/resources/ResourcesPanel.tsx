@@ -1,11 +1,17 @@
-import { Alert, Input, Spin } from 'antd'
+import { Alert, Button, Input, Spin, Tag } from 'antd'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
+import { FolderOutlined, PlusOutlined } from '@ant-design/icons'
+import { categoryTrail } from '../../api/catalog.ts'
+import { useCatalog } from '../catalog/useCatalog.ts'
+import { NameDialog } from '../catalog/NameDialog.tsx'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { searchResources, type ResourceHit } from '../../api/uploads.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useTeam } from '../team/useTeam.ts'
 import { UploadItemRow } from '../uploads/UploadItemRow.tsx'
 import { UploadsSection } from '../uploads/UploadsSection.tsx'
+import './resources.css'
 
 interface Props {
   projectId: string
@@ -14,11 +20,19 @@ interface Props {
   archived: boolean
 }
 
-// The resource library of one vehicle model: the files of the chosen folder, and a search by file name across all folders.
+// Project materials have their own nested folders and share the existing original-file transfer controls.
 export function ResourcesPanel({ projectId, folderId, canUpload, archived }: Props) {
   const { t } = useI18n()
   const { state: team } = useTeam()
   const me = team.status === 'ready' ? team.team : undefined
+  const { state: catalog, createFolder } = useCatalog()
+  const project = catalog.status === 'ready' ? catalog.catalog.projects.find((item) => item.id === projectId) : undefined
+  const folders = project?.folders ?? []
+  const trail = folderId ? categoryTrail(folders, folderId) : []
+  const effectiveArchived = archived || trail.some((node) => node.archived)
+  const writable = canUpload && !effectiveArchived && !me?.offline
+  const children = folders.filter((node) => node.parentId === (folderId ?? null)).sort((a, b) => a.name.localeCompare(b.name))
+  const [naming, setNaming] = useState(false)
   const isAdmin = me?.role === 'admin'
   const [draft, setDraft] = useState('')
   const [query, setQuery] = useState('')
@@ -50,7 +64,7 @@ export function ResourcesPanel({ projectId, folderId, canUpload, archived }: Pro
 
   return (
     <div>
-      <div className="resource-search">
+      <search className="resource-search">
         <Input
           allowClear
           value={draft}
@@ -59,7 +73,7 @@ export function ResourcesPanel({ projectId, folderId, canUpload, archived }: Pro
           onChange={(event) => setDraft(event.target.value)}
         />
         <p className="upload-hint">{t('resources.searchHint')}</p>
-      </div>
+      </search>
 
       {searching ? (
         <section aria-label={t('resources.search')}>
@@ -83,21 +97,55 @@ export function ResourcesPanel({ projectId, folderId, canUpload, archived }: Pro
             ))}
           </ul>
         </section>
-      ) : folderId ? (
+      ) : folderId && !folders.some((node) => node.id === folderId) ? (
+        <Alert type="error" showIcon title={t('error.not-found')} role="alert" />
+      ) : (
         <>
-          {archived && <Alert type="info" showIcon title={t('resources.archivedNote')} style={{ margin: '12px 0' }} />}
-          <UploadsSection
+          <div className="resource-heading">
+            <nav aria-label={t('resources.path')} className="resource-path">
+              <Link to={`/resources/${projectId}`}>{t('resources.root')}</Link>
+              {trail.map((node) => (
+                <span key={node.id}>
+                  <span aria-hidden="true"> / </span>
+                  <Link to={`/resources/${projectId}/${node.id}`} aria-current={node.id === folderId ? 'page' : undefined}>{node.name}</Link>
+                </span>
+              ))}
+            </nav>
+            {writable && (
+              <Button icon={<PlusOutlined aria-hidden="true" />} onClick={() => setNaming(true)}>{t('resources.newFolder')}</Button>
+            )}
+          </div>
+          <nav aria-label={t('resources.folders')}>
+            {children.length === 0 ? <p role="status" aria-label={t('resources.contents')} className="upload-hint">{t('resources.noSubfolders')}</p> : (
+              <ul className="resource-folders">
+                {children.map((node) => (
+                  <li key={node.id}>
+                    <Link to={`/resources/${projectId}/${node.id}`}>
+                      <FolderOutlined aria-hidden="true" />
+                      <span>{node.name}</span>
+                      {node.archived && <Tag>{t('catalog.archivedTag')}</Tag>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </nav>
+          {effectiveArchived && <Alert type="info" showIcon title={t('resources.archivedNote')} style={{ margin: '12px 0' }} />}
+          {folderId ? <UploadsSection
+            key={`${projectId}/${folderId}`}
             projectId={projectId}
             scope={{ kind: 'folder', id: folderId }}
             title={t('resources.files')}
-            canUpload={canUpload}
+            canUpload={writable}
             memberId={me?.memberId ?? undefined}
             isAdmin={isAdmin}
             onChanged={() => undefined}
-          />
+          /> : <p className="setup-intro">{t('resources.chooseFolder')}</p>}
+          <NameDialog spec={naming ? {
+            title: 'resources.newFolder', okText: 'catalog.create',
+            submit: async (name) => { await createFolder(projectId, name, folderId) },
+          } : null} onClose={() => setNaming(false)} />
         </>
-      ) : (
-        <p className="setup-intro">{t('resources.chooseFolder')}</p>
       )}
     </div>
   )

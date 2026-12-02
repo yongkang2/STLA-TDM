@@ -94,6 +94,15 @@ public sealed class ProjectScopeState : IJsonOnDeserialized
         foreach (var record in Experiments.Values) IndexRecord(record.CategoryId, record.Name);
     }
 
+    internal Node RequireOpenFolder(string folderId)
+    {
+        var folder = Folders.GetValueOrDefault(folderId)
+            ?? throw new CommitConflictException(ErrorCodes.NotFound, "The resource folder does not exist.");
+        for (Node? node = folder; node is not null; node = node.ParentId is { } parent ? Folders.GetValueOrDefault(parent) : null)
+            if (node.Archived) throw new CommitConflictException(ErrorCodes.Archived, "The resource folder is archived.");
+        return folder;
+    }
+
     internal Node RequireOpenCategory(string categoryId, bool requireLeaf = true)
     {
         var category = Categories.GetValueOrDefault(categoryId)

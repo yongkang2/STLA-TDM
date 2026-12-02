@@ -349,5 +349,12 @@
   "error.category-not-leaf": "请选择没有子分类的末级分类。",
   "error.category-depth": "每个项目最多设两级试验分类。",
   "error.category-has-tests": "该分类已有试验，无法添加子分类。",
-  "import.target": "导入的记录将归入「{name}」。"
+  "import.target": "导入的记录将归入「{name}」。",
+  "resources.root": "全部项目文件",
+  "resources.path": "文件夹路径",
+  "resources.newFolder": "新建文件夹",
+  "resources.folders": "项目文件夹",
+  "resources.contents": "文件夹内容",
+  "resources.noSubfolders": "暂无子文件夹",
+  "uploads.progress": "上传进度：{name}"
 }

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,10 +24,11 @@ const stored = (itemId: string, rootName: string, kind: 'file' | 'directory', en
   entries: new Map(entries.map(([path, entryKind, size]) => [path, { kind: entryKind, size }])), published: true,
 })
 
-function renderAt(path: string, options: { archivedFolder?: boolean; seed?: (api: ReturnType<typeof installFakeApi>) => void } = {}) {
+function renderAt(path: string, options: { archivedFolder?: boolean; nested?: boolean; seed?: (api: ReturnType<typeof installFakeApi>) => void } = {}) {
   localStorage.setItem(localeStorageKey, 'en-US')
   const projects = defaultProjects()
   if (options.archivedFolder) projects[0]!.folders[0]!.archived = true
+  if (options.nested) projects[0]!.folders.push({ id: 'nested', parentId: 'f1', name: '接线 data', directoryName: '接线 data', archived: false, version: 1 })
   const api = installFakeApi({ signedInAs: 'ada', projects })
   options.seed?.(api)
   render(
@@ -41,6 +42,51 @@ function renderAt(path: string, options: { archivedFolder?: boolean; seed?: (api
 }
 
 describe('Vehicle resource library', () => {
+  it('browses nested folders and creates a Chinese named child with keyboard controls', async () => {
+    const api = renderAt('/resources/p1', { nested: true })
+    const user = userEvent.setup()
+    const folders = await screen.findByRole('navigation', { name: 'Project folders' })
+    expect(within(folders).queryByRole('link', { name: '接线 data' })).toBeNull()
+    await user.click(within(folders).getByRole('link', { name: 'instructions' }))
+    await user.click(within(await screen.findByRole('navigation', { name: 'Project folders' })).getByRole('link', { name: '接线 data' }))
+    expect((await screen.findByRole('status', { name: 'Folder contents' })).textContent).toBe('No subfolders')
+    await user.click(within(screen.getByRole('main')).getByRole('button', { name: 'New folder' }))
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), '教程 images{Enter}')
+    expect(await screen.findByRole('link', { name: '教程 images' })).toBeTruthy()
+    expect(api.calls.find((c) => c.method === 'POST' && c.url === '/api/projects/p1/resource-folders')?.body)
+      .toMatchObject({ name: '教程 images', parentId: 'nested' })
+    await user.click(within(screen.getByRole('navigation', { name: 'Folder path' })).getByRole('link', { name: 'All project files' }))
+    expect(within(await screen.findByRole('navigation', { name: 'Project folders' })).queryByRole('link', { name: '教程 images' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Switch language: 中文' }))
+    expect(await screen.findByRole('navigation', { name: '文件夹路径' })).toBeTruthy()
+    expect(within(screen.getByRole('main')).getByRole('button', { name: '新建文件夹' })).toBeTruthy()
+  })
+
+  it('uploads a dropped complete folder including empty directories and reports source-read errors', async () => {
+    const api = renderAt('/resources/p1/f1')
+    const user = userEvent.setup()
+    const section = await screen.findByRole('region', { name: 'Files' })
+    const file = { name: '说明.txt', isDirectory: false, isFile: true, file: (ok: (file: File) => void) => ok(new File(['abc'], '说明.txt')) }
+    const directory = (name: string, children: unknown[]) => ({
+      name, isDirectory: true, isFile: false,
+      createReader: () => {
+        let read = false
+        return { readEntries: (ok: (entries: unknown[]) => void) => { ok(read ? [] : children); read = true } }
+      },
+    })
+    const root = directory('资料 folder', [directory('empty 子目录', []), directory('day 1', [file])])
+    fireEvent.drop(section.querySelector('.upload-drop')!, { dataTransfer: { items: [{ webkitGetAsEntry: () => root }] } })
+    await waitFor(() => expect(api.calls.find((call) => call.url.endsWith('/complete'))?.body).toEqual({
+      entries: [{ path: 'empty 子目录', kind: 'directory', size: 0 }, { path: 'day 1/说明.txt', kind: 'file', size: 3 }],
+    }))
+    expect(await within(section).findByText('资料 folder')).toBeTruthy()
+    await user.click(within(section).getByRole('button', { name: 'Show files' }))
+    expect(await within(section).findByText('empty 子目录/')).toBeTruthy()
+    const unreadable = { name: 'blocked', isDirectory: true, createReader: () => ({ readEntries: (_: unknown, fail: (error: Error) => void) => fail(new Error('unreadable')) }) }
+    fireEvent.drop(section.querySelector('.upload-drop')!, { dataTransfer: { items: [{ webkitGetAsEntry: () => unreadable }] } })
+    expect(await within(section).findByRole('alert')).toBeTruthy()
+  })
+
   it('uploads a file into the chosen folder, lists it, and downloads and withdraws it like a test attachment', async () => {
     const clicked: string[] = []
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
