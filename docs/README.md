@@ -1,4 +1,4 @@
-# STLA-TDM Test Data Management
+﻿# STLA-TDM Test Data Management
 
 ## 1. Project Overview
 
@@ -10,7 +10,7 @@ The existing application uses a local B/S architecture. Each engineer starts an 
 
 ## 2. How to Run
 
-**Project ledger compatibility (#46).** A project opens all existing records without a category/test selection. The table shows vehicle identifier, test name, date, engineer, battery configuration, validity, available attachment count and shortened Comment; details retain the full Comment and historical fields. Existing category/test links, originals and pending drafts use the unchanged storage/read path. **Direct registration (#47).** A project's ledger registers an entry with only vehicle identifier and test name required; other fields are optional and normalized as described in the UX contract. The other workspace changes in [specification #45](https://github.com/yongkang2/STLA-TDM/issues/45) are separate implementation slices. Local API and rendered-browser verification is recorded in the ticket delivery; company two-PC/SMB acceptance remains pending.
+**Project ledger compatibility (#46).** A project opens all existing records without a category/test selection. The table shows vehicle identifier, test name, date, engineer, battery configuration, validity, available attachment count and shortened Comment; details retain the full Comment and historical fields. Existing category/test links, originals and pending drafts use the unchanged storage/read path. **Direct registration (#47).** A project's ledger registers an entry with only vehicle identifier and test name required; other fields are optional and normalized as described in the UX contract. **Collaborative editing and history (#48).** Any approved team member can edit a record's basic fields (including when the executing engineer differs from the submitter), and the submitter and validity are never changed by an edit. Only the submitting member can change pending/valid/invalid; the service rejects the executor, other members and non-submitting administrators, and the record drawer shows who may judge. The drawer's history lists registration, field before/after values and validity events with operator and time, with validity shown as text and color. Conflicting or rejected changes keep the published record and the typed values. The other workspace changes in [specification #45](https://github.com/yongkang2/STLA-TDM/issues/45) are separate implementation slices. Local API and rendered-browser verification is recorded in the ticket delivery; company two-PC/SMB acceptance remains pending.
 
 The commands and package behavior in this section describe the current implementation. The reviewed PRD contains the planned business changes. Existing prototypes illustrate the earlier workflow and visual baseline.
 

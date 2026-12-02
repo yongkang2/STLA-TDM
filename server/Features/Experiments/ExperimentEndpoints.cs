@@ -46,6 +46,9 @@ public static class ExperimentEndpoints
         group.MapGet("/{id}", (string projectId, string id, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
             Run(c, a, t, async (account, _) => Results.Json(await s.GetAsync(account, projectId, id))));
 
+        group.MapGet("/{id}/history", (string projectId, string id, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            Run(c, a, t, async (account, _) => Results.Json(await s.HistoryAsync(account, projectId, id))));
+
         group.MapPost("/", (string projectId, RegisterExperimentRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
             Run(c, a, t, async (account, me) =>
             {

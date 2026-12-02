@@ -266,9 +266,10 @@ export function installFakeApi(
 
   const respondExperiments = (url: string, method: string, body: Record<string, unknown> | undefined): Response => {
     const [path] = url.split('?')
-    const match = /^\/api\/projects\/([^/]+)\/experiments(?:\/([^/]+)(\/validity)?)?$/.exec(path!)
+    const match = /^\/api\/projects\/([^/]+)\/experiments(?:\/([^/]+)(\/validity|\/history)?)?$/.exec(path!)
     if (!match) return error(404, 'not-found')
-    const [, projectId, id, validity] = match
+    const [, projectId, id, action] = match
+    const validity = action === '/validity'
     const me = team.role === 'admin' ? 'm1' : 'm2'
     const fieldsOf = (value: unknown) => value as Record<string, string | null>
     const invalid = (f: Record<string, string | null>) =>
@@ -322,9 +323,13 @@ export function installFakeApi(
     }
     const target = experiments.find((e) => e.id === id) as Record<string, unknown> | undefined
     if (!target) return error(404, 'not-found')
+    if (method === 'GET' && action === '/history') return Response.json((target.history as unknown[] | undefined) ?? [])
     if (method === 'GET') return Response.json(target)
+    const record = (kind: string, changes: { field: string; before: unknown; after: unknown }[]) =>
+      ((target.history ??= []) as unknown[]).push({ seq: 100 + ((target.history as unknown[]).length), at: '2026-11-27T09:00:00Z', actorId: me, actorName: me === 'm1' ? 'Ada' : 'Bob', kind, changes })
     if (validity) {
-      if (team.role !== 'admin' && target.executorId !== me) return error(403, 'forbidden')
+      if (target.registeredBy !== me) return error(403, 'forbidden')
+      record('validity', [{ field: 'validity', before: target.validity, after: body?.validity }])
       Object.assign(target, { validity: body?.validity, version: Number(target.version) + 1 })
       return Response.json(target)
     }
@@ -332,6 +337,7 @@ export function installFakeApi(
     const f = fieldsOf(body?.fields)
     const bad = invalid(f)
     if (bad) return error(400, 'field-invalid', bad)
+    record('edited', Object.keys(f).filter((k) => (target[k] ?? null) !== (f[k] ?? null) && (target[k] || f[k])).map((k) => ({ field: k, before: target[k] || null, after: f[k] || null })))
     Object.assign(target, f, { version: Number(target.version) + 1 })
     return Response.json(target)
   }

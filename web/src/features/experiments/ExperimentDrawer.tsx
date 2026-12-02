@@ -8,6 +8,7 @@ import { useI18n } from '../../i18n/useI18n.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { UploadsSection } from '../uploads/UploadsSection.tsx'
 import { ExperimentForm } from './ExperimentForm.tsx'
+import { ExperimentHistory } from './ExperimentHistory.tsx'
 import { validityText } from './validity.ts'
 
 interface Props {
@@ -122,7 +123,9 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
             <dt>{t('ledger.col.executor')}</dt>
             <dd>{experiment.executorName || noValue}</dd>
             <dt>{t('ledger.col.validity')}</dt>
-            <dd>{t(validityText[experiment.validity])}</dd>
+            <dd>
+              <span className={`status-dot validity-${experiment.validity}`} aria-hidden="true" />{t(validityText[experiment.validity])}
+            </dd>
             {experiment.batteryConfig && (
               <>
                 <dt>{t('ledger.field.battery')}</dt>
@@ -180,11 +183,15 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
               {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginTop: 12 }} />}
             </div>
           )}
+          {published && !canJudge && (
+            <p className="setup-intro">{t('ledger.judge.submitterOnly', { name: experiment.registeredByName })}</p>
+          )}
           {published && canEdit && (
             <div className="setup-actions">
               <Button onClick={onEdit}>{t('ledger.edit')}</Button>
             </div>
           )}
+          {published && <ExperimentHistory projectId={experiment.projectId} experimentId={experiment.id} version={experiment.version} />}
           {published && <UploadsSection projectId={experiment.projectId} scope={{ kind: 'experiment', id: experiment.id }} canUpload memberId={memberId} isAdmin={isAdmin} onChanged={onUploaded} />}
         </>
       )}

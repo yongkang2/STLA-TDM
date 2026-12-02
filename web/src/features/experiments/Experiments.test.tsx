@@ -250,15 +250,86 @@ describe('Test ledger', () => {
     expect(await within(drawer).findByRole('button', { name: '复制记录链接' })).toBeTruthy()
   })
 
-  it('shows neither edit nor judging to someone who is not involved', async () => {
-    renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, executorId: 'm9', registeredBy: 'm9' }], team: { role: 'member' } })
+  it('lets only the submitting member judge, even when the executing engineer or an administrator opens the record', async () => {
+    renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, executorId: 'm1', registeredBy: 'm2', registeredByName: 'Bob' }] })
     const user = userEvent.setup()
 
     await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
     const drawer = await screen.findByRole('dialog')
 
+    expect(await within(drawer).findByText('只有提交人 Bob 可以更改有效性。')).toBeTruthy()
+    expect(within(drawer).queryByRole('radio')).toBeNull()
     expect(within(drawer).queryByRole('button', { name: '保存有效性' })).toBeNull()
-    expect(within(drawer).queryByRole('button', { name: /编\s?辑/ })).toBeNull()
+    expect(within(drawer).getByRole('button', { name: /编\s?辑/ })).toBeTruthy()
+  })
+
+  it('lets a member who is neither submitter nor executor edit basic fields without changing the submitter', async () => {
+    const api = renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, executorId: 'm9', registeredBy: 'm9', registeredByName: 'Eve' }], team: { role: 'member' } })
+    const user = userEvent.setup()
+
+    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).queryByRole('button', { name: '保存有效性' })).toBeNull()
+    await user.click(within(drawer).getByRole('button', { name: /编\s?辑/ }))
+    const comment = await within(drawer).findByLabelText(/Comment/)
+    await user.clear(comment)
+    await user.type(comment, 'corrected')
+    await user.click(within(drawer).getByRole('button', { name: /保\s?存/ }))
+
+    await waitFor(() => expect(api.experiments[0]).toMatchObject({ comment: 'corrected', registeredBy: 'm9', validity: 'pending', version: 2 }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('已编辑')).toBeTruthy()
+    expect(within(dialog).getByText('first run')).toBeTruthy()
+    expect(within(dialog).getAllByText('corrected')).toHaveLength(2)
+  })
+
+  it('keeps the typed values and the published record when an edit conflicts', async () => {
+    const api = renderAt('/experiments/p1/c1/t1', { experiments: [existing] })
+    const user = userEvent.setup()
+
+    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+    const drawer = await screen.findByRole('dialog')
+    await user.click(within(drawer).getByRole('button', { name: /编\s?辑/ }))
+    const comment = await within(drawer).findByLabelText(/Comment/)
+    await user.clear(comment)
+    await user.type(comment, 'my draft')
+    api.experiments[0]!.version = 2
+    api.experiments[0]!.comment = 'someone else'
+    await user.click(within(drawer).getByRole('button', { name: /保\s?存/ }))
+
+    expect(await within(drawer).findByRole('alert')).toBeTruthy()
+    expect((within(drawer).getByLabelText(/Comment/) as HTMLTextAreaElement).value).toBe('my draft')
+    expect(api.experiments[0]).toMatchObject({ comment: 'someone else', version: 2 })
+  })
+
+  it.each(['zh-CN', 'en-US'] as const)('shows the record history with operator, time, before/after values and status text in %s', async (locale) => {
+    const history = [
+      { seq: 1, at: '2026-03-11T08:00:00Z', actorId: 'm2', actorName: 'Bob', kind: 'registered', changes: [] },
+      { seq: 2, at: '2026-03-12T09:30:00Z', actorId: 'm1', actorName: 'Ada', kind: 'edited', changes: [{ field: 'comment', before: null, after: 'first run' }, { field: 'executorId', before: 'Bob', after: 'Ada' }] },
+      { seq: 3, at: '2026-03-13T10:00:00Z', actorId: 'm2', actorName: 'Bob', kind: 'validity', changes: [{ field: 'validity', before: 'pending', after: 'invalid' }] },
+    ]
+    renderAt('/experiments/p1/c1/t1', { locale, experiments: [{ ...existing, registeredBy: 'm2', registeredByName: 'Bob', validity: 'invalid', history }] })
+    const user = userEvent.setup()
+    const zh = locale === 'zh-CN'
+
+    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+    const drawer = await screen.findByRole('dialog')
+    const list = await within(drawer).findByRole('list', { name: zh ? '记录历史' : 'Record history' })
+    const items = within(list).getAllByRole('listitem')
+
+    expect(items).toHaveLength(3)
+    expect(items[0]!.textContent).toContain(zh ? '已登记' : 'Registered')
+    expect(items[0]!.textContent).toContain('Bob')
+    expect(items[1]!.textContent).toContain(zh ? '已编辑' : 'Edited')
+    expect(items[1]!.textContent).toContain('Ada')
+    expect(items[1]!.textContent).toContain(zh ? '2026年3月12日' : 'Mar 12, 2026')
+    expect(items[1]!.textContent).toContain(zh ? '（空）' : '(empty)')
+    expect(items[1]!.textContent).toContain('first run')
+    expect(items[2]!.textContent).toContain(zh ? '有效性已更改' : 'Validity changed')
+    expect(items[2]!.textContent).toContain(zh ? '待判定' : 'Pending')
+    expect(items[2]!.textContent).toContain(zh ? '无效' : 'Invalid')
+    expect(items[2]!.querySelector('.validity-invalid')).toBeTruthy()
+    expect(drawer.textContent).toContain('Cold start')
   })
 
   it('marks a test that is saved only on this computer', async () => {

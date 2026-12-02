@@ -22,6 +22,19 @@ public static class Validities
     public static bool IsKnown(string? value) => value is Pending or Valid or Invalid;
 }
 
+public static class HistoryKinds
+{
+    public const string Registered = "registered";
+    public const string Edited = "edited";
+    public const string Validity = "validity";
+}
+
+// One field of an event: the value before and after. A null value means "not provided".
+public sealed record FieldChange(string Field, string? Before, string? After);
+
+// One published change to a record: who made it (a member ID), when it was published, and what it changed.
+public sealed record HistoryEvent(long Seq, DateTimeOffset At, string ActorId, string Kind, List<FieldChange> Changes);
+
 public sealed class Experiment
 {
     public required string Id { get; init; }
@@ -44,6 +57,9 @@ public sealed class Experiment
     public long LastSeq { get; set; }
     public string DirectoryName { get; set; } = "";
     public int AttachmentCount { get; set; }
+
+    // Folded from the receipts; snapshots written before history existed are not used (see ProjectScopeState.SnapshotFormat).
+    public List<HistoryEvent> History { get; set; } = [];
 }
 
 // The editable registration fields. Every edit sends the full set, so an optional field can be cleared.
@@ -114,6 +130,7 @@ public static class ExperimentReducers
                 };
                 Assign(e, c.Fields);
                 e.LastSeq = receipt.Seq;
+                e.History.Add(new HistoryEvent(receipt.Seq, receipt.At, c.RegisteredBy, HistoryKinds.Registered, []));
                 e.DirectoryName = $"{(c.Fields.TestDate.Length > 0 ? c.Fields.TestDate.Replace("-", "") : "undated")}-{c.Id[..8]}";
                 state.Experiments[c.Id] = e;
                 state.IndexRecord(e.CategoryId, e.Name);
@@ -125,7 +142,10 @@ public static class ExperimentReducers
                 if (state.Experiments.TryGetValue(u.Id, out var e))
                 {
                     var previousName = e.Name;
+                    var before = Snapshot(e);
                     Assign(e, e.TestId is null ? u.Fields : u.Fields with { Name = e.Name });
+                    var changes = Diff(before, Snapshot(e));
+                    if (changes.Count > 0) e.History.Add(new HistoryEvent(receipt.Seq, receipt.At, receipt.Actor, HistoryKinds.Edited, changes));
                     if (previousName != e.Name) state.IndexRecord(e.CategoryId, e.Name, previousName);
                     e.UpdatedAt = receipt.At;
                     e.LastSeq = receipt.Seq;
@@ -138,6 +158,7 @@ public static class ExperimentReducers
                 var v = body.Deserialize<SetValidity>(Json)!;
                 if (state.Experiments.TryGetValue(v.Id, out var e))
                 {
+                    e.History.Add(new HistoryEvent(receipt.Seq, receipt.At, receipt.Actor, HistoryKinds.Validity, [new FieldChange("validity", e.Validity, v.Validity)]));
                     e.Validity = v.Validity;
                     e.UpdatedAt = receipt.At;
                     e.LastSeq = receipt.Seq;
@@ -146,6 +167,29 @@ public static class ExperimentReducers
                 break;
             }
         }
+    }
+
+    private static ExperimentFields Snapshot(Experiment e) =>
+        new(e.Name, e.TestDate, e.Vin, e.VehicleModel, e.ExecutorId, e.BatteryConfig, e.Comment, e.Dataset, e.LegacyUrl);
+
+    // Empty text and null both mean "not provided", so only a real difference is a change.
+    private static List<FieldChange> Diff(ExperimentFields before, ExperimentFields after)
+    {
+        var changes = new List<FieldChange>();
+        void Add(string field, string? was, string? now)
+        {
+            if ((was ?? "") != (now ?? "")) changes.Add(new FieldChange(field, was is { Length: > 0 } ? was : null, now is { Length: > 0 } ? now : null));
+        }
+        Add("name", before.Name, after.Name);
+        Add("testDate", before.TestDate, after.TestDate);
+        Add("vin", before.Vin, after.Vin);
+        Add("vehicleModel", before.VehicleModel, after.VehicleModel);
+        Add("executorId", before.ExecutorId, after.ExecutorId);
+        Add("batteryConfig", before.BatteryConfig, after.BatteryConfig);
+        Add("comment", before.Comment, after.Comment);
+        Add("dataset", before.Dataset, after.Dataset);
+        Add("legacyUrl", before.LegacyUrl, after.LegacyUrl);
+        return changes;
     }
 
     private static void Assign(Experiment e, ExperimentFields f)

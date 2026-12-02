@@ -41,8 +41,7 @@ public sealed class ExperimentOperationHandler(string action, CatalogService cat
     private static void Validate(OutboxOperation operation, ProjectScopeState state, Roster roster, string memberId)
     {
         RosterMember? Member(string id) => roster.Members.FirstOrDefault(m => m.MemberId == id && m.Enabled);
-        var actor = Member(memberId) ?? throw new CommitConflictException(ErrorCodes.DeviceNotApproved, "The member is no longer enabled.");
-        var admin = actor.Role == Roles.Admin;
+        _ = Member(memberId) ?? throw new CommitConflictException(ErrorCodes.DeviceNotApproved, "The member is no longer enabled.");
 
         switch (operation.Action)
         {
@@ -67,10 +66,6 @@ public sealed class ExperimentOperationHandler(string action, CatalogService cat
             {
                 var u = JsonSerializer.Deserialize<UpdateExperiment>(operation.Payload, Json)!;
                 var e = state.Experiments.GetValueOrDefault(u.Id) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
-                if (!admin && memberId != e.RegisteredBy && memberId != e.ExecutorId)
-                {
-                    throw new CommitConflictException(ErrorCodes.Forbidden, "Only the registrant, the executing engineer, or an administrator can edit this test.");
-                }
                 if (e.Version != u.BaseVersion) throw new CommitConflictException(ErrorCodes.VersionConflict, "The test was changed by someone else.");
                 if (e.TestId is not null && u.Fields.Name != e.Name)
                     throw new CommitConflictException(ErrorCodes.FieldInvalid, "A record stays in its original test.");
@@ -81,9 +76,9 @@ public sealed class ExperimentOperationHandler(string action, CatalogService cat
             {
                 var v = JsonSerializer.Deserialize<SetValidity>(operation.Payload, Json)!;
                 var e = state.Experiments.GetValueOrDefault(v.Id) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
-                if (!admin && memberId != e.ExecutorId)
+                if (memberId != e.RegisteredBy)
                 {
-                    throw new CommitConflictException(ErrorCodes.Forbidden, "Only the executing engineer or an administrator can judge validity.");
+                    throw new CommitConflictException(ErrorCodes.Forbidden, "Only the member who submitted the record can judge its validity.");
                 }
                 break;
             }
