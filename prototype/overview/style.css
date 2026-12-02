@@ -92,7 +92,9 @@ button {
   forced-color-adjust: none;
 }
 @media (forced-colors: active) {
-  .brand-logo { background: CanvasText; }
+  .brand-logo {
+    background: CanvasText;
+  }
 }
 .product-name {
   color: #697286;
@@ -102,6 +104,8 @@ button {
 }
 .side-navigation {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 .side-link {
   width: 100%;
@@ -129,13 +133,47 @@ button {
   color: var(--brand);
   font-weight: 650;
 }
-.side-section {
+.side-projects {
+  position: relative;
+  margin-top: 22px;
+}
+.project-create.ant-btn {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  z-index: 1;
+}
+.project-disclosure > summary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 26px 10px 8px 13px;
-  color: #818898;
-  font-size: 11px;
+  gap: 8px;
+  min-height: 32px;
+  padding: 5px 34px 5px 13px;
+  margin-bottom: 8px;
+  list-style: none;
+  cursor: pointer;
+  color: #5f6879;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.project-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.project-disclosure > summary:hover {
+  background: #e5e9f3;
+}
+.project-disclosure > summary:focus-visible {
+  outline: 3px solid #8296df;
+  outline-offset: -3px;
+}
+.project-disclosure > summary .anticon {
+  font-size: 16px;
+}
+.project-disclosure > summary .disclosure-arrow {
+  font-size: 10px;
+}
+.project-disclosure[open] > summary .disclosure-arrow {
+  transform: rotate(90deg);
 }
 .project-link .anticon {
   color: #8194c6;

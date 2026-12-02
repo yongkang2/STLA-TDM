@@ -42,6 +42,7 @@ import {
   MenuOutlined,
   MoreOutlined,
   PlusOutlined,
+  RightOutlined,
   SettingOutlined,
   UnorderedListOutlined,
 } from "@ant-design/icons";
@@ -1119,7 +1120,6 @@ function Workspace({ language, setLanguage }) {
           aria-label="Stellantis"
           style={{ "--wordmark": `url("${wordmark}")` }}
         />
-        <span className="product-name">STLA-TDM</span>
       </div>
       <nav
         className="side-navigation"
@@ -1137,26 +1137,33 @@ function Workspace({ language, setLanguage }) {
           <AppstoreOutlined aria-hidden="true" />
           {t("总览", "Overview")}
         </button>
-        <div className="side-section">
-          <span>{t("项目", "Projects")}</span>
+        <div className="side-projects">
           <Button
+            className="project-create"
             type="text"
             size="small"
             icon={<PlusOutlined aria-hidden="true" />}
             aria-label={t("新建项目", "New project")}
             onClick={() => showNameDialog("project")}
           />
+          <details className="project-disclosure" open>
+            <summary>
+              <RightOutlined className="disclosure-arrow" aria-hidden="true" />
+              <FolderOpenOutlined aria-hidden="true" />
+              <span>{t("项目", "Projects")}</span>
+            </summary>
+            {projects.map((item) => (
+              <button
+                key={item.id}
+                className={`side-link project-link ${projectId === item.id ? "active" : ""}`}
+                onClick={() => openProject(item.id)}
+              >
+                <FolderFilled aria-hidden="true" />
+                <span>{item.name}</span>
+              </button>
+            ))}
+          </details>
         </div>
-        {projects.map((item) => (
-          <button
-            key={item.id}
-            className={`side-link project-link ${projectId === item.id ? "active" : ""}`}
-            onClick={() => openProject(item.id)}
-          >
-            <FolderFilled aria-hidden="true" />
-            <span>{item.name}</span>
-          </button>
-        ))}
       </nav>
       <div className="side-bottom">
         <div className="preview-note">
@@ -1213,7 +1220,7 @@ function Workspace({ language, setLanguage }) {
               aria-label={t("展开导航", "Open navigation")}
               onClick={() => setMobileNav(true)}
             />
-            <span>{t("工作空间", "Workspace")}</span>
+            <span className="product-name">STLA-TDM</span>
             <span className="breadcrumb-divider">/</span>
             <strong>{project?.name ?? t("总览", "Overview")}</strong>
           </div>

@@ -194,3 +194,5 @@ GSAP Core drives these transitions through `web/src/app/motion.ts`: one easing c
 ## Reviewed overview direction (2026-12-02)
 
 The user selected calendar-first variant A in the isolated [overview prototype](../prototype/overview/README.md), captured in PR #44. Use the current prototype as the basis for the other project and record screens. Keep the existing Stellantis wordmark artwork, render it in brand blue directly on the light sidebar without a blue badge, and omit the top-right avatar. The default preview hides variant comparison controls. The historical application theme below documents the current application; production integration remains separate from this design decision.
+
+The selected prototype places STLA-TDM in the toolbar breadcrumb in place of Workspace. The sidebar retains only the Stellantis wordmark above navigation. Its project section uses a native expandable disclosure with a folder icon and chevron; the separate create-project button remains available when the list is collapsed. Project navigation scrolls within the sidebar when needed.

@@ -48,3 +48,5 @@ Built with the installed React/Ant Design development dependencies and Vite. New
 The `responsive-table` Modern Web Guidance guide informed semantic table headers, a fixed identifier column, and a named focusable horizontal scroll container. The one-file prototype bundle is intentionally self-contained; its size and production behavior need reassessment when implementing the chosen design in the application.
 
 The three-layout comparison was additionally checked in real Edge at 1440x1000 and 390x844 for URL/reload behavior, selected-date retention, arrow-key exclusions, project navigation, document overflow, and page errors. The `accessibility` guide informed native switcher buttons, distinct arrow labels, a polite state announcement, and visible focus outlines.
+
+The selected prototype places STLA-TDM in the toolbar breadcrumb in place of Workspace. The sidebar retains only the Stellantis wordmark above navigation. Its project section uses a native expandable disclosure with a folder icon and chevron; the separate create-project button remains available when the list is collapsed. Project navigation scrolls within the sidebar when needed.
