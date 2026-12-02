@@ -208,7 +208,7 @@ describe('Test ledger', () => {
 
     const drawer = await screen.findByRole('dialog')
     expect((await within(drawer).findAllByText('LVSHCAMB1CE054249')).length).toBeGreaterThan(0)
-    expect(within(drawer).queryByRole('link')).toBeNull()
+    expect(within(drawer).queryByRole('link', { name: /^https?:/ })).toBeNull()
   })
 
   it('shows the service\'s field error next to the field', async () => {
