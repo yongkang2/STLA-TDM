@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using StlaTdm.Api.Features.Catalog;
@@ -286,4 +287,48 @@ public class RegistrationRecoveryTests : IDisposable
         Assert.Equal((judgeOp, ErrorCodes.Forbidden), (kept.OpId, kept.LastErrorCode));
         Assert.Equal(Validities.Pending, (await ViewAsync(c.Colleague, c, record.Id)).Validity);
     }
-}
+
+    [Fact]
+    public async Task Originals_can_only_be_added_once_the_offline_registration_is_published_and_a_failed_item_is_resent_under_its_own_identity()
+    {
+        var c = await SetupAsync();
+        await LedgerAsync(c.Engineer, c);
+        Disconnect();
+        var saved = await RegisterAsync(c.Engineer, c, new { name = "Cold start", vin = "A1", executorId = c.ColleagueId });
+        var early = await c.Engineer.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, experimentId = saved.Id, name = "early.7z", kind = "file" });
+        Reconnect();
+        await SyncAsync(c.Engineer);
+
+        var first = Encoding.UTF8.GetBytes("first original");
+        var second = Encoding.UTF8.GetBytes("second original, resent");
+        var firstId = await BeginAsync(c.Engineer, c, saved.Id, "first.7z");
+        (await Put(c.Engineer, firstId, first)).EnsureSuccessStatusCode();
+        var secondId = await BeginAsync(c.Colleague, c, saved.Id, "second.7z");
+        var failed = await Complete(c.Colleague, secondId, second.Length + 5);
+        (await Put(c.Colleague, secondId, second)).EnsureSuccessStatusCode();
+        (await Complete(c.Engineer, firstId, first.Length)).EnsureSuccessStatusCode();
+        (await Complete(c.Colleague, secondId, second.Length)).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+        Assert.False(failed.IsSuccessStatusCode);
+        var items = (await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments/{saved.Id}/uploads")).Content.ReadFromJsonAsync<List<UploadItemView>>(Json))!;
+        Assert.Equal([firstId, secondId], items.Select(i => i.ItemId).ToArray());
+        Assert.Equal(["Engineer Eve", "Colleague Cal"], items.Select(i => i.UploadedByName).ToArray());
+        Assert.Equal(second, await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/uploads/{secondId}/download")).Content.ReadAsByteArrayAsync());
+        var record = await ViewAsync(c.Admin, c, saved.Id);
+        Assert.Equal((c.ColleagueId, c.EngineerId, 2), (record.ExecutorId, record.RegisteredBy, record.AttachmentCount));
+        Assert.Equal(["registered"], (await HistoryAsync(c.Admin, c, saved.Id)).Select(h => h.Kind).ToArray());
+    }
+
+    private static async Task<string> BeginAsync(Computer by, Ctx c, string recordId, string name)
+    {
+        var response = await by.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, experimentId = recordId, name, kind = "file" });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("itemId").GetString()!;
+    }
+
+    private static Task<HttpResponseMessage> Put(Computer by, string itemId, byte[] data) =>
+        by.Browser.PutContentAsync($"/api/uploads/{itemId}/files", new ByteArrayContent(data));
+
+    private static Task<HttpResponseMessage> Complete(Computer by, string itemId, long size) =>
+        by.Browser.PostAsync($"/api/uploads/{itemId}/complete", new { entries = new[] { new { path = "", kind = "file", size } } });}
