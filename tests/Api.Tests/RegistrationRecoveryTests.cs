@@ -331,4 +331,29 @@ public class RegistrationRecoveryTests : IDisposable
         by.Browser.PutContentAsync($"/api/uploads/{itemId}/files", new ByteArrayContent(data));
 
     private static Task<HttpResponseMessage> Complete(Computer by, string itemId, long size) =>
-        by.Browser.PostAsync($"/api/uploads/{itemId}/complete", new { entries = new[] { new { path = "", kind = "file", size } } });}
+        by.Browser.PostAsync($"/api/uploads/{itemId}/complete", new { entries = new[] { new { path = "", kind = "file", size } } });
+    [Fact]
+    public async Task A_correction_made_while_the_engine_is_publishing_waits_for_it_and_is_then_queued_as_an_edit_instead_of_being_lost()
+    {
+        var c = await SetupAsync();
+        await LedgerAsync(c.Engineer, c);
+        Disconnect();
+        var saved = await RegisterAsync(c.Engineer, c, new { name = "Cold start", vin = "a1" });
+        var outbox = Outbox(c.Engineer);
+        var create = Assert.Single(outbox.List(c.Engineer.AccountId, OutboxStatus.Pending));
+
+        Task<HttpResponseMessage>? correction = null;
+        c.Engineer.Services.GetRequiredService<SyncEngine>().AfterPublishedAsync = async _ =>
+        {
+            correction = EditAsync(c.Engineer, c, saved.Id, 0, new { name = "Cold start", vin = "A2" });
+            await Task.Delay(300);
+            Assert.False(correction.IsCompleted);
+        };
+        Reconnect();
+        await SyncAsync(c.Engineer);
+        Assert.Equal(HttpStatusCode.OK, (await correction!).StatusCode);
+        await SyncAsync(c.Engineer);
+        var published = Assert.Single(await LedgerAsync(c.Colleague, c));
+        Assert.Equal(("A2", 2), (published.Vin, published.Version));
+        Assert.Equal(["registered", "edited"], (await HistoryAsync(c.Colleague, c, saved.Id)).Select(h => h.Kind).ToArray());
+    }}

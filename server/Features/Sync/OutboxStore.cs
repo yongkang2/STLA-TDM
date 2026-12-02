@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Data.Sqlite;
 using StlaTdm.Api.Features.Experiments;
 using StlaTdm.Api.Storage.Sqlite;
@@ -20,6 +21,15 @@ public sealed record OutboxOperation(
     DateTimeOffset CreatedAt);
 
 public sealed record SyncCounts(int Pending, int Blocked, int Conflict);
+
+public sealed class OutboxClaim(OutboxOperation operation, SemaphoreSlim gate) : IDisposable
+{
+    private SemaphoreSlim? _gate = gate;
+
+    public OutboxOperation Operation { get; } = operation;
+
+    public void Dispose() => Interlocked.Exchange(ref _gate, null)?.Release();
+}
 
 // Local, durable queue of changes waiting to be published to the shared drive.
 public sealed class OutboxStore(StateDatabase database, TimeProvider time)
@@ -72,6 +82,43 @@ public sealed class OutboxStore(StateDatabase database, TimeProvider time)
     // Replaces the payload of an operation that is still waiting (and of the draft that mirrors it) in one transaction,
     // keeping the operation ID so the correction is still published once. Returns false when the operation is already published.
     public bool Revise(string accountId, string opId, string targetId, string payload)
+    {
+        // An operation the engine is publishing right now keeps its payload; once the claim is released the row is
+        // published and this returns false, so the caller queues the correction as a normal edit instead.
+        var gate = GateFor(opId);
+        if (!gate.Wait(ClaimWait)) return false;
+        try
+        {
+            return ReviseClaimed(accountId, opId, targetId, payload);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private static readonly TimeSpan ClaimWait = TimeSpan.FromSeconds(30);
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new();
+
+    private SemaphoreSlim GateFor(string opId) => _gates.GetOrAdd(opId, _ => new SemaphoreSlim(1, 1));
+
+    // Held by the sync engine for the whole publish of one operation. Returns null when the operation is no longer waiting.
+    // The operation is read after the claim, so it carries any correction made before the claim was taken.
+    public async Task<OutboxClaim?> ClaimAsync(string opId, CancellationToken cancellationToken = default)
+    {
+        var gate = GateFor(opId);
+        await gate.WaitAsync(cancellationToken);
+        var current = List(null, OutboxStatus.Pending).FirstOrDefault(o => o.OpId == opId);
+        if (current is null)
+        {
+            gate.Release();
+            _gates.TryRemove(opId, out _);
+            return null;
+        }
+        return new OutboxClaim(current, gate);
+    }
+
+    private bool ReviseClaimed(string accountId, string opId, string targetId, string payload)
     {
         using var connection = database.OpenConnection();
         using var transaction = connection.BeginTransaction();
