@@ -862,6 +862,86 @@ public class ExperimentTests : IDisposable
         Assert.Equal(2, (await ListAsync(s.Other, s)).Items.Count);
     }
 
+    private static Task<HttpResponseMessage> ImportToProject(Computer by, Setup s, string batchId, params object[] rows) =>
+        by.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/import", new { batchId, rows });
+
+    private static async Task<ExperimentList> ListProjectAsync(Computer by, Setup s) =>
+        (await (await by.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments")).Content.ReadFromJsonAsync<ExperimentList>(Json))!;
+
+    private static object ProjectRow(int row, object fields, string? validity = null, string? evidence = null) => new { row, validity, fields, evidence };
+
+    [Fact]
+    public async Task A_project_import_registers_independent_entries_with_only_the_required_fields_and_keeps_repeated_values()
+    {
+        var s = await SetupAsync();
+        var same = new { name = "Cold start", vin = "A1", testDate = "2026-03-11" };
+
+        var result = await Imported(await ImportToProject(s.Other, s, Op(),
+            ProjectRow(2, same), ProjectRow(3, same),
+            ProjectRow(4, new { name = "Bare", vin = "A2" }),
+            ProjectRow(5, new { name = "Old", vin = "A3", dataset = "D:\\legacy\\set1", legacyUrl = @"\\share\old\run1" })));
+
+        Assert.Equal(4, result.Created);
+        var all = (await ListProjectAsync(s.Admin, s)).Items.OrderBy(e => e.Name).ThenBy(e => e.Vin).ToList();
+        Assert.Equal(4, all.Count);
+        Assert.All(all, e => Assert.Equal("", e.CategoryId));
+        Assert.All(all, e => Assert.Equal(s.OtherId, e.RegisteredBy));
+        Assert.Equal(2, all.Count(e => e.Name == "Cold start"));
+        var bare = all.Single(e => e.Name == "Bare");
+        Assert.Equal(("", "", ""), (bare.TestDate, bare.VehicleModel, bare.ExecutorId));
+        var old = all.Single(e => e.Name == "Old");
+        Assert.Equal(("D:\\legacy\\set1", @"\\share\old\run1"), (old.Dataset, old.LegacyUrl));
+    }
+
+    [Fact]
+    public async Task Sending_a_project_import_again_creates_nothing_twice()
+    {
+        var s = await SetupAsync();
+        var batch = Op();
+        var rows = new[] { ProjectRow(2, new { name = "One", vin = "A1" }), ProjectRow(3, new { name = "One", vin = "A1" }) };
+
+        var first = await Imported(await ImportToProject(s.Engineer, s, batch, rows));
+        var again = await Imported(await ImportToProject(s.Engineer, s, batch, rows));
+
+        Assert.Equal(first.Rows.Select(r => r.Id), again.Rows.Select(r => r.Id));
+        Assert.Equal(2, (await ListProjectAsync(s.Admin, s)).Items.Count);
+    }
+
+    [Fact]
+    public async Task An_imported_row_keeps_the_source_row_color_evidence_in_its_history_without_deciding_validity()
+    {
+        var s = await SetupAsync();
+
+        var result = await Imported(await ImportToProject(s.Engineer, s, Op(),
+            ProjectRow(2, new { name = "Colored", vin = "A1" }, "valid", "colored:rgb FFC6EFCE"),
+            ProjectRow(3, new { name = "Plain", vin = "A2" }, null, "uncolored")));
+
+        var colored = await s.Admin.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{result.Rows[0].Id}/history");
+        var plain = await s.Admin.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{result.Rows[1].Id}/history");
+        var coloredHistory = Assert.Single((await colored.Content.ReadFromJsonAsync<List<ExperimentHistoryEntry>>(Json))!);
+        var plainHistory = Assert.Single((await plain.Content.ReadFromJsonAsync<List<ExperimentHistoryEntry>>(Json))!);
+
+        Assert.Equal("colored:rgb FFC6EFCE", Assert.Single(coloredHistory.Changes, c => c.Field == "validityEvidence").After);
+        Assert.Equal("uncolored", Assert.Single(plainHistory.Changes, c => c.Field == "validityEvidence").After);
+        var items = (await ListProjectAsync(s.Admin, s)).Items;
+        Assert.Equal(Validities.Valid, items.Single(e => e.Name == "Colored").Validity);
+        Assert.Equal(Validities.Pending, items.Single(e => e.Name == "Plain").Validity);
+    }
+
+    [Fact]
+    public async Task A_project_import_is_refused_for_an_archived_project_and_rejects_a_row_without_a_vehicle_identifier()
+    {
+        var s = await SetupAsync();
+
+        var result = await Imported(await ImportToProject(s.Engineer, s, Op(), ProjectRow(2, new { name = "No vehicle" }), ProjectRow(3, new { name = "Fine", vin = "A1" })));
+        var project = (await (await s.Admin.Browser.GetAsync("/api/catalog")).Content.ReadFromJsonAsync<CatalogView>(Json))!.Projects[0];
+        await s.Admin.Browser.PatchAsync($"/api/projects/{s.ProjectId}", new { opId = Op(), archived = true, baseVersion = project.Version });
+
+        Assert.Equal(("invalid", "vin"), (result.Rows[0].Status, result.Rows[0].Field));
+        Assert.Equal(1, result.Created);
+        Assert.Equal("archived", await CodeAsync(await ImportToProject(s.Engineer, s, Op(), ProjectRow(2, new { name = "Late", vin = "A1" }))));
+    }
+
     private async Task<(string ProjectId, string CategoryId)> ExtraProjectAsync(Setup s, string name)
     {
         var project = await (await s.Admin.Browser.PostAsync("/api/projects", new { opId = Op(), name })).Content.ReadFromJsonAsync<ProjectView>(Json);

@@ -70,7 +70,7 @@ public sealed record ExperimentFields(
     string? BatteryConfig = null, string? Comment = null, string? Dataset = null, string? LegacyUrl = null);
 
 // An empty CategoryId is a direct project entry that belongs to no legacy category.
-public sealed record CreateExperiment(string Id, string CategoryId, string RegisteredBy, string? Validity, ExperimentFields Fields, string? TestId = null);
+public sealed record CreateExperiment(string Id, string CategoryId, string RegisteredBy, string? Validity, ExperimentFields Fields, string? TestId = null, string? Evidence = null);
 
 public sealed record UpdateExperiment(string Id, int BaseVersion, ExperimentFields Fields);
 
@@ -130,7 +130,8 @@ public static class ExperimentReducers
                 };
                 Assign(e, c.Fields);
                 e.LastSeq = receipt.Seq;
-                e.History.Add(new HistoryEvent(receipt.Seq, receipt.At, c.RegisteredBy, HistoryKinds.Registered, []));
+                e.History.Add(new HistoryEvent(receipt.Seq, receipt.At, c.RegisteredBy, HistoryKinds.Registered,
+                    c.Evidence is null ? [] : [new FieldChange("validityEvidence", null, c.Evidence)]));
                 e.DirectoryName = $"{(c.Fields.TestDate.Length > 0 ? c.Fields.TestDate.Replace("-", "") : "undated")}-{c.Id[..8]}";
                 state.Experiments[c.Id] = e;
                 state.IndexRecord(e.CategoryId, e.Name);

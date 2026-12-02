@@ -59,8 +59,8 @@ public static class ExperimentEndpoints
         group.MapPost("/import", (string projectId, ImportRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
             Run(c, a, t, async (account, me) =>
             {
-                if (string.IsNullOrWhiteSpace(r.CategoryId) || r.Rows is null) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "A category and rows are required.", "rows");
-                return Results.Json(await s.ImportAsync(account, me, projectId, r.CategoryId, r.BatchId ?? "", r.Rows, Blank(r.TestId)));
+                if (r.Rows is null) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Rows are required.", "rows");
+                return Results.Json(await s.ImportAsync(account, me, projectId, Blank(r.CategoryId) ?? "", r.BatchId ?? "", r.Rows, Blank(r.TestId)));
             }));
 
         group.MapPut("/{id}", (string projectId, string id, UpdateExperimentRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
