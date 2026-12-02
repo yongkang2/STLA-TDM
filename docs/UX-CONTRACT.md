@@ -34,7 +34,7 @@ A project is the scope for a test-data ledger and ordinary project files. On 202
 | Existing app bar | Account, language, shared-drive status, and existing team controls |
 | Project navigation | Confirm and switch the project and its ledger/file views |
 | Ledger | Browse individual entries, register, filter, and open records |
-| Project files | Browse folders, upload ordinary files, rename folders, and move materials |
+| Project files | Browse folders, upload ordinary files, rename folders, and move materials; the "Test record originals" view lists record originals with an Open record link |
 | Search | Find project registrations and materials and identify each result's context |
 | Record details | View entry fields, validity, originals, and history; edit information or supplement data |
 | History | Show registration, field before/after changes, validity, upload/withdrawal, and folder organization events with operator and time |
@@ -70,7 +70,7 @@ Sign-in and registration share one page, and signing in leads directly to the le
 | View history | Open history from the record or affected folder/material. Show operator/time, field before/after values, and relevant file or folder events. | Retain history through renames, moves, and later edits. Detailed history placement remains to be designed. |
 | Browse and organize files | Open project files, create nested folders, upload/download, rename folders, and move materials as a team member. | Preserve record associations and history. Technical path behavior and move interactions require design. |
 | Excel import | Retain preview, mapping, correction/skip, and result workflow, adapted to project-level entries and current required fields. | Preserve retryable data and batch identity. Legacy-link/color mapping and detailed import UI require review. |
-| Upload and download | In record details, upload original data linked to that entry. In project files, upload ordinary materials to the selected folder. | Show transfer, verification, publishing, and per-item failure states. Keep successful items available and permit failed-item retry. |
+| Upload and download | In record details, upload original data linked to that entry. In project files, upload ordinary materials to the selected folder. | Show transfer, verification, publishing, and per-item failure states. Keep successful items available and permit failed-item retry. Record details link to the same originals in Project files; unfinished items can be reselected. |
 | Withdraw upload item | Keep the existing uploader/administrator withdrawal rule and retained-original behavior. Show the affected original name and the consequence. | Record the operation, preserve the item on failure, and restore focus after completion. |
 
 ## Components and Feedback
