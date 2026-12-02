@@ -200,6 +200,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         {
             if (operation.Action != ExperimentActions.Create) continue;
             var draft = JsonSerializer.Deserialize<CreateExperiment>(operation.Payload, Json)!;
+            if (draft.CategoryId.Length == 0) continue;
             yield return (operation.Scope, TestDefinition.For(draft.CategoryId, draft.Fields.Name) with { PendingOnly = true });
         }
     }

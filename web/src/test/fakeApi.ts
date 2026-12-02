@@ -76,10 +76,12 @@ export function installFakeApi(
     sync?: { pending?: number; blocked?: number; conflict?: number; lastSuccessAt?: string | null }
     projects?: FakeProject[]
     experiments?: Record<string, unknown>[]
+    registration?: { syncState?: 'synced' | 'pending'; failures?: number }
   } = {},
 ) {
   const projects = options.projects ?? defaultProjects()
   let nextId = 100
+  let registrationFailures = options.registration?.failures ?? 0
   const accounts = [...(options.accounts ?? [{ username: 'ada', displayName: 'Ada', password: 'correct horse', preferredLocale: null }])]
   let signedIn = options.signedInAs
   const calls: RecordedCall[] = []
@@ -260,7 +262,7 @@ export function installFakeApi(
     const me = team.role === 'admin' ? 'm1' : 'm2'
     const fieldsOf = (value: unknown) => value as Record<string, string | null>
     const invalid = (f: Record<string, string | null>) =>
-      (['name', 'testDate', 'vin', 'vehicleModel'] as const).find((k) => !f[k] || String(f[k]).trim() === '') ?? (/^[A-Za-z0-9-]{3,32}$/.test(String(f.vin).trim()) ? null : 'vin')
+      (['name', 'vin'] as const).find((k) => !f[k] || String(f[k]).trim() === '') ?? (/^[A-Za-z0-9._-]{1,32}$/.test(String(f.vin).trim()) ? null : 'vin')
 
     if (id === 'import' && method === 'POST') {
       const sent = (body?.rows ?? []) as { row: number; validity: string; fields: Record<string, string | null> }[]
@@ -293,10 +295,17 @@ export function installFakeApi(
       const f = fieldsOf(body?.fields)
       const bad = invalid(f)
       if (bad) return error(400, 'field-invalid', bad)
+      if (registrationFailures > 0) {
+        registrationFailures -= 1
+        return error(409, 'shared-disconnected')
+      }
+      const retried = experiments.find((e) => e.opId === body?.opId)
+      if (retried) return Response.json(retried, { status: 201 })
       const created = {
-        id: `e${experiments.length + 1}`, projectId, categoryId: body?.categoryId, testId: body?.testId, ...f, vin: String(f.vin).trim().toUpperCase(),
-        executorName: 'Ada', registeredBy: me, registeredByName: 'Ada', createdAt: '2026-11-26T08:00:00Z', updatedAt: '2026-11-26T08:00:00Z',
-        validity: 'pending', version: 1, syncState: 'synced', syncError: null,
+        id: `e${experiments.length + 1}`, opId: body?.opId, projectId, categoryId: body?.categoryId ?? '', testId: body?.testId, ...f, vin: String(f.vin).trim().toUpperCase(),
+        testDate: f.testDate ?? '', vehicleModel: f.vehicleModel ?? '', executorId: f.executorId ?? '', executorName: '',
+        registeredBy: me, registeredByName: 'Ada', createdAt: '2026-11-26T08:00:00Z', updatedAt: '2026-11-26T08:00:00Z',
+        validity: 'pending', version: options.registration?.syncState === 'pending' ? 0 : 1, syncState: options.registration?.syncState ?? 'synced', syncError: null,
       }
       experiments.push(created)
       return Response.json(created, { status: 201 })

@@ -73,6 +73,7 @@ public sealed class ProjectScopeState : IJsonOnDeserialized
 
     internal void IndexRecord(string categoryId, string name, string? previousName = null)
     {
+        if (categoryId.Length == 0) return;
         var test = TestDefinition.For(categoryId, name);
         if (previousName is not null)
         {

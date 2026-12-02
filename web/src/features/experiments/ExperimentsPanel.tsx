@@ -1,7 +1,7 @@
 import { Alert, Button, Input, Select, Table } from 'antd'
-import { apiFetch } from '../../api/client.ts'
+import { apiFetch, newOperationId } from '../../api/client.ts'
 import { useNavigate, useSearchParams } from 'react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { testPath, type TestDefinition } from '../../api/catalog.ts'
 import { LayerDrawer } from '../../app/Layers.tsx'
 import { errorMessageKey } from '../../api/errorMessages.ts'
@@ -51,6 +51,14 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const [reloadKey, setReloadKey] = useState(0)
   const [opened, setOpened] = useState<Experiment>()
   const [form, setForm] = useState<'create' | 'edit'>()
+  const [notice, setNotice] = useState<'published' | 'local'>()
+  // One operation ID per registration form, so retrying a save after a failure cannot register the entry twice.
+  const registrationOp = useRef('')
+  const openRegistration = () => {
+    registrationOp.current = newOperationId()
+    setNotice(undefined)
+    setForm('create')
+  }
   const navigate = useNavigate()
 
   // Typing waits 300 ms before it filters; Enter and clearing apply at once through the same state.
@@ -157,14 +165,25 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
           <Button loading={checking} onClick={() => void checkOriginals()}>{t('consistency.check')}</Button>
         )}
         {canRegister && test && (
-          <>
-            <Button onClick={() => void navigate(`${testPath(projectId, categoryId, testId)}/import`)}>{t('import.button')}</Button>
-            <Button type="primary" onClick={() => setForm('create')}>
-              {t('ledger.register')}
-            </Button>
-          </>
+          <Button onClick={() => void navigate(`${testPath(projectId, categoryId, testId)}/import`)}>{t('import.button')}</Button>
+        )}
+        {canRegister && (
+          <Button type="primary" onClick={openRegistration}>
+            {t('ledger.register')}
+          </Button>
         )}
       </div>
+      {notice && (
+        <Alert
+          role="status"
+          type={notice === 'published' ? 'success' : 'warning'}
+          showIcon
+          closable
+          title={t(notice === 'published' ? 'ledger.published' : 'ledger.savedLocally')}
+          onClose={() => setNotice(undefined)}
+          style={{ margin: '12px 0' }}
+        />
+      )}
       {linkFailure && <Alert type="error" title={linkFailure} role="alert" />}
       {checkFailure && <Alert type="error" title={checkFailure} role="alert" />}
       <LayerDrawer open={checkOpen} size={640} context={test?.name ?? t('nav.ledger')} title={t('consistency.check')} onClose={() => setCheckOpen(false)}>
@@ -247,7 +266,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
           loading={loading}
           dataSource={items}
           pagination={{ current: page, pageSize, total, showSizeChanger: false, hideOnSinglePage: true, onChange: setPage }}
-          locale={{ emptyText: active ? t('ledger.noMatch') : t('ledger.noRecords') }}
+          locale={{ emptyText: active ? t('ledger.noMatch') : t(test ? 'ledger.noRecords' : 'ledger.noEntries') }}
           columns={[
             { title: t('ledger.col.vehicle'), dataIndex: 'vin', width: 190, rowScope: 'row' },
             {
@@ -264,7 +283,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               dataIndex: 'testDate',
               render: (date: string, row) => (
                 <button type="button" className="link-button" onClick={() => setOpened(row)}>
-                  {date}
+                  {date || '-'}
                 </button>
               ),
             },
@@ -294,16 +313,18 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
 
       <ExperimentDrawer
         experiment={open}
-        testName={open?.name ?? test?.name ?? ''}
+        testName={open?.name ?? test?.name ?? t('nav.ledger')}
+        fixedName={form === 'edit' ? (open?.testId ? open.name : undefined) : test?.name}
         form={form}
         members={members}
-        defaultExecutorId={me?.memberId ?? null}
         onCancelForm={() => setForm(undefined)}
         onSubmitForm={async (fields: ExperimentFields) => {
           if (form === 'edit' && open) {
             await updateExperiment(projectId, open.id, open.version, fields)
-          } else if (categoryId && testId) {
-            setOpened(await registerExperiment(projectId, categoryId, fields, testId))
+          } else {
+            const created = await registerExperiment(projectId, fields, categoryId && testId ? { categoryId, testId } : {}, registrationOp.current)
+            setNotice(created.syncState === 'synced' ? 'published' : 'local')
+            setOpened(undefined)
           }
           setForm(undefined)
           reload()

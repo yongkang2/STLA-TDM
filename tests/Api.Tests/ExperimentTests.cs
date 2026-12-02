@@ -93,10 +93,10 @@ public class ExperimentTests : IDisposable
     [Theory]
     [InlineData("name", "")]
     [InlineData("testDate", "2026-13-01")]
-    [InlineData("vin", "x")]
-    [InlineData("vehicleModel", " ")]
-    [InlineData("executorId", "")]
-    public async Task Each_required_field_is_checked_and_named_in_the_error(string field, string value)
+    [InlineData("vin", "has space")]
+    [InlineData("vin", "")]
+    [InlineData("vehicleModel", "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789X")]
+    public async Task Each_checked_field_is_named_in_the_error(string field, string value)
     {
         var s = await SetupAsync();
         var fields = new Dictionary<string, object?>
@@ -135,6 +135,130 @@ public class ExperimentTests : IDisposable
         await Created(await Register(s.Engineer, s, Fields(s.EngineerId), op));
 
         Assert.Single((await ListAsync(s.Engineer, s)).Items);
+    }
+
+    private static Task<HttpResponseMessage> RegisterDirect(Computer by, Setup s, object fields, string? opId = null, string? validity = null) =>
+        by.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments", new { opId = opId ?? Op(), validity, fields });
+
+    [Theory]
+    [InlineData("A1")]
+    [InlineData("7")]
+    [InlineData("LVSHCAMB1CE054249")]
+    public async Task A_project_entry_needs_only_a_vehicle_identifier_and_a_test_name_and_a_colleague_sees_it(string vehicle)
+    {
+        var s = await SetupAsync();
+
+        var created = await Created(await RegisterDirect(s.Engineer, s, new { name = " Cold start ", vin = vehicle }));
+        var seen = Assert.Single((await Query(s.Other, s, "")).Items);
+
+        Assert.Equal("synced", created.SyncState);
+        Assert.Equal(created.Id, seen.Id);
+        Assert.Equal("Cold start", seen.Name);
+        Assert.Equal(vehicle, seen.Vin);
+        Assert.Equal("", seen.CategoryId);
+        Assert.Null(seen.TestId);
+        Assert.Equal("", seen.TestDate);
+        Assert.Equal("", seen.VehicleModel);
+        Assert.Equal("", seen.ExecutorId);
+        Assert.Null(seen.BatteryConfig);
+        Assert.Null(seen.Comment);
+        Assert.Equal(s.EngineerId, seen.RegisteredBy);
+        Assert.Equal("Engineer Eve", seen.RegisteredByName);
+        Assert.NotEqual(default, seen.CreatedAt);
+    }
+
+    [Fact]
+    public async Task Optional_fields_that_are_blank_are_stored_as_not_provided_and_a_given_value_is_trimmed()
+    {
+        var s = await SetupAsync();
+
+        var blank = await Created(await RegisterDirect(s.Engineer, s,
+            new { name = "Blank", vin = "a1", testDate = "", vehicleModel = "  ", executorId = " ", batteryConfig = " ", comment = "\n" }));
+        var given = await Created(await RegisterDirect(s.Engineer, s,
+            new { name = "Given", vin = "a2", testDate = "2026-03-11", vehicleModel = " BYD Han ", executorId = s.OtherId, batteryConfig = " 75 kWh ", comment = " note " }));
+
+        Assert.Equal(("", "", "", null, null, "A1"), (blank.TestDate, blank.VehicleModel, blank.ExecutorId, blank.BatteryConfig, blank.Comment, blank.Vin));
+        Assert.Equal(("2026-03-11", "BYD Han", s.OtherId, "75 kWh", "note"), (given.TestDate, given.VehicleModel, given.ExecutorId, given.BatteryConfig, given.Comment));
+        Assert.Equal(HttpStatusCode.BadRequest, (await RegisterDirect(s.Engineer, s, new { name = "Bad", vin = "A3", testDate = "2026-13-01" })).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("name")]
+    [InlineData("vin")]
+    public async Task A_project_entry_without_its_vehicle_or_test_name_is_refused_and_names_the_field(string missing)
+    {
+        var s = await SetupAsync();
+        var fields = new Dictionary<string, object?> { ["name"] = "Cold start", ["vin"] = "A1" };
+        fields.Remove(missing);
+
+        var response = await RegisterDirect(s.Engineer, s, fields);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(missing, (await response.Content.ReadFromJsonAsync<ApiErrorBody>())?.Field);
+        Assert.Empty((await Query(s.Engineer, s, "")).Items);
+    }
+
+    [Fact]
+    public async Task Project_entries_with_the_same_vehicle_name_and_date_are_independent_but_retrying_one_operation_adds_nothing()
+    {
+        var s = await SetupAsync();
+        var fields = new { name = "Cold start", vin = "A1", testDate = "2026-03-11" };
+        var op = Op();
+
+        var first = await Created(await RegisterDirect(s.Engineer, s, fields, op));
+        var retry = await Created(await RegisterDirect(s.Engineer, s, fields, op));
+        var second = await Created(await RegisterDirect(s.Engineer, s, fields));
+
+        Assert.Equal(first.Id, retry.Id);
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(2, (await Query(s.Admin, s, "")).Total);
+    }
+
+    [Fact]
+    public async Task A_new_entry_always_starts_pending_and_cannot_be_registered_as_valid()
+    {
+        var s = await SetupAsync();
+
+        var created = await Created(await RegisterDirect(s.Engineer, s, new { name = "Cold start", vin = "A1" }, validity: "valid"));
+
+        Assert.Equal(Validities.Pending, created.Validity);
+    }
+
+    [Fact]
+    public async Task Project_entries_and_legacy_category_records_share_one_ledger_and_an_entry_can_be_edited_and_judged()
+    {
+        var s = await SetupAsync();
+        var legacy = await Created(await Register(s.Engineer, s, Fields(s.EngineerId)));
+        var direct = await Created(await RegisterDirect(s.Engineer, s, new { name = "Direct", vin = "A1" }));
+
+        var edit = await s.Engineer.Browser.PutAsync($"/api/projects/{s.ProjectId}/experiments/{direct.Id}",
+            new { opId = Op(), baseVersion = 1, fields = new { name = "Direct", vin = "A1", comment = "added later" } });
+        var judged = await s.Admin.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/{direct.Id}/validity", new { opId = Op(), baseVersion = 2, validity = "valid" });
+
+        Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, judged.StatusCode);
+        var all = (await Query(s.Other, s, "")).Items;
+        Assert.Equal(2, all.Count);
+        Assert.Equal("added later", all.Single(i => i.Id == direct.Id).Comment);
+        Assert.Equal(s.CategoryId, all.Single(i => i.Id == legacy.Id).CategoryId);
+        Assert.Single((await ListAsync(s.Other, s)).Items);
+    }
+
+    [Fact]
+    public async Task A_project_entry_saved_offline_is_published_once_when_the_drive_returns()
+    {
+        var s = await SetupAsync();
+        await ListAsync(s.Engineer, s);
+        var hidden = _share.Path + "-offline";
+        Directory.Move(_share.Path, hidden);
+
+        var saved = await Created(await RegisterDirect(s.Engineer, s, new { name = "Field", vin = "A1" }));
+        Directory.Move(hidden, _share.Path);
+        await s.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+        await s.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+
+        Assert.Equal("pending", saved.SyncState);
+        Assert.Equal("Field", Assert.Single((await Query(s.Other, s, "")).Items).Name);
     }
 
     [Fact]
@@ -601,7 +725,7 @@ public class ExperimentTests : IDisposable
         var result = await Imported(await Import(s.Engineer, s, Op(),
             Row(2, Fields(s.EngineerId, "Cold start", vin: "LVSHCAMB1CE054249"), "valid"),
             Row(3, Fields(s.OtherId, "Hot soak", date: "2026-03-12", vin: "lvshcamb1ce054250")),
-            Row(4, Fields(s.EngineerId, "Bad VIN", vin: "x")),
+            Row(4, Fields(s.EngineerId, "Bad VIN", vin: "bad vin")),
             Row(5, Fields("someone-who-left", "Stranger")),
             Row(6, Fields(s.EngineerId, "Odd state"), "maybe")));
 

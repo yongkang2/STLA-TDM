@@ -49,8 +49,8 @@ public static class ExperimentEndpoints
         group.MapPost("/", (string projectId, RegisterExperimentRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
             Run(c, a, t, async (account, me) =>
             {
-                if (r.Fields is null || string.IsNullOrWhiteSpace(r.CategoryId)) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Fields are required.", "fields");
-                return Results.Json(await s.RegisterAsync(account, me, projectId, Op(r.OpId), r.CategoryId, r.Validity, r.Fields, Blank(r.TestId)), statusCode: 201);
+                if (r.Fields is null) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Fields are required.", "fields");
+                return Results.Json(await s.RegisterAsync(account, me, projectId, Op(r.OpId), Blank(r.CategoryId), r.Fields, Blank(r.TestId)), statusCode: 201);
             }));
 
         group.MapPost("/import", (string projectId, ImportRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>

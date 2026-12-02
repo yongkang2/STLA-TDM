@@ -14,10 +14,11 @@ interface Props {
   experiment: Experiment | undefined
   /** The test the record belongs to, shown above the drawer title. */
   testName: string
+  /** The test name that a form cannot change: a record registered in, or already belonging to, a named test. */
+  fixedName?: string
   /** Registering a new record or editing the open one replaces the details in the same drawer. */
   form: 'create' | 'edit' | undefined
   members: MemberView[]
-  defaultExecutorId: string | null
   onCancelForm: () => void
   onSubmitForm: (fields: ExperimentFields) => Promise<void>
   canEdit: boolean
@@ -30,11 +31,13 @@ interface Props {
   onUploaded: () => void
 }
 
+const noValue = '-'
+
 function safeLink(url: string): string | undefined {
   return /^https?:\/\//i.test(url) ? url : undefined
 }
 
-export function ExperimentDrawer({ experiment: liveExperiment, testName, form: liveForm, members, defaultExecutorId, onCancelForm, onSubmitForm, canEdit, canJudge, memberId, isAdmin, onClose, onEdit, onJudge, onUploaded }: Props) {
+export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedName, form: liveForm, members, onCancelForm, onSubmitForm, canEdit, canJudge, memberId, isAdmin, onClose, onEdit, onJudge, onUploaded }: Props) {
   const { t, locale } = useI18n()
   const [choice, setChoice] = useState<Validity>()
   const [busy, setBusy] = useState(false)
@@ -48,7 +51,8 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, form: l
 
   const copyLink = async (test: Experiment) => {
     try {
-      const url = new URL(`/experiments/${test.projectId}/${test.categoryId}${test.testId ? `/${test.testId}` : ''}`, window.location.origin)
+      const scope = test.categoryId ? `/${test.categoryId}${test.testId ? `/${test.testId}` : ''}` : ''
+      const url = new URL(`/experiments/${test.projectId}${scope}`, window.location.origin)
       url.searchParams.set('test', test.id)
       await navigator.clipboard.writeText(url.href)
       setCopied(true)
@@ -86,7 +90,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, form: l
         onClose()
       }}
       size={form ? 560 : 480}
-      title={form ? t(form === 'create' ? 'ledger.form.registerTitle' : 'ledger.form.editTitle') : experiment && `${experiment.testDate} · ${experiment.vin}`}
+      title={form ? t(form === 'create' ? 'ledger.form.registerTitle' : 'ledger.form.editTitle') : experiment && [experiment.testDate, experiment.vin].filter(Boolean).join(' · ')}
       extra={!form && experiment && published && (
         <Button size="small" onClick={() => void copyLink(experiment)}>
           {t(copied ? 'ledger.linkCopied' : 'ledger.copyLink')}
@@ -98,9 +102,8 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, form: l
           key={form === 'edit' ? experiment?.id : 'create'}
           mode={form}
           initial={form === 'edit' ? experiment : undefined}
-          testName={testName}
+          fixedName={fixedName}
           members={members}
-          defaultExecutorId={defaultExecutorId}
           onClose={onCancelForm}
           onSubmit={onSubmitForm}
         />
@@ -111,13 +114,13 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, form: l
           )}
           <dl className="status-details">
             <dt>{t('ledger.col.date')}</dt>
-            <dd>{experiment.testDate}</dd>
+            <dd>{experiment.testDate || noValue}</dd>
             <dt>{t('ledger.col.vin')}</dt>
             <dd>{experiment.vin}</dd>
             <dt>{t('ledger.col.model')}</dt>
-            <dd>{experiment.vehicleModel}</dd>
+            <dd>{experiment.vehicleModel || noValue}</dd>
             <dt>{t('ledger.col.executor')}</dt>
-            <dd>{experiment.executorName}</dd>
+            <dd>{experiment.executorName || noValue}</dd>
             <dt>{t('ledger.col.validity')}</dt>
             <dd>{t(validityText[experiment.validity])}</dd>
             {experiment.batteryConfig && (
