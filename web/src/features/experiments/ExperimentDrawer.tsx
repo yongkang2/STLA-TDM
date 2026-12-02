@@ -5,10 +5,10 @@ import type { Experiment, ExperimentFields, Validity } from '../../api/experimen
 import type { MemberView } from '../../api/team.ts'
 import { LayerDrawer } from '../../app/Layers.tsx'
 import { useI18n } from '../../i18n/useI18n.ts'
-import type { MessageKey } from '../../i18n/messages.ts'
 import { UploadsSection } from '../uploads/UploadsSection.tsx'
 import { ExperimentForm } from './ExperimentForm.tsx'
 import { ExperimentHistory } from './ExperimentHistory.tsx'
+import { syncMessageKey } from './syncMessage.ts'
 import { validityText } from './validity.ts'
 
 interface Props {
@@ -111,7 +111,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
       ) : experiment && (
         <>
           {experiment.syncState !== 'synced' && (
-            <Alert type="warning" showIcon title={t(`ledger.sync.${experiment.syncState}` as MessageKey)} style={{ marginBottom: 16 }} />
+            <Alert type="warning" showIcon title={t(syncMessageKey(experiment.syncState, experiment.syncError))} style={{ marginBottom: 16 }} />
           )}
           <dl className="status-details">
             <dt>{t('ledger.col.date')}</dt>
@@ -186,7 +186,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
           {published && !canJudge && (
             <p className="setup-intro">{t('ledger.judge.submitterOnly', { name: experiment.registeredByName })}</p>
           )}
-          {published && canEdit && (
+          {canEdit && (
             <div className="setup-actions">
               <Button onClick={onEdit}>{t('ledger.edit')}</Button>
             </div>

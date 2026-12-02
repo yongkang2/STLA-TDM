@@ -338,6 +338,31 @@ describe('Test ledger', () => {
     expect(await screen.findByText('本机已保存，等待同步')).toBeTruthy()
   })
 
+  it.each([
+    ['lock-busy', '本机已保存。共享盘正被其他同事写入，稍后自动重试。'],
+    ['shared-disconnected', '本机已保存。共享盘未连接，连接后自动同步。'],
+    ['version-conflict', '他人已先修改此记录，你的修改已保留在本机，需要处理。'],
+    ['forbidden', '你无权发布这项修改，已保留在本机，需要处理。'],
+  ])('explains why a queued change is waiting (%s)', async (code, text) => {
+    renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, syncState: code === 'lock-busy' || code === 'shared-disconnected' ? 'pending' : 'conflict', syncError: code }] })
+
+    expect((await screen.findAllByText(text)).length).toBeGreaterThan(0)
+  })
+
+  it('explains a revoked computer apart from a busy share', async () => {
+    renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, syncState: 'blocked', syncError: 'device-not-approved' }] })
+
+    expect((await screen.findAllByText('本机已保存。这台电脑尚未获得批准，暂时无法发布。')).length).toBeGreaterThan(0)
+  })
+
+  it('lets a registration that is still waiting to sync be corrected', async () => {
+    renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, syncState: 'pending', version: 0 }] })
+    const user = userEvent.setup()
+
+    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+    expect(await screen.findByRole('button', { name: /编\s?辑/ })).toBeTruthy()
+  })
+
   it('offers no registration in an archived category', async () => {
     renderAt('/experiments/p1/c1/t1', { archivedCategory: true })
 
