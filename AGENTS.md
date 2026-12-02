@@ -7,3 +7,17 @@ Both collaborators and their agents must follow the [GitHub workflow](docs/CONTR
 Follow the [language conventions](docs/CONTRIBUTING.md#language-conventions): branch names, commits, PRs, and documents are in English first. Every user-visible string in the application exists in both Chinese and English.
 
 When releasing or changing the product version, assess the compatibility impact according to the [product versioning rules](docs/CONTRIBUTING.md#product-versioning) and explain the reason for the version bump in the PR.
+
+## Agent skills
+
+### Issue tracker
+
+Before creating or working from issues or feature specs, read [the GitHub Issues conventions](docs/agents/issue-tracker.md).
+
+### Triage labels
+
+Before triaging incoming issues, read [the label mapping](docs/agents/triage-labels.md).
+
+### Domain docs
+
+Before exploring domain behavior or updating terms and decisions, read [the single-context domain rules](docs/agents/domain.md). The canonical glossary is `docs/GLOSSARY.md`.

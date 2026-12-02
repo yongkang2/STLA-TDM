@@ -64,6 +64,7 @@ The application runs in the background without a console window. Closing the bro
 | Acceptance criteria | [First-release acceptance](PRD.md#7-first-release-acceptance-criteria) · [Share performance and local footprint](PRD.md#71-shared-drive-performance-and-local-footprint) · [Package upgrade and shared lock acceptance](PRD.md#72-package-upgrade-and-shared-lock-acceptance) |
 | Front-end design | [Visual guidelines and ledger mockup](DESIGN.md) · [Home skeleton](UX-CONTRACT.md#home-page-skeleton) · [Interaction contract](UX-CONTRACT.md) |
 | Terminology | [Project glossary](GLOSSARY.md) |
+| Agent skills | [GitHub Issues](agents/issue-tracker.md) · [Triage labels](agents/triage-labels.md) · [Domain documentation](agents/domain.md) |
 | Collaboration | [Language conventions](CONTRIBUTING.md#language-conventions) · [GitHub branch and review workflow](CONTRIBUTING.md#github-workflow) · [Product versioning](CONTRIBUTING.md#product-versioning) · [Documentation sync rules](CONTRIBUTING.md#ship-documentation-with-project-changes) |
 
 ## Documentation Maintenance
