@@ -5,6 +5,7 @@ using StlaTdm.Api.Features.Identity;
 using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Experiments;
 using StlaTdm.Api.Features.Uploads;
+using StlaTdm.Api.Features.Search;
 using StlaTdm.Api.Features.Team;
 using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Workspace;
@@ -86,6 +87,7 @@ app.MapCatalog();
 app.MapExperiments();
 app.MapGet("/api/cache", (CacheBudget cache) => Results.Json(cache.Report()));
 app.MapUploads();
+app.MapSearch();
 app.MapGet("/api/diagnostics/download", (StorageContext storage) =>
     Results.File(StlaTdm.Api.Storage.Logging.DiagnosticBundle.Create(storage.Paths.Logs), "application/zip", "STLA-TDM-diagnostics.zip"))
     .RequireAuthorization();
