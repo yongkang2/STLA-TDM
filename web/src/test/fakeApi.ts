@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import type { TestDefinition } from '../api/catalog.ts'
+import type { ActivityItem } from '../api/overview.ts'
 import type { Locale } from '../i18n/messages.ts'
 
 export interface FakeAccount {
@@ -77,8 +78,10 @@ export function installFakeApi(
     projects?: FakeProject[]
     experiments?: Record<string, unknown>[]
     registration?: { syncState?: 'synced' | 'pending'; failures?: number }
+    activity?: ActivityItem[]
   } = {},
 ) {
+  const activity = options.activity ?? []
   const projects = options.projects ?? defaultProjects()
   let nextId = 100
   let registrationFailures = options.registration?.failures ?? 0
@@ -152,6 +155,17 @@ export function installFakeApi(
     }
     if (url.startsWith('/api/uploads') || /\/(experiments|resource-folders)\/[^/]+\/uploads$/.test(url) || /\/resources\/search/.test(url) || /\/record-files/.test(url) || /\/uploads\/[^/]+\/(entries|withdraw|download|move)/.test(url) || /^\/api\/projects\/[^/]+\/search(\?|$)/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
     if (url === '/api/catalog' || url.startsWith('/api/projects')) return respondCatalog(url, method, body, current !== undefined)
+    if (url.startsWith('/api/overview/activity?')) {
+      if (!current) return error(401, 'unauthenticated')
+      const query = new URLSearchParams(url.split('?')[1])
+      const from = Date.parse(query.get('from') ?? '')
+      const to = Date.parse(query.get('to') ?? '')
+      const projectId = query.get('projectId')
+      return Response.json({
+        items: activity.filter((item) => Date.parse(item.at) >= from && Date.parse(item.at) < to && (!projectId || item.projectId === projectId)),
+        stale: false,
+      })
+    }
     if (url === '/api/sync') return current ? Response.json(sync) : error(401, 'unauthenticated')
     if (url === '/api/sync/retry') {
       Object.assign(sync, { pending: 0, lastSuccessAt: '2026-11-26T11:00:00Z' })

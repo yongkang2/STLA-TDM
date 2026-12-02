@@ -5,6 +5,7 @@ import { RequireAuth } from '../features/account/RequireAuth.tsx'
 import { CatalogProvider } from '../features/catalog/CatalogProvider.tsx'
 import { ScopePage } from '../features/catalog/ScopePage.tsx'
 import { SearchPage } from '../features/search/SearchPage.tsx'
+import { OverviewPage } from '../features/overview/OverviewPage.tsx'
 import { SyncProvider } from '../features/sync/SyncProvider.tsx'
 import { JoinPage } from '../features/team/JoinPage.tsx'
 import { RequireTeam } from '../features/team/RequireTeam.tsx'
@@ -35,7 +36,15 @@ export function App() {
             </RequireAuth>
           }
         >
-          <Route index element={<Navigate to="/experiments" replace />} />
+          <Route index element={<Navigate to="/overview" replace />} />
+          <Route
+            path="overview"
+            element={
+              <RequireTeam>
+                <OverviewPage />
+              </RequireTeam>
+            }
+          />
           <Route path="setup" element={<SetupPage />} />
           <Route path="join" element={<JoinPage />} />
           <Route
