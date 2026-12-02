@@ -32,4 +32,7 @@ The judgment for an individual **Test record**, with three distinct states: pend
 The team member who creates a **Test record**, retained as its submission identity through later edits. The submitting member can differ from the optional executing engineer.
 
 **Record history**:
-The sequence of registration, field edits, **Data validity** changes, and file upload/withdrawal events for a **Test record**, identifying the operator and time and retaining field values before and after each edit.
+The sequence of registration, field edits, **Data validity** changes, and file upload/withdrawal events for a **Test record**, identifying the operator and time and retaining field values before and after each edit. Folder renames and moves, and material moves, are recorded separately as **Organization history** of the project.
+
+**Organization history**:
+The project's newest-first list of folder creation, rename and move events and of material addition, move and withdrawal events, each with operator, time, and the old and new folder names or locations. It is shown in Project files and never replaces a **Test record**'s own **Record history**.
