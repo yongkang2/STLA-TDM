@@ -20,7 +20,7 @@ _Avoid_: Battery configuration, required folder taxonomy
 An activity named on **Test records**. The same test can produce multiple data entries across dates.
 
 **Test record**:
-One registered data entry (一笔数据) in a **Project**, with required vehicle identifier and test name, optional conditions and files, a **Submitting member**, and **Data validity**. Registering another data entry adds another record, and each entry may contain several files or archives.
+One registered data entry (一笔数据) in a **Project**, with required vehicle identifier and test name, optional conditions and files, a **Submitting member**, and **Data validity**. A direct registration needs no category or test; optional fields left blank stay empty. Registering another data entry adds another record, and each entry may contain several files or archives.
 
 **HV battery configuration**:
 The high-voltage battery configuration associated with a **Test record**, recorded as a condition of that data entry. Changes to calibration or other conditions can be described in its Comment.
