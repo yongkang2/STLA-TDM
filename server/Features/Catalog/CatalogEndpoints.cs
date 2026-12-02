@@ -9,6 +9,10 @@ public sealed record NameRequest(string? OpId, string? Name, string? ParentId);
 
 public sealed record ChangeRequest(string? OpId, string? Name, bool? Archived, int BaseVersion);
 
+public sealed record MoveFolderRequest(string? OpId, string? ParentId, int BaseVersion);
+
+public sealed record MoveMaterialRequest(string? OpId, string? FolderId);
+
 public static class CatalogEndpoints
 {
     public static void MapCatalog(this IEndpointRouteBuilder app)
@@ -62,12 +66,31 @@ public static class CatalogEndpoints
                 return Results.Json(await s.CreateFolderAsync(Op(r.OpId), id, r.ParentId, r.Name!.Trim(), me.MemberId!), statusCode: 201);
             }));
         app.MapPatch("/api/projects/{id}/resource-folders/{folderId}", (string id, string folderId, ChangeRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
-            Guard(c, a, t, true, async me =>
+            Guard(c, a, t, r.Archived is not null, async me =>
             {
                 if (r.Name is not null && Invalid(r.Name) is { } bad) return bad;
                 await s.ChangeFolderAsync(Op(r.OpId), id, folderId, r.Name?.Trim(), r.Archived, r.BaseVersion, me.MemberId!);
                 return Results.NoContent();
             }));
+
+        app.MapPost("/api/projects/{id}/resource-folders/{folderId}/move", (string id, string folderId, MoveFolderRequest r, HttpContext c, AccountStore a, TeamService t, OrganizationService s) =>
+            Guard(c, a, t, false, async me =>
+            {
+                await s.MoveFolderAsync(Op(r.OpId), id, folderId, string.IsNullOrWhiteSpace(r.ParentId) ? null : r.ParentId, r.BaseVersion, me.MemberId!);
+                return Results.NoContent();
+            }));
+
+        app.MapPost("/api/projects/{id}/uploads/{itemId}/move", (string id, string itemId, MoveMaterialRequest r, HttpContext c, AccountStore a, TeamService t, OrganizationService s) =>
+            Guard(c, a, t, false, async me =>
+            {
+                if (string.IsNullOrWhiteSpace(r.FolderId))
+                    return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Choose a destination folder.", "folderId");
+                await s.MoveMaterialAsync(Op(r.OpId), id, itemId, r.FolderId, me.MemberId!);
+                return Results.NoContent();
+            }));
+
+        app.MapGet("/api/projects/{id}/organization-history", (string id, HttpContext c, AccountStore a, TeamService t, OrganizationService s) =>
+            Guard(c, a, t, false, async _ => Results.Json(await s.HistoryAsync(id))));
     }
 
     private static string Op(string? opId) => Guid.TryParse(opId, out var id) ? id.ToString("N") : Guid.NewGuid().ToString("N");

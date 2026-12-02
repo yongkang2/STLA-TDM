@@ -24,7 +24,7 @@ public static class CatalogActions
 public sealed class Node
 {
     public required string Id { get; init; }
-    public string? ParentId { get; init; }
+    public string? ParentId { get; set; }
     public required string Name { get; set; }
     public required string DirectoryName { get; init; }
     public bool Archived { get; set; }
@@ -41,7 +41,7 @@ public sealed class CatalogState
 [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
 public sealed class ProjectScopeState : IJsonOnDeserialized
 {
-    public const int SnapshotFormat = 3;
+    public const int SnapshotFormat = 4;
 
     private readonly Dictionary<string, (TestDefinition Test, int Count)> _recordTests = [];
     private readonly HashSet<string> _categoriesWithTests = [];
@@ -52,6 +52,9 @@ public sealed class ProjectScopeState : IJsonOnDeserialized
     public Dictionary<string, TestDefinition> Tests { get; } = [];
     public Dictionary<string, Features.Experiments.Experiment> Experiments { get; } = [];
     public Dictionary<string, Features.Uploads.UploadItem> Uploads { get; } = [];
+
+    // Folded from the receipts; snapshots written before this existed are not used (see SnapshotFormat).
+    public List<OrganizationEvent> OrganizationHistory { get; } = [];
 
     internal IEnumerable<TestDefinition> TestDefinitions() => Tests.Values
         .Concat(_recordTests.Values.Select(entry => entry.Test).Where(test => !Tests.ContainsKey(test.Id)));
@@ -172,15 +175,28 @@ public static class CatalogReducers
                 Change(state.Categories, body);
                 break;
             case CatalogActions.FolderCreate:
-                Create(state.Folders, body);
+            {
+                var folder = Create(state.Folders, body);
+                OrganizationReducers.Add(state, receipt, OrganizationKinds.FolderCreated, folder.Id, folder.Name, [], OrganizationReducers.PathOf(state, folder.Id));
                 break;
+            }
             case CatalogActions.FolderRename or CatalogActions.FolderArchive:
+            {
+                var change = body.Deserialize<ChangePayload>(Json)!;
+                var folder = state.Folders.GetValueOrDefault(change.Id);
+                var from = folder is null ? [] : OrganizationReducers.PathOf(state, folder.Id);
                 Change(state.Folders, body);
+                if (folder is not null && change.Name is not null && change.Name != from[^1])
+                    OrganizationReducers.Add(state, receipt, OrganizationKinds.FolderRenamed, folder.Id, folder.Name, from, OrganizationReducers.PathOf(state, folder.Id));
+                break;
+            }
+            case OrganizationActions.FolderMove:
+                OrganizationReducers.MoveFolder(state, receipt, body);
                 break;
             case Features.Experiments.ExperimentActions.Create or Features.Experiments.ExperimentActions.Update or Features.Experiments.ExperimentActions.Validity:
                 Features.Experiments.ExperimentReducers.Apply(state, receipt, body);
                 break;
-            case Features.Uploads.UploadActions.Publish or Features.Uploads.UploadActions.Withdraw:
+            case Features.Uploads.UploadActions.Publish or Features.Uploads.UploadActions.Withdraw or Features.Uploads.UploadActions.Move:
                 Features.Uploads.UploadReducers.Apply(state, receipt, body);
                 break;
         }

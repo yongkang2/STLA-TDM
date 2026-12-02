@@ -8,6 +8,7 @@ public static class UploadActions
 {
     public const string Publish = "upload.publish";
     public const string Withdraw = "upload.withdraw";
+    public const string Move = "upload.move";
 }
 
 public static class UploadParents
@@ -29,7 +30,10 @@ public sealed class UploadItem
 {
     public required string ItemId { get; init; }
     public required string ParentKind { get; init; }
-    public required string ParentId { get; init; }
+    public required string ParentId { get; set; }
+
+    // Where the original lives on the shared drive once the item moved to another folder; null means under ParentId.
+    public string? StorageParentId { get; set; }
     public required string Kind { get; init; }
     public required string RootName { get; init; }
     public required long ByteSize { get; init; }
@@ -48,6 +52,8 @@ public sealed record PublishUpload(
     string ManifestDigest, string? Comment, string UploadedBy);
 
 public sealed record WithdrawUpload(string ItemId);
+
+public sealed record MoveUpload(string ItemId, string FolderId);
 
 public sealed record ManifestEntry(string Path, string EntryKind, long Size, string? Sha256);
 
@@ -72,6 +78,10 @@ public static class UploadReducers
                     UploadedAt = receipt.At,
                 };
                 Touch(state, p.ParentKind, p.ParentId, receipt);
+                if (p.ParentKind == UploadParents.Folder)
+                    OrganizationReducers.Add(state, receipt, OrganizationKinds.MaterialAdded, p.ItemId, p.RootName, [], OrganizationReducers.PathOf(state, p.ParentId));
+                else if (state.Experiments.ContainsKey(p.ParentId))
+                    OrganizationReducers.Add(state, receipt, OrganizationKinds.MaterialAdded, p.ItemId, p.RootName, [], [], p.ParentId);
                 break;
             }
             case UploadActions.Withdraw:
@@ -83,6 +93,21 @@ public static class UploadReducers
                     item.WithdrawnBy = receipt.Actor;
                     item.WithdrawnAt = receipt.At;
                     Touch(state, item.ParentKind, item.ParentId, receipt);
+                    var inFolder = item.ParentKind == UploadParents.Folder;
+                    OrganizationReducers.Add(state, receipt, OrganizationKinds.MaterialWithdrawn, item.ItemId, item.RootName,
+                        inFolder ? OrganizationReducers.PathOf(state, item.ParentId) : [], [], inFolder ? null : item.ParentId);
+                }
+                break;
+            }
+            case UploadActions.Move:
+            {
+                var m = body.Deserialize<MoveUpload>(Json)!;
+                if (state.Uploads.TryGetValue(m.ItemId, out var moved) && moved.ParentKind == UploadParents.Folder)
+                {
+                    var from = OrganizationReducers.PathOf(state, moved.ParentId);
+                    moved.StorageParentId ??= moved.ParentId;
+                    moved.ParentId = m.FolderId;
+                    OrganizationReducers.Add(state, receipt, OrganizationKinds.MaterialMoved, moved.ItemId, moved.RootName, from, OrganizationReducers.PathOf(state, m.FolderId));
                 }
                 break;
             }

@@ -29,6 +29,8 @@ public static class ErrorCodes
     public const string VersionConflict = "version-conflict";
     public const string NameConflict = "name-conflict";
     public const string NotFound = "not-found";
+    public const string InvalidTarget = "invalid-target";
+    public const string RecordOriginal = "record-original";
     public const string Unauthenticated = "unauthenticated";
     public const string InvalidCredentials = "invalid-credentials";
     public const string TooManyAttempts = "too-many-attempts";
