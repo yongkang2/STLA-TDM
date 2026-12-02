@@ -5,22 +5,30 @@ STLA-TDM organizes calibration records and their original data.
 ## Language
 
 **Project**:
-A named workspace for related calibration work, records and materials. A project name can be any name the team uses for the work.
+A named space containing a test-data ledger and related materials, including test data, ECU coding files, and tutorials. Its ledger registers individual **Test records** and associates them with their original data.
 _Avoid_: Vehicle model, VIN
 
-**Test record**:
-One independent data entry submitted to a **Project**, identified by its vehicle identifier and test name. Entries with the same vehicle, name or date remain independent. A data capture is not merged into another entry merely because it belongs to the same execution.
-_Avoid_: One execution, dataset
-
-**Test name**:
-The activity label on a **Test record**. Repeating a name does not combine records.
-
-**Vehicle identifier**:
-The team's identifier for the vehicle associated with a **Test record**, including historical full VINs.
+**Project folder**:
+A folder within a **Project** for organizing related materials. Engineers choose its name and can create nested subfolders.
 
 **Test category**:
-A historical project classification of **Tests**, with up to two levels. A category with no children is a leaf category. Categories are retained for older records and navigation; choosing one is not required to browse a project's records.
+A historical project classification of **Tests**, with up to two levels. Categories are retained for older records and navigation; choosing one is not required to browse a project's records.
 _Avoid_: Battery configuration, required folder taxonomy
 
 **Test**:
-A named activity grouped under a historical leaf **Test category**. Existing tests remain available for compatibility; a project ledger presents their records as independent entries.
+An activity named on **Test records**. The same test can produce multiple data entries across dates.
+
+**Test record**:
+One registered data entry (一笔数据) in a **Project**, with required vehicle identifier and test name, optional conditions and files, a **Submitting member**, and **Data validity**. Registering another data entry adds another record, and each entry may contain several files or archives.
+
+**HV battery configuration**:
+The high-voltage battery configuration associated with a **Test record**, recorded as a condition of that data entry. Changes to calibration or other conditions can be described in its Comment.
+
+**Data validity**:
+The judgment for an individual **Test record**, with three distinct states: pending, valid, and invalid. A newly registered entry starts as pending, and only its **Submitting member** can change its validity.
+
+**Submitting member**:
+The team member who creates a **Test record**, retained as its submission identity through later edits. The submitting member can differ from the optional executing engineer.
+
+**Record history**:
+The sequence of registration, field edits, **Data validity** changes, and file upload/withdrawal events for a **Test record**, identifying the operator and time and retaining field values before and after each edit.

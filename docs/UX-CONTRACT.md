@@ -1,86 +1,77 @@
 # STLA-TDM UI Interaction Contract
 
-This contract applies to the calibration test workspace in a local browser on Windows. [DESIGN.md](DESIGN.md) is authoritative for visuals. The conventions below guide first-release implementation and acceptance; the project is currently in the design phase.
+The existing application has working business pages. This document aligns their intended behavior with the [requirements reviewed on 2026-12-01](PRD.md). The user-adopted Apple design guide and Stellantis website blue establish the [approved visual direction](DESIGN.md#approved-design-direction). Detailed layout and glass treatment remain under discussion. [DESIGN.md](DESIGN.md) also records existing runtime tokens separately from that direction. Account registration/sign-in, team approval, local persistence, synchronization, and locking retain their current contracts.
 
 ## Business Basis
 
 | UI scope | Basis |
 | --- | --- |
-| Registration, Excel import, supplementary upload and lookup | [PRD user flows](PRD.md#3-user-workflows) |
-| Permissions for members, devices and file operations | [PRD test fields and permissions](PRD.md#6-test-fields-and-permissions) |
-| Saved locally, shared publishing, retries and conflicts | [Architecture: how registration, sync and upload are persisted](ARCHITECTURE.md#6-how-registration-sync-and-upload-are-persisted) |
+| Registration, project files, upload, and search | [PRD user flows](PRD.md#3-user-workflows) |
+| Fields and operation permissions | [PRD fields and permissions](PRD.md#6-test-fields-and-permissions) |
+| Current code and planned changes | [Implementation gaps](ARCHITECTURE.md#current-implementation-and-required-adjustments) |
+| Saved locally, publishing, retries, and conflicts | [Persistence protocol](ARCHITECTURE.md#6-how-registration-sync-and-upload-are-persisted) |
 
-The UI supports Simplified Chinese (`zh-CN`) and English (`en-US`). The component library, dates and accessible names follow the selected locale. On first launch, the UI follows the browser language: `zh-*` uses Chinese, anything else uses English. The user's choice is remembered and applied on later visits; see [Interface Language](#interface-language). Test dates show the local calendar date, and audit times are converted from UTC to local time. The accessibility target is [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/).
+The UI supports Simplified Chinese and English. Component locale, date presentation, accessible names, and the document language follow the selection. Test dates are local calendar dates when provided, and audit timestamps display in local time. The accessibility target remains WCAG 2.2 AA.
 
 ## Home Page Skeleton
 
-The home page is the project ledger that an approved engineer sees after signing in. Opening a project shows independent existing records across its categories and named tests. Its table follows spec #45: vehicle identifier, test name, date, engineer, battery configuration, validity, attachment count and shortened Comment; the full Comment is in the right-hand drawer. Closing details preserves the current filters and page. During the compatibility transition, category navigation still opens the legacy named-test list and its registration/import actions; the category/test-specific guidance below describes that retained path. Direct project registration is a subsequent slice. When there are no projects, the page points to New project.
+Opening a project shows its existing records across all categories and named tests as independent entries. The table shows vehicle identifier, test name, date, engineer, battery configuration, validity, attachment count and shortened Comment; the full Comment is in the right-hand drawer. Closing details preserves the current filters and page. During the compatibility transition, category navigation still opens the legacy named-test list and its registration/import actions; direct project registration is a subsequent slice (#47).
 
-~~~text
-App bar   Stellantis │ STLA-TDM          Shared-drive status  EN  Account
-Left navigation                        Main area
-  Vehicle / project selector           Breadcrumb
-  ├─ Test ledger                       Current category  Import Excel  Register test
-  │  └─ Category › Subcategory         Search / Test date / Validity / More filters
-  └─ Vehicle resource library          Result count
-                                       Test record table
-                                                       Page number  Page size
-~~~
+A project is the scope for a test-data ledger and ordinary project files. On 2026-12-02, the user confirmed project selection on the left, with Test registration and Project files entries above the main area and the ledger as the default project view. Registration and details use a right-hand drawer, with adjusted width, field layout, and attachments. Detailed spacing, density, and file-browser interactions require further discussion.
 
 ### Navigation Hierarchy
 
-- **App level.** The app bar provides shared-drive status, the language toggle and the account entry. Sync details show the pending sync count and the last successful sync time, and allow a retry when one is possible.
-- **Project level.** Select a project to see its tests grouped by category, or open its resource library.
-- **Test level.** Select a named test to view and add its records. The breadcrumb returns to the project overview.
-- **Content level.** The test ledger expands by category and subcategory; the current category opens a record list, and clicking a test name opens its details and originals. The vehicle resource library is organized by folder, and each sibling folder opens its own file list.
+- Select a project, such as STLA_m.
+- The registration entry opens its ledger. Add a data entry directly, entering the test name on that record.
+- The project-file entry opens materials and folders. Engineers choose folder names and can create nested subfolders.
+- Unified search finds registrations and materials within the current project by vehicle identifier, test name, or file name. Results open the corresponding record or material in context.
+- Registration and file browsing have independent entry points. Record uploads are also accessible through project-file browsing as the same data, and file access can lead back to the associated registration. Physical attachment filing remains a technical design decision.
 
 ### Area Responsibilities
 
-| Area | What the engineer does here |
+| Area | Purpose |
 | --- | --- |
-| App bar | Confirm they are using STLA-TDM, see the current account and shared-drive status, and switch the interface language. |
-| Left navigation | Confirm the vehicle and test category, or switch to that vehicle's resource library. |
-| Breadcrumb, title and actions | See the current category clearly and start a registration or Excel import directly. |
-| Filter bar | Narrow results within the current category by VIN, test name, date and validity, and expand further conditions as needed. |
-| Test ledger | The result count above the table header shows the filter scope at a glance. Scan test name, date, VIN, vehicle, executing engineer, validity and attachment count. Click a name to open details. Loading, empty category, no filter matches and read failures are reported here. |
-| Pagination | Continue to the next page or change the page size. |
+| Existing app bar | Account, language, shared-drive status, and existing team controls |
+| Project navigation | Confirm and switch the project and its ledger/file views |
+| Ledger | Browse individual entries, register, filter, and open records |
+| Project files | Browse folders, upload ordinary files, rename folders, and move materials |
+| Search | Find project registrations and materials and identify each result's context |
+| Record details | View entry fields, validity, originals, and history; edit information or supplement data |
+| History | Show registration, field before/after changes, validity, upload/withdrawal, and folder organization events with operator and time |
 
-### Scroll Order and Action Entry Points
+### Layout Decisions to Discuss
 
-From top to bottom, the page answers **"Which vehicle and category am I in" → "What can I do now" → "How do I narrow it down" → "How many records match" → "Which records are there"**. The first screen shows the result count, table header and first records; reading further down covers the rest of the page, with pagination at the end. On narrow screens, the current vehicle and the "Vehicles and categories" (车型与分类) entry appear above the title, and selecting a category returns to the ledger title. At phone width, the test name, date and validity show first; other fields are available in the test details. Returning to the list restores the previous reading position; see [Navigation and Data Lists](#navigation-and-data-lists).
+The user confirmed Overview as the workspace entry before choosing a project. Its calendar selects a day of registration, upload, edit, and validity events; daily activity opens the associated content. The bottom cards represent projects such as STLA_m, and each opens that project's default ledger and file entry. The standalone preview is being redesigned to this behavior under the approved design direction.
 
-| Step | Action and location |
-| --- | --- |
-| In a category that allows registration | **"Register test" (登记试验)** is the home page's primary button, on the right of the title row before the filter bar. The secondary button "Import Excel" (导入 Excel) is on the same row. An empty category uses the same registration entry. |
-| Locating a record | Search directly in the filter bar. With no matches, the result area offers "Clear filters" (清除筛选); on a load failure, the same place offers "Retry" (重试). |
-| Opening test details | Click the test name in the table. The upload entry is in that test's originals section, and downloads sit next to each available attachment. |
-| Importing a spreadsheet | Start the import from the title row. "Confirm import" (确认导入) appears after field mapping and the row-by-row preview; the target is always the category from which the import started. |
+Use concrete engineer tasks to compare designs for registration, returning to search results, locating files, and supplementing data. Evaluate the current sidebar, table, drawer, and upload components as reuse candidates. Preserve the current account screens and foundation mechanisms within this review scope. See [PRD open decisions](PRD.md#8-open-decisions-and-deferred-features).
 
-### Prototype Layout
-
-The home page uses the sidebar layout: the left side shows the vehicle and category tree, suited to browsing categories in sequence. The "Hide sidebar" (隐藏侧栏) button at the left end of the app bar collapses the sidebar so the ledger fills the main area; "Show sidebar" (显示侧栏) restores it. When collapsed, the breadcrumb still shows the current vehicle and category, and filter, list and pagination state are unchanged. Below 1024 CSS px, the "Vehicles and categories" (车型与分类) entry expands the navigation and this button is not shown.
+### Existing Sign-in Prototype
 
 Sign-in and registration share one page, and signing in leads directly to the ledger. The account and password fields have icons, and their labels float up when focused or filled. The language toggle is in the top-right corner of the card. The links at the bottom, "No account yet? Register" (还没有账号？注册) and "Already have an account? Sign in" (已有账号？登录), switch between the two modes. After a switch, the heading, form and page title update together and focus moves to the heading. Sign-in supports showing or hiding the password, submitting with Enter and filling in the demo account. Registration demonstrates validation of empty values, duplicate accounts and password length, and on success returns to sign-in with the account filled in. Demo registration data stays in the current page's memory and is cleared on leaving the page. Field errors appear inline, and keyboard focus returns to the related field. Production account sign-in and device approval follow the product requirements.
 
 ## Navigation and Data Lists
 
-- The app bar holds the global shared-drive status, the language toggle and the account entry. The sidebar selects the vehicle and test category; the vehicle resource library is a parallel entry under the same vehicle. Category paths use display names, and links use stable IDs. The current category is shown as the page title, and the breadcrumb is navigable.
-- The test list keeps name, date, VIN, actual vehicle, executing engineer, validity and available attachment count. Common conditions sit in the first row (VIN or test name, test date, validity); "More filters" (更多筛选) holds conditions such as vehicle and executing engineer. The resource list shows name, folder, uploader and time, and is searched by file name.
-- The browser pages through the local API, 25 items per page by default, sorted by test date descending and then a stable key. Changing filters returns to page 1, and the page number is corrected after data changes. Search terms may contain VINs and are kept in the list state of the current page session. Returning from details restores the original category, filters, sort, page, scroll position and focus on the original record.
-- The search box has an accessible name and a keyboard-operable clear button. Text input updates results 300 ms after typing stops, and Enter submits immediately. Requests pause while a Chinese IME is composing, and responses superseded by newer conditions are ignored.
-- While waiting for the first results, the table body shows a uniform loading indicator and keeps the header and filters. During input debounce, the prototype shows "Searching" (查找中) above the table header while current results stay readable. An empty category keeps "Register test" (登记试验). No filter matches offers "Clear filters" (清除筛选). A read failure shows the cause and a retry. Offline reads state the cached scope and continue to show available records.
-- Records open through their name links. Desktop uses a 480 px modal detail drawer; narrow screens use a separate detail view. Opening moves focus into the details, and closing returns it to the original record. The table area scrolls horizontally; the first name column and all actions are keyboard accessible, and truncated names, VINs and paths can be viewed in full.
+- Show the current project and the location of a record or folder. Navigable breadcrumbs and stable object links should preserve context through renames and moves.
+- Ledger entries have required vehicle identifier and test name, optional conditions, validity, and associated files. Confirmed default columns are vehicle identifier, test name, date, engineer, battery configuration, validity, attachment count, and a shortened Comment with full text in details. Optional-field defaults remain under discussion.
+- Unified search is placed at the top of the project. Show its results in the main area, grouped as Test records and Project files, with links to the corresponding content. Keep folder browsing available.
+- Paginate data through the local API. Page-size controls, default sort, and treatment of empty optional dates require a decision during UI design. Preserve filters, page, scroll, and focus when returning from details.
+- Search has an accessible label and keyboard-operable clear control. Debounce typing by 300 ms, submit Enter immediately, pause during Chinese IME composition, and ignore superseded responses.
+- Keep existing results readable during refresh. Distinguish an empty project/folder, no search matches, loading, failed reads, cached offline data, and pending local changes. Show retry or clear-search actions where relevant.
+- Long vehicle identifiers, file names, and paths can be inspected in full. Constrain horizontal overflow to the data area and maintain keyboard access.
 
 ## Key Flows
 
-| Scenario | Entry and result | Failure, waiting and recovery |
+| Scenario | Entry and result | Failure, waiting, and recovery |
 | --- | --- | --- |
-| Sign-in and device enrollment | Sign in, choose the shared folder, request the device and enter the team workspace. While awaiting approval, show the current status and available actions. | Keep the current position in the flow, and show retry, keep waiting or sign in again according to the cause. The server-side authorization result is authoritative. |
-| Registration and editing | "Register test" (登记试验) opens the form in the record drawer, so the ledger stays readable beside it. Saving switches the same drawer to the details of the new record so the engineer can continue with uploads. "Edit" (编辑) replaces the details with the form in the same drawer; saving or cancelling returns to the details, and closing the drawer restores the ledger context. | Form errors keep the input and move to the first error. Offline registration shows "Saved locally, awaiting sync" (本机已保存，等待同步) and updates the status after publishing is confirmed. A version conflict shows the local draft and the published values side by side for an authorized person to resolve. |
-| Review and validity decision | Details show basic test information and validity first, then the originals. The executing engineer makes the decision from the same place. | Waiting, successful publishing and conflicts use explicit text. For operations without access, show the server's response and keep viewable content. |
-| Excel import | "Import Excel" (导入 Excel) on a test's ledger opens the import as its own page below that test (`…/import`), with the test in the breadcrumb. The page walks through file choice, field mapping, row-by-row preview and confirmation. The result shows imported and skipped rows, and "Back to test" (返回试验) returns to the test's ledger. | Field errors in the preview can be corrected in place or skipped, and repeated submit clicks process only the same batch. A failed submission keeps the mapping and retryable data. |
-| Upload and download | Details or resource folders offer file selection; supplementary test uploads also offer folder selection. Test records and resources use the same upload component. Each upload batch keeps time, uploader and Comment, and each item keeps its original name and folder hierarchy. | Show transfer, verification, awaiting publishing and failure per item. Downloads are offered after shared publishing is confirmed. Published items remain available, and failed items can be re-uploaded by selecting the source file again. |
-| Withdraw upload item | "Withdraw" (撤回) appears next to withdrawable items. The confirmation dialog shows the original name and the consequence: "After withdrawal, the item is removed from the download list; the original stays on the shared drive" (撤回后将从可下载列表移除，原件保留在共享盘). | On failure, keep the item and show the cause. On success, record audit information and return focus to the item or the nearest available action. |
+| Sign-in and device enrollment | Keep the existing sign-in, workspace setup, and device approval flow. | Preserve the current authentication and team authorization behavior. |
+| Register a data entry | Enter the project's registration flow, fill required vehicle identifier and test name, optionally add other fields, then save. The record can remain without files and pending validity. Upload immediately or reopen it later to supplement originals. | Retain form input on error, identify the invalid field, and distinguish local save from confirmed publishing. |
+| Edit record information | Any team member can edit basic fields. Show the resulting record and its field-change history. | Keep drafts on conflict and show published and local values for resolution using existing version checks. |
+| Judge validity | Only that entry's submitting member can change pending/valid/invalid. Show status in text as well as color. | Enforce the submitter rule in the service, retain the original state on rejection, and show the reason. |
+| View history | Open history from the record or affected folder/material. Show operator/time, field before/after values, and relevant file or folder events. | Retain history through renames, moves, and later edits. Detailed history placement remains to be designed. |
+| Browse and organize files | Open project files, create nested folders, upload/download, rename folders, and move materials as a team member. | Preserve record associations and history. Technical path behavior and move interactions require design. |
+| Excel import | Retain preview, mapping, correction/skip, and result workflow, adapted to project-level entries and current required fields. | Preserve retryable data and batch identity. Legacy-link/color mapping and detailed import UI require review. |
+| Upload and download | In record details, upload original data linked to that entry. In project files, upload ordinary materials to the selected folder. | Show transfer, verification, publishing, and per-item failure states. Keep successful items available and permit failed-item retry. |
+| Withdraw upload item | Keep the existing uploader/administrator withdrawal rule and retained-original behavior. Show the affected original name and the consequence. | Record the operation, preserve the item on failure, and restore focus after completion. |
 
 ## Components and Feedback
 
@@ -90,8 +81,10 @@ Sign-in and registration share one page, and signing in leads directly to the le
   | Level | Use when | Current uses |
   | --- | --- | --- |
   | Page | Many steps or a wide editable table, with no need to read the ledger at the same time | Excel import, team, shared-folder setup |
-  | Drawer (right) | Details, a record form or a result list that is read or filled in against the ledger | Test details, register and edit, project originals check, shared-drive status |
-  | Modal (centered) | A short decision that blocks until answered | Name and rename, new test, approve, reject or revoke a device |
+  | Drawer (right) | Details, a record form or a result list that is read or filled in against the ledger | Existing record details, register and edit, project originals check, shared-drive status |
+  | Modal (centered) | A short decision that blocks until answered | Name and rename, approve, reject or revoke a device |
+
+  Business-page container choices remain under discussion. The existing shared-layer interaction rules apply when reusing these components.
 
   A drawer never opens a second drawer or a modal for its own form: the form replaces the drawer's content and returns to it. Short confirmations tied to one item, such as withdrawing an upload or choosing a recovery folder, use a popover next to the action.
 - Dialogs use the app component to manage focus, Escape, the backdrop and focus restoration. Withdraw, archive and discard unsaved changes use explicit action verbs, and withdrawal focuses Cancel first. A registration already saved offline can be left normally.
@@ -105,7 +98,7 @@ Sign-in and registration share one page, and signing in leads directly to the le
 - **Semantics.** The control is a real button with the accessible name "Switch language" (切换语言) in the current UI language. Because the visible label names the target language, the accessible name also states it (e.g. "Switch language: English"), and the label carries the matching `lang` attribute. If a later variant opens a list of languages, it uses `listbox` semantics and marks the current language with `aria-selected`.
 - **Default and memory.** First launch follows the browser language (`zh-*` → Chinese, otherwise English). An explicit choice is remembered and takes precedence on later visits.
 - **Switching.** Switching is instant, with no reload or new sign-in. Form input, filters, selection, focus and scroll position are kept. UI text, the page title, the `lang` attribute of the document, component library text, date formats and accessible names update together.
-- **User data.** User data is never translated: test names, categories, folders, file names, VINs, comments and other stored values display as entered.
+- **User data.** User data is never translated: test names, folders, file names, vehicle identifiers, comments and other stored values display as entered.
 - **Text length.** Layouts tolerate English strings about 30–50% longer than Chinese. At 1024 px, button labels, table headers, filters and app-bar items are never truncated; labels wrap or the layout reflows instead.
 - **Acceptance.** Verified by [PRD acceptance case AC17](PRD.md#7-first-release-acceptance-criteria) and [Browser Acceptance](#browser-acceptance).
 
@@ -115,7 +108,7 @@ Each component is established by the first frontend slice. The shared owners and
 
 | Capability | Canonical owner | Source of truth | Allowed variants | Verification |
 | --- | --- | --- | --- | --- |
-| Select/Listbox | Ant Design Select | [Components and Feedback](#components-and-feedback) | Vehicle, member, validity | Keyboard, popup, options in both languages |
+| Select/Listbox | Ant Design Select | [Components and Feedback](#components-and-feedback) | Member, validity; vehicle-identifier input remains under discussion | Keyboard, popup, options in both languages |
 | Date | Ant Design DatePicker | [Navigation and Data Lists](#navigation-and-data-lists) | Single date, date range | Keyboard, local date, narrow screen |
 | Form | Ant Design Form with shared feature-specific validation | [Key Flows](#key-flows) | Register, edit, import | Value retention, field focus, duplicate submission |
 | Scrollbar | Shared app styles | [Visual specification](DESIGN.md#elevation--depth) | Page, table, drawer | Horizontal and vertical overflow, keyboard and high-contrast mode |
@@ -139,8 +132,10 @@ When adding a page or changing an existing UI, review in the order of the table 
 
 ### Browser Acceptance
 
-- Compare the first-release test ledger, test details and vehicle resource library for consistent fonts, spacing and control states. The company-standard Windows browser is the primary acceptance environment. At 1440 px and 1024 px, check that the sidebar, filters, all ledger columns and the primary action are visible together, and at 200% zoom check navigation, scrolling and focus. Cover long Chinese text, full VINs and long file names.
-- Following the [PRD first-release acceptance cases](PRD.md#7-first-release-acceptance-criteria), check keyboard registration, returning after a search, Excel preview, file selection and download. Cover test records without attachments, empty categories, no filter matches, clearing the search term and Chinese IME input, loading and failure. Status text matches the actual data, and pagination and focus are restored.
+- After implementation, verify direct project registration with only vehicle identifier and test name, unified registration/file search, nested folders and team organization, basic edits by team members, validity changes only by the submitting member, and readable record/folder history. Check target behavior against the reviewed PRD before accepting the adjusted UI.
+
+- Compare the first-release test ledger, record details and project files for consistent fonts, spacing and control states. The company-standard Windows browser is the primary acceptance environment. At 1440 px and 1024 px, check that the sidebar, filters, all ledger columns and the primary action are visible together, and at 200% zoom check navigation, scrolling and focus. Cover long Chinese text, vehicle identifiers and long file names.
+- Following the [PRD first-release acceptance cases](PRD.md#7-first-release-acceptance-criteria), check keyboard registration, returning after a search, Excel preview, file selection and download. Cover test records without attachments and later supplementary uploads, empty projects/folders, no filter matches, clearing the search term and Chinese IME input, loading and failure. Status text matches the actual data, and pagination and focus are restored.
 - Check offline saving, awaiting publishing, permission denial, version conflicts and partial upload failure. Saved and published must be distinguishable. With a partial upload failure, the other published items remain viewable by authorized members. When rapidly opening and closing the drawer and with reduced motion, the list and focus stay consistent.
 - Check every page in both Chinese and English according to [PRD acceptance case AC17](PRD.md#7-first-release-acceptance-criteria). Switching from the app bar and from the sign-in card is instant and keeps form input, filters, selection, focus and scroll position. No mixed-language leftovers appear in labels, messages, component library text, dates or accessible names; user data stays untranslated. At 1024 px, no English button label is truncated.
 - With external internet access turned off, open the local program and check fonts, the logo, controls and the Chinese fallback. In the browser network panel, confirm that fonts and the logo are both loaded from the local service.
