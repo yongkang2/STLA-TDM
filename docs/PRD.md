@@ -1,64 +1,68 @@
 # STLA-TDM Product Requirements Document
 
-Version v0.2 · First-release requirements and architecture finalized · 2026-11-25
+Requirements baseline reviewed on 2026-12-01. Confirmed business requirements below govern the planned adjustment. [Current implementation and gaps](ARCHITECTURE.md#current-implementation-and-required-adjustments) describe the existing application. Detailed UI/UX and the open decisions in Section 8 remain under discussion.
 
 ## 1. Product Positioning
 
-STLA-TDM serves a calibration team of about 50 people. Engineers organize work in projects, open a named test to record an execution, and upload the original results when available. Team members browse tests by category and filter a test's records by VIN, date, and validity.
+STLA-TDM serves a calibration team of about 50 people. The current shared-folder and Excel workflow makes files difficult to browse, registrations easy to omit or enter incorrectly, changes hard to trace, and loosely organized folders difficult to search. The product provides a clear, visually polished frontend for registering, finding, uploading, and downloading test data and other project materials.
 
-The current Excel ledger requires engineers to fill in entries one by one and to link data through hyperlinks. Missing fields or links make later lookups harder. The first release handles day-to-day registration with a small set of required fields, batch import, and attachment lists. Displayed content includes registration information, validity, Comment, and the file list. Emissions results are stored in the uploaded folders and archives, and engineers open the original files to view them.
+A **project**, such as `STLA_m`, is a named space containing a test-data ledger and related files, including ECU coding, tutorials, and test materials. A team starts with a new empty shared folder and adds data through the program. The program stores uploaded originals on the share and associates them with their registration or project folder.
 
-Each project has a name, its own test categories, and its own resource library. The project name is independent of vehicle models and VINs. A project has at most two category levels. A test belongs to one leaf category and its name is unique within that category. Once a category contains a test, it cannot have subcategories. See the [glossary](GLOSSARY.md). A test progress board and template-based report generation are left for later versions.
+Each ledger row is one **test record**, representing one data entry (一笔数据). A test can produce several entries across dates. Its name is entered on each record and can repeat. Each entry can have several files or archives. Vehicle, battery configuration, and Comment describe the entry's conditions, including calibration changes. See the [glossary](GLOSSARY.md).
+
+The project has independent registration and project-file entry points. Engineers can save a record before uploading its data, then supplement it later. Project folders can be named and nested as needed. Unified project search covers registrations and materials by vehicle identifier, test name, or file name, alongside folder browsing.
+
+This adjustment covers business workflows and business-page UI/UX. Existing account sign-in and registration, device approval, local storage, sync, and locking mechanisms retain their current contracts. The ledger is the preliminary default project view. Detailed layout, interaction, and glass treatment require further discussion. Progress dashboards and template-based automated reports are deferred until their requirements are clarified.
 
 ## 2. Core Features
 
-Acceptance IDs refer to [First Release Acceptance Criteria](#7-first-release-acceptance-criteria).
+Acceptance IDs refer to [First Release Acceptance Criteria](#7-first-release-acceptance-criteria). These are target requirements. Implementation and company acceptance status are recorded separately in [the architecture](ARCHITECTURE.md#current-implementation-and-required-adjustments) and [the README](README.md).
 
-| Feature | First-release requirement | Acceptance ID |
+| Feature | Requirement | Acceptance ID |
 | --- | --- | --- |
-| Local account and device | After registering, users sign in with a password and may choose to stay signed in. Team access is decided by member and device approval; signing out ends the session on this computer. | AC01, AC02, Section 7.2 |
-| Team workspace | Approved calibration team members can view and download the team's test data and vehicle resources. Members can register and upload on behalf of colleagues; the app records the actual executor and the actual uploader separately. | AC02, AC05, AC09 |
-| Projects, categories, and tests | Engineers create projects, add project-specific categories, and create named tests in leaf categories. They can add a category while creating a test. Opening a project shows tests grouped by category. Opening a specific test shows its records. Administrators can change display names and archive items; existing shared-directory paths remain stable, and archived content can be viewed in the history view. | AC03, AC12, AC13 |
-| Manual registration | One record belongs to the selected test and requires date, VIN, vehicle model, and executing engineer. High-voltage battery configuration and Comment are optional. Engineers register one record for one execution, including all its data captures and results. | AC04, AC05, AC13 |
-| Validity | Three states are provided: pending, valid, and invalid, maintained by the executing engineer. Registration, judgment, and upload can be done at different times. | AC05 |
-| Excel import | Preview the workbook in the selected test, then add one record for each accepted row. Engineers can confirm the field mapping, skip unneeded or unrecognized columns, and in the preview fill in missing required values or skip the row. | AC06 |
-| Test file upload | The same test can receive multiple supplementary uploads. Users can multi-select ZIP and 7z archives, or upload existing complete folders directly. Each folder name, internal hierarchy, and original file is preserved. | AC04, AC10, AC11 |
-| Upload records and corrections | Each upload records the uploader, time, files or directories, and an optional Comment. Uploaders can withdraw their own items, and administrators can assist. After withdrawal, the item is removed from the app's downloadable list, the original is kept according to the shared-drive retention policy, and the operation is logged. | AC04, AC09, AC16 |
-| Test search | Within a selected test, search records by VIN, vehicle model, date, executing engineer, and validity. The list shows the number of folders and archives for each record; opening the details shows the directory and lets users download the files they need. | AC07, Section 7.1 |
-| Project resource library | Each project has one resource library containing multiple sibling folders. Engineers can browse by folder or search by file name, and upload and download Excel, PDF, Word, image, and archive files in their original format. | AC08, AC09 |
-| Offline field registration | Approved devices can save test records and Comments when the company network is unavailable. Registrations sync once the shared-drive connection is restored, after which original files can be uploaded. | AC02, AC10, Section 7.2 |
-| Interface language switch | Users can switch the UI between Simplified Chinese (中文) and English at any time from the app bar and from the login/register card. First launch follows the browser language (zh-* → Simplified Chinese, otherwise English). The choice is remembered on this computer for the local account/browser. Switching applies immediately without reloading and keeps entered form values, filters, selection, and scroll position. All UI text, component locale (Ant Design), date display formats, accessible names, and the page `lang` attribute follow the selected language. User-entered data (record names, VIN, file names, comments, vehicle/category names) is never translated. | AC17 |
+| Local account and device | Keep existing password sign-in, remember login, sign-out, and member/device approval. | AC01, AC02, Section 7.2 |
+| Project workspace | Approved team members can access a project's ledger and materials. Registration and ordinary file browsing have independent entry points. | AC02, AC03, AC08 |
+| Direct registration | Add one entry directly to the project's ledger. Vehicle identifier and test name are the only required user-entered fields. Save without attachments or upload immediately, with later supplements supported. | AC04, AC05 |
+| Validity | Each entry has pending, valid, or invalid status. Only the record's submitting member can change validity. | AC05 |
+| Editing and traceability | All team members can edit basic record information. Show who changed each field, when, and its previous and new values. Preserve registration, upload, and withdrawal history. | AC05, AC09, AC13 |
+| Project files | Create folders and nested subfolders, upload ordinary materials, browse, and download. All team members can create and rename folders and move materials, with operation history. | AC03, AC08, AC13 |
+| Unified project search | Search registrations and materials by vehicle identifier, test name, or file name. Results lead to the corresponding record or file. Keep folder browsing available. | AC07 |
+| Original data upload | Select local files, archives, or complete folders in the program. Preserve original names and internal hierarchy. The program associates record uploads with that entry automatically. | AC04, AC10, AC11 |
+| Withdrawal | Keep the existing uploader/administrator withdrawal rule and original retention policy. Log uploader, withdrawer, and time. | AC09, AC16 |
+| Excel import | Retain the existing preview, mapping, correction, and skip workflow, adapted to the project ledger and current required fields. Legacy-link and color interpretation details require review before adaptation. | AC06 |
+| Offline registration | Keep existing approved-device local drafts and background sync. Upload original files after shared connectivity returns. | AC02, AC10, Section 7.2 |
+| Interface language | Retain Chinese/English switching, locale memory, component locale, accessible names, and preservation of entered data and navigation state. | AC17 |
 
 ## 3. User Workflows
 
-When using the app on the company network for the first time, an engineer starts the local program, registers a local account in the browser, selects the team shared directory, and requests to join with the device. After an administrator approves, the engineer signs in to the workspace and can check "Remember login" (记住登录). The next time the program is opened on an approved device, a valid session can be resumed; on a different computer, the device must be approved again.
+First-time account registration, shared-folder setup, team creation or join request, and device approval follow the existing implementation. The first team member initializes the new empty share through the program. Other devices join that workspace through the existing approval flow.
 
 ### 3.1 Registering and Uploading After a Test
 
-1. Open the project and select a named test from the category groups. To add a test, enter its name and choose an existing or new leaf category.
-2. Add a record to the test and fill in date, VIN, vehicle model, and executing engineer. The date defaults to today and can be changed for late registration. When registering for a colleague, select the actual executor.
-3. Save the registration. The executing engineer can judge validity immediately or save it as pending first.
-4. Open the same test, select the raw folders and ZIP or 7z archives to upload, and optionally add a Comment for this upload. Each upload item shows its own result, and all supplementary uploads belong to this record.
-5. Colleagues enter the test category, filter records, and expand the attachment directory to find the files they need. If engineers upload the wrong content, they can withdraw their own upload items and upload the correct content.
+1. Open a project and choose its registration entry.
+2. Enter vehicle identifier and test name. Add optional date, executing engineer, vehicle model, battery configuration, and Comment as needed.
+3. Save the data entry. Its initial validity is pending. The program records the submitting member and registration time.
+4. Upload local files, archives, or complete folders now, or reopen the record later to supplement them. The program stores and associates the uploaded data automatically.
+5. Search or browse the ledger, open a record, and download its data. All team members can edit its basic information, and only its submitter can change validity. Open its history to trace changes.
+
+Registration is available at project level. Reusing a test name adds another data entry. Ordinary project folder navigation is independent of record creation. Record attachments are accessible through project-file browsing as the same data, with access back to the associated registration. Physical attachment filing remains an open design decision in Section 8.
 
 ### 3.2 Bulk Record Creation via Excel
 
-1. The engineer first opens the target test, then chooses to import Excel.
-2. The program detects the header row and shows a preview. The engineer confirms the field mapping and can ignore Dataset, historical links, and other unneeded or unrecognized columns. If historical links are kept, they serve as a lookup entry within the record.
-3. Rows missing required values can be completed or skipped in the preview. Recognizable validity states are imported as given in the sheet; empty or unrecognized states are shown as pending.
-4. After confirmation, each qualifying row becomes an independent record in the selected test. The result shows imported and skipped rows so omissions can be handled.
+The existing import workflow remains a compatibility requirement. Adapt its destination to the project ledger, map vehicle identifier and test name, allow optional fields to remain empty, and preview, correct, or skip rows before creating records. Stable batch/row identities keep retries idempotent. Import adaptation is pending implementation.
 
-### 3.3 Uploading and Browsing Vehicle Resources
+Historical Dataset text and links may be retained as source metadata. The reference Excel uses row color to indicate valid data, while uncolored rows can be invalid or pending. Exact color mapping and ambiguous-row handling require explicit confirmation before automated import. Imported historical links are source references. New originals enter the new shared folder through program uploads.
 
-1. The engineer enters the project's resource library and selects an existing folder or creates and names a new one.
-2. Upload files in their original format; the program records the uploader and time.
-3. Colleagues browse by folder or search by file name in the same project's resource library and download the originals. Reorganizing directories or correcting files is done in STLA-TDM.
+### 3.3 Uploading and Browsing Project Files
+
+1. Open a project's file area and create or select a folder. Examples include ECU coding, tutorials, FIGHTER, and CHALLENGER. Create subfolders as needed.
+2. Upload local materials through the program and browse or download them in their original formats.
+3. Team members can rename folders and move materials between folders. Their history records the operator, time, and affected locations.
+4. Use unified project search to find a file or related registration. File moves must preserve existing record associations and download access.
 
 ### 3.4 Offline Field Registration
 
-1. On an approved device in the field, open the program and save test information and Comments locally; the UI shows them as pending sync.
-2. Once the shared-drive connection is restored, registrations sync and the UI shows the sync result. The engineer then uploads folders and archives as needed.
-3. Team members can see synced records and the download status of each upload item.
+Keep the existing offline workflow. Approved devices save registrations and Comments locally with pending-sync status. On reconnection, permissions and versions are rechecked and each operation publishes once. Originals can then be uploaded. Retain drafts through restart, conflict, or revocation.
 
 ## 4. Technical Requirements
 
@@ -70,77 +74,76 @@ STLA-TDM uses a local B/S (browser/server) architecture. React, TypeScript, and 
 | Upgrade and data retention | Each Windows user always uses `%LOCALAPPDATA%\STLA-TDM\data`. After extracting a new program into a different directory, the existing account, device approval, workspace, and pending-sync operations remain in use. A still-valid "Remember login" in the same browser continues to work. If existing data cannot be recognized or a migration fails, a recovery entry is shown and the original data is preserved. |
 | Record and original-file storage | The client syncs test records, permission-related information, and file indexes. Test originals and resource originals are stored in the corresponding shared-drive directories and read on demand when downloaded. Test filtering, file counts, and pagination are served from records and indexes. |
 | File upload reliability | Files and directories are streamed directly to the shared drive, verified item by item, with progress shown. The first acceptance round uses ZIP and 7z files of about 100 MB and a complete folder containing empty subdirectories and many small files. Failed items can be retried after reselecting the source files; items that already succeeded remain available. |
-| Concurrency and consistency | Tests with the same date or name each have an independent record identifier. Concurrent supplementary uploads are confirmed separately; edit conflicts must prompt for resolution; same-name uploads prompt and keep the already-saved original. Renaming a display name keeps the original ID and physical path. |
+| Concurrency and consistency | Tests with the same date or name each have an independent record identifier. Concurrent supplementary uploads are confirmed separately; edit conflicts must prompt for resolution; same-name uploads prompt and keep the already-saved original. Keep stable object identities and record-file associations through folder renaming and moves. Physical path behavior for those operations remains to be designed with the existing publish protocol. |
 | Shared writes and retries | Publishing takes a short exclusive lock per project; file transfer, verification, and local index refresh happen outside the lock. Lock busy, disconnection, revoked permission, and version conflict are reported separately. After the shared drive recovers, online clients can take over determinable pending-publish items without the original uploader coming online. |
 | Directories and permissions | Chinese characters, spaces, and original file names that comply with Windows rules are supported. The local service runs under the current Windows identity. Device approval, uploader withdrawal, and auditing are enforced by the program; direct access to the shared directory is governed by SMB/NTFS permissions. Before go-live, IT confirms whether the existing shared paths and permissions satisfy AC16. |
-| Data scale | Capacity acceptance should use a sample of at least 500 tests, covering paginated filtering and attachment indexes. Estimating 500 tests with two packages of about 100 MB each, archives take about 100 GB; actual capacity must also account for files in uploaded directories and the resource libraries. |
+| Data scale | Capacity acceptance should use a sample of at least 500 test records, covering paginated filtering and attachment indexes. Estimating 500 test records with two packages of about 100 MB each, archives take about 100 GB; actual capacity must also account for files in uploaded directories and project materials. |
 | Retention and recovery | Published content remains viewable after archiving. Shared-drive backups cover the ledger, originals, control directories, and permissions together, and restores are verified in a separate directory. Registrations not yet synced are kept in the local data directory. |
 
 ## 5. Shared Drive Directory Structure
 
-Top-level directories on the shared drive correspond to projects. The names below illustrate the physical archive. Published records stay in their original category directories and share the logical test association in the ledger.
+The team selects a new empty shared root. Each project contains a ledger and project materials. The following is a logical view used to explain the business scope. Physical paths for attachments, folder moves, and the shared control directories are defined during technical design using the existing locking and publish protocol.
 
-~~~text
-SharedFolder/
-├─ byd01/
-│  ├─ tests/
-│  │  ├─ fighter/
-│  │  └─ challenger/
-│  │     ├─ 20260311/              a registered test
-│  │     │  ├─ upload-<upload-item-ID>/raw-acquisition/
-│  │     │  ├─ upload-<upload-item-ID>/emissions-results/
-│  │     │  └─ upload-<upload-item-ID>/test-log.7z
-│  │     └─ 2026 winter tests/    a subcategory created as needed
-│  └─ resources/
-│     ├─ test-templates/
-│     └─ instructions/
-├─ link08/
-└─ bydsealion/
-~~~
+```text
+Shared workspace
+  STLA_m
+    Test ledger
+      Data entry A -> uploaded original files
+      Data entry B -> uploaded original files
+    Project files
+      ECU_coding
+        A version folder
+      Tutorials
+      FIGHTER
+      CHALLENGER
+```
 
-Authorized members can access the shared directory directly according to company file permissions. Registration, supplementary uploads, display-name changes, archiving, and withdrawal are done in STLA-TDM. Existing directory paths remain stable; each upload item uses its own ID subdirectory, which keeps original names and hierarchy. Publish status in the app is determined by the project ledger.
+Folder names and nesting are chosen by the team. Battery configuration is also an optional record field. Date-folder creation and automatic filing rules remain open. Original files enter through the program, and record associations are established automatically. Direct Windows access continues to follow the company SMB/NTFS permissions.
 
 ## 6. Test Fields and Permissions
 
 | Field | Entry rule |
 | --- | --- |
-| Test name | Required when the named test is created. Its name is unique within its leaf category. |
-| Record date | Required. The date defaults to today and can be changed. |
-| VIN, vehicle model | Required. Record the VIN and vehicle model of the actual test vehicle. The project and category provide the archive location. |
-| Executing engineer | Required. Defaults to the current account; when registering on behalf of someone, the actual executing engineer can be selected. |
-| Validity | A new record can start as pending and be marked later by the executing engineer. |
-| High-voltage battery configuration, test Comment | Optional; can be added after registration. |
-| Dataset, historical link | Optional mappings during Excel import, used to find earlier data. |
-| Registrant, registration time | The system records the account that actually created the record and the time. |
-| Uploader, upload time, upload content | Recorded by the system per upload item. Each upload can carry one optional Comment describing what was added. |
+| Vehicle identifier | Required. Supports the team's vehicle identifiers, such as `F1_051111`. Identifier validation and its relationship to full VIN remain to be confirmed. |
+| Test name | Required on each data entry. Names can repeat across records and dates. |
+| Record date | Optional. Default value and sorting of empty dates remain to be confirmed. |
+| Executing engineer | Optional. Separate from the submitting member. |
+| Vehicle model, HV battery configuration, Comment | Optional. Comment can describe changes to calibration and other conditions. |
+| Validity | Pending, valid, or invalid. Initially pending, changed only by the submitting member. |
+| Submitting member and registration time | Recorded automatically and retained through edits. |
+| Files and folders | Optional at registration. Upload immediately or supplement later. A record can contain several files or archives. |
+| Uploader, upload time, upload Comment | Recorded for each upload, with an optional Comment. |
+| Dataset and historical link | Existing import metadata, with adaptation rules still to be reviewed. |
 
 | Operation | Permission |
 | --- | --- |
-| View and download | All approved members can view and download the team's tests and vehicle resources. |
-| Create objects | Engineers and administrators can create and name projects, test categories, tests, and resource folders. |
-| Register, edit, and judge | Members can register, register on behalf of others, and upload supplementary files. The registrant and the executing engineer can correct basic test information; the test conclusion is judged by the executing engineer. Administrators can help handle records. |
-| File withdrawal | Uploaders can withdraw their own upload items; administrators can handle uploads within the team. Withdrawal updates the app's download status and history; the original stays at its original path. |
-| Category renaming and archiving | Administrators maintain display names and archive status of projects, test categories, and resource folders. Existing shared-drive paths do not change when display names change. |
+| Register | Any approved team member can register, including on behalf of a colleague. |
+| View and download | All approved team members. |
+| Edit basic record information | All team members, with field-level before/after history. |
+| Change validity | Only the submitting member of that record. The executing engineer field and administrator role grant no additional validity permission. |
+| Create/rename project folders and move materials | All team members, with operation history. |
+| Create projects | Keep the existing approved-member capability. |
+| Project renaming/archiving and file withdrawal | Keep the existing administrator project maintenance and uploader/administrator withdrawal rules pending any separate change. Originals remain retained after withdrawal. |
 
 ## 7. First Release Acceptance Criteria
 
-This section lists the cases to execute at first-release delivery. Functional acceptance uses independent accounts, a test project, and a verifiable list of original files; each run records the version, test environment, and expected and actual results. Performance and package upgrade are covered separately in Sections 7.1 and 7.2. UI consistency, keyboard operation, and status feedback are checked against [UI acceptance](UX-CONTRACT.md#ui-acceptance).
+This section defines acceptance for the adjusted business requirements. Updated cases require implementation and verification. Account, deployment, recovery, sync, and lock cases retain their existing contracts. Existing test results apply to the implementation they exercised. Functional acceptance uses independent accounts, a test project, and a verifiable list of original files; each run records the version, test environment, and expected and actual results. Performance and package upgrade are covered separately in Sections 7.1 and 7.2. UI consistency, keyboard operation, and status feedback are checked against [UI acceptance](UX-CONTRACT.md#ui-acceptance).
 
 | ID | Scenario | Procedure and pass criteria |
 | --- | --- | --- |
 | AC01 | Registration, password, and remember login | Register and sign in under a new Windows user; a wrong password does not grant access. After checking "Remember login" and closing the program, reopening with the same user and browser resumes the valid session. After signing out, opening a protected page again requires signing in. Inspect the local account record: the password field stores only a salted hash. |
 | AC02 | Team approval and revocation | Register two independent devices on the test shared drive. A device pending approval cannot view, download, or publish team data through the program. After administrator approval, access is granted. Then revoke one of them and let it reconnect with offline drafts: publishing must be rejected, the drafts kept, and the approval status shown in the UI. Regular members cannot rewrite the administrator's approval roster. |
-| AC03 | Projects, categories, and tests | Create two projects with independent categories and resource libraries. In one project, create a top-level category and a subcategory, then two tests under the subcategory. The project shows the two tests grouped by category. Only a specific test opens its records. Verify that a third category level, a duplicate test name within the same category, creating a test or record under a non-leaf category, and subdividing a category that already has tests are rejected. Include Chinese characters and spaces. |
-| AC04 | Manual registration and supplementary upload | An engineer first saves a record without attachments, then uploads to the same record two folders with internal hierarchy plus ZIP and 7z files. Another member can filter to this record, find the files in their original hierarchy, and verify uploader, time, and Comment. Registering the same VIN, date, and name twice yields two records that can each receive uploads separately. |
-| AC05 | Registering on behalf and validity | A registers and uploads on behalf of B; verify registrant A, executing engineer B, and uploader A separately. A new record can be pending, and B can mark it valid or invalid. When another regular member tries to judge it, the attempt is rejected and the original state is kept. |
-| AC06 | Excel batch registration | For a sample sheet with unneeded columns, missing required values, and empty states, the preview allows adjusting the mapping and completing or skipping rows. Confirmed qualifying rows appear in the current test category, and empty states show as pending. Imported and skipped counts match the preview, and optional historical links are kept per the selected mapping. |
-| AC07 | Search and attachment counts | Put records with the same VIN and different dates, vehicle models, executors, and validity into two tests. Filter and page within the selected test. Only records associated with that test appear, attachment counts include only available items, and expanding details allows download per upload item. |
-| AC08 | Resource library | Create two resource folders in the same project and upload Excel, PDF, Word, image, and archive files. A member searches by file name and downloads; downloaded file contents match the uploaded originals. |
+| AC03 | Projects and nested folders | Create two projects. Verify separate ledgers and materials, independent registration and file entry points, repeatable test names, and nested project folders with Chinese names and spaces. Team members can create and rename folders and move materials. Record creation requires only vehicle identifier and test name. |
+| AC04 | Direct registration and supplementary upload | Save a project-level entry with only vehicle identifier and test name, leaving optional fields and attachments empty. Upload two folders and ZIP/7z files later. Verify file hierarchy, uploader, time, and Comment. Repeated vehicle/name/date values create separate data entries, each with independent attachments. |
+| AC05 | Basic edits and submitter-owned validity | A submits a record with B as optional executing engineer. A, B, and other team members can edit its basic information with before/after history. Only A can change pending/valid/invalid status. Attempts by B or another member, including an administrator who did not submit it, preserve the original validity. Record successful state changes with operator and time. |
+| AC06 | Excel registration adaptation | Preview a sample workbook into the selected project ledger, map vehicle identifier and test name, leave optional fields blank, and correct or skip invalid rows. Verify imported/skipped totals and retry idempotency. Color-to-validity mapping is tested once its open import rules are confirmed. |
+| AC07 | Unified project search | Prepare records with repeated names across dates and vehicles, record attachments, and nested project materials. Search by vehicle identifier, test name, and file name. Verify relevant registrations and materials are reachable, results stay in the chosen project, pagination is correct, and attachment counts exclude withdrawn items. |
+| AC08 | Project file management | In a project, create ECU coding and tutorial folders with nested subfolders. Upload Excel, PDF, Word, images, and archives directly. Browse, search, and download originals. Rename a folder and move materials as a regular team member. Verify contents, record associations, and operation history. |
 | AC09 | Withdrawal and audit | Verify for both test attachments and vehicle resources. Another regular member cannot withdraw via the UI or the local API; the uploader or an administrator can. After the withdrawal is published, new downloads initiated from the app must be rejected. The downloading side must also recheck the latest published status before syncing. History keeps the uploader, withdrawer, and time; the original stays at its original path, and other files remain available. |
 | AC10 | Multi-user collaboration and offline | Verify on two approved Windows computers using the same shared directory. While offline, one side can save a registration, and after reconnecting the other side can find it. When two people upload supplementary files at the same time, each one's originals and upload records can be verified. Offline drafts survive closing and reopening the program, and after reconnecting the registration is published only once. |
 | AC11 | File upload interruption | In the company's standard browser, directly upload a folder containing nested empty directories, and verify directory entries, byte counts, and SHA-256 against the list. When an upload is interrupted, completed items are downloadable. After reselecting the source files and retrying the failed item, that item has exactly one successful upload record. |
-| AC12 | History and accumulated data | After an administrator archives a test category, members can still query and download it in history. Use several hundred synthetic records to verify pagination, filtering, attachment counts, and on-demand download. |
-| AC13 | Concurrent edits, duplicate names, and renaming | When two people edit the same field based on the same version, the later submitter can compare the published value with their own draft. Uploading a file with the same name but different content to the same location prompts a conflict, and the original's hash stays the same. After an administrator changes a display name, downloading from the original registration yields the same file, and the original shared path remains valid. |
+| AC12 | History and accumulated data | Use several hundred synthetic data entries to verify filtering, pagination, counts, and on-demand downloads in the project ledger. Existing archive/history access remains usable. Reopen records and folders to review registration, field changes, validity, uploads, withdrawals, renames, and moves with operator and time. |
+| AC13 | Concurrent edits and material organization | Two members edit the same record version. The later submitter can compare their draft with published values and resolve the conflict. Same-name uploads preserve existing originals and prompt for resolution. Rename folders and move materials while verifying file hashes, valid associations, and downloadable originals. Verify field before/after values and folder-operation history. |
 | AC14 | Shared-drive backup and restore | Restore the ledger, control directories, originals, and access permissions from a backup taken at the same point in time into a separate test directory. Compare test IDs, upload item counts, and file checksums against the pre-backup list; approved accounts can search and download, and restricted accounts remain restricted by their permissions. |
 | AC15 | Startup and firewall on company computers | On a standard Windows computer that keeps the company firewall and endpoint policies, double-click the release executable as a regular user from a permanent local folder. Verify that it opens the browser without a console window, creates a desktop shortcut that reopens the page, and keeps the loopback service running after the browser tab closes. Two approved computers complete one registration, search, and download through an existing SMB shared directory, without adding inbound rules or disabling protection. |
 | AC16 | Company shared-drive permission boundary | IT designates the actual shared path. Test on two regular company computers with different Windows accounts, and use an administrator account to verify permissions. Record the read, write, rename, and delete results for the approval roster, request directory, publish log and snapshots, staging area, and published originals, and compare them with the agreed permission matrix. Regular members must not modify the approval roster. In-app withdrawal permissions are verified per AC09; direct access permissions via File Explorer are recorded separately. If the company requires preventing users with shared write access from directly modifying published data, this deployment plan must be re-reviewed before go-live. |
@@ -148,13 +151,13 @@ This section lists the cases to execute at first-release delivery. Functional ac
 
 ### 7.1 Shared Drive Performance and Local Footprint
 
-Create a test directory on the SMB shared drive actually used by the company. Prepare at least 500 tests, about 100 GB of originals, and a folder containing nested empty directories and many small files. Each client uses its own data directory. The steady-state mixed load uses 50 clients: 35 querying continuously, 10 saving one registration every 15 seconds, and 5 continuously uploading samples. The test report must list the number of requests of each type, failure counts, file sizes, and file counts.
+Create a test directory on the SMB shared drive actually used by the company. Prepare at least 500 test records, about 100 GB of originals, and a folder containing nested empty directories and many small files. Each client uses its own data directory. The steady-state mixed load uses 50 clients: 35 querying continuously, 10 saving one registration every 15 seconds, and 5 continuously uploading samples. The test report must list the number of requests of each type, failure counts, file sizes, and file counts.
 
 | Acceptance item | Measurement method | Pass criteria or recorded items |
 | --- | --- | --- |
 | First project open | With no local index for the project yet, time from selecting the project until the first-screen list in the browser can be filtered. | Record the first-open time separately as a baseline for later versions. |
-| VIN query on a loaded project | After the project index is ready, query different VINs while other clients keep registering and uploading. Time from submitting the filter until the browser shows results; timed-out and failed requests also count toward the query total. | At least 95% of queries show correct results within 1 second. Queries and pagination read 0 bytes of original-file content from the shared drive. |
-| Cross-client sync visibility | Under the steady-state mixed load with the shared drive available, time from A saving a registration locally until B first shows the correct new registration. B relies on regular background sync and does not refresh manually. | First-release acceptance requires at least 95% of new registrations to be visible to B within 60 seconds; timeouts and failures count toward the total. Separately record the time to clear the backlog after recovering from a disconnection. |
+| Vehicle-identifier query on a loaded project | After the project index is ready, query different registered vehicle identifiers while other clients keep registering and uploading. Time from submitting the filter until the browser shows results; timed-out and failed requests also count toward the query total. | At least 95% of queries show correct results within 1 second. Queries and pagination read 0 bytes of original-file content from the shared drive. |
+| Cross-client sync visibility | Under the steady-state mixed load with the shared drive available, time from A saving a registration locally until B first shows the correct new data entry. B relies on regular background sync and does not refresh manually. | First-release acceptance requires at least 95% of new registrations to be visible to B within 60 seconds; timeouts and failures count toward the total. Separately record the time to clear the backlog after recovering from a disconnection. |
 | Local index cache | Open multiple projects in turn until cache eviction is triggered, and monitor the rebuildable index cache usage across all projects. The program itself, pending-sync drafts, and files the user actively downloaded are counted separately. | The rebuildable index cache on each computer totals no more than 100 MB. After eviction, unsynced registrations and Comments remain intact and sync normally once the connection is restored. |
 | Local disk usage during upload | Upload ZIP and 7z files of about 100 MB in succession, then a multi-level directory of small files. Using pre-upload usage as the baseline, record peak usage of the program directory, the local data directory, and the Windows temp directory. | Extra complete local copies of originals: 0. Record the verified maximum single-file size, file count per directory, and concurrent upload count, plus the time and bytes for transfer and for shared verification read-back separately. Other clients can still register during uploads. |
 
@@ -164,7 +167,7 @@ Upgrade tests use two actual Windows release packages and synthetic accounts. Sh
 
 | Scenario | Procedure and pass criteria |
 | --- | --- |
-| Replacing the package on the same computer | In the old package, approve the device, check "Remember login", and save a pending-sync registration with a Comment. Record the local account ID, device ID, workspace, and operation ID. Disconnect the shared drive, start the new executable from a different directory and verify that the desktop shortcut points to it. The same Windows user and browser can continue the valid session and open the draft in its original category, including a draft from the 0.19.0 package in a parent category with a previously unpublished test name. After reconnecting, another client sees exactly one registration with the same record and operation IDs. Extracting the same package under a brand-new Windows user leads to first-time registration. |
+| Replacing the package on the same computer | In the old package, approve the device, check "Remember login", and save a pending-sync registration with a Comment. Record the local account ID, device ID, workspace, and operation ID. Disconnect the shared drive, start the new executable from a different directory and verify that the desktop shortcut points to it. The same Windows user and browser can continue the valid session and recover the same draft through the project ledger. Include a 0.19.0 draft originating in a parent category with a previously unpublished test name. Preserve its original category as migration-source information while adapting access to the reviewed registration flow. After reconnecting, another client sees exactly one registration with the same record and operation IDs. Extracting the same package under a brand-new Windows user leads to first-time registration. |
 | Startup and migration failures | When the new and old packages are started at the same time, at most one writing instance exists per data directory. Simulate an interrupted schema migration or insufficient disk space on the target; recovery is possible from the original database or a verified pre-migration backup. When two candidate directories with different identities are offered, the UI shows the paths for selection, and both source databases remain intact. |
 | Parallel across projects, queued within a project | Have client A hold the publish lock for project X until the test explicitly releases it. Client B must successfully publish a registration for project Y before the release. Client C submits to project X; when the 3-second interactive wait budget is exhausted, it can continue registering locally and the UI keeps the pending-sync item. After release and retry, neither X nor Y has omissions or duplicates. |
 | Upload and registration in the same project | Pause client A's transfer of a large file to the staging area, keeping the upload unfinished. Client B must be able to publish another registration in the same project, and client C must be able to find it, before A's upload is resumed. |
@@ -184,4 +187,14 @@ Using the 50-client load from Section 7.1, on the same shared drive with the sam
 | PILOT04 | Excel ledger export | Export all matches for the active filters to an XLSX workbook, including records beyond the current page. Verify the row count and contents against the ledger. |
 | PILOT05 | Experiment link | Copy a link on one computer and open the same experiment on a second approved computer. Verify that sign-in returns to the experiment and unauthorized access cannot display its data. |
 | PILOT06 | Batch download | Download selected published upload items in one streamed ZIP preserving their layouts. Verify that withdrawn and unavailable items are identified and never served. |
-| PILOT07 | Recent and favorite vehicles | Reopen a vehicle from the recent or favorite list after restarting the browser. Another local account sees its own lists. |
+| PILOT07 | Recent and favorite projects | Reopen a project from the recent or favorite list after restarting the browser. Another local account sees its own lists. |
+
+## 8. Open Decisions and Deferred Features
+
+- Project selection on the left, registration/files entries above the main area, the default project ledger, right-hand record drawers, default ledger columns, and main-area grouped search results are confirmed in the UX contract. The workspace Overview with activity calendar and project cards is also confirmed. Exact layout dimensions, density, and file-browser interactions require further discussion.
+- The Apple design guide and Stellantis website blue `#243882` are the approved business-page direction, recorded in [the visual specification](DESIGN.md#approved-design-direction). Light glass on navigation/toolbars with stable content backgrounds is confirmed as the prototype direction. Glass intensity, the overall light/dark palette, and component migration remain under discussion.
+- Date defaults, optional-field behavior, exact vehicle identifier rules, and full-VIN support remain to be specified.
+- Automatic attachment filing and date folders remain to be designed. Record attachments must also be accessible through project-file browsing, with links back to their registration.
+- Existing schema/routes, migration of old categories and named tests, and physical folder move/rename behavior require technical design and compatibility checks.
+- Excel adaptation, historical links, and row-color mapping require review.
+- Progress dashboards and template-based automated reports are future work. Define their planning model, progress calculation, report templates, inputs, and generation timing before development.

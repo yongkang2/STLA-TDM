@@ -1,6 +1,12 @@
-# STLA-TDM First-Release Architecture
+# STLA-TDM Architecture
 
 This design is based on the [STLA-TDM Product Requirements Document](PRD.md). The first release is a **Windows local B/S monolith, plus local SQLite and the company SMB shared storage**. ASP.NET Core 10 serves the pages and API on each computer. SQLite persists accounts, drafts, and pending sync operations, and provides a rebuildable local query index. The project publish logs, file manifests, and original files on the shared drive form the team ledger. This approach uses the company's existing shared services and requires no central application server.
+
+## Requirements Baseline
+
+The [PRD](PRD.md) records the business decisions confirmed on 2026-12-01. This review adjusts project-level registration, project files, search, record permissions, and visible history. Existing account registration/sign-in, device approval, local data management, synchronization, and locking contracts are retained. Business-page UI/UX is still being discussed.
+
+The application currently implements the earlier category/named-test workflow. Implementation descriptions and code identifiers below document that baseline. The PRD defines the target behavior, and the adjustment table identifies work still required.
 
 ## 1. Technology Stack and Rationale
 
@@ -31,6 +37,7 @@ STLA-TDM/
 ├─ Directory.Build.props       Shared .NET version and build options
 ├─ StlaTdm.slnx                .NET solution entry point
 ├─ docs/
+│  ├─ agents/                  Engineering skill tracker, triage, and domain conventions
 │  ├─ assets/                  Documentation images and design assets
 │  ├─ ARCHITECTURE.md          Technical decisions, modules, data model, and conventions
 │  ├─ CONTRIBUTING.md          Language, GitHub workflow, and documentation rules
@@ -53,15 +60,31 @@ For example, to change "who can determine validity", a developer edits the busin
 
 ## 3. Core Modules
 
-| Module | Business responsibility | Key rules |
+| Module | Responsibility under the reviewed requirements | Integration contract |
 | --- | --- | --- |
-| Accounts and team (Identity) | Local registration and sign-in, "remember me", join requests, member roles, and device approval | A team member can be bound to multiple approved devices. Password verification data stays on the local computer. The approval roster is maintained by administrators; regular members can submit requests. After reconnecting, members and devices are re-verified before offline operations are published. |
-| Project catalog (Catalog) | Projects, a two-level category tree, named tests, and resource folders | Uses stable IDs and physical directory segments. A test belongs to a leaf category. Administrators can change display names or archive; historical projects remain viewable and downloadable. |
-| Test ledger (Experiments) | Registration, filtering, editing, validity determination, Excel import | Manual entry and Excel share the same registration validation and permissions. Import previews the mapping first; rows can be completed or skipped, and unknown validity is set to pending. The registrant and the executing engineer can correct basic information, and administrators can assist with registration. Validity is maintained by the executing engineer. |
-| Attachments and resources (Files) | Supplementary upload for test records, resource upload, directory manifests, on-demand download, and withdrawal | Both file types share streaming and verification. Publishing and retry are per item. After an approved withdrawal, the application state is updated and the original file stays at its original path. |
-| Shared-drive sync (Sync) | Sending and receiving changes, checking permissions and versions, recovering leftover publishes | Original files are read on demand. Online clients check for publish intents they can take over after opening or reconnecting to a project; business modules reuse the same authorization and state rules. |
+| Accounts and team (Identity) | Existing accounts, sessions, member/device approval | Keep current identity and team authorization contracts. |
+| Project catalog (Catalog) | Projects and nested project folders | Team members can create/rename folders and move materials. Technical mapping from existing categories/resource folders is pending. |
+| Test ledger (Experiments) | Direct project-level data entries, basic edits, validity, history | Only vehicle identifier and test name are required. All team members can edit basic fields, and only the submitting member can change validity. |
+| Attachments and project files (Files) | Record-linked originals and ordinary nested project materials | Support immediate or later record uploads and direct folder uploads. Preserve associations during organization operations. |
+| Shared-drive sync (Sync) | Existing publish, permission/version checks, retry, and takeover | Reuse existing transactions, locks, manifests, and publish receipts. |
+| Project search | Unified access to registrations and materials | Reuse ledger/file indexes. Endpoint and index changes require design. |
 
-The call sequence for a registration is **browser → local API → test ledger → local transaction → shared-drive sync**. Lists use the local index overlaid with the current member's offline drafts, marking pending sync, conflicts, and the last sync time. For attachment downloads, Files checks permission and state before opening the original file. SQLite access, path validation, and system file operations are centralized in Storage, and business modules can call the concrete implementations directly.
+Registration continues through browser, local API, local transaction, and shared publishing. Original files use the existing streaming/verification path. History must expose registration and field changes with before/after values, operator/time, and file/folder events. Existing receipts provide audit evidence, while readable history projection and coverage of new operations require implementation design.
+
+### Current implementation and required adjustments
+
+The following implementation inventory describes code present before the reviewed business changes. Versioned paragraphs below belong to this inventory and can mention old vehicles, categories, named tests, required fields, and permissions. They describe existing behavior. Acceptance against the reviewed PRD is pending.
+
+| Area | Current implementation | Required adjustment |
+| --- | --- | --- |
+| Ledger entry | Category and named test selected before registration | Direct project registration with repeatable test-name field |
+| Required fields | Date, executor, VIN, and model; name from selected test | Vehicle identifier and test name required, remaining entry fields optional |
+| Basic edits | Administrator, registrant, or executor | All team members |
+| Validity | Administrator or executor | Record submitter only |
+| Project materials | Sibling resource folders; administrator rename; limited organization | Nested project folders, team rename/move, operation history |
+| Search | Selected-test records and separate resource-file search | Unified project search across registrations and materials |
+| History | Receipt events and selected timestamps | Viewable field before/after changes and file/folder operation history |
+| Business UI | Existing overview, tables, drawers, upload components | Reuse candidates to evaluate during UI/UX discussion |
 
 **Interface language (frontend).** The browser UI supports `zh-CN` (Simplified Chinese) and `en-US` (English). All UI strings live in `web/src/i18n/en-US.json` and `web/src/i18n/zh-CN.json` and are rendered through a single translation function by key; components contain no hard-coded UI strings. On first launch the locale follows the browser language: `zh-*` maps to `zh-CN`, anything else to `en-US`. The selection is stored per local account in the SQLite user preferences (before sign-in, in browser `localStorage`) and is applied immediately without a page reload. Switching updates the Ant Design `ConfigProvider` locale, date formatting (dayjs locale), accessible names, and `<html lang>`. The server API returns stable error codes, and the frontend maps them to localized messages. User data, such as record names, VINs, file names, comments, vehicle and category names, and shared-drive paths, is never translated. Missing keys fall back to `en-US` and are flagged in development builds. Implementation status: the switch, both locale files, and the Ant Design locale are implemented; the choice is stored in `localStorage` (`stla-tdm-locale`) until local accounts exist, and a missing `zh-CN` key fails the type check.
 
@@ -101,7 +124,15 @@ The call sequence for a registration is **browser → local API → test ledger 
 
 ### Team-Shared Business Data
 
-The table below is the logical model. The shared drive stores published registrations and file manifests; local SQLite projects only the fields needed for queries. Business entities use UUIDs generated at creation, and person fields store member IDs. Editable entities carry an incrementing `version`.
+The reviewed logical business model is a Project containing Test records and nested Project folders. Each Test record carries its test name, required vehicle identifier, optional conditions, submitting member, validity, and associated uploads. A repeated test name can span dates and multiple entries. The two upload contexts are a record and a project folder. UI navigation and physical attachment filing require further design.
+
+Schema and API migration are pending. Preserve record identities, attachment associations, drafts, published history, and the current shared-write guarantees when adapting the code. Folder moves/renames require an explicit design for path resolution, in-flight uploads, downloads, conflicts, and history using the existing protocol. These open details do not prescribe a new lock mechanism.
+
+#### Existing schema and storage representation
+
+The entity table and diagram below describe the current code representation before adaptation. Names such as Experiment, TrialCategory, and ResourceFolder are current implementation terms. The reviewed business vocabulary is maintained in [the glossary](GLOSSARY.md).
+
+The table below is the current implementation model. The shared drive stores published registrations and file manifests; local SQLite projects only the fields needed for queries. Business entities use UUIDs generated at creation, and person fields store member IDs. Editable entities carry an incrementing `version`.
 
 | Entity | Main fields | Relationships and constraints |
 | --- | --- | --- |
@@ -149,7 +180,7 @@ The local data root defaults to `%LOCALAPPDATA%\STLA-TDM\data`, owned by the cur
 | `data/backups/`, `data/logs/` | Backups contain only the state database, protected keys, and a checksum manifest, keeping the current user's access permissions. Diagnostic logs rotate by size. | The previous usable copy is rotated out only after a new backup verifies successfully; a copy being restored is kept. These two are counted separately from the 100 MB rebuildable index budget. |
 | Test or resource directories on the shared drive | ZIP, 7z, files in original format, and complete directories. The corresponding manifests are looked up by upload item ID in the shared control directory. | Browsing and filtering use registrations and indexes; original files are read only when the user selects items to download. |
 
-Ledger queries first scope by the current project and category, then filter by VIN, name, vehicle model, date, executor, or validity. Common first-release indexes are `(categoryId, vin)`, `(categoryId, testDate, id)`, `UploadItem(batchId, state)`, and a project resource file-name index. Lists fetch one page at a time with a stable sort. Summary counts are updated when upload items are published or withdrawn, and the corresponding manifest is read only when a test's details are opened.
+Current ledger queries scope by project and category and filter by VIN, name, vehicle model, date, executor, or validity. The reviewed target scopes registration search to the project and includes project-file matches through unified search. Common first-release indexes are `(categoryId, vin)`, `(categoryId, testDate, id)`, `UploadItem(batchId, state)`, and a project resource file-name index. Lists fetch one page at a time with a stable sort. Summary counts are updated when upload items are published or withdrawn, and the corresponding manifest is read only when a test's details are opened.
 
 ### Package Upgrades and the Fixed Data Directory
 
@@ -174,7 +205,7 @@ Vehicle Manager's main branch `5f8e0f6` stores account and device identity in `%
 
 Performance and consistency follow the dedicated PRD test cases. Under a normal mixed load of 50 clients, at least 95% of VIN queries on a loaded project return correctly within 1 second while reading 0 bytes of original files, and at least 95% of cross-client sync becomes visible within 60 seconds. The rebuildable local index budget is 100 MB, and uploads create 0 additional full copies of original files. Long-history reconciliation, package upgrades, lock isolation, and disconnect takeover are verified separately. [Performance acceptance](PRD.md#71-shared-drive-performance-and-local-footprint) · [Package upgrade and shared lock acceptance](PRD.md#72-package-upgrade-and-shared-lock-acceptance)
 
-The first implementation slice validates permissions, real directory selection, and same-volume moves on two company Windows computers and a test shared drive designated by IT. It then connects offline registration through to lookup by VIN on another computer, and then validates directory supplementary upload, transfer interruption, and publish takeover. Excel import and the vehicle resource library reuse these two paths.
+The existing deployment acceptance plan validates permissions, real directory selection, and same-volume moves on two company Windows computers and a test shared drive designated by IT. It then connects offline registration through to lookup by VIN on another computer, and then validates directory supplementary upload, transfer interruption, and publish takeover. Excel import and the vehicle resource library reuse these two paths.
 
 ### Frontend Development Conventions
 
@@ -205,7 +236,7 @@ Interface language rules:
 
 ## 6. How Registration, Sync, and Upload Are Persisted
 
-The shared drive continues to use the project, test, and resource hierarchy from PRD Section 5. Project physical paths are bound to stable IDs, and the ledger is updated when an administrator changes a display name. Original files and control directories are deployed on a shared path that IT has verified supports same-volume moves.
+The current implementation uses project/category/record and resource-folder paths shown below. PRD Section 5 describes the reviewed logical organization. Its physical mapping and attachment filing require design before implementation. Project physical paths are bound to stable IDs, and the ledger is updated when an administrator changes a display name. Deployment acceptance verifies that originals and control directories share a path supporting same-volume moves.
 
 ```text
 .stla-tdm/team/                                             Approval roster and request directory
@@ -214,7 +245,7 @@ The shared drive continues to use the project, test, and resource hierarchy from
 <项目>/资源/<资源文件夹>/upload-<上传项ID>/<原名>           Vehicle resources
 ```
 
-**Registration and concurrent edits.** When a user saves offline, Experiments writes the draft together with an operation carrying a unique `opId` to the local computer. After reconnecting, Sync re-verifies permissions, acquires the project's short-lived exclusive write lock, and reads the latest version. Two test records or upload items with different IDs can be committed independently. Concurrent supplementary uploads each append their own upload items; the attachment count is a derived value, independent of the version of the test record's basic information. When editing the same registration, `baseVersion` is compared; if the version is stale, the local draft is kept and the local and published values are shown, and an authorized person confirms and resubmits. After the Excel preview is confirmed, valid rows are assigned stable IDs and published in one batch; retries reuse the same operation and record IDs.
+**Registration and concurrent edits (existing protocol).** When a user saves offline, Experiments writes the draft together with an operation carrying a unique `opId` to the local computer. After reconnecting, Sync re-verifies permissions, acquires the project's short-lived exclusive write lock, and reads the latest version. Two test records or upload items with different IDs can be committed independently. Concurrent supplementary uploads each append their own upload items; the attachment count is a derived value, independent of the version of the test record's basic information. When editing the same registration, `baseVersion` is compared; if the version is stale, the local draft is kept and the local and published values are shown, and an authorized person confirms and resubmits. After the Excel preview is confirmed, valid rows are assigned stable IDs and published in one batch; retries reuse the same operation and record IDs.
 
 **Snapshots and receipt index.** After a project is initialized, a versioned read-only snapshot is generated; thereafter, every ~1,000 new receipts, a new snapshot is generated outside the lock from confirmed changes. Each snapshot stores the project publish sequence number, log offset, query summary, and an `opId → receipt location and digest` index up to that sequence number. Once fully written and verified, it is published under a versioned name; an existing snapshot of the same version is kept. Receivers choose the latest valid snapshot, read the contiguous log tail after it, and update the query index and cursor in the same local transaction. Before acquiring the lock, the publisher checks the historical index by operation ID and reads the tail; after acquiring the handle, it re-checks the pre-read version and does only a bounded read of the newly added tail. If this exceeds what can be checked in the current round, it releases the handle before pre-reading. Old snapshots, committed receipts, and their references are preserved according to the backup policy, and the first release keeps the full authoritative log. The receipt index is read on demand and, when stored locally, counts against the rebuildable cache budget.
 
@@ -249,7 +280,7 @@ Vehicle Manager creates a team lease in the shared directory. Each hold has a un
 
 **Disconnects and reclamation.** When the outcome of any write, flush, or release is unknown, the old execution stops advancing and keeps the same operation ID and local draft. After the file server grants the handle again, historical receipts and the latest contiguous tail are looked up by operation ID, so the original result can be found even if others have committed since. If the same ID and digest already appear, success is confirmed; if missing, permissions, version, and move intent are re-checked before republishing; the same ID with different content goes to conflict handling. The taker, holding exclusive access, preserves and cleans up a tail that is certainly incomplete. If a complete record fails verification or the middle is missing, the log is preserved, writes to that project are paused, and recovery is prompted. The fixed publish log is kept long-term, and takeover depends only on the handle being granted again by the server. Client clocks, file age, and UI timeouts are used only for diagnostics. During a network interruption, SMB may keep the handle for reconnection; other clients take over only after the file server actually releases it. [Microsoft SMB disconnect handling](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/eb5bfe99-47fe-4e87-8e87-08a084dcefb6)
 
-The following numbers are client defaults from the first round of load testing in the company environment, managed centrally by maintainers. Engineers can view the connection status, pending sync count, and last success time in the workspace and retry manually.
+The following numbers are existing client defaults, managed centrally by maintainers. Validation on the company shared drive remains pending. Engineers can view the connection status, pending sync count, and last success time in the workspace and retry manually.
 
 | Setting | First-release default and behavior |
 | --- | --- |
@@ -273,20 +304,24 @@ Check the permission matrix with different Windows accounts and record the effec
 
 ## 7. Future Extensions
 
+Progress tracking and template-based reports are deferred. Their requirements must be clarified before development. The following reuse notes describe potential technical inputs.
+
 | Requirement | Directly reusable | To be designed when the requirement starts |
 | --- | --- | --- |
-| Test progress dashboard | Experiments queries, project/category, executor, test date, validity, and uploaded count | Planned tests, milestones, deadlines, and the progress denominator. Validity expresses the test conclusion; the planned completion rate needs a separate definition. |
-| Automatic template-based reports | Reading registrations and published manifests by test ID; tracing inputs by test ID, upload item ID, and original-file SHA-256 | Result rules and template versions, trigger timing, and format are defined later. Emission original files keep their original format, and parsed results are stored separately. The first phase can be triggered locally by the user; running scheduled tasks while all computers are off requires an approved runtime environment. |
+| Test progress dashboard | Project records, optional executor/date, validity, and uploaded count | Planned tests, milestones, deadlines, and the progress denominator. Validity expresses the test conclusion; the planned completion rate needs a separate definition. |
+| Automatic template-based reports | Reading registrations and published manifests by record ID; tracing inputs by record ID, upload item ID, and original-file SHA-256 | Result rules and template versions, trigger timing, and format are defined later. Emission original files keep their original format, and parsed results are stored separately. The first phase can be triggered locally by the user; running scheduled tasks while all computers are off requires an approved runtime environment. |
 
 Extensions fetch data from the query entry point of the relevant business module and reuse the existing permission and archive rules. The first-release directories, tables, and release package are all built for the current registration and sharing flows.
 
 The diagnostic ZIP exports sanitized local log headers and the latest in-process publish-lock samples. The administrator consistency check uses the current workspace, the published manifest digest, and streamed SHA-256 reads of the originals. It reports mismatches without modifying the workspace.
 
-Ledger export reuses the authorized filtered query and emits an XLSX workbook with text cells. Test links carry the project, category and test identifiers and use the normal experiment authorization path. Batch download validates the selected items, then streams originals into one ZIP with a numbered directory for each item to preserve names and prevent collisions. The local client reads the optional version notice from the active share and stores account-scoped vehicle shortcuts in browser storage.
+In the existing implementation, ledger export reuses the authorized filtered query and emits an XLSX workbook with text cells. Test links carry the project, category and test identifiers and use the normal experiment authorization path. Batch download validates the selected items, then streams originals into one ZIP with a numbered directory for each item to preserve names and prevent collisions. The local client reads the optional version notice from the active share and stores account-scoped vehicle shortcuts in browser storage.
 
 The simulation records server timings for the shared index refresh and the SQLite query alongside end-to-end API latency.
 
 ### Test definitions and existing records
+
+This subsection documents the existing category/named-test implementation and its compatibility behavior. Adapting those objects to direct project registration requires a migration design before code changes. It is covered by the adjustment table above.
 
 A project can publish an explicit `test.create` receipt for an empty or populated leaf category. The project's exclusive append validates leaf status, category depth, and test-name uniqueness. Adding a subcategory is rejected if the parent has an explicit test or an existing published record. Register and import requests from the current browser include the test ID. The server validates the owning category and uses the test's name for the record. The list and Excel export use the same test filter.
 
