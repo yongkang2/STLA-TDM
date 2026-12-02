@@ -16,12 +16,14 @@ interface Props {
   // Set when the item is shown outside its own folder, as in search results.
   location?: string
   matches?: string[]
+  // Extra details or actions that belong to where the item is shown.
+  extra?: ReactNode
   onChanged: () => void
   onFailure: (message: string | undefined) => void
 }
 
 // One published or unfinished item: its details, the download of the original, and the withdrawal.
-export function UploadItemRow({ projectId, item, canWithdraw, selection, location, matches, onChanged, onFailure }: Props) {
+export function UploadItemRow({ projectId, item, canWithdraw, selection, location, matches, extra, onChanged, onFailure }: Props) {
   const { t, locale } = useI18n()
   const [entries, setEntries] = useState<UploadEntry[]>()
   const [busy, setBusy] = useState(false)
@@ -97,6 +99,7 @@ export function UploadItemRow({ projectId, item, canWithdraw, selection, locatio
       )}
       {item.withdrawalPending && <div className="upload-meta">{t('uploads.withdrawalPending')}</div>}
       {item.comment && <div className="upload-comment">{item.comment}</div>}
+      {extra}
 
       {live && (
         <div className="setup-actions">
