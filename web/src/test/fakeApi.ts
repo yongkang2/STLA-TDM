@@ -150,7 +150,7 @@ export function installFakeApi(
       Object.assign(workspace, { checkedAt: '2026-11-26T10:00:00Z', ...(checkResult === 'down' ? { state: 'disconnected' } : { state: 'connected' }) })
       return Response.json(workspace)
     }
-    if (url.startsWith('/api/uploads') || /\/(experiments|resource-folders)\/[^/]+\/uploads$/.test(url) || /\/resources\/search/.test(url) || /\/uploads\/[^/]+\/(entries|withdraw|download)/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
+    if (url.startsWith('/api/uploads') || /\/(experiments|resource-folders)\/[^/]+\/uploads$/.test(url) || /\/resources\/search/.test(url) || /\/record-files/.test(url) || /\/uploads\/[^/]+\/(entries|withdraw|download)/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
     if (url === '/api/catalog' || url.startsWith('/api/projects')) return respondCatalog(url, method, body, current !== undefined)
     if (url === '/api/sync') return current ? Response.json(sync) : error(401, 'unauthenticated')
     if (url === '/api/sync/retry') {
@@ -202,7 +202,17 @@ export function installFakeApi(
         .map((u) => ({ u, matches: [...u.entries].filter(([p, e]) => e.kind === 'file' && p && p.toLowerCase().includes(q)).map(([p]) => p) }))
         .filter(({ u, matches }) => u.rootName.toLowerCase().includes(q) || matches.length > 0)
       return Response.json(hits.map(({ u, matches }) => ({ item: view(u), folderId: u.experimentId, folderName: 'instructions', matches })))
-    }    if (path === '/api/uploads' && method === 'POST') {
+    }
+    if (/^\/api\/projects\/[^/]+\/record-files$/.test(path!)) {
+      const wanted = query.get('recordId')
+      return Response.json(uploads
+        .filter((u) => !u.folder && u.published && !u.withdrawn && (!wanted || u.experimentId === wanted))
+        .map((u) => {
+          const record = experiments.find((e) => e.id === u.experimentId)
+          return { item: view(u), recordId: u.experimentId, vin: record?.vin ?? '', testName: record?.name ?? '', testDate: record?.testDate ?? '' }
+        }))
+    }
+    if (path === '/api/uploads' && method === 'POST') {
       const parent = String(body?.experimentId ?? body?.folderId)
       const clash = uploads.some((u) => u.published && !u.withdrawn && u.experimentId === parent && u.rootName.toLowerCase() === String(body?.name).toLowerCase())
       if (clash) return error(409, 'name-conflict', 'name')

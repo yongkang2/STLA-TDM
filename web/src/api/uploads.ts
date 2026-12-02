@@ -46,6 +46,17 @@ export interface ResourceHit {
   matches: string[]
 }
 
+export interface RecordOriginal {
+  item: UploadItem
+  recordId: string
+  vin: string
+  testName: string
+  testDate: string
+}
+
+export const listRecordOriginals = (projectId: string, recordId?: string, signal?: AbortSignal) =>
+  apiFetch<RecordOriginal[]>(`/api/projects/${projectId}/record-files${recordId ? `?recordId=${encodeURIComponent(recordId)}` : ''}`, { signal })
+
 export const listUploads = (projectId: string, scope: UploadScope, signal?: AbortSignal) =>
   apiFetch<UploadItem[]>(`/api/projects/${projectId}/${scope.kind === 'experiment' ? 'experiments' : 'resource-folders'}/${scope.id}/uploads`, { signal })
 

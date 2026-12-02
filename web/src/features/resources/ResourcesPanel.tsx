@@ -11,17 +11,20 @@ import { useI18n } from '../../i18n/useI18n.ts'
 import { useTeam } from '../team/useTeam.ts'
 import { UploadItemRow } from '../uploads/UploadItemRow.tsx'
 import { UploadsSection } from '../uploads/UploadsSection.tsx'
+import { RecordOriginalsView } from './RecordOriginalsView.tsx'
 import './resources.css'
 
 interface Props {
   projectId: string
   folderId: string | undefined
+  // Shows the originals attached to test records instead of a folder; recordId narrows them to one record.
+  records?: { recordId: string | undefined }
   canUpload: boolean
   archived: boolean
 }
 
 // Project materials have their own nested folders and share the existing original-file transfer controls.
-export function ResourcesPanel({ projectId, folderId, canUpload, archived }: Props) {
+export function ResourcesPanel({ projectId, folderId, records, canUpload, archived }: Props) {
   const { t } = useI18n()
   const { state: team } = useTeam()
   const me = team.status === 'ready' ? team.team : undefined
@@ -97,6 +100,15 @@ export function ResourcesPanel({ projectId, folderId, canUpload, archived }: Pro
             ))}
           </ul>
         </section>
+      ) : records ? (
+        <>
+          <nav aria-label={t('resources.path')} className="resource-path">
+            <Link to={`/resources/${projectId}`}>{t('resources.root')}</Link>
+            <span aria-hidden="true"> / </span>
+            <Link to={`/resources/${projectId}/records`} aria-current="page">{t('resources.recordOriginals')}</Link>
+          </nav>
+          <RecordOriginalsView projectId={projectId} recordId={records.recordId} memberId={me?.memberId ?? undefined} isAdmin={isAdmin} />
+        </>
       ) : folderId && !folders.some((node) => node.id === folderId) ? (
         <Alert type="error" showIcon title={t('error.not-found')} role="alert" />
       ) : (
@@ -116,6 +128,7 @@ export function ResourcesPanel({ projectId, folderId, canUpload, archived }: Pro
             )}
           </div>
           <nav aria-label={t('resources.folders')}>
+            {!folderId && <p><Link to={`/resources/${projectId}/records`}><FolderOutlined aria-hidden="true" /> <span>{t('resources.recordOriginals')}</span></Link></p>}
             {children.length === 0 ? <p role="status" aria-label={t('resources.contents')} className="upload-hint">{t('resources.noSubfolders')}</p> : (
               <ul className="resource-folders">
                 {children.map((node) => (

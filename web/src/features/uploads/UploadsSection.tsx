@@ -1,5 +1,6 @@
 import { Alert, Button, Checkbox, Input, Progress } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import { Link } from 'react-router'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { apiFetch, newOperationId } from '../../api/client.ts'
 import {
@@ -120,11 +121,11 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
     chain.current = chain.current.then(() => run(row))
   }
 
-  const start = (jobs: PendingJob[]) => {
+  const start = (jobs: PendingJob[], itemId?: string) => {
     if (jobs.length === 0) return
     setNotice(undefined)
-    const added = jobs.map<Row>((job) => ({ job, itemId: newOperationId(), sent: new Set(), sentBytes: 0, status: 'queued' }))
-    setRows((current) => [...current, ...added])
+    const added = jobs.map<Row>((job) => ({ job, itemId: itemId ?? newOperationId(), sent: new Set(), sentBytes: 0, status: 'queued' }))
+    setRows((current) => [...current.filter((r) => itemId === undefined || r.itemId !== itemId), ...added])
     setComment('')
     added.forEach(enqueue)
   }
@@ -132,6 +133,14 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
   const note = comment.trim() === '' ? null : comment.trim()
   const picked = (build: (files: File[], comment: string | null) => PendingJob[]) => (event: ChangeEvent<HTMLInputElement>) => {
     start(build(Array.from(event.target.files ?? []), note))
+    event.target.value = ''
+  }
+  // Picking the sources of an unfinished item again continues the same upload identity, so published items and the uploader stay untouched.
+  const reselected = (item: UploadItem) => (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? [])
+    const jobs = (item.kind === 'directory' ? jobsFromFolderPicker(files, item.comment) : jobsFromFiles(files, item.comment)).filter((job) => job.name === item.rootName)
+    if (jobs.length === 1) start(jobs, item.itemId)
+    else setNotice(t('uploads.reselectMismatch', { name: item.rootName }))
     event.target.value = ''
   }
   const dropped = (event: DragEvent<HTMLDivElement>) => {
@@ -142,6 +151,9 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
   return (
     <section className="uploads" aria-label={title ?? t('uploads.title')}>
       <h2>{title ?? t('uploads.title')}</h2>
+      {scope.kind === 'experiment' && (
+        <p className="upload-hint"><Link to={`/resources/${projectId}/records?record=${scope.id}`}>{t('uploads.showInProjectFiles')}</Link></p>
+      )}
       {(failure ?? notice) && <Alert type="error" showIcon title={failure ?? notice} role="alert" style={{ marginBottom: 12 }} />}
 
       {canUpload && (
@@ -219,6 +231,21 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
                 />
               )}
               canWithdraw={isAdmin || item.uploadedBy === memberId}
+              extra={item.uploadedBy === memberId && canUpload && (item.state === 'failed' || item.state === 'staging') && !rows.some((r) => r.itemId === item.itemId) && (
+                <div className="setup-actions">
+                  <Button size="small" onClick={(event) => event.currentTarget.nextElementSibling instanceof HTMLInputElement && event.currentTarget.nextElementSibling.click()}>
+                    {t(item.kind === 'directory' ? 'uploads.reselectFolder' : 'uploads.reselectFile')}
+                  </Button>
+                  <input
+                    type="file"
+                    multiple={item.kind === 'directory'}
+                    hidden
+                    aria-label={t('uploads.reselect', { name: item.rootName })}
+                    {...(item.kind === 'directory' ? folderPickerAttributes : {})}
+                    onChange={reselected(item)}
+                  />
+                </div>
+              )}
               onChanged={() => {
                 refresh()
                 onChanged()

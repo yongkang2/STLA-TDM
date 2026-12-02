@@ -104,7 +104,7 @@ export function ScopePage({ section, importing = false }: { section: 'experiment
       </h1>
       <div className="scope-body">
         {section === 'resources' ? (
-          <ResourcesPanel projectId={project.id} folderId={item?.id} canUpload={!project.archived && !item?.archived} archived={Boolean(item?.archived)} />
+          <ResourcesPanel projectId={project.id} folderId={item?.id} records={itemId === 'records' ? { recordId: query.get('record') ?? undefined } : undefined} canUpload={!project.archived && !item?.archived} archived={Boolean(item?.archived)} />
         ) : !itemId ? (
           <ExperimentsPanel key={project.id} projectId={project.id} canRegister={!project.archived} />
         ) : test ? (
