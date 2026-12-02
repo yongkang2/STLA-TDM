@@ -23,6 +23,9 @@ public sealed record UploadItemView(
     DateTimeOffset UploadedAt, bool Withdrawn, string? WithdrawnByName, DateTimeOffset? WithdrawnAt, string State, string? ErrorCode,
     bool WithdrawalPending = false, string ParentId = "");
 
+// A published original of a record, as Project files lists it: the same upload item plus the record it belongs to.
+public sealed record RecordOriginal(UploadItemView Item, string RecordId, string Vin, string TestName, string TestDate);
+
 public static class UploadPaths
 {
     public const int MaxDepth = 32;
@@ -244,6 +247,29 @@ public sealed class UploadService(
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
         return replayer.Read(s => s.Uploads.Values.Where(u => u.ParentKind == UploadParents.Folder && !u.Withdrawn).OrderBy(u => u.UploadedAt).Select(u => View(u, names)).ToList());
+    }
+
+    // Every published, not withdrawn original of a record (or of one record), with the record it belongs to. The items are
+    // the same ones the record lists; this is only the Project files view of them.
+    public async Task<List<RecordOriginal>> ListRecordOriginalsAsync(string projectId, string? recordId)
+    {
+        var shared = Shared();
+        await catalog.RequireProjectAsync(shared, projectId);
+        var names = (await team.ListMembersAsync()).Members.ToDictionary(m => m.MemberId, m => m.DisplayName);
+        var replayer = catalog.Project(shared, projectId);
+        await replayer.RefreshAsync();
+        return replayer.Read(s =>
+        {
+            if (recordId is not null && !s.Experiments.ContainsKey(recordId)) throw new UploadException(ErrorCodes.NotFound, "The record does not exist.");
+            return s.Uploads.Values
+                .Where(u => u.ParentKind == UploadParents.Experiment && !u.Withdrawn && (recordId is null || u.ParentId == recordId) && s.Experiments.ContainsKey(u.ParentId))
+                .OrderBy(u => u.UploadedAt)
+                .Select(u =>
+                {
+                    var e = s.Experiments[u.ParentId];
+                    return new RecordOriginal(View(u, names), e.Id, e.Vin, e.Name, e.TestDate);
+                }).ToList();
+        });
     }
 
     private async Task<UploadItemView?> ViewAsync(Account account, string projectId, string itemId)

@@ -57,6 +57,9 @@ public static class UploadEndpoints
         app.MapGet("/api/projects/{projectId}/resource-folders/{folderId}/uploads", (string projectId, string folderId, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
             Run(c, a, t, async (account, _) => Results.Json(await s.ListAsync(account, projectId, UploadParents.Folder, folderId))));
 
+        app.MapGet("/api/projects/{projectId}/record-files", (string projectId, string? recordId, HttpContext c, AccountStore a, TeamService t, UploadService s) =>
+            Run(c, a, t, async (_, _) => Results.Json(await s.ListRecordOriginalsAsync(projectId, string.IsNullOrWhiteSpace(recordId) ? null : recordId))));
+
         app.MapGet("/api/projects/{projectId}/uploads/batch-download", (string projectId, string[] item, bool? check, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
             Run(c, a, t, async (_, _) =>
             {
