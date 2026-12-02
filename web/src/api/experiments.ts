@@ -70,8 +70,12 @@ export function ledgerExportUrl(projectId: string, categoryId: string | undefine
   return `/api/projects/${projectId}/experiments/export?${query}`
 }
 
-export const registerExperiment = (projectId: string, categoryId: string, fields: ExperimentFields, testId?: string) =>
-  postJson<Experiment>(`/api/projects/${projectId}/experiments`, { opId: newOperationId(), categoryId, fields, testId })
+export const registerExperiment = (
+  projectId: string,
+  fields: ExperimentFields,
+  scope: { categoryId?: string; testId?: string } = {},
+  opId = newOperationId(),
+) => postJson<Experiment>(`/api/projects/${projectId}/experiments`, { opId, ...scope, fields })
 
 export const updateExperiment = (projectId: string, id: string, baseVersion: number, fields: ExperimentFields) =>
   apiFetch<Experiment>(`/api/projects/${projectId}/experiments/${id}`, {

@@ -42,7 +42,7 @@ describe('Vehicles and categories', () => {
     expect(await screen.findByText('challenger')).toBeTruthy()
     expect(screen.getByText('2026 winter')).toBeTruthy()
     expect(await screen.findByRole('table')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '新增记录' })).toBeNull()
+    expect(screen.getByRole('button', { name: '新增记录' })).toBeTruthy()
   })
 
   it('shows the path of a nested category and opens it from the tree', async () => {

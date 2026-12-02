@@ -45,7 +45,7 @@ const existing = {
   syncError: null,
 }
 
-function renderAt(path: string, options: { experiments?: Record<string, unknown>[]; team?: Partial<FakeTeam>; locale?: Locale; archivedCategory?: boolean } = {}) {
+function renderAt(path: string, options: { experiments?: Record<string, unknown>[]; team?: Partial<FakeTeam>; locale?: Locale; archivedCategory?: boolean; registration?: { syncState?: 'synced' | 'pending'; failures?: number } } = {}) {
   localStorage.setItem(localeStorageKey, options.locale ?? 'zh-CN')
   const projects = defaultProjects()
   if (options.archivedCategory) projects[0]!.categories[0]!.archived = true
@@ -54,6 +54,7 @@ function renderAt(path: string, options: { experiments?: Record<string, unknown>
     projects,
     ...(options.experiments ? { experiments: options.experiments } : {}),
     ...(options.team ? { team: options.team } : {}),
+    ...(options.registration ? { registration: options.registration } : {}),
   })
   render(
     <I18nProvider>
@@ -104,7 +105,7 @@ describe('Test ledger', () => {
     await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
 
     const drawer = await screen.findByRole('dialog')
-    expect(await within(drawer).findByText('LVSHCAMB1CE054249')).toBeTruthy()
+    expect((await within(drawer).findAllByText('LVSHCAMB1CE054249')).length).toBeGreaterThan(0)
     expect(await within(drawer).findByRole('link', { name: 'https://example.com/old' })).toBeTruthy()
     expect(await within(drawer).findByText('first run')).toBeTruthy()
   })
@@ -112,33 +113,102 @@ describe('Test ledger', () => {
   it.each(['/experiments/p1?test=e1', '/experiments/p1/c1?test=e1', '/experiments/p1/c1/t1?test=e1'])('opens a stable record link at %s', async (path) => {
     renderAt(path, { experiments: [existing] })
     const drawer = await screen.findByRole('dialog')
-    expect(await within(drawer).findByText('LVSHCAMB1CE054249')).toBeTruthy()
+    expect((await within(drawer).findAllByText('LVSHCAMB1CE054249')).length).toBeGreaterThan(0)
   })
 
-  it('registers a test with the required fields and opens it', async () => {
+  it('registers in a named test with only the vehicle identifier and returns to the ledger', async () => {
     const api = renderAt('/experiments/p1/c1/t1')
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: '新增记录' }))
     const dialog = await screen.findByRole('dialog')
-    await user.type(within(dialog).getByLabelText(/VIN/), ' lvshcamb1ce054249 ')
-    await user.type(within(dialog).getByLabelText(/车型/), 'BYD Han')
+    expect(within(dialog).queryByLabelText(/试验名称/)).toBeNull()
+    await user.type(within(dialog).getByLabelText(/车辆标识/), ' lvshcamb1ce054249 ')
     await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
 
-    expect(await screen.findByRole('button', { name: '复制记录链接' })).toBeTruthy()
-    expect(api.experiments[0]).toMatchObject({ name: 'Cold start', testId: 't1', vin: 'LVSHCAMB1CE054249', executorId: 'm1' })
+    expect(await screen.findByText('已保存并发布到共享盘')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.experiments[0]).toMatchObject({ name: 'Cold start', testId: 't1', vin: 'LVSHCAMB1CE054249', executorId: '', testDate: '' })
   })
 
-  it('asks for missing required fields before calling the service', async () => {
-    const api = renderAt('/experiments/p1/c1/t1')
+  it('asks for the vehicle identifier and test name only, before calling the service', async () => {
+    const api = renderAt('/experiments/p1')
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: '新增记录' }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
 
-    expect((await within(dialog).findAllByText('必填')).length).toBeGreaterThan(1)
+    expect(await within(dialog).findAllByText('必填')).toHaveLength(2)
     expect(api.experiments).toHaveLength(0)
+  })
+
+  it.each([
+    ['zh-CN', '新增记录', '车辆标识', '试验名称', '已保存并发布到共享盘'],
+    ['en-US', 'Add record', 'Vehicle identifier', 'Test name', 'Saved and published to the shared drive'],
+  ] as const)('registers directly in the project ledger with two fields and shows confirmed publishing in %s', async (locale, add, vehicle, name, published) => {
+    const api = renderAt('/experiments/p1', { locale, experiments: [{ ...existing }] })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: add }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(vehicle), 'a1')
+    await user.type(within(dialog).getByLabelText(name), 'Cold start')
+    await user.click(within(dialog).getByRole('button', { name: /^(保\s?存|Save)$/ }))
+
+    expect(await screen.findByText(published)).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.experiments).toHaveLength(2)
+    expect(api.experiments[1]).toMatchObject({ name: 'Cold start', vin: 'A1', categoryId: '', testDate: '', vehicleModel: '', executorId: '', validity: 'pending' })
+    expect(api.calls.find((call) => call.method === 'POST' && call.url.endsWith('/experiments'))?.body).not.toHaveProperty('categoryId')
+    expect(await screen.findAllByRole('button', { name: 'Cold start' })).toHaveLength(2)
+  })
+
+  it('says an entry is saved only on this computer until it is published', async () => {
+    renderAt('/experiments/p1', { registration: { syncState: 'pending' } })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: '新增记录' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/车辆标识/), 'A1')
+    await user.type(within(dialog).getByLabelText(/试验名称/), 'Cold start')
+    await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
+
+    expect(await screen.findByText('已保存在本机，尚未发布到共享盘')).toBeTruthy()
+  })
+
+  it('keeps the entered values after a failure and retries the same operation without a duplicate', async () => {
+    const api = renderAt('/experiments/p1', { registration: { failures: 1 } })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: '新增记录' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/车辆标识/), 'A1')
+    await user.type(within(dialog).getByLabelText(/试验名称/), 'Cold start')
+    await user.type(within(dialog).getByLabelText(/Comment/), 'first note')
+    await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
+
+    expect(await within(dialog).findByRole('alert')).toBeTruthy()
+    expect((within(dialog).getByLabelText(/车辆标识/) as HTMLInputElement).value).toBe('A1')
+    expect((within(dialog).getByLabelText(/Comment/) as HTMLTextAreaElement).value).toBe('first note')
+    await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const posts = api.calls.filter((call) => call.method === 'POST' && call.url.endsWith('/experiments'))
+    expect(posts).toHaveLength(2)
+    expect((posts[1]!.body as { opId: string }).opId).toBe((posts[0]!.body as { opId: string }).opId)
+    expect(api.experiments).toHaveLength(1)
+  })
+
+  it('shows an entry without a date or engineer in the ledger and its details', async () => {
+    renderAt('/experiments/p1', { experiments: [{ ...existing, categoryId: '', testId: undefined, testDate: '', vehicleModel: '', executorId: '', executorName: '', legacyUrl: null }] })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Cold start' }))
+
+    const drawer = await screen.findByRole('dialog')
+    expect((await within(drawer).findAllByText('LVSHCAMB1CE054249')).length).toBeGreaterThan(0)
+    expect(within(drawer).queryByRole('link')).toBeNull()
   })
 
   it('shows the service\'s field error next to the field', async () => {
@@ -147,8 +217,7 @@ describe('Test ledger', () => {
 
     await user.click(await screen.findByRole('button', { name: '新增记录' }))
     const dialog = await screen.findByRole('dialog')
-    await user.type(within(dialog).getByLabelText(/VIN/), 'x')
-    await user.type(within(dialog).getByLabelText(/车型/), 'BYD Han')
+    await user.type(within(dialog).getByLabelText(/车辆标识/), 'bad id')
     await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
 
     expect(await within(dialog).findByText('该值无效。')).toBeTruthy()
