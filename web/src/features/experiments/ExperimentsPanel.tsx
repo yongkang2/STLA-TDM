@@ -1,6 +1,6 @@
 import { Alert, Button, Input, Select, Table } from 'antd'
 import { apiFetch, newOperationId } from '../../api/client.ts'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useEffect, useRef, useState } from 'react'
 import { testPath, type TestDefinition } from '../../api/catalog.ts'
 import { LayerDrawer } from '../../app/Layers.tsx'
@@ -23,6 +23,7 @@ import { getMembers, type MemberView } from '../../api/team.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useTeam } from '../team/useTeam.ts'
+import type { ReturnTarget } from '../search/SearchPage.tsx'
 import { ExperimentDrawer } from './ExperimentDrawer.tsx'
 import { validityText } from './validity.ts'
 
@@ -60,6 +61,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
     setForm('create')
   }
   const navigate = useNavigate()
+  const location = useLocation()
 
   // Typing waits 300 ms before it filters; Enter and clearing apply at once through the same state.
   useEffect(() => {
@@ -338,6 +340,11 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
           setOpened(undefined)
           setForm(undefined)
           if (linkedId) {
+            const back = (location.state as ReturnTarget | null)?.returnTo
+            if (back) {
+              void navigate(back.to, { replace: true, state: back.state })
+              return
+            }
             const next = new URLSearchParams(link)
             next.delete('test')
             setLink(next, { replace: true })

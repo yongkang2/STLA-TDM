@@ -4,6 +4,7 @@ import { LoginPage } from '../features/account/LoginPage.tsx'
 import { RequireAuth } from '../features/account/RequireAuth.tsx'
 import { CatalogProvider } from '../features/catalog/CatalogProvider.tsx'
 import { ScopePage } from '../features/catalog/ScopePage.tsx'
+import { SearchPage } from '../features/search/SearchPage.tsx'
 import { SyncProvider } from '../features/sync/SyncProvider.tsx'
 import { JoinPage } from '../features/team/JoinPage.tsx'
 import { RequireTeam } from '../features/team/RequireTeam.tsx'
@@ -66,6 +67,14 @@ export function App() {
             element={
               <RequireTeam>
                 <ScopePage section="resources" />
+              </RequireTeam>
+            }
+          />
+          <Route
+            path="search/:projectId"
+            element={
+              <RequireTeam>
+                <SearchPage />
               </RequireTeam>
             }
           />
