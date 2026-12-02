@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text.Json;
 using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Identity;
@@ -126,7 +126,7 @@ public sealed class ExperimentService(
 
         onTiming?.Invoke(refreshMs, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         var items = fromWaiting
-            .Concat(rows.Select(e => View(e, projectId, names, pending.Any(o => o.TargetId == e.Id && o.Action != ExperimentActions.Create) ? OutboxStatus.Pending : "synced", null)))
+            .Concat(rows.Select(e => View(e, projectId, names, pending)))
             .ToList();
         return new ExperimentList(items, !online, total + waiting.Count, q.Page, q.PageSize);
     }
@@ -139,7 +139,7 @@ public sealed class ExperimentService(
         var pending = PendingOperations(account.Id, projectId);
         if (index.Find(projectId, id) is { } published)
         {
-            return View(published, projectId, names, pending.Any(o => o.TargetId == id && o.Action != ExperimentActions.Create) ? OutboxStatus.Pending : "synced", null);
+            return View(published, projectId, names, pending);
         }
         return PendingCreates(pending, projectId, new ExperimentQuery(null, null, null, null, null, null, null, 1, 1), null, names).FirstOrDefault(e => e.Id == id)
             ?? throw new ExperimentException(ErrorCodes.NotFound, "The test does not exist.");
@@ -173,10 +173,26 @@ public sealed class ExperimentService(
         Account account, TeamStatus me, string projectId, string id, string opId, int baseVersion, ExperimentFields input)
     {
         var fields = Check(input);
+        if (CorrectWaiting(account, projectId, id, fields))
+        {
+            return await GetAsync(account, projectId, id);
+        }
         var current = await RequirePublishedAsync(account, projectId, id);
         RequireEditor(me, current, judgeOnly: false);
+        baseVersion = AfterQueued(account, projectId, id, baseVersion, current.Version);
         await SaveAndSyncAsync(account, me, projectId, opId, ExperimentActions.Update, id, baseVersion, new UpdateExperiment(id, baseVersion, fields));
         return await GetAsync(account, projectId, id);
+    }
+
+    // A registration that is still queued on this computer is corrected in place: the same operation (and so the same
+    // record ID) is published once, with the corrected values, instead of a registration followed by an edit.
+    private bool CorrectWaiting(Account account, string projectId, string id, ExperimentFields fields)
+    {
+        var waiting = PendingOperations(account.Id, projectId).FirstOrDefault(o => o.Action == ExperimentActions.Create && o.TargetId == id);
+        if (waiting is null) return false;
+        var created = JsonSerializer.Deserialize<CreateExperiment>(waiting.Payload, Json)!;
+        var payload = ChangeStore.Serialize(created with { Fields = created.TestId is null ? fields : fields with { Name = created.Fields.Name } });
+        return outbox.Revise(account.Id, waiting.OpId, id, payload);
     }
 
     public async Task<ExperimentView> SetValidityAsync(
@@ -188,9 +204,17 @@ public sealed class ExperimentService(
         }
         var current = await RequirePublishedAsync(account, projectId, id);
         RequireEditor(me, current, judgeOnly: true);
+        baseVersion = AfterQueued(account, projectId, id, baseVersion, current.Version);
         await SaveAndSyncAsync(account, me, projectId, opId, ExperimentActions.Validity, id, baseVersion, new SetValidity(id, baseVersion, validity));
         return await GetAsync(account, projectId, id);
     }
+
+    // Changes queued on this computer publish in order and each adds one version, so a further change made against the version the
+    // person sees builds on them instead of conflicting with its own earlier work.
+    private int AfterQueued(Account account, string projectId, string id, int baseVersion, int publishedVersion) =>
+        baseVersion == publishedVersion
+            ? baseVersion + PendingOperations(account.Id, projectId).Count(o => o.TargetId == id && o.Action != ExperimentActions.Create && o.Status != OutboxStatus.Conflict)
+            : baseVersion;
 
     private async Task<ExperimentView> RequirePublishedAsync(Account account, string projectId, string id)
     {
@@ -404,11 +428,36 @@ public sealed class ExperimentService(
         }
     }
 
-    private static ExperimentView View(Experiment e, string projectId, Dictionary<string, string> names, string syncState, string? error) => new(
-        e.Id, projectId, e.CategoryId, e.Name, e.TestDate, e.Vin, e.VehicleModel, e.ExecutorId, NameOf(names, e.ExecutorId),
-        e.RegisteredBy, NameOf(names, e.RegisteredBy), e.CreatedAt, e.UpdatedAt, e.Validity, e.BatteryConfig, e.Comment, e.Dataset,
-        e.LegacyUrl, e.Version, syncState, error, e.AttachmentCount, TestIdOf(e.CategoryId, e.Name));
+    // A published record as this computer sees it: changes still queued here are shown applied (the user's own work is not
+    // hidden) and the state says whether they wait, are blocked by approval, or were set aside and need attention.
+    private static ExperimentView View(Experiment e, string projectId, Dictionary<string, string> names, List<OutboxOperation> pending)
+    {
+        var view = new ExperimentView(
+            e.Id, projectId, e.CategoryId, e.Name, e.TestDate, e.Vin, e.VehicleModel, e.ExecutorId, NameOf(names, e.ExecutorId),
+            e.RegisteredBy, NameOf(names, e.RegisteredBy), e.CreatedAt, e.UpdatedAt, e.Validity, e.BatteryConfig, e.Comment, e.Dataset,
+            e.LegacyUrl, e.Version, "synced", null, e.AttachmentCount, TestIdOf(e.CategoryId, e.Name));
+        foreach (var operation in pending.Where(o => o.TargetId == e.Id && o.Action != ExperimentActions.Create))
+        {
+            if (operation.Status == OutboxStatus.Conflict)
+            {
+                return view with { SyncState = OutboxStatus.Conflict, SyncError = operation.LastErrorCode };
+            }
+            view = operation.Action == ExperimentActions.Update
+                ? ApplyFields(view, JsonSerializer.Deserialize<UpdateExperiment>(operation.Payload, Json)!.Fields, names)
+                : view with { Validity = JsonSerializer.Deserialize<SetValidity>(operation.Payload, Json)!.Validity };
+            if (view.SyncState != OutboxStatus.Blocked)
+            {
+                view = view with { SyncState = operation.Status, SyncError = operation.LastErrorCode };
+            }
+        }
+        return view;
+    }
 
+    private static ExperimentView ApplyFields(ExperimentView view, ExperimentFields f, Dictionary<string, string> names) => view with
+    {
+        Name = f.Name, TestDate = f.TestDate, Vin = f.Vin, VehicleModel = f.VehicleModel, ExecutorId = f.ExecutorId,
+        ExecutorName = NameOf(names, f.ExecutorId), BatteryConfig = f.BatteryConfig, Comment = f.Comment, Dataset = f.Dataset, LegacyUrl = f.LegacyUrl,
+    };
     private static string? TestIdOf(string categoryId, string name) => categoryId.Length == 0 ? null : TestDefinition.For(categoryId, name).Id;
 
     private static string NameOf(Dictionary<string, string> names, string memberId) => names.GetValueOrDefault(memberId, memberId);

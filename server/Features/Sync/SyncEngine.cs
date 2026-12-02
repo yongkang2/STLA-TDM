@@ -1,4 +1,4 @@
-using StlaTdm.Api.Features.Identity;
+﻿using StlaTdm.Api.Features.Identity;
 using StlaTdm.Api.Features.Team;
 using StlaTdm.Api.Features.Workspace;
 using StlaTdm.Api.Storage;
@@ -146,7 +146,7 @@ public sealed class SyncEngine(
         }
         catch (CommitLockBusyException)
         {
-            return new PublishOutcome.Retry(ErrorCodes.SharedDisconnected, LockBusy: true);
+            return new PublishOutcome.Retry(ErrorCodes.LockBusy, LockBusy: true);
         }
         catch (CommitConflictException e)
         {

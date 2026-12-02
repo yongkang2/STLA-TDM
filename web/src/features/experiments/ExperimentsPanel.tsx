@@ -16,15 +16,14 @@ import {
   noFilters,
   type ExperimentFields,
   type ExperimentFilters,
-  type SyncState,
   type Validity,
 } from '../../api/experiments.ts'
 import { getMembers, type MemberView } from '../../api/team.ts'
-import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useTeam } from '../team/useTeam.ts'
 import type { ReturnTarget } from '../search/SearchPage.tsx'
 import { ExperimentDrawer } from './ExperimentDrawer.tsx'
+import { syncMessageKey } from './syncMessage.ts'
 import { validityText } from './validity.ts'
 
 const pollIntervalMs = 20_000
@@ -156,7 +155,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const canEdit = open !== undefined
   const canJudge = open !== undefined && me?.memberId === open.registeredBy
 
-  const syncText = (state: SyncState) => (state === 'synced' ? undefined : t(`ledger.sync.${state}` as MessageKey))
+  const syncText = (row: Experiment) => (row.syncState === 'synced' ? undefined : t(syncMessageKey(row.syncState, row.syncError)))
 
   return (
     <div>
@@ -277,7 +276,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               render: (name: string, row) => (
                 <>
                   <button type="button" className="link-button" onClick={() => setOpened(row)}>{name}</button>
-                  {row.syncState !== 'synced' && <div>{syncText(row.syncState)}</div>}
+                  {row.syncState !== 'synced' && <div>{syncText(row)}</div>}
                 </>
               ),
             },

@@ -69,6 +69,36 @@ public sealed class OutboxStore(StateDatabase database, TimeProvider time)
         transaction.Commit();
     }
 
+    // Replaces the payload of an operation that is still waiting (and of the draft that mirrors it) in one transaction,
+    // keeping the operation ID so the correction is still published once. Returns false when the operation is already published.
+    public bool Revise(string accountId, string opId, string targetId, string payload)
+    {
+        using var connection = database.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var update = connection.CreateCommand();
+        update.Transaction = transaction;
+        update.CommandText = """
+            UPDATE outbox SET payload = $payload, status = 'pending', last_error_code = NULL, updated_at = $at
+            WHERE op_id = $op AND account_id = $account AND status IN ('pending', 'blocked', 'conflict')
+            """;
+        update.Parameters.AddWithValue("$payload", payload);
+        update.Parameters.AddWithValue("$at", Now());
+        update.Parameters.AddWithValue("$op", opId);
+        update.Parameters.AddWithValue("$account", accountId);
+        if (update.ExecuteNonQuery() == 0) return false;
+
+        using var draft = connection.CreateCommand();
+        draft.Transaction = transaction;
+        draft.CommandText = "UPDATE draft SET payload = $payload, updated_at = $at WHERE account_id = $account AND target_id = $target";
+        draft.Parameters.AddWithValue("$payload", payload);
+        draft.Parameters.AddWithValue("$at", Now());
+        draft.Parameters.AddWithValue("$account", accountId);
+        draft.Parameters.AddWithValue("$target", targetId);
+        draft.ExecuteNonQuery();
+        transaction.Commit();
+        return true;
+    }
+
     public List<OutboxOperation> List(string? accountId = null, params string[] statuses)
     {
         using var connection = database.OpenConnection();
