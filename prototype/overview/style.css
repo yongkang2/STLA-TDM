@@ -84,21 +84,15 @@ button {
   padding: 0 12px 28px;
 }
 .brand-logo {
-  position: relative;
-  overflow: hidden;
   display: block;
   width: 166px;
   height: 42px;
   background: var(--brand);
-  border-radius: 9px;
+  mask: var(--wordmark) no-repeat center / 172px auto;
+  forced-color-adjust: none;
 }
-.brand-logo img {
-  position: absolute;
-  width: 172px;
-  height: auto;
-  left: -3px;
-  top: 50%;
-  transform: translateY(-50%);
+@media (forced-colors: active) {
+  .brand-logo { background: CanvasText; }
 }
 .product-name {
   color: #697286;
@@ -177,8 +171,7 @@ button {
   padding: 16px 4px 2px;
   border-top: 1px solid #dce1eb;
 }
-.avatar,
-.toolbar-avatar {
+.avatar {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -251,11 +244,6 @@ button {
   color: #687489;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-}
-.toolbar-avatar {
-  height: 28px;
-  width: 28px;
-  font-size: 11px;
 }
 .locale-button {
   font-size: 11px;
@@ -1019,9 +1007,8 @@ h2 .anticon {
   .brand-logo {
     width: 145px;
   }
-  .brand-logo img {
-    width: 154px;
-    left: -4px;
+  .brand-logo {
+    mask-size: 154px auto;
   }
   .main-area {
     margin-left: 178px;

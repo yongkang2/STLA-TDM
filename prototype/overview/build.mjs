@@ -7,7 +7,7 @@ for (const args of [
     path.join(repository, "web/node_modules/vite/bin/vite.js"),
     "build",
     "--mode",
-    "prototype",
+    "selected",
     "--config",
     "prototype/overview/vite.config.mjs",
   ],

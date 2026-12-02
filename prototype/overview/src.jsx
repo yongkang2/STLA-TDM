@@ -1113,9 +1113,12 @@ function Workspace({ language, setLanguage }) {
   const sidebar = (
     <>
       <div className="brand">
-        <span className="brand-logo">
-          <img src={wordmark} alt="Stellantis" />
-        </span>
+        <span
+          className="brand-logo"
+          role="img"
+          aria-label="Stellantis"
+          style={{ "--wordmark": `url("${wordmark}")` }}
+        />
         <span className="product-name">STLA-TDM</span>
       </div>
       <nav
@@ -1227,7 +1230,6 @@ function Workspace({ language, setLanguage }) {
             >
               {language === "zh" ? "EN" : "中文"}
             </Button>
-            <span className="toolbar-avatar">Y</span>
           </div>
         </header>
         {!project ? (

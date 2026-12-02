@@ -1,4 +1,4 @@
-# Overview layout comparison prototype
+# Selected calendar-first overview prototype
 
 This prototype explores the business interface confirmed in the requirements review. It uses a light content surface, Stellantis website blue `#243882`, system typography, restrained toolbar transparency, and actual React/Ant Design components. It follows the user-adopted Apple interface guide. The prototype reuses Ant Design; applecn migration remains a separate design decision.
 
@@ -10,7 +10,7 @@ From the repository root, after installing the existing web dependencies:
 node prototype/overview/build.mjs
 ```
 
-Open `prototype/overview/dist/preview.html` directly in a browser. An optional output filename can be passed to `build.mjs` or `export.mjs`. The export inlines the compiled JavaScript, CSS, and wordmark, so it works offline without a local server.
+Open `prototype/overview/dist/preview.html` directly in a browser. The build exports the selected A layout without the comparison bar. An optional output filename can be passed to `build.mjs` or `export.mjs`. The export inlines the compiled JavaScript, CSS, and wordmark, so it works offline without a local server.
 
 If another existing checkout supplies the dependencies, set `STLA_TDM_PROTOTYPE_DEPENDENCIES` to its absolute `web/node_modules` directory before building. No new application dependencies are required.
 
@@ -26,7 +26,7 @@ Which information should lead the workspace home before a project is selected?
 
 The floating comparison bar cycles through A/B/C and displays the selected date and project filter. Left/right keys cycle when focus is outside input controls, calendars, and overlays. The URL uses `replaceState`, so reloading retains the selected variant. All three share the same in-memory data, selected date, filter, and project/detail flows. The comparison controls are enabled in Vite development or explicit `prototype` mode; an ordinary production build renders A without them.
 
-The standalone comparison extends the existing isolated overview prototype. It does not introduce a production application route. The layouts are alternatives awaiting user feedback; no winner has been selected. Primary source: branch `prototype/overview`, draft PR #44. Business requirements: PR #43.
+The standalone comparison extends the existing isolated overview prototype. It does not introduce a production application route. The user selected A (calendar first) on 2026-12-02. Other screens use the current prototype as their design basis. The selected export hides comparison controls, renders A, retains the existing wordmark as a blue mask on the sidebar surface, and omits the top-right avatar. B/C remain archived comparison source. To reproduce comparison mode, run Vite with `--mode prototype` and then `export.mjs`. Primary source: branch `prototype/overview`, draft PR #44. Business requirements: PR #43.
 
 ## Scope
 
