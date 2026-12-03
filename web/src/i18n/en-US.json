@@ -1,4 +1,7 @@
 {
+  "project.workspace": "Project workspace",
+  "project.registration": "Test registration",
+  "project.files": "Project files",
   "app.title": "STLA-TDM",
   "auth.displayName": "Name",
   "auth.haveAccount": "Already have an account?",

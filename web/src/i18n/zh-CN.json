@@ -1,4 +1,7 @@
 {
+  "project.workspace": "项目工作区",
+  "project.registration": "试验登记",
+  "project.files": "项目文件",
   "app.title": "STLA-TDM",
   "auth.displayName": "姓名",
   "auth.haveAccount": "已有账号？",

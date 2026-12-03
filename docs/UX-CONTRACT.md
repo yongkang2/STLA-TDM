@@ -8,16 +8,18 @@ The existing application has working business pages. This document aligns their 
 | --- | --- |
 | Registration, project files, upload, and search | [PRD user flows](PRD.md#3-user-workflows) |
 | Fields and operation permissions | [PRD fields and permissions](PRD.md#6-test-fields-and-permissions) |
-| Current code and planned changes | [Implementation gaps](ARCHITECTURE.md#current-implementation-and-required-adjustments) |
+| Current code and planned changes | [Implementation scope](ARCHITECTURE.md#current-implementation-and-required-adjustments) |
 | Saved locally, publishing, retries, and conflicts | [Persistence protocol](ARCHITECTURE.md#6-how-registration-sync-and-upload-are-persisted) |
 
 The UI supports Simplified Chinese and English. Component locale, date presentation, accessible names, and the document language follow the selection. Test dates are local calendar dates when provided, and audit timestamps display in local time. The accessibility target remains WCAG 2.2 AA.
 
 ## Home Page Skeleton
 
-Opening a project shows its existing records across all categories and named tests as independent entries. The table shows vehicle identifier, test name, date, engineer, battery configuration, validity, attachment count and shortened Comment; the full Comment is in the right-hand drawer. Closing details preserves the current filters and page. During the compatibility transition, category navigation still opens the legacy named-test list and its import action. **Direct registration (#47).** The project ledger's Register action opens the right-hand drawer with only vehicle identifier and test name required; date, executor, vehicle model, HV battery configuration and Comment are optional and start empty. Errors keep every entered value and name the invalid field. After saving, the drawer closes back to the ledger and a notice says either 'Saved and published to the shared drive' or 'Saved on this computer only; not yet published to the shared drive'. Retrying a failed save reuses the same operation id, so it never creates a duplicate. Optional-field normalization: the vehicle identifier is trimmed and uppercased and must be 1-32 characters of letters, digits, '.', '_' or '-' (short IDs and full VINs both qualify); the test name is trimmed, 1-200 characters. A blank date, vehicle model or executor is stored as empty (no prototype sample value is applied); a blank battery configuration, Comment, dataset or legacy URL is stored as null. A non-empty date must be yyyy-MM-dd, and an executor must be an active member.
+Opening a project shows its existing records across all categories and named tests as independent entries. The table shows vehicle identifier, test name, date, engineer, battery configuration, validity, attachment count and shortened Comment; the full Comment is in the right-hand drawer. Closing details preserves the current filters and page. During the compatibility transition, category navigation still opens the legacy named-test list and its import action. **Direct registration (#47).** The project ledger's Register action opens the right-hand drawer with only vehicle identifier and test name required; date, executor, vehicle model, HV battery configuration and Comment are optional and start empty. Errors keep every entered value and name the invalid field. After saving, the drawer closes back to the ledger and a notice says either 'Saved and published to the shared drive' or 'Saved on this computer only; not yet published to the shared drive'. Retrying a failed save reuses the same operation id, so it never creates a duplicate. Field normalization follows the [PRD field rules](PRD.md#6-test-fields-and-permissions).
 
 A project is the scope for a test-data ledger and ordinary project files. On 2026-12-02, the user confirmed project selection on the left, with Test registration and Project files entries above the main area and the ledger as the default project view. Registration and details use a right-hand drawer, with adjusted width, field layout, and attachments. Detailed spacing, density, and file-browser interactions require further discussion.
+
+The project heading now includes a named Project workspace navigation region with Test registration and Project files links scoped to the selected project. The current section is marked with `aria-current`; these links remain in the main content when the sidebar is hidden or collapsed on narrow screens. Test registration opens the project ledger and its existing Add record action.
 
 ### Navigation Hierarchy
 
@@ -25,7 +27,7 @@ A project is the scope for a test-data ledger and ordinary project files. On 202
 - The registration entry opens its ledger. Add a data entry directly, entering the test name on that record.
 - The project-file entry opens materials and folders. Engineers choose folder names and can create nested subfolders.
 - Unified search finds registrations and materials within the current project by vehicle identifier, test name, or file name. Results open the corresponding record or material in context.
-- Registration and file browsing have independent entry points. Record uploads are also accessible through project-file browsing as the same data, and file access can lead back to the associated registration. Physical attachment filing remains a technical design decision.
+- Registration and file browsing have independent entry points. Record uploads are also accessible through project-file browsing as the same data, and file access can lead back to the associated registration. Physical attachment filing follows the [files contract](architecture/files.md#record-originals-and-automatic-filing).
 
 ### Area Responsibilities
 
@@ -93,6 +95,7 @@ Sign-in and registration share one page, and signing in leads directly to the le
 
 ## Interface Language
 
+- **Drawer access.** The same language toggle is also present in every shared drawer header, beside any existing actions, so the modal drawer does not block language switching. Changing language keeps the mounted form, entered values and focused toggle; the page toolbar is allowed to wrap on narrow screens so status, language, account and sign-out remain reachable.
 - **Placement.** A compact language toggle sits on the right side of the app bar, between the shared-drive status and the account entry, and in the top-right corner of the sign-in and registration card. Styling follows [DESIGN.md Language Toggle](DESIGN.md#language-toggle).
 - **Label.** The control shows only the target language: "EN" while the UI is in Chinese, "中文" while it is in English. The target language name is written in its own language.
 - **Semantics.** The control is a real button with the accessible name "Switch language" (切换语言) in the current UI language. Because the visible label names the target language, the accessible name also states it (e.g. "Switch language: English"), and the label carries the matching `lang` attribute. If a later variant opens a list of languages, it uses `listbox` semantics and marks the current language with `aria-selected`.

@@ -86,6 +86,7 @@ button {
 .topbar {
   min-height: var(--bar);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-md);
   padding: var(--space-xs) var(--space-xl);
@@ -139,6 +140,15 @@ button.link-button:hover {
   flex: none;
 }
 
+.brand-mark img {
+  width: 10.73rem;
+  height: auto;
+  position: absolute;
+  left: -0.86rem;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
 /* The wordmark is a mask so it takes the brand colour of the surface it sits on. */
 .brand-glyph {
   width: 10.73rem;
@@ -168,12 +178,16 @@ button.link-button:hover {
 .header-right {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-md);
-  white-space: nowrap;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 .account {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   border-left: 1px solid var(--divider);
   padding-left: var(--space-md);
   font-weight: 600;
@@ -261,6 +275,26 @@ button.link-button:hover {
 .scope > h1 {
   grid-column: 1;
   grid-row: 2;
+}
+
+.project-navigation {
+  grid-row: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-lg);
+  margin-bottom: var(--space-lg);
+}
+
+.project-navigation a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  color: var(--link);
+  text-underline-offset: 0.2em;
+}
+
+.project-navigation a[aria-current='page'] {
+  font-weight: 600;
 }
 
 .scope-body > div > .title-row {
@@ -816,6 +850,7 @@ button.nav-toggle {
     width: 7.5rem;
   }
 
+  .brand-mark img,
   .brand-glyph {
     width: 8.94rem;
     left: -0.72rem;
@@ -1290,6 +1325,14 @@ html.shell-light .status-checking {
   border-top: 1px solid var(--divider);
 }
 
+.layer-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
 .layer-title {
   display: grid;
   gap: var(--space-xxs);
@@ -1397,7 +1440,7 @@ html.shell-light .status-checking {
 
   .scope-body > div > .title-row {
     grid-column: 1;
-    grid-row: 3;
+    grid-row: 4;
     justify-content: flex-start;
     margin-bottom: var(--space-md);
   }
