@@ -1,10 +1,6 @@
 # STLA-TDM Contribution Guide
 
-This guide applies to the STLA-TDM repository and all of its subdirectories. Before starting a task, read the three project documents in `docs/`.
-
-1. [README.md](README.md) describes the project stage, how to run it, and the deliverables.
-2. [PRD.md](PRD.md) defines user flows, permissions, and the first-release acceptance criteria.
-3. [ARCHITECTURE.md](ARCHITECTURE.md) covers the technology choices, data model, shared-write protocol, and coding conventions.
+This guide applies to the repository and all subdirectories. Read the [project entry and task map](README.md) after this guide, then follow the relevant product, module, operation, or UI links. The root `AGENTS.md` gives agent-specific task triggers.
 
 ## Language Conventions
 
@@ -18,7 +14,7 @@ English comes first for everything in the repository and on GitHub. This applies
 | Documentation | Write and update all documents in English. A short Chinese gloss in parentheses is fine where it prevents ambiguity, for example a literal UI label or a company-specific term. | `Sign in (登录)` |
 | Code | Identifiers, comments, log messages, and error codes are in English. | `recordNotFound` |
 
-The application itself is bilingual. Every user-visible string must exist in both Simplified Chinese (`zh-CN`) and English (`en-US`), and both locale files are updated in the same change. User data such as record names, VINs, file names, and comments is never translated. [Language switch requirement](PRD.md#2-core-features) · [Frontend conventions](ARCHITECTURE.md#frontend-development-conventions)
+The application itself is bilingual. Every user-visible string must exist in both Simplified Chinese (`zh-CN`) and English (`en-US`), and both locale files are updated in the same change. User data such as record names, VINs, file names, and comments is never translated. [Language switch requirement](PRD.md#2-core-features) · [Frontend conventions](architecture/frontend.md#frontend-development)
 
 ## GitHub Workflow
 
@@ -50,13 +46,15 @@ When changing the product version, state the old version, the new version, and t
 
 ## Ship Documentation with Project Changes
 
-The user's explicit request for the current task takes precedence. Before delivering any change, check the three documents against the actual changes and update the affected content in the same change.
+The user's explicit request for the current task takes precedence. Before delivery, check the project entry, PRD, and architecture map for impact, then update affected owning pages and their navigation in the same change. Detailed references are loaded by task rather than read in full for every change.
 
 | Document | Changes to keep in sync |
 | --- | --- |
-| [README.md](README.md) | Project stage, prerequisites, installation and running, configuration, release or upgrade method. When a new runnable entry point is added, update the project status and the actual commands. |
-| [PRD.md](PRD.md) | Product scope, features, user flows, permissions, and acceptance criteria. Every new or updated PRD states how acceptance is performed and when it passes. Performance cases specify the test load and how measurements are taken. |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Technology choices and reasons, directories and modules, interfaces and data model, storage and sync, migration approach, and coding conventions. |
+| [Project entry](README.md) and [guides](guides/run-and-release.md) | Keep current scope and verification limits in the entry; update operational steps in the owning guide when running, configuration, release, or upgrade methods change. |
+| [PRD](PRD.md) and [acceptance](product/acceptance.md) | Update requirements, user flows, fields, and permissions in the PRD; keep procedures and pass criteria in acceptance. Performance cases specify load and measurement. |
+| [Architecture map](ARCHITECTURE.md) and [module references](ARCHITECTURE.md#read-by-change) | Update the affected technical contract and reasons. Change the map only when module responsibilities or reading routes change. |
+| [UX contract](UX-CONTRACT.md) and [visual specification](DESIGN.md) | Keep interaction behavior and visual decisions at their respective source. |
+| `AGENTS.md` and [ownership map](README.md#documentation-ownership) | When documents move or split, update triggers, navigation, and every affected relative path/heading link; preserve acceptance IDs. |
 
 Before delivery, check affected commands, paths, configuration keys, feature status, and acceptance IDs. Distinguish designed, implemented, and accepted, update status with actual verification results, and note the verification environment, such as a local Windows machine, a simulated shared folder, or the company SMB share. When several documents are involved, check that conventions and links are consistent.
 
