@@ -19,6 +19,8 @@ Opening a project shows its existing records across all categories and named tes
 
 A project is the scope for a test-data ledger and ordinary project files. On 2026-12-02, the user confirmed project selection on the left, with Test registration and Project files entries above the main area and the ledger as the default project view. Registration and details use a right-hand drawer, with adjusted width, field layout, and attachments. Detailed spacing, density, and file-browser interactions require further discussion.
 
+The project heading now includes a named Project workspace navigation region with Test registration and Project files links scoped to the selected project. The current section is marked with `aria-current`; these links remain in the main content when the sidebar is hidden or collapsed on narrow screens. Test registration opens the project ledger and its existing Add record action.
+
 ### Navigation Hierarchy
 
 - Select a project, such as STLA_m.
@@ -93,6 +95,7 @@ Sign-in and registration share one page, and signing in leads directly to the le
 
 ## Interface Language
 
+- **Drawer access.** The same language toggle is also present in every shared drawer header, beside any existing actions, so the modal drawer does not block language switching. Changing language keeps the mounted form, entered values and focused toggle; the page toolbar is allowed to wrap on narrow screens so status, language, account and sign-out remain reachable.
 - **Placement.** A compact language toggle sits on the right side of the app bar, between the shared-drive status and the account entry, and in the top-right corner of the sign-in and registration card. Styling follows [DESIGN.md Language Toggle](DESIGN.md#language-toggle).
 - **Label.** The control shows only the target language: "EN" while the UI is in Chinese, "中文" while it is in English. The target language name is written in its own language.
 - **Semantics.** The control is a real button with the accessible name "Switch language" (切换语言) in the current UI language. Because the visible label names the target language, the accessible name also states it (e.g. "Switch language: English"), and the label carries the matching `lang` attribute. If a later variant opens a list of languages, it uses `listbox` semantics and marks the current language with `aria-selected`.
