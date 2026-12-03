@@ -2,7 +2,7 @@ import { Alert, Spin } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessageKey } from '../../api/errorMessages.ts'
-import { listRecordOriginals, type RecordOriginal } from '../../api/uploads.ts'
+import { listRecordOriginals, type RecordOriginal, type UploadItem } from '../../api/uploads.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { UploadItemRow } from '../uploads/UploadItemRow.tsx'
 
@@ -11,10 +11,12 @@ interface Props {
   recordId: string | undefined
   memberId: string | undefined
   isAdmin: boolean
+  onMove?: (item: UploadItem) => void
+  reload?: number
 }
 
 // The originals attached to test records, read from the same upload items the record details show.
-export function RecordOriginalsView({ projectId, recordId, memberId, isAdmin }: Props) {
+export function RecordOriginalsView({ projectId, recordId, memberId, isAdmin, onMove, reload }: Props) {
   const { t } = useI18n()
   const [loaded, setLoaded] = useState<{ key: string; hits: RecordOriginal[]; failure?: string }>()
   const [notice, setNotice] = useState<string>()
@@ -32,7 +34,7 @@ export function RecordOriginalsView({ projectId, recordId, memberId, isAdmin }: 
     const controller = new AbortController()
     load(controller.signal)
     return () => controller.abort()
-  }, [load])
+  }, [load, reload])
 
   const ready = loaded?.key === key
   const failure = notice ?? (ready ? loaded.failure : undefined)
@@ -52,11 +54,12 @@ export function RecordOriginalsView({ projectId, recordId, memberId, isAdmin }: 
             key={hit.item.itemId}
             projectId={projectId}
             item={hit.item}
+            onMove={onMove}
             canWithdraw={isAdmin || hit.item.uploadedBy === memberId}
             extra={
               <>
                 <div className="upload-meta">{t('resources.ofRecord', { record: [hit.vin, hit.testName].filter(Boolean).join(' · '), date: hit.testDate })}</div>
-                <Link to={`/experiments/${projectId}?test=${hit.recordId}`}>{t('resources.openRecord')}</Link>
+                {!hit.item.recordId && <Link to={`/experiments/${projectId}?test=${hit.recordId}`}>{t('resources.openRecord')}</Link>}
               </>
             }
             onChanged={() => load()}

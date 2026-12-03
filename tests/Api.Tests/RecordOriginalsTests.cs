@@ -133,6 +133,9 @@ public class RecordOriginalsTests : IDisposable
         Assert.Equal(["raw data/day 1/捕获.blf", "raw data/empty folder/"], zip.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal).ToArray());
         Assert.Equal(blf, await (await c.Colleague.Browser.GetAsync(Download(c, folderId, "day 1/捕获.blf"))).Content.ReadAsByteArrayAsync());
         Assert.Equal(2, Directory.GetDirectories(Path.Combine(_share.Path, "STLA_m", "tests", $"undated-{c.RecordId[..8]}")).Length);
+        var history = (await (await c.Colleague.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments/{c.RecordId}/history")).Content.ReadFromJsonAsync<List<ExperimentHistoryEntry>>(Json))!;
+        Assert.Equal(["registered", "uploaded", "uploaded"], history.Select(h => h.Kind).ToArray());
+        Assert.Equal(("Engineer Eve", "run 1.7z", "first capture"), (history[1].ActorName, history[1].Changes.Single(ch => ch.Field == "fileName").After, history[1].Changes.Single(ch => ch.Field == "comment").After));
     }
 
     [Fact]
@@ -156,6 +159,9 @@ public class RecordOriginalsTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, (await c.Colleague.Browser.GetAsync(Download(c, goneId))).StatusCode);
         Assert.Equal(gone, File.ReadAllBytes(Path.Combine(_share.Path, "STLA_m", "tests", $"undated-{c.RecordId[..8]}", "upload-" + goneId, "gone.zip")));
         Assert.Equal(keep, await (await c.Colleague.Browser.GetAsync(Download(c, keepId))).Content.ReadAsByteArrayAsync());
+        var events = (await (await c.Colleague.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments/{c.RecordId}/history")).Content.ReadFromJsonAsync<List<ExperimentHistoryEntry>>(Json))!;
+        Assert.Equal(["registered", "uploaded", "uploaded", "withdrawn"], events.Select(h => h.Kind).ToArray());
+        Assert.Equal(("Admin Ada", "gone.zip", "wrong car"), (events[^1].ActorName, events[^1].Changes.Single(ch => ch.Field == "fileName").After, events[^1].Changes.Single(ch => ch.Field == "comment").After));
     }
 
     [Fact]

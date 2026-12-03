@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using StlaTdm.Api.Features.Catalog;
+using StlaTdm.Api.Features.Experiments;
+using StlaTdm.Api.Features.Uploads;
 using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Tests;
@@ -57,6 +59,41 @@ public class SnapshotTests : IDisposable
     private static Dictionary<string, int> ValuesOf(ScopeReplayer<Counters> replayer) => replayer.Read(s => new Dictionary<string, int>(s.Values));
 
     public void Dispose() => _temp.Dispose();
+
+    [Fact]
+    public async Task Record_original_placement_and_upload_history_rebuild_old_receipts_and_survive_a_new_snapshot()
+    {
+        var scope = Scope();
+        var legacy = new ScopeReplayer<ProjectScopeState>(scope, () => new(), (state, receipt, body) =>
+        {
+            CatalogReducers.ApplyProject(state, receipt, body);
+            foreach (var item in state.Uploads.Values) item.ProjectFolderId = null;
+            foreach (var record in state.Experiments.Values) record.History.RemoveAll(h => h.Kind is HistoryKinds.Uploaded or HistoryKinds.Withdrawn);
+        }, snapshotEvery: 1, snapshotFormat: 4);
+        async Task Publish(string action, string id, object body)
+        {
+            var opId = Guid.NewGuid().ToString("N");
+            var digest = legacy.Changes.Write(opId, ChangeStore.Serialize(body));
+            await legacy.AppendAsync(opId, action, id, digest, "uploader");
+            await legacy.RefreshAsync();
+        }
+        await Publish(ExperimentActions.Create, "record-123", new CreateExperiment("record-123", "", "submitter", null, new ExperimentFields(Name: "Cold", Vin: "A1")));
+        await Publish(UploadActions.Publish, "upload", new PublishUpload("upload", UploadParents.Experiment, "record-123", "file", "run.7z", 3, 1, "digest", "capture comment", "uploader"));
+        await Publish(UploadActions.Move, "upload", new MoveUpload("upload", "folder"));
+        await Publish(UploadActions.Withdraw, "upload", new WithdrawUpload("upload"));
+        await WaitForSnapshotsAsync(scope, 1, 4);
+        var current = new ScopeReplayer<ProjectScopeState>(scope, () => new(), CatalogReducers.ApplyProject, snapshotEvery: 1, snapshotFormat: ProjectScopeState.SnapshotFormat);
+        var rebuilt = await current.RefreshAsync();
+        Assert.Equal(("record-123", "folder", true), (rebuilt.Uploads["upload"].ParentId, rebuilt.Uploads["upload"].ProjectFolderId, rebuilt.Uploads["upload"].Withdrawn));
+        Assert.Equal(["registered", "uploaded", "withdrawn"], rebuilt.Experiments["record-123"].History.Select(h => h.Kind).ToArray());
+        Assert.Equal("capture comment", rebuilt.Experiments["record-123"].History[1].Changes.Single(c => c.Field == "comment").After);
+        await WaitForSnapshotsAsync(scope, 1, ProjectScopeState.SnapshotFormat);
+        foreach (var file in Directory.GetFiles(Path.Combine(scope, "changes"))) File.Delete(file);
+        var restarted = new ScopeReplayer<ProjectScopeState>(scope, () => new(), CatalogReducers.ApplyProject, snapshotFormat: ProjectScopeState.SnapshotFormat);
+        var restored = await restarted.RefreshAsync();
+        Assert.Equal("folder", restored.Uploads["upload"].ProjectFolderId);
+        Assert.Equal(["registered", "uploaded", "withdrawn"], restored.Experiments["record-123"].History.Select(h => h.Kind).ToArray());
+    }
 
     [Fact]
     public async Task A_project_recovers_a_named_test_that_a_legacy_snapshot_skipped()

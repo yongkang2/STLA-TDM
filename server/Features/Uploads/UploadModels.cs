@@ -1,5 +1,6 @@
 using System.Text.Json;
 using StlaTdm.Api.Features.Catalog;
+using StlaTdm.Api.Features.Experiments;
 using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Features.Uploads;
@@ -34,6 +35,10 @@ public sealed class UploadItem
 
     // Where the original lives on the shared drive once the item moved to another folder; null means under ParentId.
     public string? StorageParentId { get; set; }
+    // Optional project-file placement; record ownership and physical storage remain under ParentId.
+    public string? ProjectFolderId { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? FolderId => ParentKind == UploadParents.Folder ? ParentId : ProjectFolderId;
     public required string Kind { get; init; }
     public required string RootName { get; init; }
     public required long ByteSize { get; init; }
@@ -78,6 +83,7 @@ public static class UploadReducers
                     UploadedAt = receipt.At,
                 };
                 Touch(state, p.ParentKind, p.ParentId, receipt);
+                RecordHistory(state, state.Uploads[p.ItemId], receipt, HistoryKinds.Uploaded);
                 if (p.ParentKind == UploadParents.Folder)
                     OrganizationReducers.Add(state, receipt, OrganizationKinds.MaterialAdded, p.ItemId, p.RootName, [], OrganizationReducers.PathOf(state, p.ParentId));
                 else if (state.Experiments.ContainsKey(p.ParentId))
@@ -93,24 +99,39 @@ public static class UploadReducers
                     item.WithdrawnBy = receipt.Actor;
                     item.WithdrawnAt = receipt.At;
                     Touch(state, item.ParentKind, item.ParentId, receipt);
+                    RecordHistory(state, item, receipt, HistoryKinds.Withdrawn);
                     var inFolder = item.ParentKind == UploadParents.Folder;
                     OrganizationReducers.Add(state, receipt, OrganizationKinds.MaterialWithdrawn, item.ItemId, item.RootName,
-                        inFolder ? OrganizationReducers.PathOf(state, item.ParentId) : [], [], inFolder ? null : item.ParentId);
+                        item.FolderId is { } folderId ? OrganizationReducers.PathOf(state, folderId) : [], [], inFolder ? null : item.ParentId);
                 }
                 break;
             }
             case UploadActions.Move:
             {
                 var m = body.Deserialize<MoveUpload>(Json)!;
-                if (state.Uploads.TryGetValue(m.ItemId, out var moved) && moved.ParentKind == UploadParents.Folder)
+                if (state.Uploads.TryGetValue(m.ItemId, out var moved))
                 {
-                    var from = OrganizationReducers.PathOf(state, moved.ParentId);
-                    moved.StorageParentId ??= moved.ParentId;
-                    moved.ParentId = m.FolderId;
-                    OrganizationReducers.Add(state, receipt, OrganizationKinds.MaterialMoved, moved.ItemId, moved.RootName, from, OrganizationReducers.PathOf(state, m.FolderId));
+                    var from = moved.FolderId is { } source ? OrganizationReducers.PathOf(state, source) : [];
+                    if (moved.ParentKind == UploadParents.Folder)
+                    {
+                        moved.StorageParentId ??= moved.ParentId;
+                        moved.ParentId = m.FolderId;
+                    }
+                    else moved.ProjectFolderId = m.FolderId;
+                    OrganizationReducers.Add(state, receipt, OrganizationKinds.MaterialMoved, moved.ItemId, moved.RootName, from,
+                        OrganizationReducers.PathOf(state, m.FolderId), moved.ParentKind == UploadParents.Experiment ? moved.ParentId : null);
                 }
                 break;
             }
+        }
+    }
+
+    private static void RecordHistory(ProjectScopeState state, UploadItem item, CommitRecord receipt, string kind)
+    {
+        if (item.ParentKind == UploadParents.Experiment && state.Experiments.TryGetValue(item.ParentId, out var record))
+        {
+            record.History.Add(new HistoryEvent(receipt.Seq, receipt.At, receipt.Actor, kind,
+                [new FieldChange("fileName", null, item.RootName), new FieldChange("comment", null, item.Comment)]));
         }
     }
 

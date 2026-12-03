@@ -35,13 +35,15 @@ Acceptance IDs refer to [First Release Acceptance Criteria](#7-first-release-acc
 | Direct registration | Add one entry directly to the project's ledger. Vehicle identifier and test name are the only required user-entered fields. Save without attachments or upload immediately, with later supplements supported. | AC04, AC05 |
 | Validity | Each entry has pending, valid, or invalid status. Only the record's submitting member can change validity. | AC05 |
 | Editing and traceability | All team members can edit basic record information. Show who changed each field, when, and its previous and new values. Preserve registration, upload, and withdrawal history. | AC05, AC09, AC13 |
-| Project files | Create folders and nested subfolders, upload ordinary materials, browse, and download. All team members can create and rename folders and move folders and materials, with an operation history of operator, time, and old and new locations. Record originals appear in a "Test record originals" view that shares the record's single upload association and cannot be moved out of their record. | AC03, AC08, AC13 |
+| Project files | Create folders and nested subfolders, upload ordinary materials, browse, and download. All team members can create and rename folders and move folders and materials, with an operation history of operator, time, and old and new locations. Record originals appear in a "Test record originals" view that shares the record's single upload association; approved members can place them in project folders and move them again without changing the owning record or physical originals. | AC03, AC08, AC13 |
 | Unified project search | Search registrations and materials by vehicle identifier, test name, or file name. Results lead to the corresponding record or file. Keep folder browsing available. | AC07 |
 | Original data upload | Select local files, archives, or complete folders in the program. Preserve original names and internal hierarchy. The program associates record uploads with that entry automatically. | AC04, AC10, AC11 |
 | Withdrawal | Keep the existing uploader/administrator withdrawal rule and original retention policy. Log uploader, withdrawer, and time. | AC09, AC16 |
 | Excel import | Retain the existing preview, mapping, correction, and skip workflow, adapted to the project ledger and current required fields (test name and vehicle identifier). Row color is shown as evidence and never decides validity silently; unresolved validity is confirmed by the person before import. | AC06 |
 | Offline registration | Keep existing approved-device local drafts and background sync. Upload original files after shared connectivity returns. | AC02, AC10, Section 7.2 |
 | Interface language | Retain Chinese/English switching, locale memory, component locale, accessible names, and preservation of entered data and navigation state. | AC17 |
+
+The organization follow-up is verified by local multi-client HTTP/file tests and rendered application interactions: an approved colleague places a record original in a nested folder, moves it again, follows its record link, and downloads the same bytes; collisions and withdrawal permissions remain enforced, search counts the item once, and receipt-derived upload/withdrawal history survives replay. Company two-PC/SMB acceptance (#56) remains pending.
 
 ## 3. User Workflows
 

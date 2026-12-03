@@ -317,7 +317,7 @@ public class RegistrationRecoveryTests : IDisposable
         Assert.Equal(second, await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/uploads/{secondId}/download")).Content.ReadAsByteArrayAsync());
         var record = await ViewAsync(c.Admin, c, saved.Id);
         Assert.Equal((c.ColleagueId, c.EngineerId, 2), (record.ExecutorId, record.RegisteredBy, record.AttachmentCount));
-        Assert.Equal(["registered"], (await HistoryAsync(c.Admin, c, saved.Id)).Select(h => h.Kind).ToArray());
+        Assert.Equal(["registered", "uploaded", "uploaded"], (await HistoryAsync(c.Admin, c, saved.Id)).Select(h => h.Kind).ToArray());
     }
 
     private static async Task<string> BeginAsync(Computer by, Ctx c, string recordId, string name)
@@ -377,8 +377,10 @@ public class RegistrationRecoveryTests : IDisposable
         Reconnect();
         await SyncAsync(c.Engineer);
         var response = await correction!;
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal(ErrorCodes.VersionConflict, (await response.Content.ReadFromJsonAsync<ApiErrorBody>())!.Code);
+        Assert.True(response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.OK);
+        await SyncAsync(c.Engineer);
+        var mine = await ViewAsync(c.Engineer, c, saved.Id);
+        Assert.Equal(("conflict", ErrorCodes.VersionConflict), (mine.SyncState, mine.SyncError));
         var published = await ViewAsync(c.Colleague, c, saved.Id);
         Assert.Equal(("A1", "theirs", 2), (published.Vin, published.Comment, published.Version));
         var kept = Assert.Single(Outbox(c.Engineer).List(c.Engineer.AccountId, OutboxStatus.Conflict));

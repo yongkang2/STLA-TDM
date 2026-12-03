@@ -44,6 +44,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string>()
   const [copied, setCopied] = useState(false)
+  const [uploadsVersion, setUploadsVersion] = useState(0)
   // The drawer keeps showing the last record or form while it animates out after the ledger has cleared them.
   const open = liveExperiment !== undefined || liveForm !== undefined
   const [shown, setShown] = useState({ experiment: liveExperiment, form: liveForm })
@@ -191,8 +192,8 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
               <Button onClick={onEdit}>{t('ledger.edit')}</Button>
             </div>
           )}
-          {published && <ExperimentHistory projectId={experiment.projectId} experimentId={experiment.id} version={experiment.version} />}
-          {published && <UploadsSection projectId={experiment.projectId} scope={{ kind: 'experiment', id: experiment.id }} canUpload memberId={memberId} isAdmin={isAdmin} onChanged={onUploaded} />}
+          {published && <ExperimentHistory projectId={experiment.projectId} experimentId={experiment.id} version={`${experiment.version}/${experiment.attachmentCount ?? 0}/${uploadsVersion}`} />}
+          {published && <UploadsSection projectId={experiment.projectId} scope={{ kind: 'experiment', id: experiment.id }} canUpload memberId={memberId} isAdmin={isAdmin} onChanged={() => { setUploadsVersion((n) => n + 1); onUploaded() }} />}
         </>
       )}
     </LayerDrawer>
