@@ -22,7 +22,7 @@ The current source implements the project workspace from specification #45 (slic
 
 Existing account registration/sign-in, device approval, local recovery, background sync, per-project publishing locks, and Windows packaging remain in place. The signed-in workspace uses the light business theme; sign-in retains its dark theme. Isolated [overview prototypes](../prototype/overview/README.md) use sample data and are separate from the running application.
 
-Local API tests, rendered browser interactions, and simulated shared folders provide implementation evidence. **Company two-computer/SMB acceptance (#56), endpoint policy, effective share permissions, and the full company load run remain pending.** Implemented, locally verified, and accepted on company equipment are separate states; use [product acceptance](product/acceptance.md) to record results. This documentation reorganization does not rerun or extend prior product verification.
+Local API tests, rendered browser interactions, and simulated shared folders provide implementation evidence. **Company two-computer/SMB acceptance, endpoint policy, effective share permissions, and the full company load run have not been performed.** On 2026-12-03 the operator allowed checks unavailable locally to be skipped for #56. The [workspace verification record](product/workspace-verification.md) identifies the tested source, local results, known follow-ups and skipped checks. Implemented, locally verified, and accepted on company equipment remain separate states; [product acceptance](product/acceptance.md) retains the deployment pass criteria.
 
 Progress dashboards and automated template reports are deferred; see [open decisions](PRD.md#8-open-decisions-and-deferred-features).
 
