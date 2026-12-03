@@ -181,8 +181,8 @@ public sealed class ExperimentService(
         var current = await RequirePublishedAsync(account, projectId, id);
         RequireEditor(me, current, judgeOnly: false);
         // Version 0 is a registration that was still waiting; if it was published while the correction was being made,
-        // the correction becomes an edit of the now-published record.
-        if (baseVersion == 0 && current.RegisteredBy == me.MemberId) baseVersion = current.Version;
+        // the correction targets only its initial published version, preserving any intervening colleague edit.
+        if (baseVersion == 0 && current.RegisteredBy == me.MemberId) baseVersion = 1;
         baseVersion = AfterQueued(account, projectId, id, baseVersion, current.Version);
         await SaveAndSyncAsync(account, me, projectId, opId, ExperimentActions.Update, id, baseVersion, new UpdateExperiment(id, baseVersion, fields));
         return await GetAsync(account, projectId, id);

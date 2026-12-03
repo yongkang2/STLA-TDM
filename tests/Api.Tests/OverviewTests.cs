@@ -106,7 +106,7 @@ public class OverviewTests : IDisposable
         var record = await RegisterAsync(c.Engineer, c.ProjectId, "A1", "Cold start");
         var folder = (await (await c.Admin.Browser.PostAsync($"/api/projects/{c.ProjectId}/resource-folders", new { opId = Op(), name = "Test data" }))
             .Content.ReadFromJsonAsync<NodeView>(Json))!;
-        await UploadAsync(c.Engineer, new { projectId = c.ProjectId, experimentId = record.Id, name = "run.bin", kind = "file" });
+        var originalId = await UploadAsync(c.Engineer, new { projectId = c.ProjectId, experimentId = record.Id, name = "run.bin", kind = "file" });
         await UploadAsync(c.Engineer, new { projectId = c.ProjectId, folderId = folder.Id, name = "manual.pdf", kind = "file" });
 
         var uploads = (await ActivityAsync(c.Admin)).Items.Where(i => i.Kind == "uploaded").OrderBy(i => i.UploadName).ToList();
@@ -115,9 +115,17 @@ public class OverviewTests : IDisposable
         Assert.Equal(("manual.pdf", "folder", folder.Id, "Test data"), (uploads[0].UploadName, uploads[0].ParentKind, uploads[0].FolderId, uploads[0].FolderName));
         Assert.Equal(("run.bin", "experiment", record.Id), (uploads[1].UploadName, uploads[1].ParentKind, uploads[1].RecordId));
         Assert.Equal("Engineer Eve", uploads[1].ActorName);
+        var all = (await ActivityAsync(c.Admin)).Items;
+        Assert.Equal(3, all.Count);
+        Assert.DoesNotContain(all, i => i.Kind == ActivityKinds.Edited);
+        (await c.Engineer.Browser.PostAsync($"/api/projects/{c.ProjectId}/uploads/{originalId}/withdraw", new { opId = Op() })).EnsureSuccessStatusCode();
+        var after = (await ActivityAsync(c.Admin)).Items;
+        Assert.Equal(3, after.Count);
+        Assert.DoesNotContain(after, i => i.Kind == ActivityKinds.Edited);
+        Assert.Single(after, i => i.Kind == ActivityKinds.Uploaded && i.UploadItemId == originalId);
     }
 
-    private static async Task UploadAsync(Computer by, object begin)
+    private static async Task<string> UploadAsync(Computer by, object begin)
     {
         var response = await by.Browser.PostAsync("/api/uploads", begin);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -125,6 +133,7 @@ public class OverviewTests : IDisposable
         var data = new byte[] { 1, 2, 3 };
         (await by.Browser.PutContentAsync($"/api/uploads/{id}/files", new ByteArrayContent(data))).EnsureSuccessStatusCode();
         (await by.Browser.PostAsync($"/api/uploads/{id}/complete", new { entries = new[] { new { path = "", kind = "file", size = data.Length } } })).EnsureSuccessStatusCode();
+        return id;
     }
 
     [Fact]

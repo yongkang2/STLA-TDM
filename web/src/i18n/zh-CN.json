@@ -1,4 +1,7 @@
 {
+  "project.workspace": "项目工作区",
+  "project.registration": "试验登记",
+  "project.files": "项目文件",
   "app.title": "STLA-TDM",
   "auth.displayName": "姓名",
   "auth.haveAccount": "已有账号？",
@@ -362,6 +365,9 @@
   "ledger.exportExcel": "导出 Excel",
   "ledger.copyLink": "复制记录链接",
   "ledger.linkCopied": "已复制链接",
+  "ledger.history.uploaded": "已上传文件",
+  "ledger.history.withdrawn": "已撤回文件",
+  "uploads.fileName": "文件名称",
   "ledger.history.title": "记录历史",
   "ledger.history.registered": "已登记",
   "ledger.history.edited": "已编辑",

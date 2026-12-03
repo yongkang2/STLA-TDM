@@ -18,6 +18,8 @@ export interface UploadItem {
   state: 'staging' | 'ready' | 'published' | 'failed'
   errorCode: string | null
   withdrawalPending: boolean
+  folderId?: string | null
+  recordId?: string | null
 }
 
 export interface UploadEntry {

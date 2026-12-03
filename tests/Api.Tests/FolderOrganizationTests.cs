@@ -271,7 +271,7 @@ public class FolderOrganizationTests : IDisposable
     }
 
     [Fact]
-    public async Task Record_originals_keep_their_record_association_through_folder_organization_and_cannot_be_moved_out()
+    public async Task Colleagues_place_record_originals_in_nested_folders_keeping_one_record_association_and_original_bytes()
     {
         var c = await SetupAsync();
         var record = (await (await c.Engineer.Browser.PostAsync($"/api/projects/{c.ProjectId}/experiments", new { opId = Op(), fields = new { vin = "A1", name = "Cold start" } })).Content.ReadFromJsonAsync<ExperimentView>(Json))!;
@@ -280,16 +280,73 @@ public class FolderOrganizationTests : IDisposable
         var folder = await FolderAsync(c.Admin, c, "ECU");
         var parent = await FolderAsync(c.Admin, c, "Parent");
 
-        var refused = await MoveMaterial(c.Colleague, c, itemId, folder.Id);
+        var nested = await FolderAsync(c.Admin, c, "day 1", folder.Id);
+        Assert.Equal(HttpStatusCode.NoContent, (await MoveMaterial(c.Colleague, c, itemId, nested.Id)).StatusCode);
+        var placed = Assert.Single(await FolderItemsAsync(c.Admin, c, nested));
+        Assert.Equal((itemId, record.Id, record.Id, nested.Id), (placed.ItemId, placed.ParentId, placed.RecordId, placed.FolderId));
+        var retry = Op();
+        var request = new { opId = retry, folderId = parent.Id };
+        // Retry the same committed move, then continue organizing the same item.
+        (await c.Colleague.Browser.PostAsync($"/api/projects/{c.ProjectId}/uploads/{itemId}/move", request)).EnsureSuccessStatusCode();
+        (await c.Colleague.Browser.PostAsync($"/api/projects/{c.ProjectId}/uploads/{itemId}/move", request)).EnsureSuccessStatusCode();
+        (await MoveMaterial(c.Colleague, c, itemId, nested.Id)).EnsureSuccessStatusCode();
         await Rename(c.Colleague, c, folder, "ECU renamed");
         await MoveFolderAsync(c.Colleague, c, await CurrentAsync(c.Admin, c, folder), parent.Id);
 
-        Assert.Equal(ErrorCodes.RecordOriginal, await CodeAsync(refused));
+        Assert.Equal(HttpStatusCode.NoContent, (await MoveMaterial(c.Colleague, c, itemId, parent.Id)).StatusCode);
+        Assert.Empty(await FolderItemsAsync(c.Admin, c, nested));
+        Assert.Equal(itemId, Assert.Single(await FolderItemsAsync(c.Admin, c, parent)).ItemId);
         var files = (await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/record-files?recordId={record.Id}")).Content.ReadFromJsonAsync<List<RecordOriginal>>(Json))!;
         Assert.Equal((itemId, record.Id), (Assert.Single(files).Item.ItemId, files[0].RecordId));
         Assert.Equal(data, await DownloadAsync(c.Colleague, c, itemId));
         var added = Assert.Single(await HistoryAsync(c.Admin, c), h => h.Kind == OrganizationKinds.MaterialAdded);
         Assert.Equal((record.Id, "Engineer Eve"), (added.RecordId, added.ActorName));
+        var moves = (await HistoryAsync(c.Admin, c)).Where(h => h.Kind == OrganizationKinds.MaterialMoved).ToList();
+        Assert.Equal(4, moves.Count);
+        Assert.All(moves, m => Assert.Equal((record.Id, "Colleague Cal"), (m.RecordId, m.ActorName)));
+        Assert.Equal(("Parent/ECU renamed/day 1", "Parent"), (string.Join("/", moves[0].From), string.Join("/", moves[0].To)));
+        var originals = (await (await c.Colleague.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments/{record.Id}/uploads")).Content.ReadFromJsonAsync<List<UploadItemView>>(Json))!;
+        Assert.Equal(itemId, Assert.Single(originals).ItemId);
+        Assert.Equal(1, (await (await c.Colleague.Browser.GetAsync($"/api/projects/{c.ProjectId}/experiments/{record.Id}")).Content.ReadFromJsonAsync<ExperimentView>(Json))!.AttachmentCount);
+        var search = await (await c.Colleague.Browser.GetAsync($"/api/projects/{c.ProjectId}/search?q=run.7z")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, search.GetProperty("files").GetProperty("total").GetInt32());
+        Assert.Equal(record.Id, search.GetProperty("files").GetProperty("items")[0].GetProperty("recordId").GetString());
+        var entry = (await (await c.Colleague.Browser.GetAsync($"/api/projects/{c.ProjectId}/uploads/{itemId}/entries")).Content.ReadFromJsonAsync<List<ManifestEntry>>(Json))!;
+        Assert.Equal(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(data)).ToLowerInvariant(), Assert.Single(entry).Sha256!.ToLowerInvariant());
+        var conflict = await c.Engineer.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, folderId = parent.Id, name = "RUN.7Z", kind = "file" });
+        Assert.Equal(ErrorCodes.NameConflict, await CodeAsync(conflict));
+        var twin = await UploadAsync(c.Engineer, c, nested.Id, false, "run.7z", Bytes(10, 6));
+        Assert.Equal(ErrorCodes.NameConflict, await CodeAsync(await MoveMaterial(c.Colleague, c, itemId, nested.Id)));
+        Assert.Equal(ErrorCodes.NameConflict, await CodeAsync(await MoveMaterial(c.Colleague, c, twin, parent.Id)));
+        Assert.Equal(HttpStatusCode.Forbidden, (await c.Colleague.Browser.PostAsync($"/api/projects/{c.ProjectId}/uploads/{itemId}/withdraw", new { opId = Op() })).StatusCode);
+        var newcomer = await JoinAsync("Newcomer Nia", c.Admin);
+        Assert.Equal((record.Id, parent.Id), (Assert.Single(await FolderItemsAsync(newcomer, c, parent)).RecordId, Assert.Single(await FolderItemsAsync(newcomer, c, parent)).FolderId));
+        Assert.Equal(data, await DownloadAsync(newcomer, c, itemId));
+        (await c.Engineer.Browser.PostAsync($"/api/projects/{c.ProjectId}/uploads/{itemId}/withdraw", new { opId = Op() })).EnsureSuccessStatusCode();
+        Assert.Equal(ErrorCodes.Withdrawn, await CodeAsync(await MoveMaterial(c.Colleague, c, itemId, nested.Id)));
+        Assert.Equal(HttpStatusCode.Conflict, (await newcomer.Browser.GetAsync($"/api/projects/{c.ProjectId}/uploads/{itemId}/download")).StatusCode);
+        Assert.Equal(data, await File.ReadAllBytesAsync(Path.Combine(_share.Path, "STLA_m", "tests", "undated-" + record.Id[..8], "upload-" + itemId, "run.7z")));
+    }
+
+    [Fact]
+    public async Task Linked_original_moves_recheck_approval_and_archived_source_and_destination_chains()
+    {
+        var c = await SetupAsync();
+        var record = (await (await c.Engineer.Browser.PostAsync($"/api/projects/{c.ProjectId}/experiments", new { opId = Op(), fields = new { vin = "A1", name = "Cold" } })).Content.ReadFromJsonAsync<ExperimentView>(Json))!;
+        var item = await UploadAsync(c.Engineer, c, record.Id, true, "capture.zip", Bytes(3, 1));
+        var from = await FolderAsync(c.Admin, c, "from");
+        var closed = await FolderAsync(c.Admin, c, "closed");
+        var nested = await FolderAsync(c.Admin, c, "nested", closed.Id);
+        var stranger = await Computer.StartAsync("Stranger", _share.Path);
+        _computers.Add(stranger);
+        await stranger.JoinAsync();
+        Assert.Equal(HttpStatusCode.Forbidden, (await MoveMaterial(stranger, c, item, from.Id)).StatusCode);
+        (await c.Admin.Browser.PatchAsync($"/api/projects/{c.ProjectId}/resource-folders/{closed.Id}", new { opId = Op(), archived = true, baseVersion = closed.Version })).EnsureSuccessStatusCode();
+        Assert.Equal(ErrorCodes.Archived, await CodeAsync(await MoveMaterial(c.Colleague, c, item, nested.Id)));
+        (await MoveMaterial(c.Colleague, c, item, from.Id)).EnsureSuccessStatusCode();
+        (await c.Admin.Browser.PatchAsync($"/api/projects/{c.ProjectId}/resource-folders/{from.Id}", new { opId = Op(), archived = true, baseVersion = from.Version })).EnsureSuccessStatusCode();
+        Assert.Equal(ErrorCodes.Archived, await CodeAsync(await MoveMaterial(c.Colleague, c, item, nested.Id)));
+        Assert.Equal(item, Assert.Single(await FolderItemsAsync(c.Colleague, c, from)).ItemId);
     }
 
     [Fact]

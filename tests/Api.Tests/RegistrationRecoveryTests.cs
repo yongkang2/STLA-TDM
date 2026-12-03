@@ -317,7 +317,7 @@ public class RegistrationRecoveryTests : IDisposable
         Assert.Equal(second, await (await c.Admin.Browser.GetAsync($"/api/projects/{c.ProjectId}/uploads/{secondId}/download")).Content.ReadAsByteArrayAsync());
         var record = await ViewAsync(c.Admin, c, saved.Id);
         Assert.Equal((c.ColleagueId, c.EngineerId, 2), (record.ExecutorId, record.RegisteredBy, record.AttachmentCount));
-        Assert.Equal(["registered"], (await HistoryAsync(c.Admin, c, saved.Id)).Select(h => h.Kind).ToArray());
+        Assert.Equal(["registered", "uploaded", "uploaded"], (await HistoryAsync(c.Admin, c, saved.Id)).Select(h => h.Kind).ToArray());
     }
 
     private static async Task<string> BeginAsync(Computer by, Ctx c, string recordId, string name)
@@ -356,4 +356,35 @@ public class RegistrationRecoveryTests : IDisposable
         var published = Assert.Single(await LedgerAsync(c.Colleague, c));
         Assert.Equal(("A2", 2), (published.Vin, published.Version));
         Assert.Equal(["registered", "edited"], (await HistoryAsync(c.Colleague, c, saved.Id)).Select(h => h.Kind).ToArray());
-    }}
+    }
+
+    [Fact]
+    public async Task A_version_zero_correction_racing_publication_keeps_a_colleague_edit_and_retains_the_conflicting_input()
+    {
+        var c = await SetupAsync();
+        await LedgerAsync(c.Engineer, c);
+        Disconnect();
+        var saved = await RegisterAsync(c.Engineer, c, new { name = "Cold start", vin = "A1" });
+        Task<HttpResponseMessage>? correction = null;
+        c.Engineer.Services.GetRequiredService<SyncEngine>().AfterPublishedAsync = async operation =>
+        {
+            if (operation.Action != ExperimentActions.Create) return;
+            (await EditAsync(c.Colleague, c, saved.Id, 1, new { name = "Cold start", vin = "A1", comment = "theirs" })).EnsureSuccessStatusCode();
+            correction = EditAsync(c.Engineer, c, saved.Id, 0, new { name = "Cold start", vin = "A2", comment = "" });
+            await Task.Delay(300);
+            Assert.False(correction.IsCompleted);
+        };
+        Reconnect();
+        await SyncAsync(c.Engineer);
+        var response = await correction!;
+        Assert.True(response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.OK);
+        await SyncAsync(c.Engineer);
+        var mine = await ViewAsync(c.Engineer, c, saved.Id);
+        Assert.Equal(("conflict", ErrorCodes.VersionConflict), (mine.SyncState, mine.SyncError));
+        var published = await ViewAsync(c.Colleague, c, saved.Id);
+        Assert.Equal(("A1", "theirs", 2), (published.Vin, published.Comment, published.Version));
+        var kept = Assert.Single(Outbox(c.Engineer).List(c.Engineer.AccountId, OutboxStatus.Conflict));
+        Assert.Contains("A2", kept.Payload);
+        Assert.Equal(["registered", "edited"], (await HistoryAsync(c.Colleague, c, saved.Id)).Select(h => h.Kind).ToArray());
+    }
+}

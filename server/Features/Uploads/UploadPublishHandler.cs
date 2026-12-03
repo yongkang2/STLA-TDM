@@ -109,7 +109,7 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
     }
 
     private static bool NameTaken(ProjectScopeState s, PublishUpload p) =>
-        s.Uploads.Values.Any(u => u.ParentKind == p.ParentKind && u.ParentId == p.ParentId && !u.Withdrawn && u.ItemId != p.ItemId && string.Equals(u.RootName, p.RootName, StringComparison.OrdinalIgnoreCase));
+        s.Uploads.Values.Any(u => (p.ParentKind == UploadParents.Folder ? u.FolderId == p.ParentId : u.ParentKind == p.ParentKind && u.ParentId == p.ParentId) && !u.Withdrawn && u.ItemId != p.ItemId && string.Equals(u.RootName, p.RootName, StringComparison.OrdinalIgnoreCase));
 
     // Public so a test can stop a publish right after the move, as a crashed computer would.
     public static void Promote(PublishUpload p, PendingPublish pending, string shared, string control, string staging, string finalDirectory)

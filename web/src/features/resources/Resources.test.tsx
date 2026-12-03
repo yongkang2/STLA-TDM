@@ -264,7 +264,7 @@ describe('Vehicle resource library', () => {
       expect(screen.getByText('manual.pdf')).toBeTruthy()
     })
 
-    it('offers neither rename nor move in an archived folder, and no move for record originals', async () => {
+    it('offers neither rename nor move in an archived folder', async () => {
       renderAt('/resources/p1/f1', {
         archivedFolder: true,
         seed: (api) => api.uploads.push(stored('a'.repeat(32), 'manual.pdf', 'file', [['', 'file', 10]])),

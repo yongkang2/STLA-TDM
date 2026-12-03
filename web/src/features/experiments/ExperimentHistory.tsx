@@ -9,12 +9,13 @@ import { EvidenceText } from './import/EvidenceText.tsx'
 interface Props {
   projectId: string
   experimentId: string
-  /** Changes whenever the record is edited or judged, so the list reloads. */
-  version: number
+  /** Changes whenever the record is edited, judged, or its uploads change, so the list reloads. */
+  version: number | string
 }
 
 const fieldLabels: Record<string, MessageKey> = {
   name: 'ledger.col.name',
+  fileName: 'uploads.fileName',
   testDate: 'ledger.col.date',
   vin: 'ledger.col.vehicle',
   vehicleModel: 'ledger.col.model',
@@ -31,6 +32,8 @@ const kindText: Record<HistoryEntry['kind'], MessageKey> = {
   registered: 'ledger.history.registered',
   edited: 'ledger.history.edited',
   validity: 'ledger.history.validity',
+  uploaded: 'ledger.history.uploaded',
+  withdrawn: 'ledger.history.withdrawn',
 }
 
 // Who changed the record, when, and what each field was before and after. Validity is written out and colored.

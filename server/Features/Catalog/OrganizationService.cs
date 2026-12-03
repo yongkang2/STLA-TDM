@@ -49,13 +49,17 @@ public sealed class OrganizationService(CatalogService catalog, WorkspaceStore w
         await CatalogService.PublishAsync(replayer, UploadActions.Move, opId, itemId, new MoveUpload(itemId, folderId), actor, s =>
         {
             var item = s.Uploads.GetValueOrDefault(itemId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "That upload does not exist.");
-            if (item.ParentKind != UploadParents.Folder)
-                throw new CommitConflictException(ErrorCodes.RecordOriginal, "Originals of a test record stay with their record.");
             if (item.Withdrawn) throw new CommitConflictException(ErrorCodes.Withdrawn, "This upload was withdrawn.");
-            s.RequireOpenFolder(item.ParentId);
+            if (item.FolderId is { } source) s.RequireOpenFolder(source);
+            if (item.ParentKind == UploadParents.Experiment)
+            {
+                var record = s.Experiments.GetValueOrDefault(item.ParentId)
+                    ?? throw new CommitConflictException(ErrorCodes.NotFound, "The record does not exist.");
+                if (record.CategoryId.Length > 0) s.RequireOpenCategory(record.CategoryId, requireLeaf: false);
+            }
             s.RequireOpenFolder(folderId);
-            if (item.ParentId == folderId) throw new CommitConflictException(ErrorCodes.InvalidTarget, "The material is already in that folder.");
-            if (s.Uploads.Values.Any(u => u.ParentKind == UploadParents.Folder && u.ParentId == folderId && !u.Withdrawn && u.ItemId != itemId
+            if (item.FolderId == folderId) throw new CommitConflictException(ErrorCodes.InvalidTarget, "The material is already in that folder.");
+            if (s.Uploads.Values.Any(u => u.FolderId == folderId && !u.Withdrawn && u.ItemId != itemId
                     && string.Equals(u.RootName, item.RootName, StringComparison.OrdinalIgnoreCase)))
                 throw new CommitConflictException(ErrorCodes.NameConflict, "The folder already has an item with that name.");
         }, null);

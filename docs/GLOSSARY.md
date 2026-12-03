@@ -9,7 +9,7 @@ A named space containing a test-data ledger and related materials, including tes
 _Avoid_: Vehicle model, VIN
 
 **Project folder**:
-A user-named folder within a **Project** for organizing materials, independent of test registration. It may contain subfolders without a fixed category-depth limit; its logical location and stable original-file storage identity are separate.
+A user-named folder within a **Project** for organizing materials, independent of test registration. It may contain subfolders without a fixed category-depth limit; its logical location and stable original-file storage identity are separate. It can also contain a logical placement of a record original: the upload remains owned by its Test record and uses the same bytes and identity from either route.
 _Avoid_: Test category, required battery taxonomy
 
 **Test category**:
