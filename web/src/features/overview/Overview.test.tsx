@@ -82,7 +82,7 @@ describe('Overview', () => {
     await dayButton('2026-12-02, 4 changes')
 
     const hrefs = within(feed()).getAllByRole('link').map((link) => link.getAttribute('href'))
-    expect(hrefs).toEqual(['/experiments/p2?test=r2', '/resources/p1/f1', '/resources/p1/records?record=r1', '/experiments/p1?test=r1'])
+    expect(hrefs).toEqual(['/experiments/p2?test=r2', '/resources/p1/f1', '/experiments/p1?test=r1', '/experiments/p1?test=r1'])
     const cards = within(screen.getByRole('region', { name: 'Projects' })).getAllByRole('link')
     expect(cards.map((link) => link.getAttribute('href'))).toEqual(['/experiments/p1', '/experiments/p2'])
   })

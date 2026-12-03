@@ -1,26 +1,49 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { I18nProvider } from '../i18n/I18nProvider.tsx'
-import { localeStorageKey, type Locale } from '../i18n/messages.ts'
-import { installFakeApi } from '../test/fakeApi.ts'
 import { App } from './App.tsx'
+import { I18nProvider } from '../i18n/I18nProvider.tsx'
+import { localeStorageKey } from '../i18n/messages.ts'
+import { defaultProjects, installFakeApi } from '../test/fakeApi.ts'
 
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 })
-
 afterEach(() => {
   cleanup()
   localStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
-
-function renderAt(path: string, options: { signedInAs?: string; locale?: Locale } = {}) {
-  localStorage.setItem(localeStorageKey, options.locale ?? 'zh-CN')
-  const api = installFakeApi({ signedInAs: 'signedInAs' in options ? options.signedInAs : 'ada' })
+const record = {
+  id: 'e1',
+  projectId: 'p1',
+  categoryId: 'c1',
+  testId: 't1',
+  name: 'Cold start',
+  vin: 'A1',
+  testDate: '2026-03-11',
+  executorName: 'Ada',
+  registeredBy: 'm1',
+  registeredByName: 'Ada',
+  createdAt: '2026-03-11T08:00:00Z',
+  updatedAt: '2026-03-11T08:00:00Z',
+  version: 1,
+  validity: 'pending',
+  syncState: 'synced',
+  attachmentCount: 1,
+}
+function mount(
+  path: string,
+  locale: 'en-US' | 'zh-CN' = 'en-US',
+  role: 'admin' | 'member' = 'admin',
+  archived = false,
+) {
+  localStorage.setItem(localeStorageKey, locale)
+  const projects = defaultProjects()
+  projects[0]!.archived = archived
+  const api = installFakeApi({ signedInAs: 'ada', projects, team: { role }, experiments: [record] })
   render(
     <I18nProvider>
       <MemoryRouter initialEntries={[path]}>
@@ -31,64 +54,68 @@ function renderAt(path: string, options: { signedInAs?: string; locale?: Locale 
   return api
 }
 
-describe('App shell (signed in)', () => {
-  it('opens the overview by default, marks the current navigation item, and reaches the ledger from it', async () => {
-    renderAt('/')
-
-    expect(await screen.findByRole('heading', { name: '概览' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: '概览' }).getAttribute('aria-current')).toBe('page')
-    expect(await screen.findByText('本机服务已就绪 · v9.9.9')).toBeTruthy()
-    expect(screen.getByText('Ada')).toBeTruthy()
-    await userEvent.setup().click(screen.getByRole('link', { name: '试验台账' }))
-    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
-  })
-
-  it('navigates to the resource library and moves focus to its heading', async () => {
-    renderAt('/experiments')
+describe('Prototype A shell', () => {
+  it.each(['en-US', 'zh-CN'] as const)(
+    'offers one project navigation model and account settings in %s',
+    async (locale) => {
+      mount('/overview', locale)
+      const user = userEvent.setup()
+      await screen.findByRole('heading', { name: locale === 'en-US' ? 'Overview' : '概览' })
+      await screen.findByRole('link', { name: 'byd01' })
+      const sidebar = within(document.querySelector('aside')!)
+      expect(sidebar.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/overview', '/experiments/p1'])
+      expect(screen.queryByText(/Favorites|Recent projects|收藏|最近项目/)).toBeNull()
+      expect(document.querySelector('header time')?.textContent).toMatch(/^\d{4}\.\d{2}\.\d{2}$/)
+      await user.click(screen.getByRole('button', { name: locale === 'en-US' ? 'Settings' : '设置' }))
+      expect(
+        await screen.findByRole('menuitem', { name: locale === 'en-US' ? 'Team approval' : '团队审批' }),
+      ).toBeTruthy()
+      await user.click(screen.getByRole('menuitem', { name: locale === 'en-US' ? 'Sign out' : '退出登录' }))
+      expect(await screen.findByRole('button', { name: locale === 'en-US' ? 'Sign in' : /登\s?录/ })).toBeTruthy()
+    },
+  )
+  it('hides Team approval for members and reuses the shared folder dialog', async () => {
+    mount('/experiments/p1', 'en-US', 'member')
     const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('link', { name: '项目资源库' }))
-
-    const heading = await screen.findByRole('heading', { name: 'byd01' })
-    expect(document.activeElement).toBe(heading)
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    expect(screen.queryByRole('menuitem', { name: 'Team approval' })).toBeNull()
+    await user.click(screen.getByRole('menuitem', { name: 'Shared drive' }))
+    expect(await within(await screen.findByRole('dialog')).findByText('Z:\\TDM')).toBeTruthy()
+    expect(document.querySelector('header')?.textContent).toContain('byd01')
   })
-
-  it('hides and shows the sidebar from the app bar button', async () => {
-    renderAt('/experiments')
+  it('creates a project while its group is collapsed', async () => {
+    mount('/overview')
     const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('button', { name: '隐藏侧栏' }))
-
-    const toggle = screen.getByRole('button', { name: '显示侧栏' })
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(document.querySelector('.workspace')?.classList.contains('nav-collapsed')).toBe(true)
+    await screen.findByRole('link', { name: 'byd01' })
+    const sidebar = within(document.querySelector('aside')!)
+    await user.click(await sidebar.findByRole('button', { name: 'Projects' }))
+    await user.click(sidebar.getByRole('button', { name: 'New project' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByRole('textbox'), 'New workspace')
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }))
+    expect(await screen.findByRole('heading', { name: 'New workspace' })).toBeTruthy()
   })
-
-  it('shows a not-found page for unknown paths', async () => {
-    renderAt('/nope')
-
-    expect(await screen.findByRole('heading', { name: '页面不存在' })).toBeTruthy()
-  })
-
-  it('switches the whole shell to English without reloading and saves the account preference', async () => {
-    const api = renderAt('/experiments')
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('button', { name: '切换语言：English' }))
-
-    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Project Resources' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Hide sidebar' })).toBeTruthy()
-    expect(document.documentElement.lang).toBe('en-US')
-    await waitFor(() => expect(api.accounts[0]?.preferredLocale).toBe('en-US'))
-  })
-
-  it('signs out and returns to the sign-in page', async () => {
-    renderAt('/experiments')
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('button', { name: '退出登录' }))
-
-    expect(await screen.findByRole('heading', { name: '登录' })).toBeTruthy()
+  it.each(['/experiments/p1/c1/t1?test=e1', '/experiments/p1/c1?test=e1', '/resources/p1/records?record=e1'])(
+    'resolves old record links at %s into Test records',
+    async (path) => {
+      mount(path)
+      expect(await within(await screen.findByRole('dialog')).findByText('A1')).toBeTruthy()
+      expect(screen.queryByText('fighter')).toBeNull()
+      expect(screen.getByRole('heading', { name: 'byd01' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'New record' })).toBeTruthy()
+    },
+  )
+  it('does not expose removed ledger workflows and preserves archive reads', async () => {
+    mount('/experiments/p1', 'en-US', 'admin', true)
+    expect(await screen.findByRole('button', { name: 'New record' })).toHaveProperty('disabled', true)
+    expect(
+      screen.queryByText(/Import Excel|Export Excel|Consistency check|More filters|New category|New test/),
+    ).toBeNull()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Cold start' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(within(dialog).queryByLabelText('Add files')).toBeNull()
+    expect(within(dialog).getByRole('tab', { name: 'Record history' })).toBeTruthy()
   })
 })

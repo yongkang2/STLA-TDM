@@ -63,18 +63,6 @@ describe('Uploads', () => {
     await waitFor(() => expect(within(screen.getByRole('table')).getByText('1')).toBeTruthy())
   })
 
-  it('refreshes receipt-derived upload and withdrawal history in the open record drawer', async () => {
-    const { user, drawer } = await openDrawer()
-    await user.upload(within(drawer).getByLabelText('Add files'), new File(['abc'], 'capture.zip'))
-    const history = await within(drawer).findByRole('list', { name: 'Record history' })
-    expect(await within(history).findByText('File uploaded')).toBeTruthy()
-    expect(within(history).getByText('capture.zip')).toBeTruthy()
-    const fileRow = (await within(drawer).findByRole('button', { name: 'Download' })).closest('li')!
-    await user.click(within(fileRow).getByRole('button', { name: 'Withdraw' }))
-    await user.click(within(await screen.findByRole('tooltip')).getByRole('button', { name: 'Withdraw' }))
-    expect(await within(history).findByText('File withdrawn')).toBeTruthy()
-    expect(within(history).getAllByText('capture.zip')).toHaveLength(2)
-  })
 
   it('keeps a picked folder as one item with its relative paths', async () => {
     const { api, user, drawer } = await openDrawer()
@@ -164,24 +152,6 @@ describe('Download and withdrawal', () => {
     expect(clicked).toEqual([])
   })
 
-  it('withdraws an item after confirmation: it leaves the download list and the ledger count', async () => {
-    const { user, drawer } = await uploaded()
 
-    await user.click(within(drawer).getByRole('button', { name: 'Withdraw' }))
-    await user.click(document.querySelector<HTMLElement>('.ant-popconfirm .ant-btn-primary')!)
 
-    expect(await within(drawer).findByText(/Withdrawn by Ada/)).toBeTruthy()
-    expect(within(drawer).queryByRole('button', { name: 'Download' })).toBeNull()
-    expect(within(drawer).queryByRole('button', { name: 'Withdraw' })).toBeNull()
-    await waitFor(() => expect(within(screen.getByRole('table')).getByText('0')).toBeTruthy())
-  })
-
-  it('offers withdrawal only to the uploader or an administrator', async () => {
-    const { drawer } = await openDrawer({ role: 'member' }, (api) =>
-      api.uploads.push({ itemId: 'a'.repeat(32), projectId: 'p1', experimentId: 'e1', kind: 'file', rootName: 'old.zip', comment: null, entries: new Map([['', { kind: 'file', size: 3 }]]), published: true, uploadedBy: 'm9' }),
-    )
-
-    expect(await within(drawer).findByRole('button', { name: 'Download' })).toBeTruthy()
-    expect(within(drawer).queryByRole('button', { name: 'Withdraw' })).toBeNull()
-  })
 })

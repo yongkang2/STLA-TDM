@@ -2,10 +2,9 @@ import { Alert, Button, Pagination, Spin } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { errorMessageKey } from '../../api/errorMessages.ts'
-import { searchProject, type SearchFile, type SearchResult } from '../../api/search.ts'
+import { searchProject, type SearchResult } from '../../api/search.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useCatalog } from '../catalog/useCatalog.ts'
-import { useTeam } from '../team/useTeam.ts'
 import { UploadItemRow } from '../uploads/UploadItemRow.tsx'
 import type { SearchOrigin } from './ProjectSearchBar.tsx'
 import './search.css'
@@ -26,8 +25,6 @@ export function SearchPage() {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const { state: catalog } = useCatalog()
-  const { state: team } = useTeam()
-  const me = team.status === 'ready' ? team.team : undefined
   const q = (params.get('q') ?? '').trim()
   const recordPage = positivePage(params.get('rp'))
   const filePage = positivePage(params.get('fp'))
@@ -63,7 +60,6 @@ export function SearchPage() {
     next.set(name, String(value))
     setParams(next, { replace: true, state: location.state })
   }
-  const canWithdraw = (file: SearchFile) => me?.role === 'admin' || file.item.uploadedBy === me?.memberId
 
   const group = (name: string, total: number, children: React.ReactNode, current: number, onPage: (page: number) => void, empty: string) => (
     <section aria-label={name} className="search-group">
@@ -114,7 +110,7 @@ export function SearchPage() {
                       projectId={projectId}
                       item={file.item}
                       matches={file.matches}
-                      canWithdraw={canWithdraw(file)}
+                      canWithdraw={false}
                       extra={file.source === 'record' && file.recordId ? (
                         <>
                           <div className="upload-meta">{t('resources.ofRecord', { record: [file.vin, file.testName].filter(Boolean).join(' · '), date: file.testDate ?? '' })}</div>

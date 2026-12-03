@@ -1,223 +1,286 @@
-import { Alert, Button, Input, Spin, Tag } from 'antd'
+import { Alert, Button, Dropdown, Table, Tree } from 'antd'
+import type { DataNode } from 'antd/es/tree'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
-import { FolderOutlined, PlusOutlined } from '@ant-design/icons'
-import { categoryTrail, type NodeView } from '../../api/catalog.ts'
+import { Link, useNavigate } from 'react-router'
+import { categoryTrail, ensureTestDataFolder } from '../../api/catalog.ts'
+import { downloadUrl, listUploadEntries, listUploads, moveUpload, type UploadItem } from '../../api/uploads.ts'
+import { errorMessageKey } from '../../api/errorMessages.ts'
+import { useI18n } from '../../i18n/useI18n.ts'
 import { useCatalog } from '../catalog/useCatalog.ts'
 import { NameDialog, type NameDialogSpec } from '../catalog/NameDialog.tsx'
-import { errorMessageKey } from '../../api/errorMessages.ts'
-import { moveUpload, searchResources, type ResourceHit, type UploadItem } from '../../api/uploads.ts'
-import { useI18n } from '../../i18n/useI18n.ts'
 import { useTeam } from '../team/useTeam.ts'
-import { UploadItemRow } from '../uploads/UploadItemRow.tsx'
 import { UploadsSection } from '../uploads/UploadsSection.tsx'
+import { formatBytes } from '../uploads/collect.ts'
 import { MoveDialog, type MoveSpec } from './MoveDialog.tsx'
-import { OrganizationHistory } from './OrganizationHistory.tsx'
-import { RecordOriginalsView } from './RecordOriginalsView.tsx'
 import './resources.css'
 
 interface Props {
   projectId: string
-  folderId: string | undefined
-  // Shows the originals attached to test records instead of a folder; recordId narrows them to one record.
-  records?: { recordId: string | undefined }
+  folderId?: string
+  legacyOriginals?: boolean
   canUpload: boolean
   archived: boolean
 }
 
-// Project materials have their own nested folders and share the existing original-file transfer controls.
-export function ResourcesPanel({ projectId, folderId, records, canUpload, archived }: Props) {
-  const { t } = useI18n()
+export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload, archived }: Props) {
+  const { t, locale } = useI18n()
+  const { state, retry, createFolder, change } = useCatalog()
   const { state: team } = useTeam()
-  const me = team.status === 'ready' ? team.team : undefined
-  const { state: catalog, createFolder, change, moveFolder } = useCatalog()
-  const project = catalog.status === 'ready' ? catalog.catalog.projects.find((item) => item.id === projectId) : undefined
+  const navigate = useNavigate()
+  const project = state.status === 'ready' ? state.catalog.projects.find((p) => p.id === projectId) : undefined
   const folders = project?.folders ?? []
-  const trail = folderId ? categoryTrail(folders, folderId) : []
-  const current = trail.at(-1)
-  const effectiveArchived = archived || trail.some((node) => node.archived)
-  const writable = canUpload && !effectiveArchived && !me?.offline
-  const children = folders.filter((node) => node.parentId === (folderId ?? null)).sort((a, b) => a.name.localeCompare(b.name))
+  const [ensured, setEnsured] = useState<string>()
+  const [failure, setFailure] = useState<string>()
+  const [items, setItems] = useState<UploadItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [revision, setRevision] = useState(0)
+  const [uploadOpen, setUploadOpen] = useState(false)
   const [dialog, setDialog] = useState<NameDialogSpec | null>(null)
   const [moving, setMoving] = useState<MoveSpec | null>(null)
-  const [moveVersion, setMoveVersion] = useState(0)
-  const [historyVersion, setHistoryVersion] = useState(0)
-  const isAdmin = me?.role === 'admin'
-  const [draft, setDraft] = useState('')
-  const [query, setQuery] = useState('')
-  const [result, setResult] = useState<{ query: string; hits: ResourceHit[]; failure?: string }>({ query: '', hits: [] })
-  const [actionFailure, setActionFailure] = useState<string>()
-  const [reloadKey, setReloadKey] = useState(0)
-
-  // Typing waits 300 ms before it searches, like the ledger filters.
+  const online = team.status === 'ready' && !team.team.offline
+  const writable = canUpload && !archived && online
+  const dataId = ensured ?? project?.testDataFolderId
+  const selectedId = legacyOriginals ? dataId : folderId
+  const trail = selectedId ? categoryTrail(folders, selectedId) : []
+  const current = trail.at(-1)
+  const canWriteHere = writable && !trail.some((n) => n.archived)
   useEffect(() => {
-    const timer = window.setTimeout(() => setQuery(draft.trim()), 300)
-    return () => window.clearTimeout(timer)
-  }, [draft])
-
+    if (legacyOriginals && dataId) void navigate(`/resources/${projectId}/${dataId}`, { replace: true })
+  }, [legacyOriginals, dataId, projectId, navigate])
+  const signature = folders.map((n) => n.id).join('|')
   useEffect(() => {
-    if (query === '') return
+    if (!writable) return
+    let cancelled = false
+    ensureTestDataFolder(projectId)
+      .then((node) => {
+        if (cancelled) return
+        setEnsured(node.id)
+        if (!signature.split('|').includes(node.id)) retry()
+      })
+      .catch((error) => {
+        if (!cancelled) setFailure(t(errorMessageKey(error)))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [projectId, writable, signature, retry, t])
+  useEffect(() => {
     const controller = new AbortController()
-    searchResources(projectId, query, undefined, controller.signal)
-      .then((found) => setResult({ query, hits: found }))
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) setResult({ query, hits: [], failure: t(errorMessageKey(error)) })
+    const ids = selectedId ? [selectedId] : signature.split('|').filter(Boolean)
+    Promise.all(ids.map((id) => listUploads(projectId, { kind: 'folder', id }, controller.signal)))
+      .then((lists) => {
+        if (!controller.signal.aborted)
+          setItems([
+            ...new Map(
+              lists
+                .flat()
+                .filter((i) => !i.withdrawn && i.state === 'published')
+                .map((i) => [i.itemId, i]),
+            ).values(),
+          ])
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setFailure(t(errorMessageKey(error)))
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [projectId, query, reloadKey, t])
-
-  const searching = query !== ''
-  const loading = searching && result.query !== query
-  const { hits } = result
-  const failure = actionFailure ?? (result.query === query ? result.failure : undefined)
-
-  const pathLabel = (id: string) => categoryTrail(folders, id).map((node) => node.name).join(' / ')
-  const destinations = (excluded: Set<string>, currentId: string | null, withRoot: boolean) => [
-    ...(withRoot ? [{ id: null, label: t('resources.root'), current: currentId === null }] : []),
-    ...folders
-      .filter((node) => !node.archived && !excluded.has(node.id) && !categoryTrail(folders, node.id).some((step) => step.archived))
-      .map((node) => ({ id: node.id as string | null, label: pathLabel(node.id), current: node.id === currentId }))
-      .sort((a, b) => a.label.localeCompare(b.label)),
-  ]
-  const startFolderMove = (node: NodeView) => {
-    const inside = new Set([node.id])
-    for (let grew = true; grew;) {
-      grew = false
-      for (const folder of folders) if (folder.parentId && inside.has(folder.parentId) && !inside.has(folder.id)) { inside.add(folder.id); grew = true }
+  }, [projectId, selectedId, signature, revision, t])
+  const label = (id: string) =>
+    categoryTrail(folders, id)
+      .map((n) => n.name)
+      .join(' / ')
+  const tree = (parent: string | null): DataNode[] =>
+    folders
+      .filter((n) => n.parentId === parent)
+      .map((n) => ({
+        key: n.id,
+        title: n.name === 'Test data' && n.id === dataId ? t('files.testData') : n.name,
+        children: tree(n.id),
+      }))
+  const go = (id?: string) => {
+    setUploadOpen(false)
+    void navigate(`/resources/${projectId}${id ? `/${id}` : ''}`)
+  }
+  const download = async (item: UploadItem) => {
+    try {
+      await listUploadEntries(projectId, item.itemId)
+      const a = document.createElement('a')
+      a.href = downloadUrl(projectId, item.itemId)
+      a.download = ''
+      document.body.append(a)
+      a.click()
+      a.remove()
+    } catch (error) {
+      setFailure(t(errorMessageKey(error)))
     }
-    setMoving({
-      title: t('resources.moveFolderTitle', { name: node.name }),
-      options: destinations(inside, node.parentId, true),
-      submit: (destination) => moveFolder(projectId, node.id, destination, node.version),
-    })
   }
-  const startItemMove = (item: UploadItem) => {
-    setMoving({
-      title: t('resources.moveItemTitle', { name: item.rootName }),
-      options: destinations(new Set(), item.folderId ?? folderId ?? null, false),
-      submit: async (destination) => {
-        await moveUpload(projectId, item.itemId, destination ?? '')
-        setMoveVersion((n) => n + 1)
-        setHistoryVersion((n) => n + 1)
-      },
-    })
-  }
-  const startRename = (node: NodeView) =>
-    setDialog({
-      title: 'catalog.renameTitle',
-      okText: 'catalog.save',
-      initial: node.name,
-      note: 'catalog.renameNote',
-      submit: (name) => change('folder', projectId, node.id, { name }, node.version),
-    })
-
   return (
-    <div>
-      <search className="resource-search">
-        <Input
-          allowClear
-          value={draft}
-          aria-label={t('resources.search')}
-          placeholder={t('resources.search')}
-          onChange={(event) => setDraft(event.target.value)}
+    <div className="project-files">
+      <nav className="files-tree" aria-label={t('resources.folders')}>
+        <Tree
+          blockNode
+          defaultExpandAll
+          key={signature}
+          selectedKeys={[selectedId ?? 'root']}
+          treeData={[{ key: 'root', title: t('resources.root'), children: tree(null) }]}
+          onSelect={(keys) => go(keys[0] === 'root' ? undefined : String(keys[0]))}
         />
-        <p className="upload-hint">{t('resources.searchHint')}</p>
-      </search>
-
-      {searching ? (
-        <section aria-label={t('resources.search')}>
-          {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ margin: '12px 0' }} />}
-          {loading && <Spin size="small" aria-label={t('common.loading')} />}
-          {!loading && !failure && (
-            <p role="status">{hits.length === 0 ? t('resources.noMatch', { q: query }) : t('resources.count', { count: hits.length })}</p>
-          )}
-          <ul className="upload-list">
-            {hits.map((hit) => (
-              <UploadItemRow
-                key={hit.item.itemId}
-                projectId={projectId}
-                item={hit.item}
-                location={hit.folderName}
-                matches={hit.matches}
-                canWithdraw={isAdmin || hit.item.uploadedBy === me?.memberId}
-                onChanged={() => setReloadKey((k) => k + 1)}
-                onFailure={setActionFailure}
-              />
-            ))}
-          </ul>
-        </section>
-      ) : records ? (
-        <>
+      </nav>
+      <section className="files-content" aria-label={t('project.files')}>
+        <div className="resource-heading">
           <nav aria-label={t('resources.path')} className="resource-path">
             <Link to={`/resources/${projectId}`}>{t('resources.root')}</Link>
-            <span aria-hidden="true"> / </span>
-            <Link to={`/resources/${projectId}/records`} aria-current="page">{t('resources.recordOriginals')}</Link>
+            {trail.map((n) => (
+              <span key={n.id}>
+                {' '}
+                /{' '}
+                <Link to={`/resources/${projectId}/${n.id}`}>
+                  {n.name === 'Test data' && n.id === dataId ? t('files.testData') : n.name}
+                </Link>
+              </span>
+            ))}
           </nav>
-          <RecordOriginalsView projectId={projectId} recordId={records.recordId} memberId={me?.memberId ?? undefined} isAdmin={isAdmin} onMove={writable ? startItemMove : undefined} reload={moveVersion} />
-          <OrganizationHistory projectId={projectId} reload={historyVersion} catalog={catalog.status === 'ready' ? catalog.catalog : undefined} />
-        </>
-      ) : folderId && !folders.some((node) => node.id === folderId) ? (
-        <Alert type="error" showIcon title={t('error.not-found')} role="alert" />
-      ) : (
-        <>
-          <div className="resource-heading">
-            <nav aria-label={t('resources.path')} className="resource-path">
-              <Link to={`/resources/${projectId}`}>{t('resources.root')}</Link>
-              {trail.map((node) => (
-                <span key={node.id}>
-                  <span aria-hidden="true"> / </span>
-                  <Link to={`/resources/${projectId}/${node.id}`} aria-current={node.id === folderId ? 'page' : undefined}>{node.name}</Link>
-                </span>
-              ))}
-            </nav>
-            {writable && (
-              <div className="setup-actions">
-                {current && <Button onClick={() => startRename(current)}>{t('resources.renameFolder')}</Button>}
-                {current && <Button onClick={() => startFolderMove(current)}>{t('resources.moveFolder')}</Button>}
-                <Button
-                  icon={<PlusOutlined aria-hidden="true" />}
-                  onClick={() => setDialog({
-                    title: 'resources.newFolder', okText: 'catalog.create',
-                    submit: async (name) => { await createFolder(projectId, name, folderId) },
-                  })}
-                >
-                  {t('resources.newFolder')}
-                </Button>
-              </div>
-            )}
-          </div>
-          <nav aria-label={t('resources.folders')}>
-            {!folderId && <p><Link to={`/resources/${projectId}/records`}><FolderOutlined aria-hidden="true" /> <span>{t('resources.recordOriginals')}</span></Link></p>}
-            {children.length === 0 ? <p role="status" aria-label={t('resources.contents')} className="upload-hint">{t('resources.noSubfolders')}</p> : (
-              <ul className="resource-folders">
-                {children.map((node) => (
-                  <li key={node.id}>
-                    <Link to={`/resources/${projectId}/${node.id}`}>
-                      <FolderOutlined aria-hidden="true" />
-                      <span>{node.name}</span>
-                      {node.archived && <Tag>{t('catalog.archivedTag')}</Tag>}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </nav>
-          {effectiveArchived && <Alert type="info" showIcon title={t('resources.archivedNote')} style={{ margin: '12px 0' }} />}
-          {folderId ? <UploadsSection
-            key={`${projectId}/${folderId}/${moveVersion}`}
+          {current && (
+            <Button
+              disabled={!canWriteHere}
+              onClick={() =>
+                setDialog({
+                  title: 'catalog.renameTitle',
+                  okText: 'catalog.save',
+                  initial: current.name,
+                  submit: (name) => change('folder', projectId, current.id, { name }, current.version),
+                })
+              }
+            >
+              {t('resources.renameFolder')}
+            </Button>
+          )}
+        </div>
+        <div className="files-actions">
+          <h2>{t('resources.files')}</h2>
+          <Button
+            disabled={!canWriteHere}
+            onClick={() =>
+              setDialog({
+                title: 'resources.newFolder',
+                okText: 'catalog.create',
+                submit: async (name) => {
+                  await createFolder(projectId, name, selectedId ?? undefined)
+                },
+              })
+            }
+          >
+            {t('resources.newFolder')}
+          </Button>
+          <Button
+            type="primary"
+            disabled={!canWriteHere || (!selectedId && !dataId)}
+            onClick={() => {
+              if (!selectedId && dataId) void navigate(`/resources/${projectId}/${dataId}`)
+              setUploadOpen(!uploadOpen)
+            }}
+          >
+            {t('uploads.addFiles')}
+          </Button>
+        </div>
+        {failure && <Alert role="alert" type="error" title={failure} />}
+        {archived && <Alert type="info" title={t('resources.archivedNote')} />}
+        <ul className="resource-folders">
+          {folders
+            .filter((n) => n.parentId === (selectedId ?? null))
+            .map((n) => (
+              <li key={n.id}>
+                <button className="link-button" onClick={() => go(n.id)}>
+                  {n.name === 'Test data' && n.id === dataId ? t('files.testData') : n.name}
+                </button>
+              </li>
+            ))}
+        </ul>
+        {uploadOpen && selectedId && (
+          <UploadsSection
             projectId={projectId}
-            scope={{ kind: 'folder', id: folderId }}
-            title={t('resources.files')}
-            canUpload={writable}
-            memberId={me?.memberId ?? undefined}
-            isAdmin={isAdmin}
-            onMove={writable ? startItemMove : undefined}
-            onChanged={() => setHistoryVersion((n) => n + 1)}
-          /> : <p className="setup-intro">{t('resources.chooseFolder')}</p>}
-          <OrganizationHistory projectId={projectId} reload={historyVersion} catalog={catalog.status === 'ready' ? catalog.catalog : undefined} />
-          <NameDialog spec={dialog} onClose={() => setDialog(null)} />
-        </>
-      )}
+            scope={{ kind: 'folder', id: selectedId }}
+            canUpload={canWriteHere}
+            memberId={team.status === 'ready' ? (team.team.memberId ?? undefined) : undefined}
+            isAdmin={false}
+            hideItems
+            onChanged={() => setRevision((n) => n + 1)}
+          />
+        )}
+        <div role="region" aria-label={t('resources.files')} tabIndex={0} style={{ overflowX: 'auto' }}>
+          <Table<UploadItem>
+            rowKey="itemId"
+            loading={loading}
+            dataSource={items}
+            scroll={{ x: 640 }}
+            pagination={{ hideOnSinglePage: true, pageSize: 25 }}
+            columns={[
+              {
+                title: t('uploads.fileName'),
+                dataIndex: 'rootName',
+                rowScope: 'row',
+                render: (name, item) => (
+                  <>
+                    <span>{name}</span>
+                    {item.recordId && (
+                      <div>
+                        <Link to={`/experiments/${projectId}?test=${item.recordId}`}>{t('resources.openRecord')}</Link>
+                      </div>
+                    )}
+                  </>
+                ),
+              },
+              { title: t('files.size'), render: (_, item) => formatBytes(item.byteSize) },
+              { title: t('files.uploader'), dataIndex: 'uploadedByName' },
+              {
+                title: t('files.time'),
+                render: (_, item) =>
+                  new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+                    new Date(item.uploadedAt),
+                  ),
+              },
+              {
+                title: t('files.actions'),
+                render: (_, item) => (
+                  <Dropdown
+                    trigger={['click']}
+                    menu={{
+                      items: [
+                        {
+                          key: 'move',
+                          label: t('resources.move'),
+                          disabled: !canWriteHere,
+                          onClick: () =>
+                            setMoving({
+                              title: t('resources.moveItemTitle', { name: item.rootName }),
+                              options: folders
+                                .filter((n) => !categoryTrail(folders, n.id).some((p) => p.archived))
+                                .map((n) => ({
+                                  id: n.id,
+                                  label: label(n.id),
+                                  current: n.id === (item.folderId ?? (item.recordId ? dataId : selectedId)),
+                                })),
+                              submit: async (destination) => {
+                                await moveUpload(projectId, item.itemId, destination!)
+                                setRevision((n) => n + 1)
+                              },
+                            }),
+                        },
+                        { key: 'download', label: t('uploads.download'), onClick: () => void download(item) },
+                      ],
+                    }}
+                  >
+                    <Button aria-label={t('files.actions') + ': ' + item.rootName}>···</Button>
+                  </Dropdown>
+                ),
+              },
+            ]}
+          />
+        </div>
+      </section>
+      <NameDialog spec={dialog} onClose={() => setDialog(null)} />
       <MoveDialog spec={moving} onClose={() => setMoving(null)} />
     </div>
   )

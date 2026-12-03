@@ -18,7 +18,7 @@ const stateText: Record<SharedFolderState, MessageKey> = {
 }
 
 // App bar entry that shows the shared-drive state and opens its details and actions.
-export function SharedStatus() {
+export function SharedStatus({ open: controlledOpen, onClose }: { open?: boolean; onClose?: () => void } = {}) {
   const { t, locale } = useI18n()
   const { state, checkNow } = useWorkspace()
   const { status: sync, syncNow } = useSync()
@@ -31,6 +31,9 @@ export function SharedStatus() {
   const { workspace } = state
   const waiting = sync?.pending ?? 0
   const attention = (sync?.conflict ?? 0) + (sync?.blocked ?? 0)
+
+  const shown = controlledOpen ?? open
+  const close = () => { setOpen(false); onClose?.() }
 
   const format = (value: string | null) =>
     value ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(value)) : t('shared.never')
@@ -50,16 +53,16 @@ export function SharedStatus() {
 
   return (
     <>
-      <button type="button" className="link-button shared-status" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      {controlledOpen === undefined && <button type="button" className="link-button shared-status" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <span className={`status-dot status-${workspace.state}`} aria-hidden="true" />
         {t('shared.drive')} · {t(stateText[workspace.state])}
         {waiting > 0 && ` · ${t('sync.waitingShort', { count: waiting })}`}
-      </button>
+      </button>}
       <LayerDrawer
-        open={open}
+        open={shown}
         size={420}
         title={t('shared.drive')}
-        onClose={() => setOpen(false)}
+        onClose={close}
         footer={
           <div className="layer-actions">
             <Button onClick={() => void runCheck()} loading={checking} disabled={!workspace.configured}>
@@ -68,7 +71,7 @@ export function SharedStatus() {
             <Button
               type="primary"
               onClick={() => {
-                setOpen(false)
+                close()
                 void navigate('/setup')
               }}
             >

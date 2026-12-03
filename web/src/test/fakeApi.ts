@@ -49,6 +49,11 @@ export interface FakeProject {
   version: number
   categories: FakeNode[]
   folders: FakeNode[]
+  description?: string
+  recordCount?: number
+  fileCount?: number
+  updatedAt?: string | null
+  testDataFolderId?: string
   tests?: TestDefinition[]
 }
 
@@ -228,7 +233,7 @@ export function installFakeApi(
       })
     }
     const listed = /^\/api\/projects\/([^/]+)\/(experiments|resource-folders)\/([^/]+)\/uploads$/.exec(path!)
-    if (listed) return Response.json(uploads.filter((u) => (listed[2] === 'resource-folders' ? (u.folder ? u.experimentId : u.projectFolderId) === listed[3] : !u.folder && u.experimentId === listed[3])).map(view))
+    if (listed) return Response.json(uploads.filter((u) => (listed[2] === 'resource-folders' ? (u.folder ? u.experimentId : u.projectFolderId ?? `test-data-${u.projectId}`) === listed[3] : !u.folder && u.experimentId === listed[3])).map(view))
     if (/^\/api\/projects\/[^/]+\/search$/.test(path!)) {
       const raw = (query.get('q') ?? '').trim()
       const q = raw.toLowerCase()
@@ -429,6 +434,16 @@ export function installFakeApi(
     const bad = (name: unknown) => typeof name !== 'string' || /[|/\\:*?"<>]/.test(name)
 
     if (url.includes('/experiments')) return respondExperiments(url, method, body)
+    const ensureProject = /^\/api\/projects\/([^/]+)\/test-data-folder$/.exec(url)?.[1]
+    if (ensureProject && method === 'POST') {
+      const project = projects.find(p => p.id === ensureProject)
+      if (!project) return error(404, 'not-found')
+      const id = `test-data-${project.id}`
+      project.testDataFolderId = id
+      let folder = project.folders.find(f => f.id === id)
+      if (!folder) { folder = node(id, 'Test data'); project.folders.push(folder) }
+      return Response.json(folder)
+    }
     const testProject = /^\/api\/projects\/([^/]+)\/tests$/.exec(url)?.[1]
     if (testProject && method === 'POST') {
       const target = projects.find((project) => project.id === testProject)

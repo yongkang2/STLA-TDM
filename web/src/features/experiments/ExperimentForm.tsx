@@ -32,7 +32,7 @@ export function ExperimentForm({ mode, initial, fixedName, members, onClose, onS
     setBusy(true)
     setFormError(undefined)
     try {
-      await onSubmit({ ...values, name: fixedName ?? values.name, testDate: values.testDate ?? '', vehicleModel: values.vehicleModel ?? '', executorId: values.executorId ?? '' })
+      await onSubmit({ ...values, name: fixedName ?? values.name, testDate: values.testDate ?? '', vehicleModel: initial?.vehicleModel ?? '', executorId: values.executorId ?? '', dataset: initial?.dataset ?? null, legacyUrl: initial?.legacyUrl ?? null })
     } catch (error) {
       const message = t(errorMessageKey(error))
       if (error instanceof ApiError && (fieldNames as readonly string[]).includes(error.field ?? '')) {
@@ -58,12 +58,9 @@ export function ExperimentForm({ mode, initial, fixedName, members, onClose, onS
         name: fixedName ?? initial?.name ?? '',
         testDate: initial?.testDate ?? '',
         vin: initial?.vin ?? '',
-        vehicleModel: initial?.vehicleModel ?? '',
         executorId: initial?.executorId || undefined,
         batteryConfig: initial?.batteryConfig ?? '',
         comment: initial?.comment ?? '',
-        dataset: initial?.dataset ?? '',
-        legacyUrl: initial?.legacyUrl ?? '',
       }}
       onFinish={() => void submit()}
     >
@@ -85,19 +82,8 @@ export function ExperimentForm({ mode, initial, fixedName, members, onClose, onS
           <Select allowClear options={members.filter((m) => m.enabled).map((m) => ({ value: m.memberId, label: m.displayName }))} />
         </Form.Item>
       </div>
-      <div className="form-pair">
-        <Form.Item name="vehicleModel" label={t('ledger.col.model')}>
-          <Input autoComplete="off" />
-        </Form.Item>
-        <Form.Item name="batteryConfig" label={t('ledger.field.battery')}>
-          <Input autoComplete="off" />
-        </Form.Item>
-      </div>
-      <Form.Item name="dataset" label={t('ledger.field.dataset')}>
+      <Form.Item name="batteryConfig" label={t('ledger.field.battery')}>
         <Input autoComplete="off" />
-      </Form.Item>
-      <Form.Item name="legacyUrl" label={t('ledger.field.legacy')}>
-        <Input autoComplete="off" spellCheck={false} />
       </Form.Item>
       <Form.Item name="comment" label={t('ledger.field.comment')}>
         <Input.TextArea rows={3} />

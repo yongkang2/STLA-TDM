@@ -76,12 +76,17 @@ describe('Shared folder setup', () => {
   })
 })
 
+async function openShared(user: ReturnType<typeof userEvent.setup>, english = false) {
+  await user.click(await screen.findByRole('button', { name: english ? 'Settings' : '设置' }))
+  await user.click(await screen.findByRole('menuitem', { name: english ? 'Shared drive' : '共享盘' }))
+}
+
 describe('Shared drive status', () => {
   it('shows the state in the app bar and re-checks on demand', async () => {
     const api = renderAt('/experiments')
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: /共享盘 · 已连接/ }))
+    await openShared(user)
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Z:\\TDM')).toBeTruthy()
 
@@ -89,14 +94,14 @@ describe('Shared drive status', () => {
     await user.click(within(dialog).getByRole('button', { name: /立即检查/ }))
 
     expect(await within(dialog).findAllByText('未连接')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /共享盘 · 未连接/ })).toBeTruthy()
+    expect(screen.getByText('共享盘不可用，显示的数据可能不是最新。')).toBeTruthy()
   })
 
   it('changes the shared folder from the status dialog', async () => {
     renderAt('/experiments')
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: /共享盘 · 已连接/ }))
+    await openShared(user)
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /更改目录/ }))
 
     expect(await screen.findByRole('heading', { name: '更改共享目录' })).toBeTruthy()
@@ -106,20 +111,20 @@ describe('Shared drive status', () => {
   it('is fully translated in English', async () => {
     renderAt('/experiments', { locale: 'en-US' })
 
-    expect(await screen.findByRole('button', { name: /Shared drive · Connected/ })).toBeTruthy()
+    await openShared(userEvent.setup(), true)
+    expect(await within(await screen.findByRole('dialog')).findByText('Connected')).toBeTruthy()
   })
 
   it('shows how many saved changes are waiting and syncs them on demand', async () => {
     renderAt('/experiments', { sync: { pending: 2, conflict: 1 } })
     const user = userEvent.setup()
 
-    const entry = await screen.findByRole('button', { name: /共享盘 · 已连接 · 2 条待同步/ })
-    await user.click(entry)
+    await openShared(user)
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('1 条已保存的改动在处理前无法发布')).toBeTruthy()
 
     await user.click(within(dialog).getByRole('button', { name: /立即检查/ }))
 
-    expect(await screen.findByRole('button', { name: /^共享盘 · 已连接$/ })).toBeTruthy()
+    expect(await within(dialog).findByText('已连接')).toBeTruthy()
   })
 })
