@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-  Builds and checks the self-contained Windows executable, then produces the executable, a zip copy, and their checksums.
+  Builds and checks the self-contained Windows executable, then produces the executable, a zip with the executable and
+  the desktop installer, and their checksums.
 
 .PARAMETER Runtime
   .NET runtime identifier of the package. Default win-x64.
@@ -97,6 +98,8 @@ function Test-Package([string]$stage, [string]$version) {
 
         $second = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory ([IO.Path]::GetTempPath()) -PassThru -WindowStyle Hidden `
             -RedirectStandardOutput ($log + '.2') -RedirectStandardError ($log + '.2.err')
+        # Windows PowerShell 5.1 only reports ExitCode when the handle was opened while the process ran.
+        $null = $second.Handle
         if (-not $second.WaitForExit(30000)) { Stop-Process -Id $second.Id -Force; throw 'A second instance did not refuse to start.' }
         if ($second.ExitCode -ne 2) { throw "A second instance should exit with code 2 (already running), it exited with $($second.ExitCode)." }
         Write-Host '    a second instance is refused'
@@ -165,7 +168,8 @@ else {
 
 Step 'Writing the executable, zip and checksums'
 Copy-Item -LiteralPath (Join-Path $stage 'STLA-TDM.exe') -Destination $download -Force
-Compress-Archive -LiteralPath $download -DestinationPath $zip -CompressionLevel Optimal
+Compress-Archive -LiteralPath $download, (Join-Path $repo 'Install STLA-TDM.cmd'), (Join-Path $PSScriptRoot 'install-desktop.ps1') `
+    -DestinationPath $zip -CompressionLevel Optimal
 foreach ($file in @($download, $zip)) {
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
     Set-Content -LiteralPath "$file.sha256" -Value ('{0}  {1}' -f $hash, (Split-Path $file -Leaf)) -Encoding ASCII
