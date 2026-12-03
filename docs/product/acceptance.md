@@ -1,6 +1,6 @@
 # Product Acceptance
 
-Company two-computer/SMB acceptance remains pending. Local automated tests and simulated shares establish only their recorded scope. Record the program version, environment, evidence, and result for every acceptance run.
+Company two-computer/SMB acceptance has not been performed. On 2026-12-03 the operator permitted checks unavailable locally to be skipped for #56; see the [workspace verification record](workspace-verification.md) for the source, results and explicit exclusions. Local automated tests and simulated shares establish only their recorded scope. Record the program version, environment, evidence, and result for every acceptance run.
 
 The organization follow-up is verified by local multi-client HTTP/file tests and rendered application interactions: an approved colleague places a record original in a nested folder, moves it again, follows its record link, and downloads the same bytes; collisions and withdrawal permissions remain enforced, search counts the item once, and receipt-derived upload/withdrawal history survives replay. Company two-PC/SMB acceptance (#56) remains pending.
 
