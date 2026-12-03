@@ -117,6 +117,14 @@ export function ScopePage({ section, importing = false }: { section: 'experiment
       <h1 ref={heading} tabIndex={-1}>
         {trail.at(-1)}
       </h1>
+      <nav className="project-navigation" aria-label={t('project.workspace')}>
+        <Link to={testPath(project.id)} aria-current={section === 'experiments' ? 'page' : undefined}>
+          {t('project.registration')}
+        </Link>
+        <Link to={`/resources/${project.id}`} aria-current={section === 'resources' ? 'page' : undefined}>
+          {t('project.files')}
+        </Link>
+      </nav>
       <div className="scope-body">
         {section === 'resources' ? (
           <ResourcesPanel projectId={project.id} folderId={item?.id} records={itemId === 'records' ? { recordId: query.get('record') ?? undefined } : undefined} canUpload={!project.archived && !item?.archived} archived={Boolean(item?.archived)} />

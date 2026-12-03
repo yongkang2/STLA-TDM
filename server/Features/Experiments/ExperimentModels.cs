@@ -27,6 +27,8 @@ public static class HistoryKinds
     public const string Registered = "registered";
     public const string Edited = "edited";
     public const string Validity = "validity";
+    public const string Uploaded = "uploaded";
+    public const string Withdrawn = "withdrawn";
 }
 
 // One field of an event: the value before and after. A null value means "not provided".

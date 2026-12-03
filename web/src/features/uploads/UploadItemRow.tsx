@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { Button, Popconfirm } from 'antd'
 import { useState, type ReactNode } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
@@ -101,6 +102,7 @@ export function UploadItemRow({ projectId, item, canWithdraw, selection, locatio
       )}
       {item.withdrawalPending && <div className="upload-meta">{t('uploads.withdrawalPending')}</div>}
       {item.comment && <div className="upload-comment">{item.comment}</div>}
+      {item.recordId && <Link to={`/experiments/${projectId}?test=${item.recordId}`}>{t('resources.openRecord')}</Link>}
       {extra}
 
       {live && (

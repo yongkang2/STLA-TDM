@@ -92,10 +92,9 @@ export function ResourcesPanel({ projectId, folderId, records, canUpload, archiv
     })
   }
   const startItemMove = (item: UploadItem) => {
-    if (!folderId) return
     setMoving({
       title: t('resources.moveItemTitle', { name: item.rootName }),
-      options: destinations(new Set(), folderId, false),
+      options: destinations(new Set(), item.folderId ?? folderId ?? null, false),
       submit: async (destination) => {
         await moveUpload(projectId, item.itemId, destination ?? '')
         setMoveVersion((n) => n + 1)
@@ -154,7 +153,8 @@ export function ResourcesPanel({ projectId, folderId, records, canUpload, archiv
             <span aria-hidden="true"> / </span>
             <Link to={`/resources/${projectId}/records`} aria-current="page">{t('resources.recordOriginals')}</Link>
           </nav>
-          <RecordOriginalsView projectId={projectId} recordId={records.recordId} memberId={me?.memberId ?? undefined} isAdmin={isAdmin} />
+          <RecordOriginalsView projectId={projectId} recordId={records.recordId} memberId={me?.memberId ?? undefined} isAdmin={isAdmin} onMove={writable ? startItemMove : undefined} reload={moveVersion} />
+          <OrganizationHistory projectId={projectId} reload={historyVersion} catalog={catalog.status === 'ready' ? catalog.catalog : undefined} />
         </>
       ) : folderId && !folders.some((node) => node.id === folderId) ? (
         <Alert type="error" showIcon title={t('error.not-found')} role="alert" />
@@ -216,9 +216,9 @@ export function ResourcesPanel({ projectId, folderId, records, canUpload, archiv
           /> : <p className="setup-intro">{t('resources.chooseFolder')}</p>}
           <OrganizationHistory projectId={projectId} reload={historyVersion} catalog={catalog.status === 'ready' ? catalog.catalog : undefined} />
           <NameDialog spec={dialog} onClose={() => setDialog(null)} />
-          <MoveDialog spec={moving} onClose={() => setMoving(null)} />
         </>
       )}
+      <MoveDialog spec={moving} onClose={() => setMoving(null)} />
     </div>
   )
 }

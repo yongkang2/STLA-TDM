@@ -22,7 +22,7 @@ export function OrganizationHistory({ projectId, reload, catalog }: { projectId:
 
   const entries = loaded?.projectId === projectId ? loaded.entries : []
   const place = (entry: OrganizationEntry, path: string[]) =>
-    entry.recordId ? t('resources.recordOriginals') : path.length > 0 ? path.join(' / ') : t('resources.root')
+    path.length > 0 ? path.join(' / ') : t(entry.recordId ? 'resources.recordOriginals' : 'resources.root')
   const describe = (entry: OrganizationEntry) => {
     const parent = (path: string[]) => place(entry, path.slice(0, -1))
     switch (entry.kind) {

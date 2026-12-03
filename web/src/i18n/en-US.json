@@ -1,4 +1,7 @@
 {
+  "project.workspace": "Project workspace",
+  "project.registration": "Test registration",
+  "project.files": "Project files",
   "app.title": "STLA-TDM",
   "auth.displayName": "Name",
   "auth.haveAccount": "Already have an account?",
@@ -362,6 +365,9 @@
   "ledger.exportExcel": "Export Excel",
   "ledger.copyLink": "Copy record link",
   "ledger.linkCopied": "Link copied",
+  "ledger.history.uploaded": "File uploaded",
+  "ledger.history.withdrawn": "File withdrawn",
+  "uploads.fileName": "File name",
   "ledger.history.title": "Record history",
   "ledger.history.registered": "Registered",
   "ledger.history.edited": "Edited",

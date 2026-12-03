@@ -2,6 +2,8 @@
 
 Company two-computer/SMB acceptance has not been performed. On 2026-12-03 the operator permitted checks unavailable locally to be skipped for #56; see the [workspace verification record](workspace-verification.md) for the source, results and explicit exclusions. Local automated tests and simulated shares establish only their recorded scope. Record the program version, environment, evidence, and result for every acceptance run.
 
+The organization follow-up is verified by local multi-client HTTP/file tests and rendered application interactions: an approved colleague places a record original in a nested folder, moves it again, follows its record link, and downloads the same bytes; collisions and withdrawal permissions remain enforced, search counts the item once, and receipt-derived upload/withdrawal history survives replay. Company two-PC/SMB acceptance (#56) remains pending.
+
 ## 7. First Release Acceptance Criteria
 
 These criteria define acceptance for the [product requirements](../PRD.md). Implemented features still require the stated verification environment. Account, deployment, recovery, sync, and lock cases retain their existing contracts. Existing test results apply to the implementation they exercised. Functional acceptance uses independent accounts, a test project, and a verifiable list of original files; each run records the version, test environment, and expected and actual results. Performance and package upgrade are covered separately in Sections 7.1 and 7.2. UI consistency, keyboard operation, and status feedback are checked against [UI acceptance](../UX-CONTRACT.md#ui-acceptance).

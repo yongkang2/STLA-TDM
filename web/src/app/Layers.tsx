@@ -2,6 +2,7 @@ import { ConfigProvider, Drawer, Modal, type DrawerProps, type ModalProps } from
 import gsap from 'gsap'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { motion, reducedMotion } from './motion.ts'
+import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
 
 /*
  * Overlay layers, chosen by how much the content holds and whether the page must stay readable beside it:
@@ -85,7 +86,7 @@ export function LayerDrawer({ open, title, context, children, extra, footer, roo
             <span className="layer-heading">{title}</span>
           </span>
         }
-        extra={extra}
+        extra={<div className="layer-header-actions">{extra}<LanguageToggle /></div>}
         footer={footer}
       >
         {children}

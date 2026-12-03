@@ -73,7 +73,7 @@ export interface HistoryEntry {
   at: string
   actorId: string
   actorName: string
-  kind: 'registered' | 'edited' | 'validity'
+  kind: 'registered' | 'edited' | 'validity' | 'uploaded' | 'withdrawn'
   changes: HistoryChange[]
 }
 

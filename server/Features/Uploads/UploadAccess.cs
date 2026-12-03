@@ -227,7 +227,7 @@ public sealed class UploadAccess(
         var (folders, digests) = replayer.Read(s => (s.Folders.ToDictionary(f => f.Key, f => f.Value.Name), s.Uploads.ToDictionary(u => u.Key, u => u.Value.ManifestDigest)));
 
         var hits = new List<ResourceHit>();
-        foreach (var item in items.Where(i => folderId is null || i.ParentId == folderId))
+        foreach (var item in items.Where(i => folderId is null || i.FolderId == folderId))
         {
             var matches = new List<string>();
             if (item.Kind == "directory")
@@ -239,7 +239,7 @@ public sealed class UploadAccess(
             }
             if (matches.Count > 0 || item.RootName.Contains(query, StringComparison.OrdinalIgnoreCase))
             {
-                hits.Add(new ResourceHit(item, item.ParentId, folders.GetValueOrDefault(item.ParentId, ""), matches));
+                hits.Add(new ResourceHit(item, item.FolderId!, folders.GetValueOrDefault(item.FolderId!, ""), matches));
             }
         }
         return hits.OrderBy(h => h.FolderName, StringComparer.CurrentCultureIgnoreCase).ThenBy(h => h.Item.RootName, StringComparer.CurrentCultureIgnoreCase).Take(MaxSearchHits).ToList();
@@ -271,9 +271,9 @@ public sealed class UploadAccess(
                 return path;
             }
 
-            var candidates = library
-                .Select(i => new SearchFile(i, SearchSources.Folder, null, null, null, null, i.ParentId, PathOf(i.ParentId), []))
-                .Concat(originals.Select(o => new SearchFile(o.Item, SearchSources.Record, o.RecordId, o.Vin, o.TestName, o.TestDate, null, [], [])));
+            var candidates = library.Where(i => i.RecordId is null)
+                .Select(i => new SearchFile(i, SearchSources.Folder, null, null, null, null, i.FolderId, PathOf(i.FolderId!), []))
+                .Concat(originals.Select(o => new SearchFile(o.Item, SearchSources.Record, o.RecordId, o.Vin, o.TestName, o.TestDate, o.Item.FolderId, o.Item.FolderId is { } folder ? PathOf(folder) : [], [])));
             var hits = new List<SearchFile>();
             foreach (var candidate in candidates)
             {

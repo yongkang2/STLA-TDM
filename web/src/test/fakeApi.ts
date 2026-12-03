@@ -181,6 +181,7 @@ export function installFakeApi(
   }
 
   interface FakeUpload {
+    projectFolderId?: string
     itemId: string
     projectId: string
     experimentId: string
@@ -202,10 +203,10 @@ export function installFakeApi(
     for (let n = project.folders.find((f) => f.id === id); n; n = project.folders.find((f) => f.id === n?.parentId)) names.unshift(n.name)
     return names
   }
-  const record = (kind: string, subjectId: string, subjectName: string, from: string[], to: string[]) =>
+  const record = (kind: string, subjectId: string, subjectName: string, from: string[], to: string[], recordId: string | null = null) =>
     history.unshift({
       seq: 200 - history.length, at: '2026-11-27T09:00:00Z', actorId: team.role === 'admin' ? 'm1' : 'm2', actorName: team.role === 'admin' ? 'Ada' : 'Bob',
-      kind, subjectId, subjectName, from, to, recordId: null,
+      kind, subjectId, subjectName, from, to, recordId,
     })
   // `failNextPut` makes the next file with that relative path fail once, to exercise per-item retry.
   const uploadFaults = { failNextPut: null as string | null, withdrawnElsewhere: false }
@@ -217,10 +218,17 @@ export function installFakeApi(
       itemId: u.itemId, kind: u.kind, rootName: u.rootName, byteSize: [...u.entries.values()].reduce((s, e) => s + e.size, 0),
       entryCount: u.entries.size, comment: u.comment, uploadedBy: u.uploadedBy ?? 'm1', uploadedByName: 'Ada', uploadedAt: '2026-11-26T09:00:00Z',
       withdrawn: Boolean(u.withdrawn), withdrawnByName: u.withdrawn ? 'Ada' : null, withdrawnAt: u.withdrawn ? '2026-11-26T10:00:00Z' : null,
-      withdrawalPending: false, state: u.published ? 'published' : 'staging', errorCode: null, parentId: u.experimentId,
+      withdrawalPending: false, state: u.published ? 'published' : 'staging', errorCode: null, parentId: u.experimentId, folderId: u.folder ? u.experimentId : u.projectFolderId ?? null, recordId: u.folder ? null : u.experimentId,
     })
+    const uploadHistory = (u: FakeUpload, kind: string) => {
+      const owner = !u.folder && experiments.find((e) => e.id === u.experimentId)
+      if (owner) ((owner.history ??= []) as unknown[]).push({
+        seq: 200 + (owner.history as unknown[]).length, at: '2026-11-27T09:00:00Z', actorId: 'm1', actorName: 'Ada', kind,
+        changes: [{ field: 'fileName', before: null, after: u.rootName }, { field: 'comment', before: null, after: u.comment }],
+      })
+    }
     const listed = /^\/api\/projects\/([^/]+)\/(experiments|resource-folders)\/([^/]+)\/uploads$/.exec(path!)
-    if (listed) return Response.json(uploads.filter((u) => u.experimentId === listed[3] && Boolean(u.folder) === (listed[2] === 'resource-folders')).map(view))
+    if (listed) return Response.json(uploads.filter((u) => (listed[2] === 'resource-folders' ? (u.folder ? u.experimentId : u.projectFolderId) === listed[3] : !u.folder && u.experimentId === listed[3])).map(view))
     if (/^\/api\/projects\/[^/]+\/search$/.test(path!)) {
       const raw = (query.get('q') ?? '').trim()
       const q = raw.toLowerCase()
@@ -281,20 +289,22 @@ export function installFakeApi(
       if (access[3] === 'move') {
         const project = projects.find((p) => p.id === access[1])
         const destination = project?.folders.find((f) => f.id === body?.folderId)
-        if (!target.folder) return error(409, 'record-original')
         if (target.withdrawn) return error(409, 'withdrawn')
         if (!destination) return error(404, 'not-found')
         if (destination.archived) return error(409, 'archived')
-        if (destination.id === target.experimentId) return error(409, 'invalid-target')
-        if (uploads.some((u) => u.folder && u.published && !u.withdrawn && u.experimentId === destination.id && u.rootName.toLowerCase() === target.rootName.toLowerCase()))
+        if (destination.id === (target.folder ? target.experimentId : target.projectFolderId)) return error(409, 'invalid-target')
+        if (uploads.some((u) => u.published && !u.withdrawn && (u.folder ? u.experimentId : u.projectFolderId) === destination.id && u.rootName.toLowerCase() === target.rootName.toLowerCase()))
           return error(409, 'name-conflict')
-        const from = project ? folderPath(project, target.experimentId) : []
-        target.experimentId = destination.id
-        record('material-moved', target.itemId, target.rootName, from, project ? folderPath(project, destination.id) : [])
+        const fromId = target.folder ? target.experimentId : target.projectFolderId
+        const from = project && fromId ? folderPath(project, fromId) : []
+        if (target.folder) target.experimentId = destination.id
+        else target.projectFolderId = destination.id
+        record('material-moved', target.itemId, target.rootName, from, project ? folderPath(project, destination.id) : [], target.folder ? null : target.experimentId)
         return new Response(null, { status: 204 })
       }
       if (access[3] === 'withdraw') {
         if (team.role !== 'admin') return error(403, 'forbidden')
+        if (!target.withdrawn) uploadHistory(target, 'withdrawn')
         target.withdrawn = true
         const owner = experiments.find((e) => e.id === target.experimentId)
         if (owner) owner.attachmentCount = uploads.filter((u) => u.experimentId === target.experimentId && u.published && !u.withdrawn).length
@@ -323,6 +333,7 @@ export function installFakeApi(
     const expected = ((body?.entries ?? []) as { path: string; kind: string; size: number }[]).map((e) => `${e.path}|${e.kind}|${e.size}`).sort()
     const have = [...upload.entries].map(([p, e]) => `${p}|${e.kind}|${e.size}`).sort()
     if (expected.join('\n') !== have.join('\n')) return error(409, 'upload-incomplete')
+    if (!upload.published) uploadHistory(upload, 'uploaded')
     upload.published = true
     const experiment = experiments.find((e) => e.id === upload.experimentId)
     if (experiment) experiment.attachmentCount = uploads.filter((u) => u.experimentId === upload.experimentId && u.published && !u.withdrawn).length

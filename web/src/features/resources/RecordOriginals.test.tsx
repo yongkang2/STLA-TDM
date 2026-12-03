@@ -61,6 +61,28 @@ describe('Record originals in project files', () => {
     expect(within(drawer).getByText('run 1.7z')).toBeTruthy()
   })
 
+  it('moves a record original into a nested project folder and opens the same record from that folder', async () => {
+    const api = renderAt('/resources/p1/records', (fake) => {
+      fake.uploads.push(stored('u1', 'run 1.7z', 'file', true))
+      fake.projects[0]!.folders.push({ id: 'nested', parentId: 'f1', name: 'day 1', directoryName: 'day 1', archived: false, version: 1 })
+    })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Move run 1.7z' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('radio', { name: 'instructions / day 1' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Move' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(api.calls.find((call) => call.url === '/api/projects/p1/uploads/u1/move')?.body).toMatchObject({ folderId: 'nested' })
+    expect(screen.getByText('run 1.7z')).toBeTruthy()
+    await user.click(screen.getByRole('link', { name: 'All project files' }))
+    await user.click(within(await screen.findByRole('navigation', { name: 'Project folders' })).getByRole('link', { name: 'instructions' }))
+    await user.click(within(await screen.findByRole('navigation', { name: 'Project folders' })).getByRole('link', { name: 'day 1' }))
+    const row = (await screen.findByText('run 1.7z')).closest('li')!
+    expect(within(row).getByRole('button', { name: 'Move run 1.7z' })).toBeTruthy()
+    await user.click(within(row).getByRole('link', { name: 'Open record' }))
+    expect(await within(await screen.findByRole('dialog')).findByText('2026-03-11 · A1')).toBeTruthy()
+  })
+
   it('links record details to the same originals in Project files', async () => {
     const api = renderAt('/experiments/p1?test=e1')
     const user = userEvent.setup()

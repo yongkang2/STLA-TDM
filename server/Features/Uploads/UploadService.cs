@@ -21,7 +21,7 @@ public sealed record ExpectedEntry(string Path, string Kind, long Size);
 public sealed record UploadItemView(
     string ItemId, string Kind, string RootName, long ByteSize, int EntryCount, string? Comment, string UploadedBy, string UploadedByName,
     DateTimeOffset UploadedAt, bool Withdrawn, string? WithdrawnByName, DateTimeOffset? WithdrawnAt, string State, string? ErrorCode,
-    bool WithdrawalPending = false, string ParentId = "");
+    bool WithdrawalPending = false, string ParentId = "", string? FolderId = null, string? RecordId = null);
 
 // A published original of a record, as Project files lists it: the same upload item plus the record it belongs to.
 public sealed record RecordOriginal(UploadItemView Item, string RecordId, string Vin, string TestName, string TestDate);
@@ -78,7 +78,7 @@ public sealed class UploadService(
         var parent = replayer.Read(s => experiment is null ? s.RequireOpenFolder(parentId) : s.Categories.GetValueOrDefault(experiment.CategoryId));
         if (parent is null && experiment?.CategoryId is not "") throw new UploadException(ErrorCodes.NotFound, "That resource folder does not exist.");
         if (parent?.Archived == true) throw new UploadException(ErrorCodes.Archived, experiment is null ? "The resource folder is archived." : "The category is archived.");
-        if (replayer.Read(s => s.Uploads.Values.Any(u => u.ParentKind == parentKind && u.ParentId == parentId && !u.Withdrawn && string.Equals(u.RootName, name, StringComparison.OrdinalIgnoreCase))))
+        if (replayer.Read(s => s.Uploads.Values.Any(u => (parentKind == UploadParents.Folder ? u.FolderId == parentId : u.ParentKind == parentKind && u.ParentId == parentId) && !u.Withdrawn && string.Equals(u.RootName, name, StringComparison.OrdinalIgnoreCase))))
         {
             throw new UploadException(ErrorCodes.NameConflict, "An upload with that name already exists here. Rename it or withdraw the existing one.", "name");
         }
@@ -227,7 +227,7 @@ public sealed class UploadService(
         var names = (await team.ListMembersAsync()).Members.ToDictionary(m => m.MemberId, m => m.DisplayName);
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
-        var published = replayer.Read(s => s.Uploads.Values.Where(u => u.ParentKind == parentKind && u.ParentId == parentId).OrderBy(u => u.UploadedAt).ToList());
+        var published = replayer.Read(s => s.Uploads.Values.Where(u => parentKind == UploadParents.Folder ? u.FolderId == parentId : u.ParentKind == parentKind && u.ParentId == parentId).OrderBy(u => u.UploadedAt).ToList());
         var waiting = outbox.List(account.Id, OutboxStatus.Pending, OutboxStatus.Blocked)
             .Where(o => o.Scope == projectId && o.Action == UploadActions.Withdraw).Select(o => o.TargetId).ToHashSet();
         var views = published.Select(u => View(u, names) with { WithdrawalPending = !u.Withdrawn && waiting.Contains(u.ItemId) }).ToList();
@@ -246,7 +246,7 @@ public sealed class UploadService(
         var names = (await team.ListMembersAsync()).Members.ToDictionary(m => m.MemberId, m => m.DisplayName);
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
-        return replayer.Read(s => s.Uploads.Values.Where(u => u.ParentKind == UploadParents.Folder && !u.Withdrawn).OrderBy(u => u.UploadedAt).Select(u => View(u, names)).ToList());
+        return replayer.Read(s => s.Uploads.Values.Where(u => u.FolderId is not null && !u.Withdrawn).OrderBy(u => u.UploadedAt).Select(u => View(u, names)).ToList());
     }
 
     // Every published, not withdrawn original of a record (or of one record), with the record it belongs to. The items are
@@ -282,7 +282,7 @@ public sealed class UploadService(
     private static UploadItemView View(UploadItem u, Dictionary<string, string> names) => new(
         u.ItemId, u.Kind, u.RootName, u.ByteSize, u.EntryCount, u.Comment, u.UploadedBy, names.GetValueOrDefault(u.UploadedBy, u.UploadedBy),
         u.UploadedAt, u.Withdrawn, u.WithdrawnBy is null ? null : names.GetValueOrDefault(u.WithdrawnBy, u.WithdrawnBy), u.WithdrawnAt,
-        UploadStates.Published, null, ParentId: u.ParentId);
+        UploadStates.Published, null, ParentId: u.ParentId, FolderId: u.FolderId, RecordId: u.ParentKind == UploadParents.Experiment ? u.ParentId : null);
 
     private UploadSession RequireSession(Account account, string itemId, bool allowPublished = false)
     {

@@ -41,7 +41,7 @@ public sealed class CatalogState
 [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
 public sealed class ProjectScopeState : IJsonOnDeserialized
 {
-    public const int SnapshotFormat = 4;
+    public const int SnapshotFormat = 5;
 
     private readonly Dictionary<string, (TestDefinition Test, int Count)> _recordTests = [];
     private readonly HashSet<string> _categoriesWithTests = [];
