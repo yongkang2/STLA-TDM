@@ -65,7 +65,11 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
                     node.Id, node.Name, node.DirectoryName, node.Archived, node.Version,
                     s.Categories.Values.Select(CatalogReducers.View).ToList(),
                     s.Folders.Values.Select(CatalogReducers.View).ToList(),
-                    s.TestDefinitions().OrderBy(test => test.Name, StringComparer.CurrentCultureIgnoreCase).ToList())));
+                    s.TestDefinitions().OrderBy(test => test.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
+                    RecordCount: s.Experiments.Count, FileCount: s.Uploads.Values.Count(u => !u.Withdrawn),
+                    UpdatedAt: s.Experiments.Values.Select(e => (DateTimeOffset?)e.UpdatedAt)
+                        .Concat(s.Uploads.Values.Select(u => (DateTimeOffset?)u.UploadedAt)).Max(),
+                    TestDataFolderId: TestDataFolder.Id(id))));
             }
             _ = catalogState;
             var view = new CatalogView(projects.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), false);
@@ -91,6 +95,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         var id = Guid.ParseExact(opId, "N").ToString("D");
         if (catalog.Read(s => s.Projects.ContainsKey(id)))
         {
+            await EnsureTestDataFolderAsync(id, actor);
             return (await GetAsync()).Projects.First(p => p.Id == id);
         }
         var dir = catalog.Read(s => UniqueDirectory(s.Projects.Values.Select(p => p.DirectoryName), name, id));
@@ -104,7 +109,19 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             Directory.CreateDirectory(Path.Combine(shared, dir, "tests"));
             Directory.CreateDirectory(Path.Combine(shared, dir, "resources"));
         });
+        await EnsureTestDataFolderAsync(id, actor);
         return (await GetAsync()).Projects.First(p => p.Id == id);
+    }
+
+    public async Task<NodeView> EnsureTestDataFolderAsync(string projectId, string actor)
+    {
+        var replayer = Project(Shared(), projectId);
+        await replayer.RefreshAsync();
+        var id = TestDataFolder.Id(projectId);
+        if (replayer.Read(s => s.Folders.GetValueOrDefault(id)) is { } existing)
+            return CatalogReducers.View(existing);
+        // The fixed English default makes the published payload identical across locales and clients.
+        return await CreateFolderAsync(TestDataFolder.OperationId(projectId), projectId, null, "Test data", actor);
     }
 
     public async Task ChangeProjectAsync(string opId, string id, string? name, bool? archived, int baseVersion, string actor)
@@ -237,6 +254,8 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         var replayer = Project(shared, projectId);
         await replayer.RefreshAsync();
         var id = Guid.ParseExact(opId, "N").ToString("D");
+        if (id == TestDataFolder.Id(projectId) && parentId is not null)
+            throw new CommitConflictException(ErrorCodes.InvalidTarget, "The Test data folder must be at the project root.");
         if (replayer.Read(s => s.Folders.TryGetValue(id, out _)))
         {
             return replayer.Read(s => CatalogReducers.View(s.Folders[id]));
@@ -255,6 +274,8 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
 
     public async Task ChangeFolderAsync(string opId, string projectId, string folderId, string? name, bool? archived, int baseVersion, string actor)
     {
+        if (folderId == TestDataFolder.Id(projectId) && archived is not null)
+            throw new CommitConflictException(ErrorCodes.InvalidTarget, "The Test data folder cannot be archived.");
         var shared = Shared();
         if (name is not null && archived is null) await RequireOpenProjectAsync(shared, projectId);
         var replayer = Project(shared, projectId);

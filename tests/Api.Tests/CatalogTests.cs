@@ -105,8 +105,8 @@ public class CatalogTests : IDisposable
             parentId = folder.Id;
         }
         var seen = (await CatalogAsync(admin)).Projects.Single(p => p.Id == project.Id).Folders;
-        Assert.Equal(6, seen.Count);
-        Assert.Equal(6, seen.Select(f => f.DirectoryName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(7, seen.Count);
+        Assert.Equal(7, seen.Select(f => f.DirectoryName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         var duplicate = await engineer.Browser.PostAsync(url, new { name = "资料 FOLDER", parentId });
         Assert.Equal(HttpStatusCode.Created, duplicate.StatusCode);
         var twice = await engineer.Browser.PostAsync(url, new { name = "资料 folder", parentId });

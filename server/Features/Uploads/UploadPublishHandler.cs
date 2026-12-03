@@ -80,7 +80,7 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
         var finalDirectory = replayer.Read(s =>
         {
             var parent = ParentDirectory(sharedPath, project, s, p);
-            if (NameTaken(s, p)) throw new CommitConflictException(ErrorCodes.NameConflict, "An upload with that name already exists here.");
+            if (NameTaken(s, p, pending.Scope)) throw new CommitConflictException(ErrorCodes.NameConflict, "An upload with that name already exists here.");
             return Path.Combine(parent, "upload-" + p.ItemId);
         });
 
@@ -97,7 +97,7 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
                 replayer.Read(s =>
                 {
                     ParentDirectory(sharedPath, project, s, p);
-                    if (NameTaken(s, p)) throw new CommitConflictException(ErrorCodes.NameConflict, "An upload with that name already exists here.");
+                    if (NameTaken(s, p, pending.Scope)) throw new CommitConflictException(ErrorCodes.NameConflict, "An upload with that name already exists here.");
                     return true;
                 });
             },
@@ -108,8 +108,8 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
         return result.Record;
     }
 
-    private static bool NameTaken(ProjectScopeState s, PublishUpload p) =>
-        s.Uploads.Values.Any(u => (p.ParentKind == UploadParents.Folder ? u.FolderId == p.ParentId : u.ParentKind == p.ParentKind && u.ParentId == p.ParentId) && !u.Withdrawn && u.ItemId != p.ItemId && string.Equals(u.RootName, p.RootName, StringComparison.OrdinalIgnoreCase));
+    private static bool NameTaken(ProjectScopeState s, PublishUpload p, string projectId) =>
+        s.Uploads.Values.Any(u => (p.ParentKind == UploadParents.Folder ? TestDataFolder.Location(projectId, u) == p.ParentId : u.ParentKind == p.ParentKind && u.ParentId == p.ParentId) && !u.Withdrawn && u.ItemId != p.ItemId && string.Equals(u.RootName, p.RootName, StringComparison.OrdinalIgnoreCase));
 
     // Public so a test can stop a publish right after the move, as a crashed computer would.
     public static void Promote(PublishUpload p, PendingPublish pending, string shared, string control, string staging, string finalDirectory)

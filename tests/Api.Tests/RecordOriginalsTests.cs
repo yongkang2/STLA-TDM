@@ -100,6 +100,69 @@ public class RecordOriginalsTests : IDisposable
     }
 
     [Fact]
+    public async Task Test_data_folder_is_idempotent_renameable_and_protects_unplaced_originals_without_moving_bytes()
+    {
+        var c = await SetupAsync();
+        var url = $"/api/projects/{c.ProjectId}/test-data-folder";
+        var responses = await Task.WhenAll(c.Engineer.Browser.PostAsync(url, new { }), c.Colleague.Browser.PostAsync(url, new { }));
+        foreach (var response in responses) response.EnsureSuccessStatusCode();
+        var folder = (await responses[0].Content.ReadFromJsonAsync<NodeView>(Json))!;
+        Assert.Equal(TestDataFolder.Id(c.ProjectId), folder.Id);
+        Assert.Equal(folder.Id, (await responses[1].Content.ReadFromJsonAsync<NodeView>(Json))!.Id);
+        var log = new CommitLog(CommitLog.ProjectDirectory(_share.Path, c.ProjectId));
+        Assert.Single((await log.ReadAsync()).Records, r => r.OpId == TestDataFolder.OperationId(c.ProjectId));
+
+        var data = Bytes(4096, 71);
+        var itemId = await UploadFileAsync(c.Engineer, c, "raw.bin", data);
+        async Task<List<UploadItemView>> Files(string id) => (await (await c.Colleague.Browser.GetAsync(
+            $"/api/projects/{c.ProjectId}/resource-folders/{id}/uploads")).Content.ReadFromJsonAsync<List<UploadItemView>>(Json))!;
+        Assert.Equal((itemId, c.RecordId), (Assert.Single(await Files(folder.Id)).ItemId, Assert.Single(await Files(folder.Id)).RecordId));
+        (await c.Engineer.Browser.PatchAsync($"/api/projects/{c.ProjectId}/resource-folders/{folder.Id}", new { opId = Op(), name = "Captures", baseVersion = 1 })).EnsureSuccessStatusCode();
+        await UploadFileAsync(c.Engineer, c, "second.bin", Bytes(3, 72));
+        Assert.Equal(2, (await Files(folder.Id)).Count);
+        var conflict = await c.Colleague.Browser.PostAsync("/api/uploads", new { projectId = c.ProjectId, folderId = folder.Id, name = "RAW.bin", kind = "file" });
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+
+        var nested = await c.Engineer.Browser.PostAsync($"/api/projects/{c.ProjectId}/resource-folders", new { opId = Op(), name = "Other" });
+        var other = (await nested.Content.ReadFromJsonAsync<NodeView>(Json))!;
+        var move = await c.Engineer.Browser.PostAsync($"/api/projects/{c.ProjectId}/resource-folders/{folder.Id}/move", new { opId = Op(), parentId = other.Id, baseVersion = 2 });
+        var archive = await c.Admin.Browser.PatchAsync($"/api/projects/{c.ProjectId}/resource-folders/{folder.Id}", new { opId = Op(), archived = true, baseVersion = 2 });
+        foreach (var refused in new[] { move, archive })
+        {
+            Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+            Assert.Equal("invalid-target", (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+        }
+        var project = (await (await c.Colleague.Browser.GetAsync("/api/catalog")).Content.ReadFromJsonAsync<CatalogView>(Json))!.Projects.Single();
+        var unchanged = project.Folders.Single(f => f.Id == folder.Id);
+        Assert.Equal(("Captures", 2, false, (string?)null), (unchanged.Name, unchanged.Version, unchanged.Archived, unchanged.ParentId));
+        (await c.Colleague.Browser.PostAsync($"/api/projects/{c.ProjectId}/uploads/{itemId}/move", new { opId = Op(), folderId = other.Id })).EnsureSuccessStatusCode();
+        Assert.DoesNotContain(await Files(folder.Id), i => i.ItemId == itemId);
+        Assert.Equal(c.RecordId, Assert.Single(await Files(other.Id)).RecordId);
+        Assert.Equal(data, await (await c.Colleague.Browser.GetAsync(Download(c, itemId))).Content.ReadAsByteArrayAsync());
+        Assert.Equal(2, (await RecordItemsAsync(c.Engineer, c)).Count);
+    }
+
+    [Fact]
+    public async Task An_existing_project_backfills_one_folder_through_concurrent_client_opens()
+    {
+        var c = await SetupAsync();
+        // Publish an old-style catalog entry with no project receipts, as a pre-1.0 client did.
+        var op = Op();
+        var projectId = Guid.ParseExact(op, "N").ToString("D");
+        var directory = CommitLog.CatalogDirectory(_share.Path);
+        var body = ChangeStore.Serialize(new CreatePayload(projectId, null, "Legacy", "Legacy"));
+        var digest = new ChangeStore(directory).Write(op, body);
+        await new CommitLog(directory).AppendAsync(op, CatalogActions.ProjectCreate, projectId, digest, "legacy-member");
+        var url = $"/api/projects/{projectId}/test-data-folder";
+        foreach (var response in await Task.WhenAll(c.Engineer.Browser.PostAsync(url, new { }), c.Colleague.Browser.PostAsync(url, new { }))) response.EnsureSuccessStatusCode();
+        (await c.Engineer.Browser.PostAsync(url, new { })).EnsureSuccessStatusCode();
+        var log = await new CommitLog(CommitLog.ProjectDirectory(_share.Path, projectId)).ReadAsync();
+        Assert.Single(log.Records);
+        var catalog = (await (await c.Colleague.Browser.GetAsync("/api/catalog")).Content.ReadFromJsonAsync<CatalogView>(Json))!;
+        Assert.Equal(TestDataFolder.Id(projectId), Assert.Single(catalog.Projects.Single(p => p.Id == projectId).Folders).Id);
+    }
+
+    [Fact]
     public async Task A_record_saved_without_files_receives_an_archive_and_a_folder_later_and_both_routes_show_one_association()
     {
         var c = await SetupAsync();
