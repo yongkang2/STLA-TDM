@@ -4,7 +4,7 @@
 
 The operator requested resolution of specification [#45](https://github.com/yongkang2/STLA-TDM/issues/45) and acceptance task [#56](https://github.com/yongkang2/STLA-TDM/issues/56), explicitly permitting acceptance unavailable locally to be skipped. This overrides #56's requirement to keep the task open until company equipment is available. Skipped checks are not passes and do not establish deployment readiness.
 
-Implementation slices #46–#55 were delivered in [PR #57](https://github.com/yongkang2/STLA-TDM/pull/57). Known integration follow-ups are tracked by [PR #59](https://github.com/yongkang2/STLA-TDM/pull/59). Specification #45 must retain that distinction until the follow-up is merged; local verification alone does not merge or approve a PR.
+Implementation slices #46–#55 were delivered in [PR #57](https://github.com/yongkang2/STLA-TDM/pull/57). Integration follow-ups were delivered in [PR #59](https://github.com/yongkang2/STLA-TDM/pull/59), merged as `dab6c0de5cfe78531c2cf58794b4349629949592` after its CI passed. The operator explicitly authorized a one-time waiver of collaborator approval for PRs #59 and #60, conditional on passing CI. This waiver is not a collaborator approval and does not change the repository's default review policy.
 
 ## Identified baseline and checks
 
@@ -39,6 +39,6 @@ The table separates automated API/storage evidence, rendered application tests a
 
 ## Follow-up evidence
 
-PR #59 identifies source `7fc7bb45c5da27834efe5a873d53963df207ad32` and records its separate local API, rendered UI and real Edge results, including original placement/download hashes, legacy access, restored history, narrow layout and retained inputs during language switching. Those results belong to that source, not to the baseline run above. Use the PR's latest CI and review record when deciding whether to merge it. Do not infer company deployment acceptance from either source.
+PR #59 identifies source `7fc7bb45c5da27834efe5a873d53963df207ad32` and records its separate local API, rendered UI and real Edge results, including original placement/download hashes, legacy access, restored history, narrow layout and retained inputs during language switching. Its [final CI run](https://github.com/yongkang2/STLA-TDM/actions/runs/47052720410) passed build, package and load-smoke before merge. The follow-up gaps called out in the baseline table above are addressed by that merged source. These results belong to that source, not to the baseline run above. Do not infer company deployment acceptance from either source.
 
 The [product acceptance procedures](acceptance.md) remain the source of pass criteria. A later deployment can run the skipped scenarios and attach new evidence without rewriting these historical results.
