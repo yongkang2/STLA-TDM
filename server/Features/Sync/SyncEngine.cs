@@ -15,6 +15,9 @@ public sealed class SyncEngine(
     OutboxStore outbox, WorkspaceStore workspace, TeamService team, AccountStore accounts,
     IEnumerable<IOperationHandler> handlers, StateDatabase database, TimeProvider time, ILogger<SyncEngine> logger)
 {
+    // Test seam: runs after an operation reached the shared drive and before it is marked published.
+    public Func<OutboxOperation, Task>? AfterPublishedAsync { get; set; }
+
     public const string LastSuccessKey = "sync_last_success";
 
     private readonly Dictionary<string, IOperationHandler> _handlers = handlers.ToDictionary(h => h.Action);
@@ -102,20 +105,24 @@ public sealed class SyncEngine(
                 foreach (var operation in scope)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var outcome = await PublishOneAsync(operation, config.SharedPath, cancellationToken);
+                    using var claim = await outbox.ClaimAsync(operation.OpId, cancellationToken);
+                    if (claim is null) continue;
+                    var claimed = claim.Operation;
+                    var outcome = await PublishOneAsync(claimed, config.SharedPath, cancellationToken);
                     if (outcome is PublishOutcome.Published published1)
                     {
-                        outbox.MarkPublished(operation.OpId, published1.Receipt.Seq);
+                        if (AfterPublishedAsync is { } hook) await hook(claimed);
+                        outbox.MarkPublished(claimed.OpId, published1.Receipt.Seq);
                         published++;
                     }
                     else if (outcome is PublishOutcome.Conflict conflict)
                     {
-                        outbox.MarkConflict(operation.OpId, conflict.Code);
+                        outbox.MarkConflict(claimed.OpId, conflict.Code);
                         conflicts++;
                     }
                     else if (outcome is PublishOutcome.Retry retry)
                     {
-                        outbox.RecordAttempt(operation.OpId, retry.Code);
+                        outbox.RecordAttempt(claimed.OpId, retry.Code);
                         lockBusy |= retry.LockBusy;
                         offline |= !retry.LockBusy;
                         // Later operations of this scope wait, so they are published in the order they were saved.
@@ -146,7 +153,7 @@ public sealed class SyncEngine(
         }
         catch (CommitLockBusyException)
         {
-            return new PublishOutcome.Retry(ErrorCodes.SharedDisconnected, LockBusy: true);
+            return new PublishOutcome.Retry(ErrorCodes.LockBusy, LockBusy: true);
         }
         catch (CommitConflictException e)
         {

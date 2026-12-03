@@ -32,13 +32,15 @@ function renderAt(path: string, options: { signedInAs?: string; locale?: Locale 
 }
 
 describe('App shell (signed in)', () => {
-  it('opens the ledger by default and marks the current navigation item', async () => {
+  it('opens the overview by default, marks the current navigation item, and reaches the ledger from it', async () => {
     renderAt('/')
 
-    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: '试验台账' }).getAttribute('aria-current')).toBe('page')
+    expect(await screen.findByRole('heading', { name: '概览' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: '概览' }).getAttribute('aria-current')).toBe('page')
     expect(await screen.findByText('本机服务已就绪 · v9.9.9')).toBeTruthy()
     expect(screen.getByText('Ada')).toBeTruthy()
+    await userEvent.setup().click(screen.getByRole('link', { name: '试验台账' }))
+    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
   })
 
   it('navigates to the resource library and moves focus to its heading', async () => {

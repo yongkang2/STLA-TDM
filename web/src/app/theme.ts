@@ -42,3 +42,44 @@ export const antdTheme: ThemeConfig = {
     borderRadiusLG: 8,
   },
 }
+
+// The calendar-first shell uses light content surfaces; sign-in keeps the dark glass theme above.
+export const lightTokens = {
+  primary: '#243882',
+  primaryHover: '#1d2d6b',
+  primaryPressed: '#16235a',
+  background: '#f4f5f8',
+  text: '#202530',
+  textSecondary: '#5a6374',
+  divider: '#e1e5ee',
+  controlBorder: '#8892a6',
+  surface: '#ffffff',
+  success: '#1f7a4d',
+  warning: '#8a5a00',
+  danger: '#b3261e',
+} as const
+
+export const lightAntdTheme: ThemeConfig = {
+  inherit: false,
+  algorithm: theme.defaultAlgorithm,
+  token: {
+    colorPrimary: lightTokens.primary,
+    colorPrimaryHover: lightTokens.primaryHover,
+    colorPrimaryActive: lightTokens.primaryPressed,
+    colorLink: lightTokens.primary,
+    colorSuccess: lightTokens.success,
+    colorWarning: lightTokens.warning,
+    colorError: lightTokens.danger,
+    colorText: lightTokens.text,
+    colorTextSecondary: lightTokens.textSecondary,
+    colorBgBase: '#ffffff',
+    colorBgContainer: lightTokens.surface,
+    colorBorder: lightTokens.controlBorder,
+    colorBorderSecondary: lightTokens.divider,
+    fontFamily: tokens.fontFamily,
+    fontSize: 14,
+    controlHeight: 36,
+    borderRadius: 4,
+    borderRadiusLG: 8,
+  },
+}

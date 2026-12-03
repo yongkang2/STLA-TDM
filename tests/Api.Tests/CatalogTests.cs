@@ -83,6 +83,41 @@ public class CatalogTests : IDisposable
         Assert.Empty(catalog.Projects.Single(p => p.Id == second.Id).Categories);
     }
 
+    [Fact]
+    public async Task Approved_members_create_unlimited_nested_resource_folders_with_sibling_names_and_idempotent_retries()
+    {
+        var (admin, engineer) = await TeamAsync();
+        var project = await CreateProjectAsync(admin, "materials");
+        var other = await CreateProjectAsync(admin, "other");
+        var url = $"/api/projects/{project.Id}/resource-folders";
+        string? parentId = null;
+        NodeView? root = null;
+        for (var depth = 0; depth < 6; depth++)
+        {
+            var opId = NewOp();
+            var response = await engineer.Browser.PostAsync(url, new { opId, name = "资料 folder", parentId });
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var folder = (await response.Content.ReadFromJsonAsync<NodeView>(Json))!;
+            Assert.Equal(parentId, folder.ParentId);
+            var retry = await engineer.Browser.PostAsync(url, new { opId, name = "资料 folder", parentId });
+            Assert.Equal(folder.Id, (await retry.Content.ReadFromJsonAsync<NodeView>(Json))!.Id);
+            root ??= folder;
+            parentId = folder.Id;
+        }
+        var seen = (await CatalogAsync(admin)).Projects.Single(p => p.Id == project.Id).Folders;
+        Assert.Equal(6, seen.Count);
+        Assert.Equal(6, seen.Select(f => f.DirectoryName).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        var duplicate = await engineer.Browser.PostAsync(url, new { name = "资料 FOLDER", parentId });
+        Assert.Equal(HttpStatusCode.Created, duplicate.StatusCode);
+        var twice = await engineer.Browser.PostAsync(url, new { name = "资料 folder", parentId });
+        Assert.Equal(ErrorCodes.NameConflict, await CodeAsync(twice));
+        var crossProject = await engineer.Browser.PostAsync($"/api/projects/{other.Id}/resource-folders", new { name = "child", parentId });
+        Assert.Equal(HttpStatusCode.NotFound, crossProject.StatusCode);
+        await admin.Browser.PatchAsync(url + "/" + root!.Id, new { archived = true, baseVersion = root.Version });
+        var archived = await engineer.Browser.PostAsync(url, new { name = "blocked", parentId });
+        Assert.Equal(ErrorCodes.Archived, await CodeAsync(archived));
+    }
+
     [Theory]
     [InlineData("a|b")]
     [InlineData("CON")]

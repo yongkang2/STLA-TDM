@@ -4,7 +4,9 @@ using StlaTdm.Api;
 using StlaTdm.Api.Features.Identity;
 using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Features.Experiments;
+using StlaTdm.Api.Features.Overview;
 using StlaTdm.Api.Features.Uploads;
+using StlaTdm.Api.Features.Search;
 using StlaTdm.Api.Features.Team;
 using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Features.Workspace;
@@ -38,6 +40,8 @@ builder.Services.AddSingleton<UploadAccess>();
 builder.Services.AddSingleton(sp => new UploadMaintenance(sp.GetRequiredService<CatalogService>(), sp.GetServices<IOperationHandler>().OfType<UploadPublishHandler>().Single(), sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddHostedService<UploadTakeoverService>();
 builder.Services.AddSingleton<ExperimentService>();
+builder.Services.AddSingleton<OrganizationService>();
+builder.Services.AddSingleton<OverviewService>();
 builder.Services.AddSingleton(sp => new CatalogService(
     sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>(),
     sp.GetRequiredService<OutboxStore>()));
@@ -84,8 +88,10 @@ app.MapTeam();
 app.MapSync();
 app.MapCatalog();
 app.MapExperiments();
+app.MapOverview();
 app.MapGet("/api/cache", (CacheBudget cache) => Results.Json(cache.Report()));
 app.MapUploads();
+app.MapSearch();
 app.MapGet("/api/diagnostics/download", (StorageContext storage) =>
     Results.File(StlaTdm.Api.Storage.Logging.DiagnosticBundle.Create(storage.Paths.Logs), "application/zip", "STLA-TDM-diagnostics.zip"))
     .RequireAuthorization();

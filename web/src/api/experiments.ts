@@ -51,8 +51,9 @@ export interface ExperimentFilters {
 
 export const noFilters: ExperimentFilters = { text: '', from: '', to: '', validity: '', executorId: '', model: '' }
 
-export function listExperiments(projectId: string, categoryId: string, filters: ExperimentFilters, page: number, pageSize: number, signal?: AbortSignal, testId?: string) {
-  const query = new URLSearchParams({ categoryId, page: String(page), pageSize: String(pageSize) })
+export function listExperiments(projectId: string, categoryId: string | undefined, filters: ExperimentFilters, page: number, pageSize: number, signal?: AbortSignal, testId?: string) {
+  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+  if (categoryId) query.set('categoryId', categoryId)
   if (testId) query.set('testId', testId)
   for (const [key, value] of Object.entries(filters)) if (value) query.set(key === 'text' ? 'q' : key, value)
   return apiFetch<ExperimentList>(`/api/projects/${projectId}/experiments?${query}`, { signal })
@@ -61,15 +62,38 @@ export function listExperiments(projectId: string, categoryId: string, filters: 
 export const getExperiment = (projectId: string, id: string, signal?: AbortSignal) =>
   apiFetch<Experiment>(`/api/projects/${projectId}/experiments/${encodeURIComponent(id)}`, { signal })
 
-export function ledgerExportUrl(projectId: string, categoryId: string, filters: ExperimentFilters, locale: string, testId?: string) {
-  const query = new URLSearchParams({ categoryId, locale })
+export interface HistoryChange {
+  field: string
+  before: string | null
+  after: string | null
+}
+
+export interface HistoryEntry {
+  seq: number
+  at: string
+  actorId: string
+  actorName: string
+  kind: 'registered' | 'edited' | 'validity'
+  changes: HistoryChange[]
+}
+
+export const getExperimentHistory = (projectId: string, id: string, signal?: AbortSignal) =>
+  apiFetch<HistoryEntry[]>(`/api/projects/${projectId}/experiments/${encodeURIComponent(id)}/history`, { signal })
+
+export function ledgerExportUrl(projectId: string, categoryId: string | undefined, filters: ExperimentFilters, locale: string, testId?: string) {
+  const query = new URLSearchParams({ locale })
+  if (categoryId) query.set('categoryId', categoryId)
   if (testId) query.set('testId', testId)
   for (const [key, value] of Object.entries(filters)) if (value) query.set(key === 'text' ? 'q' : key, value)
   return `/api/projects/${projectId}/experiments/export?${query}`
 }
 
-export const registerExperiment = (projectId: string, categoryId: string, fields: ExperimentFields, testId?: string) =>
-  postJson<Experiment>(`/api/projects/${projectId}/experiments`, { opId: newOperationId(), categoryId, fields, testId })
+export const registerExperiment = (
+  projectId: string,
+  fields: ExperimentFields,
+  scope: { categoryId?: string; testId?: string } = {},
+  opId = newOperationId(),
+) => postJson<Experiment>(`/api/projects/${projectId}/experiments`, { opId, ...scope, fields })
 
 export const updateExperiment = (projectId: string, id: string, baseVersion: number, fields: ExperimentFields) =>
   apiFetch<Experiment>(`/api/projects/${projectId}/experiments/${id}`, {
@@ -97,8 +121,8 @@ export interface ImportResult {
 
 export const importExperiments = (
   projectId: string,
-  categoryId: string,
+  categoryId: string | undefined,
   batchId: string,
-  rows: { row: number; validity: Validity; fields: ExperimentFields }[],
+  rows: { row: number; validity: Validity; evidence?: string; fields: ExperimentFields }[],
   testId?: string,
 ) => postJson<ImportResult>(`/api/projects/${projectId}/experiments/import`, { batchId, categoryId, rows, testId })

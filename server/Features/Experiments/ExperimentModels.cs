@@ -22,6 +22,19 @@ public static class Validities
     public static bool IsKnown(string? value) => value is Pending or Valid or Invalid;
 }
 
+public static class HistoryKinds
+{
+    public const string Registered = "registered";
+    public const string Edited = "edited";
+    public const string Validity = "validity";
+}
+
+// One field of an event: the value before and after. A null value means "not provided".
+public sealed record FieldChange(string Field, string? Before, string? After);
+
+// One published change to a record: who made it (a member ID), when it was published, and what it changed.
+public sealed record HistoryEvent(long Seq, DateTimeOffset At, string ActorId, string Kind, List<FieldChange> Changes);
+
 public sealed class Experiment
 {
     public required string Id { get; init; }
@@ -44,14 +57,20 @@ public sealed class Experiment
     public long LastSeq { get; set; }
     public string DirectoryName { get; set; } = "";
     public int AttachmentCount { get; set; }
+
+    // Folded from the receipts; snapshots written before history existed are not used (see ProjectScopeState.SnapshotFormat).
+    public List<HistoryEvent> History { get; set; } = [];
 }
 
 // The editable registration fields. Every edit sends the full set, so an optional field can be cleared.
+// Name (the test name) and Vin (the vehicle identifier, a short team ID or a full VIN) are required; an empty TestDate,
+// VehicleModel or ExecutorId means "not provided", and the optional text fields are stored as null when blank.
 public sealed record ExperimentFields(
-    string Name, string TestDate, string Vin, string VehicleModel, string ExecutorId,
-    string? BatteryConfig, string? Comment, string? Dataset, string? LegacyUrl);
+    string Name = "", string TestDate = "", string Vin = "", string VehicleModel = "", string ExecutorId = "",
+    string? BatteryConfig = null, string? Comment = null, string? Dataset = null, string? LegacyUrl = null);
 
-public sealed record CreateExperiment(string Id, string CategoryId, string RegisteredBy, string? Validity, ExperimentFields Fields, string? TestId = null);
+// An empty CategoryId is a direct project entry that belongs to no legacy category.
+public sealed record CreateExperiment(string Id, string CategoryId, string RegisteredBy, string? Validity, ExperimentFields Fields, string? TestId = null, string? Evidence = null);
 
 public sealed record UpdateExperiment(string Id, int BaseVersion, ExperimentFields Fields);
 
@@ -59,17 +78,16 @@ public sealed record SetValidity(string Id, int BaseVersion, string Validity);
 
 public static partial class ExperimentRules
 {
-    [GeneratedRegex(@"^[A-Za-z0-9-]{3,32}$")]
+    [GeneratedRegex(@"^[A-Za-z0-9._-]{1,32}$")]
     private static partial Regex VinPattern();
 
     // Returns the name of the first invalid field, or null when every field is acceptable.
     public static string? FirstInvalidField(ExperimentFields f)
     {
         if (f.Name.Trim().Length is < 1 or > 200) return "name";
-        if (!DateOnly.TryParseExact(f.TestDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) return "testDate";
+        if (f.TestDate.Length > 0 && !DateOnly.TryParseExact(f.TestDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)) return "testDate";
         if (!VinPattern().IsMatch(f.Vin.Trim())) return "vin";
-        if (f.VehicleModel.Trim().Length is < 1 or > 100) return "vehicleModel";
-        if (string.IsNullOrWhiteSpace(f.ExecutorId)) return "executorId";
+        if (f.VehicleModel.Length > 100) return "vehicleModel";
         if (f.BatteryConfig?.Length > 200) return "batteryConfig";
         if (f.Comment?.Length > 2000) return "comment";
         if (f.Dataset?.Length > 200) return "dataset";
@@ -79,9 +97,11 @@ public static partial class ExperimentRules
 
     public static ExperimentFields Normalize(ExperimentFields f) => f with
     {
-        Name = f.Name.Trim(),
-        Vin = f.Vin.Trim().ToUpperInvariant(),
-        VehicleModel = f.VehicleModel.Trim(),
+        Name = (f.Name ?? "").Trim(),
+        TestDate = (f.TestDate ?? "").Trim(),
+        Vin = (f.Vin ?? "").Trim().ToUpperInvariant(),
+        VehicleModel = (f.VehicleModel ?? "").Trim(),
+        ExecutorId = (f.ExecutorId ?? "").Trim(),
         BatteryConfig = Blank(f.BatteryConfig),
         Comment = Blank(f.Comment),
         Dataset = Blank(f.Dataset),
@@ -110,7 +130,9 @@ public static class ExperimentReducers
                 };
                 Assign(e, c.Fields);
                 e.LastSeq = receipt.Seq;
-                e.DirectoryName = $"{c.Fields.TestDate.Replace("-", "")}-{c.Id[..8]}";
+                e.History.Add(new HistoryEvent(receipt.Seq, receipt.At, c.RegisteredBy, HistoryKinds.Registered,
+                    c.Evidence is null ? [] : [new FieldChange("validityEvidence", null, c.Evidence)]));
+                e.DirectoryName = $"{(c.Fields.TestDate.Length > 0 ? c.Fields.TestDate.Replace("-", "") : "undated")}-{c.Id[..8]}";
                 state.Experiments[c.Id] = e;
                 state.IndexRecord(e.CategoryId, e.Name);
                 break;
@@ -121,7 +143,10 @@ public static class ExperimentReducers
                 if (state.Experiments.TryGetValue(u.Id, out var e))
                 {
                     var previousName = e.Name;
+                    var before = Snapshot(e);
                     Assign(e, e.TestId is null ? u.Fields : u.Fields with { Name = e.Name });
+                    var changes = Diff(before, Snapshot(e));
+                    if (changes.Count > 0) e.History.Add(new HistoryEvent(receipt.Seq, receipt.At, receipt.Actor, HistoryKinds.Edited, changes));
                     if (previousName != e.Name) state.IndexRecord(e.CategoryId, e.Name, previousName);
                     e.UpdatedAt = receipt.At;
                     e.LastSeq = receipt.Seq;
@@ -134,6 +159,7 @@ public static class ExperimentReducers
                 var v = body.Deserialize<SetValidity>(Json)!;
                 if (state.Experiments.TryGetValue(v.Id, out var e))
                 {
+                    e.History.Add(new HistoryEvent(receipt.Seq, receipt.At, receipt.Actor, HistoryKinds.Validity, [new FieldChange("validity", e.Validity, v.Validity)]));
                     e.Validity = v.Validity;
                     e.UpdatedAt = receipt.At;
                     e.LastSeq = receipt.Seq;
@@ -142,6 +168,29 @@ public static class ExperimentReducers
                 break;
             }
         }
+    }
+
+    private static ExperimentFields Snapshot(Experiment e) =>
+        new(e.Name, e.TestDate, e.Vin, e.VehicleModel, e.ExecutorId, e.BatteryConfig, e.Comment, e.Dataset, e.LegacyUrl);
+
+    // Empty text and null both mean "not provided", so only a real difference is a change.
+    private static List<FieldChange> Diff(ExperimentFields before, ExperimentFields after)
+    {
+        var changes = new List<FieldChange>();
+        void Add(string field, string? was, string? now)
+        {
+            if ((was ?? "") != (now ?? "")) changes.Add(new FieldChange(field, was is { Length: > 0 } ? was : null, now is { Length: > 0 } ? now : null));
+        }
+        Add("name", before.Name, after.Name);
+        Add("testDate", before.TestDate, after.TestDate);
+        Add("vin", before.Vin, after.Vin);
+        Add("vehicleModel", before.VehicleModel, after.VehicleModel);
+        Add("executorId", before.ExecutorId, after.ExecutorId);
+        Add("batteryConfig", before.BatteryConfig, after.BatteryConfig);
+        Add("comment", before.Comment, after.Comment);
+        Add("dataset", before.Dataset, after.Dataset);
+        Add("legacyUrl", before.LegacyUrl, after.LegacyUrl);
+        return changes;
     }
 
     private static void Assign(Experiment e, ExperimentFields f)

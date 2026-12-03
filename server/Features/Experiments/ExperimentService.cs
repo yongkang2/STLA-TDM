@@ -17,8 +17,12 @@ public sealed record ExperimentView(
 
 public sealed record ExperimentList(List<ExperimentView> Items, bool Stale, int Total, int Page, int PageSize);
 
+// A history event for the drawer: members by name, and the executor's before/after values as names too.
+public sealed record ExperimentHistoryEntry(long Seq, DateTimeOffset At, string ActorId, string ActorName, string Kind, List<FieldChange> Changes);
+
 // One spreadsheet row to register. Row is the row number in the sheet, so the answer can point at it.
-public sealed record ImportRow(int Row, string? Validity, ExperimentFields? Fields);
+// `Evidence` is what the source row showed about validity (for example a fill color); it is kept in the record's history and never decides validity.
+public sealed record ImportRow(int Row, string? Validity, ExperimentFields? Fields, string? Evidence = null);
 
 public sealed record ImportRowResult(int Row, string Status, string? Id, string? Field, string? Code);
 
@@ -123,7 +127,7 @@ public sealed class ExperimentService(
 
         onTiming?.Invoke(refreshMs, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         var items = fromWaiting
-            .Concat(rows.Select(e => View(e, projectId, names, pending.Any(o => o.TargetId == e.Id && o.Action != ExperimentActions.Create) ? OutboxStatus.Pending : "synced", null)))
+            .Concat(rows.Select(e => View(e, projectId, names, pending)))
             .ToList();
         return new ExperimentList(items, !online, total + waiting.Count, q.Page, q.PageSize);
     }
@@ -136,28 +140,32 @@ public sealed class ExperimentService(
         var pending = PendingOperations(account.Id, projectId);
         if (index.Find(projectId, id) is { } published)
         {
-            return View(published, projectId, names, pending.Any(o => o.TargetId == id && o.Action != ExperimentActions.Create) ? OutboxStatus.Pending : "synced", null);
+            return View(published, projectId, names, pending);
         }
         return PendingCreates(pending, projectId, new ExperimentQuery(null, null, null, null, null, null, null, 1, 1), null, names).FirstOrDefault(e => e.Id == id)
             ?? throw new ExperimentException(ErrorCodes.NotFound, "The test does not exist.");
     }
 
+    // Registers one entry. An empty `categoryId` registers directly in the project: no category or named test is needed,
+    // and the entry always starts pending. The submitting member and the time of publishing are fixed by the receipt.
     public async Task<ExperimentView> RegisterAsync(
-        Account account, TeamStatus me, string projectId, string opId, string categoryId, string? validity, ExperimentFields input, string? testId = null)
+        Account account, TeamStatus me, string projectId, string opId, string? categoryId, ExperimentFields input, string? testId = null)
     {
-        if (testId is not null)
+        categoryId ??= "";
+        if (testId is not null && categoryId.Length > 0)
         {
             var test = await RequireTestForCategoryAsync(projectId, categoryId, testId);
             input = input with { Name = test.Name };
         }
-        var fields = Check(input);
-        if (validity is not null && !Validities.IsKnown(validity))
+        else
         {
-            throw new ExperimentException(ErrorCodes.FieldInvalid, "Unknown validity.", "validity");
+            testId = null;
         }
-        await RequireOpenCategoryAsync(projectId, categoryId);
+        var fields = Check(input);
+        if (categoryId.Length > 0) await RequireOpenCategoryAsync(projectId, categoryId);
+        else await RequireOpenProjectAsync(projectId);
         var id = Guid.ParseExact(opId, "N").ToString("D");
-        var payload = new CreateExperiment(id, categoryId, me.MemberId!, validity, fields, testId);
+        var payload = new CreateExperiment(id, categoryId, me.MemberId!, null, fields, testId);
         await SaveAndSyncAsync(account, me, projectId, opId, ExperimentActions.Create, id, 0, payload);
         return await GetAsync(account, projectId, id);
     }
@@ -166,10 +174,29 @@ public sealed class ExperimentService(
         Account account, TeamStatus me, string projectId, string id, string opId, int baseVersion, ExperimentFields input)
     {
         var fields = Check(input);
+        if (CorrectWaiting(account, projectId, id, fields))
+        {
+            return await GetAsync(account, projectId, id);
+        }
         var current = await RequirePublishedAsync(account, projectId, id);
         RequireEditor(me, current, judgeOnly: false);
+        // Version 0 is a registration that was still waiting; if it was published while the correction was being made,
+        // the correction becomes an edit of the now-published record.
+        if (baseVersion == 0 && current.RegisteredBy == me.MemberId) baseVersion = current.Version;
+        baseVersion = AfterQueued(account, projectId, id, baseVersion, current.Version);
         await SaveAndSyncAsync(account, me, projectId, opId, ExperimentActions.Update, id, baseVersion, new UpdateExperiment(id, baseVersion, fields));
         return await GetAsync(account, projectId, id);
+    }
+
+    // A registration that is still queued on this computer is corrected in place: the same operation (and so the same
+    // record ID) is published once, with the corrected values, instead of a registration followed by an edit.
+    private bool CorrectWaiting(Account account, string projectId, string id, ExperimentFields fields)
+    {
+        var waiting = PendingOperations(account.Id, projectId).FirstOrDefault(o => o.Action == ExperimentActions.Create && o.TargetId == id);
+        if (waiting is null) return false;
+        var created = JsonSerializer.Deserialize<CreateExperiment>(waiting.Payload, Json)!;
+        var payload = ChangeStore.Serialize(created with { Fields = created.TestId is null ? fields : fields with { Name = created.Fields.Name } });
+        return outbox.Revise(account.Id, waiting.OpId, id, payload);
     }
 
     public async Task<ExperimentView> SetValidityAsync(
@@ -181,9 +208,17 @@ public sealed class ExperimentService(
         }
         var current = await RequirePublishedAsync(account, projectId, id);
         RequireEditor(me, current, judgeOnly: true);
+        baseVersion = AfterQueued(account, projectId, id, baseVersion, current.Version);
         await SaveAndSyncAsync(account, me, projectId, opId, ExperimentActions.Validity, id, baseVersion, new SetValidity(id, baseVersion, validity));
         return await GetAsync(account, projectId, id);
     }
+
+    // Changes queued on this computer publish in order and each adds one version, so a further change made against the version the
+    // person sees builds on them instead of conflicting with its own earlier work.
+    private int AfterQueued(Account account, string projectId, string id, int baseVersion, int publishedVersion) =>
+        baseVersion == publishedVersion
+            ? baseVersion + PendingOperations(account.Id, projectId).Count(o => o.TargetId == id && o.Action != ExperimentActions.Create && o.Status != OutboxStatus.Conflict)
+            : baseVersion;
 
     private async Task<ExperimentView> RequirePublishedAsync(Account account, string projectId, string id)
     {
@@ -193,15 +228,37 @@ public sealed class ExperimentService(
             : throw new ExperimentException(ErrorCodes.VersionConflict, "This test is still waiting to sync.");
     }
 
+    // Any approved member may correct the basic fields; the submitter and the validity never change through an edit.
+    // Only the member who submitted the record may judge it.
     private static void RequireEditor(TeamStatus me, ExperimentView e, bool judgeOnly)
     {
-        var admin = me.Role == Roles.Admin;
-        var allowed = judgeOnly ? admin || me.MemberId == e.ExecutorId : admin || me.MemberId == e.RegisteredBy || me.MemberId == e.ExecutorId;
-        if (!allowed)
+        if (judgeOnly && me.MemberId != e.RegisteredBy)
         {
-            throw new ExperimentException(ErrorCodes.Forbidden, "You cannot change this test.");
+            throw new ExperimentException(ErrorCodes.Forbidden, "Only the member who submitted the record can judge its validity.");
         }
     }
+
+    // The published events of one record, oldest first. A record that is only queued locally has none yet.
+    public async Task<List<ExperimentHistoryEntry>> HistoryAsync(Account account, string projectId, string id)
+    {
+        await GetAsync(account, projectId, id);
+        var names = await MemberNamesAsync();
+        List<HistoryEvent> events;
+        try
+        {
+            var replayer = catalog.Project(Shared(), projectId);
+            await replayer.RefreshAsync();
+            events = replayer.Read(s => s.Experiments.GetValueOrDefault(id)?.History.ToList()) ?? [];
+        }
+        catch (SharedFolderException)
+        {
+            events = [];
+        }
+        return events.Select(h => new ExperimentHistoryEntry(h.Seq, h.At, h.ActorId, NameOf(names, h.ActorId), h.Kind,
+            h.Changes.Select(c => c.Field == "executorId" ? c with { Before = NameOrNull(names, c.Before), After = NameOrNull(names, c.After) } : c).ToList())).ToList();
+    }
+
+    private static string? NameOrNull(Dictionary<string, string> names, string? memberId) => memberId is null ? null : NameOf(names, memberId);
 
     private static ExperimentFields Check(ExperimentFields input)
     {
@@ -262,8 +319,9 @@ public sealed class ExperimentService(
     {
         if (!Guid.TryParse(batchId, out var batch)) throw new ExperimentException(ErrorCodes.FieldInvalid, "A batch ID is required.", "batchId");
         if (rows.Count is 0 or > MaxImportRows) throw new ExperimentException(ErrorCodes.FieldInvalid, $"Send between 1 and {MaxImportRows} rows.", "rows");
-        await RequireOpenCategoryAsync(projectId, categoryId);
-        var test = testId is null ? null : await RequireTestForCategoryAsync(projectId, categoryId, testId);
+        if (categoryId.Length > 0) await RequireOpenCategoryAsync(projectId, categoryId);
+        else await RequireOpenProjectAsync(projectId);
+        var test = testId is null || categoryId.Length == 0 ? null : await RequireTestForCategoryAsync(projectId, categoryId, testId);
         var active = await ActiveMembersAsync();
 
         var known = outbox.List(account.Id).Select(o => o.OpId).ToHashSet();
@@ -279,7 +337,7 @@ public sealed class ExperimentService(
             var fields = ExperimentRules.Normalize(test is null ? row.Fields : row.Fields with { Name = test.Name });
             var bad = ExperimentRules.FirstInvalidField(fields)
                 ?? (row.Validity is not null && !Validities.IsKnown(row.Validity) ? "validity" : null)
-                ?? (active is not null && !active.Contains(fields.ExecutorId) ? "executorId" : null);
+                ?? (active is not null && fields.ExecutorId.Length > 0 && !active.Contains(fields.ExecutorId) ? "executorId" : null);
             if (bad is not null)
             {
                 results.Add(new ImportRowResult(row.Row, "invalid", null, bad, ErrorCodes.FieldInvalid));
@@ -287,7 +345,7 @@ public sealed class ExperimentService(
             }
             var opId = ImportOperationId(batch, row.Row);
             var id = Guid.ParseExact(opId, "N").ToString("D");
-            Enqueue(account, me, projectId, opId, ExperimentActions.Create, id, 0, new CreateExperiment(id, categoryId, me.MemberId!, row.Validity, fields, testId), known);
+            Enqueue(account, me, projectId, opId, ExperimentActions.Create, id, 0, new CreateExperiment(id, categoryId, me.MemberId!, row.Validity, fields, test?.Id, Evidence(row.Evidence)), known);
             queued.Add((row.Row, opId, id));
         }
 
@@ -303,6 +361,8 @@ public sealed class ExperimentService(
         return new ImportResult(results.Count(r => r.Status == "created"), results.Count(r => r.Status != "created"), results);
     }
 
+    private static string? Evidence(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim()[..Math.Min(text.Trim().Length, 100)];
+
     private static string ImportOperationId(Guid batch, int row)
     {
         var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{batch:N}:{row}"));
@@ -314,6 +374,18 @@ public sealed class ExperimentService(
         var test = await catalog.RequireTestAsync(projectId, testId);
         return test.CategoryId == categoryId ? test
             : throw new ExperimentException(ErrorCodes.FieldInvalid, "The test belongs to a different category.", "categoryId");
+    }
+
+    // Checked up front only while the shared drive answers; a queued entry is checked again when it is published.
+    private async Task RequireOpenProjectAsync(string projectId)
+    {
+        try
+        {
+            await catalog.RequireOpenProjectAsync(Shared(), projectId);
+        }
+        catch (SharedFolderException)
+        {
+        }
     }
 
     // Checked up front only while the shared drive answers; a queued row is checked again when it is published.
@@ -359,14 +431,41 @@ public sealed class ExperimentService(
             yield return new ExperimentView(
                 c.Id, projectId, c.CategoryId, f.Name, f.TestDate, f.Vin, f.VehicleModel, f.ExecutorId, NameOf(names, f.ExecutorId),
                 c.RegisteredBy, NameOf(names, c.RegisteredBy), operation.CreatedAt, operation.CreatedAt, c.Validity ?? Validities.Pending,
-                f.BatteryConfig, f.Comment, f.Dataset, f.LegacyUrl, 0, operation.Status, operation.LastErrorCode, TestId: TestDefinition.For(c.CategoryId, f.Name).Id);
+                f.BatteryConfig, f.Comment, f.Dataset, f.LegacyUrl, 0, operation.Status, operation.LastErrorCode, TestId: TestIdOf(c.CategoryId, f.Name));
         }
     }
 
-    private static ExperimentView View(Experiment e, string projectId, Dictionary<string, string> names, string syncState, string? error) => new(
-        e.Id, projectId, e.CategoryId, e.Name, e.TestDate, e.Vin, e.VehicleModel, e.ExecutorId, NameOf(names, e.ExecutorId),
-        e.RegisteredBy, NameOf(names, e.RegisteredBy), e.CreatedAt, e.UpdatedAt, e.Validity, e.BatteryConfig, e.Comment, e.Dataset,
-        e.LegacyUrl, e.Version, syncState, error, e.AttachmentCount, TestDefinition.For(e.CategoryId, e.Name).Id);
+    // A published record as this computer sees it: changes still queued here are shown applied (the user's own work is not
+    // hidden) and the state says whether they wait, are blocked by approval, or were set aside and need attention.
+    private static ExperimentView View(Experiment e, string projectId, Dictionary<string, string> names, List<OutboxOperation> pending)
+    {
+        var view = new ExperimentView(
+            e.Id, projectId, e.CategoryId, e.Name, e.TestDate, e.Vin, e.VehicleModel, e.ExecutorId, NameOf(names, e.ExecutorId),
+            e.RegisteredBy, NameOf(names, e.RegisteredBy), e.CreatedAt, e.UpdatedAt, e.Validity, e.BatteryConfig, e.Comment, e.Dataset,
+            e.LegacyUrl, e.Version, "synced", null, e.AttachmentCount, TestIdOf(e.CategoryId, e.Name));
+        foreach (var operation in pending.Where(o => o.TargetId == e.Id && o.Action != ExperimentActions.Create))
+        {
+            if (operation.Status == OutboxStatus.Conflict)
+            {
+                return view with { SyncState = OutboxStatus.Conflict, SyncError = operation.LastErrorCode };
+            }
+            view = operation.Action == ExperimentActions.Update
+                ? ApplyFields(view, JsonSerializer.Deserialize<UpdateExperiment>(operation.Payload, Json)!.Fields, names)
+                : view with { Validity = JsonSerializer.Deserialize<SetValidity>(operation.Payload, Json)!.Validity };
+            if (view.SyncState != OutboxStatus.Blocked)
+            {
+                view = view with { SyncState = operation.Status, SyncError = operation.LastErrorCode };
+            }
+        }
+        return view;
+    }
+
+    private static ExperimentView ApplyFields(ExperimentView view, ExperimentFields f, Dictionary<string, string> names) => view with
+    {
+        Name = f.Name, TestDate = f.TestDate, Vin = f.Vin, VehicleModel = f.VehicleModel, ExecutorId = f.ExecutorId,
+        ExecutorName = NameOf(names, f.ExecutorId), BatteryConfig = f.BatteryConfig, Comment = f.Comment, Dataset = f.Dataset, LegacyUrl = f.LegacyUrl,
+    };
+    private static string? TestIdOf(string categoryId, string name) => categoryId.Length == 0 ? null : TestDefinition.For(categoryId, name).Id;
 
     private static string NameOf(Dictionary<string, string> names, string memberId) => names.GetValueOrDefault(memberId, memberId);
 

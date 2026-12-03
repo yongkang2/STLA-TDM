@@ -29,7 +29,7 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
     public static string ExperimentDirectory(string shared, Node project, ProjectScopeState state, Experiment experiment)
     {
         var chain = new List<string>();
-        for (var id = experiment.CategoryId; id is not null;)
+        for (var id = experiment.CategoryId.Length == 0 ? null : experiment.CategoryId; id is not null;)
         {
             var category = state.Categories[id];
             chain.Insert(0, category.DirectoryName);
@@ -43,12 +43,11 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
     {
         if (p.ParentKind == UploadParents.Folder)
         {
-            var folder = state.Folders.GetValueOrDefault(p.ParentId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The resource folder does not exist.");
-            if (folder.Archived) throw new CommitConflictException(ErrorCodes.Archived, "The resource folder is archived.");
+            var folder = state.RequireOpenFolder(p.ParentId);
             return Path.Combine(shared, project.DirectoryName, "resources", folder.DirectoryName);
         }
         var e = state.Experiments.GetValueOrDefault(p.ParentId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
-        if (state.Categories[e.CategoryId].Archived) throw new CommitConflictException(ErrorCodes.Archived, "The category is archived.");
+        if (e.CategoryId.Length > 0 && state.Categories[e.CategoryId].Archived) throw new CommitConflictException(ErrorCodes.Archived, "The category is archived.");
         return ExperimentDirectory(shared, project, state, e);
     }
 

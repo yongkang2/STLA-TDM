@@ -11,8 +11,9 @@ export interface CatalogValue {
   createProject: (name: string) => Promise<ProjectView>
   createCategory: (projectId: string, name: string, parentId?: string) => Promise<NodeView>
   createTest: (projectId: string, categoryId: string, name: string) => Promise<TestDefinition>
-  createFolder: (projectId: string, name: string) => Promise<NodeView>
+  createFolder: (projectId: string, name: string, parentId?: string) => Promise<NodeView>
   change: (kind: NodeKind, projectId: string, id: string, change: { name?: string; archived?: boolean }, baseVersion: number) => Promise<void>
+  moveFolder: (projectId: string, id: string, parentId: string | null, baseVersion: number) => Promise<void>
   retry: () => void
 }
 

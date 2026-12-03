@@ -9,25 +9,18 @@ import { useI18n } from '../../i18n/useI18n.ts'
 interface Props {
   mode: 'create' | 'edit'
   initial?: Experiment
-  testName: string
+  /** Set when the record belongs to a named test, whose name then cannot be changed here. */
+  fixedName?: string
   members: MemberView[]
-  defaultExecutorId: string | null
   onClose: () => void
   onSubmit: (fields: ExperimentFields) => Promise<void>
 }
 
 const fieldNames = ['name', 'testDate', 'vin', 'vehicleModel', 'executorId', 'batteryConfig', 'comment', 'dataset', 'legacyUrl'] as const
 
-function today(): string {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-${day}`
-}
-
 // Registration and edit form, shown inside the record drawer so the ledger stays readable beside it.
-// The date defaults to today and the executing engineer to the current member.
-export function ExperimentForm({ mode, initial, testName, members, defaultExecutorId, onClose, onSubmit }: Props) {
+// Only the vehicle identifier and test name are required; nothing else is filled in on the person's behalf.
+export function ExperimentForm({ mode, initial, fixedName, members, onClose, onSubmit }: Props) {
   const { t } = useI18n()
   const [form] = Form.useForm<ExperimentFields>()
   const [busy, setBusy] = useState(false)
@@ -39,7 +32,7 @@ export function ExperimentForm({ mode, initial, testName, members, defaultExecut
     setBusy(true)
     setFormError(undefined)
     try {
-      await onSubmit({ ...values, name: initial?.name ?? testName })
+      await onSubmit({ ...values, name: fixedName ?? values.name, testDate: values.testDate ?? '', vehicleModel: values.vehicleModel ?? '', executorId: values.executorId ?? '' })
     } catch (error) {
       const message = t(errorMessageKey(error))
       if (error instanceof ApiError && (fieldNames as readonly string[]).includes(error.field ?? '')) {
@@ -62,10 +55,11 @@ export function ExperimentForm({ mode, initial, testName, members, defaultExecut
       className="layer-form"
       aria-label={t(mode === 'create' ? 'ledger.form.registerTitle' : 'ledger.form.editTitle')}
       initialValues={{
-        testDate: initial?.testDate ?? today(),
+        name: fixedName ?? initial?.name ?? '',
+        testDate: initial?.testDate ?? '',
         vin: initial?.vin ?? '',
         vehicleModel: initial?.vehicleModel ?? '',
-        executorId: initial?.executorId ?? defaultExecutorId ?? undefined,
+        executorId: initial?.executorId || undefined,
         batteryConfig: initial?.batteryConfig ?? '',
         comment: initial?.comment ?? '',
         dataset: initial?.dataset ?? '',
@@ -74,19 +68,25 @@ export function ExperimentForm({ mode, initial, testName, members, defaultExecut
       onFinish={() => void submit()}
     >
       {formError && <Alert type="error" showIcon title={formError} role="alert" style={{ marginBottom: 12 }} />}
-      <div className="form-pair">
-        <Form.Item name="testDate" label={t('ledger.col.date')} rules={required}>
-          <Input type="date" />
-        </Form.Item>
-        <Form.Item name="executorId" label={t('ledger.col.executor')} rules={[{ required: true, message: t('ledger.required') }]}>
-          <Select options={members.filter((m) => m.enabled).map((m) => ({ value: m.memberId, label: m.displayName }))} />
-        </Form.Item>
-      </div>
-      <Form.Item name="vin" label={t('ledger.col.vin')} rules={required}>
+      {mode === 'create' && <p className="setup-intro">{t('ledger.form.hint')}</p>}
+      <Form.Item name="vin" label={t('ledger.col.vehicle')} rules={required}>
         <Input autoComplete="off" spellCheck={false} />
       </Form.Item>
+      {fixedName === undefined && (
+        <Form.Item name="name" label={t('ledger.col.name')} rules={required}>
+          <Input autoComplete="off" />
+        </Form.Item>
+      )}
       <div className="form-pair">
-        <Form.Item name="vehicleModel" label={t('ledger.col.model')} rules={required}>
+        <Form.Item name="testDate" label={t('ledger.col.date')}>
+          <Input type="date" />
+        </Form.Item>
+        <Form.Item name="executorId" label={t('ledger.col.executor')}>
+          <Select allowClear options={members.filter((m) => m.enabled).map((m) => ({ value: m.memberId, label: m.displayName }))} />
+        </Form.Item>
+      </div>
+      <div className="form-pair">
+        <Form.Item name="vehicleModel" label={t('ledger.col.model')}>
           <Input autoComplete="off" />
         </Form.Item>
         <Form.Item name="batteryConfig" label={t('ledger.field.battery')}>

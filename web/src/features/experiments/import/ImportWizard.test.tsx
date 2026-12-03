@@ -96,6 +96,15 @@ describe('Excel import', () => {
       return found
     })
     await user.click(option)
+    // Row 3 has no status and no color, so its validity is chosen by the person before it can be sent.
+    await user.click(within(dialog).getByRole('combobox', { name: 'Validity: fill 1 rows' }))
+    await user.click(
+      await waitFor(() => {
+        const found = [...document.querySelectorAll<HTMLElement>('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option')].find((o) => o.textContent === 'Pending')
+        if (!found) throw new Error('The list is not open yet')
+        return found
+      }),
+    )
     await user.click(await within(dialog).findByRole('button', { name: 'Import 3 rows' }))
 
     expect(await within(dialog).findByText(/3 imported · 0 skipped/)).toBeTruthy()

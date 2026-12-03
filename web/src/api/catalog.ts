@@ -44,8 +44,8 @@ export const createCategory = (projectId: string, name: string, parentId?: strin
 export const createTest = (projectId: string, categoryId: string, name: string) =>
   postJson<TestDefinition>(`/api/projects/${projectId}/tests`, { opId: newOperationId(), parentId: categoryId, name })
 
-export const createFolder = (projectId: string, name: string) =>
-  postJson<NodeView>(`/api/projects/${projectId}/resource-folders`, { opId: newOperationId(), name })
+export const createFolder = (projectId: string, name: string, parentId?: string) =>
+  postJson<NodeView>(`/api/projects/${projectId}/resource-folders`, { opId: newOperationId(), name, parentId })
 
 export function changeNode(
   kind: NodeKind,
@@ -64,6 +64,34 @@ export function changeNode(
     body: JSON.stringify({ opId: newOperationId(), baseVersion, ...change }),
   })
 }
+
+export const moveFolder = (projectId: string, id: string, parentId: string | null, baseVersion: number) =>
+  postJson<void>(`/api/projects/${projectId}/resource-folders/${id}/move`, { opId: newOperationId(), parentId, baseVersion })
+
+export type OrganizationKind =
+  | 'folder-created'
+  | 'folder-renamed'
+  | 'folder-moved'
+  | 'material-added'
+  | 'material-moved'
+  | 'material-withdrawn'
+
+// Locations are folder names from the project root; a record original has none and names its record.
+export interface OrganizationEntry {
+  seq: number
+  at: string
+  actorId: string
+  actorName: string
+  kind: OrganizationKind
+  subjectId: string
+  subjectName: string
+  from: string[]
+  to: string[]
+  recordId: string | null
+}
+
+export const getOrganizationHistory = (projectId: string, signal?: AbortSignal) =>
+  apiFetch<OrganizationEntry[]>(`/api/projects/${projectId}/organization-history`, { signal })
 
 export function testPath(projectId: string, categoryId?: string, testId?: string) {
   return ['/experiments', projectId, categoryId, testId].filter(Boolean).join('/')

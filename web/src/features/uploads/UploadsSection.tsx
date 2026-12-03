@@ -1,5 +1,6 @@
 import { Alert, Button, Checkbox, Input, Progress } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import { Link } from 'react-router'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { apiFetch, newOperationId } from '../../api/client.ts'
 import {
@@ -32,13 +33,14 @@ interface Props {
   canUpload: boolean
   memberId: string | undefined
   isAdmin: boolean
+  onMove?: (item: UploadItem) => void
   onChanged: () => void
 }
 
 const folderPickerAttributes = { webkitdirectory: '', directory: '' } as Record<string, string>
 
 // Files and folders of one test or resource folder: pick or drop them, watch each item upload, retry the ones that failed.
-export function UploadsSection({ projectId, scope, title, canUpload, memberId, isAdmin, onChanged }: Props) {
+export function UploadsSection({ projectId, scope, title, canUpload, memberId, isAdmin, onMove, onChanged }: Props) {
   const { t } = useI18n()
   const target = useMemo<UploadScope>(() => ({ kind: scope.kind, id: scope.id }), [scope.kind, scope.id])
   const [items, setItems] = useState<UploadItem[]>([])
@@ -120,11 +122,11 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
     chain.current = chain.current.then(() => run(row))
   }
 
-  const start = (jobs: PendingJob[]) => {
+  const start = (jobs: PendingJob[], itemId?: string) => {
     if (jobs.length === 0) return
     setNotice(undefined)
-    const added = jobs.map<Row>((job) => ({ job, itemId: newOperationId(), sent: new Set(), sentBytes: 0, status: 'queued' }))
-    setRows((current) => [...current, ...added])
+    const added = jobs.map<Row>((job) => ({ job, itemId: itemId ?? newOperationId(), sent: new Set(), sentBytes: 0, status: 'queued' }))
+    setRows((current) => [...current.filter((r) => itemId === undefined || r.itemId !== itemId), ...added])
     setComment('')
     added.forEach(enqueue)
   }
@@ -134,14 +136,25 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
     start(build(Array.from(event.target.files ?? []), note))
     event.target.value = ''
   }
+  // Picking the sources of an unfinished item again continues the same upload identity, so published items and the uploader stay untouched.
+  const reselected = (item: UploadItem) => (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? [])
+    const jobs = (item.kind === 'directory' ? jobsFromFolderPicker(files, item.comment) : jobsFromFiles(files, item.comment)).filter((job) => job.name === item.rootName)
+    if (jobs.length === 1) start(jobs, item.itemId)
+    else setNotice(t('uploads.reselectMismatch', { name: item.rootName }))
+    event.target.value = ''
+  }
   const dropped = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
-    void jobsFromDrop(event.dataTransfer, note).then(start)
+    void jobsFromDrop(event.dataTransfer, note).then(start).catch((error: unknown) => setNotice(t(errorMessageKey(error))))
   }
 
   return (
     <section className="uploads" aria-label={title ?? t('uploads.title')}>
       <h2>{title ?? t('uploads.title')}</h2>
+      {scope.kind === 'experiment' && (
+        <p className="upload-hint"><Link to={`/resources/${projectId}/records?record=${scope.id}`}>{t('uploads.showInProjectFiles')}</Link></p>
+      )}
       {(failure ?? notice) && <Alert type="error" showIcon title={failure ?? notice} role="alert" style={{ marginBottom: 12 }} />}
 
       {canUpload && (
@@ -170,11 +183,11 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
             return (
               <li key={row.job.key}>
                 <div className="upload-name">{row.job.name}</div>
-                <div className="upload-meta">
+                <div className="upload-meta" role="status">
                   {formatBytes(total)} · {t(`uploads.status.${row.status}` as MessageKey)}
                 </div>
                 {row.status !== 'failed' && (
-                  <Progress percent={total === 0 ? (row.status === 'verifying' ? 100 : 0) : Math.floor((row.sentBytes / total) * 100)} size="small" showInfo={false} />
+                  <Progress aria-label={t('uploads.progress', { name: row.job.name })} percent={total === 0 ? (row.status === 'verifying' ? 100 : 0) : Math.floor((row.sentBytes / total) * 100)} size="small" showInfo={false} />
                 )}
                 {row.status === 'failed' && (
                   <>
@@ -219,6 +232,22 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
                 />
               )}
               canWithdraw={isAdmin || item.uploadedBy === memberId}
+              onMove={onMove}
+              extra={item.uploadedBy === memberId && canUpload && (item.state === 'failed' || item.state === 'staging') && !rows.some((r) => r.itemId === item.itemId) && (
+                <div className="setup-actions">
+                  <Button size="small" onClick={(event) => event.currentTarget.nextElementSibling instanceof HTMLInputElement && event.currentTarget.nextElementSibling.click()}>
+                    {t(item.kind === 'directory' ? 'uploads.reselectFolder' : 'uploads.reselectFile')}
+                  </Button>
+                  <input
+                    type="file"
+                    multiple={item.kind === 'directory'}
+                    hidden
+                    aria-label={t('uploads.reselect', { name: item.rootName })}
+                    {...(item.kind === 'directory' ? folderPickerAttributes : {})}
+                    onChange={reselected(item)}
+                  />
+                </div>
+              )}
               onChanged={() => {
                 refresh()
                 onChanged()

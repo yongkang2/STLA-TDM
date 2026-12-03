@@ -1,8 +1,8 @@
-import { Button, Dropdown, Select, Switch, Tag, Tree } from 'antd'
+import { Button, Dropdown, Switch, Tag, Tree } from 'antd'
 import type { DataNode } from 'antd/es/tree'
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../account/useAuth.ts'
-import { matchPath, useLocation, useNavigate } from 'react-router'
+import { Link, matchPath, useLocation, useNavigate } from 'react-router'
 import type { NodeKind, NodeView, ProjectView } from '../../api/catalog.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useTeam } from '../team/useTeam.ts'
@@ -45,6 +45,7 @@ export function CatalogSidebar() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [showArchived, setShowArchived] = useState(false)
+  const [groupOpen, setGroupOpen] = useState(true)
   const [dialog, setDialog] = useState<NameDialogSpec | null>(null)
 
   // The ledger pattern is a prefix so pages below a test, such as its Excel import, keep the vehicle and category selected.
@@ -131,17 +132,43 @@ export function CatalogSidebar() {
   return (
     <div className="catalog-sidebar">
       {catalog.stale && <p className="field-error" role="status">{t('catalog.stale')}</p>}
-      <label htmlFor="vehicle-select" className="sr-only">
-        {t('catalog.vehicle')}
-      </label>
-      <Select
-        id="vehicle-select"
-        style={{ width: '100%' }}
-        value={project?.id}
-        placeholder={t('catalog.vehicle')}
-        onChange={(id: string) => go(id)}
-        options={projects.map((p) => ({ value: p.id, label: p.archived ? `${p.name} · ${t('catalog.archivedTag')}` : p.name }))}
-      />
+      <div className="project-group">
+        <div className="project-group-head">
+          <button type="button" className="project-group-toggle" aria-expanded={groupOpen} aria-controls="project-list" onClick={() => setGroupOpen((open) => !open)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" /></svg>
+            <span>{t('nav.projects')}</span>
+            <svg className="chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <button
+            type="button"
+            className="ghost icon"
+            aria-label={t('catalog.newVehicle')}
+            title={t('catalog.newVehicle')}
+            onClick={() =>
+              open({
+                title: 'catalog.newVehicle',
+                okText: 'catalog.create',
+                submit: async (name) => {
+                  const created = await createProject(name)
+                  go(created.id)
+                },
+              })
+            }
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+        </div>
+        {groupOpen && (
+          <div id="project-list" className="project-list" role="region" aria-label={t('nav.projectList')} tabIndex={0}>
+            {projects.map((p) => (
+              <Link key={p.id} to={`/${section}/${encodeURIComponent(p.id)}`} className="project-link" aria-current={p.id === project?.id ? 'page' : undefined}>
+                {p.name}
+                {p.archived && <Tag style={{ marginInlineStart: 8 }}>{t('catalog.archivedTag')}</Tag>}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="catalog-actions">
         {favorites.length > 0 && (
           <Dropdown menu={{ items: favorites }} trigger={['click']}>
@@ -158,21 +185,6 @@ export function CatalogSidebar() {
             {t(isFavorite ? 'catalog.removeFavorite' : 'catalog.addFavorite')}
           </Button>
         )}
-        <Button
-          size="small"
-          onClick={() =>
-            open({
-              title: 'catalog.newVehicle',
-              okText: 'catalog.create',
-              submit: async (name) => {
-                const created = await createProject(name)
-                go(created.id)
-              },
-            })
-          }
-        >
-          {t('catalog.newVehicle')}
-        </Button>
         {isAdmin && manage.length > 0 && (
           <Dropdown menu={{ items: manage }} trigger={['click']}>
             <Button size="small">{t('catalog.manage')}</Button>

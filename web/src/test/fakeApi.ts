@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import type { TestDefinition } from '../api/catalog.ts'
+import type { ActivityItem } from '../api/overview.ts'
 import type { Locale } from '../i18n/messages.ts'
 
 export interface FakeAccount {
@@ -76,10 +77,14 @@ export function installFakeApi(
     sync?: { pending?: number; blocked?: number; conflict?: number; lastSuccessAt?: string | null }
     projects?: FakeProject[]
     experiments?: Record<string, unknown>[]
+    registration?: { syncState?: 'synced' | 'pending'; failures?: number }
+    activity?: ActivityItem[]
   } = {},
 ) {
+  const activity = options.activity ?? []
   const projects = options.projects ?? defaultProjects()
   let nextId = 100
+  let registrationFailures = options.registration?.failures ?? 0
   const accounts = [...(options.accounts ?? [{ username: 'ada', displayName: 'Ada', password: 'correct horse', preferredLocale: null }])]
   let signedIn = options.signedInAs
   const calls: RecordedCall[] = []
@@ -148,8 +153,19 @@ export function installFakeApi(
       Object.assign(workspace, { checkedAt: '2026-11-26T10:00:00Z', ...(checkResult === 'down' ? { state: 'disconnected' } : { state: 'connected' }) })
       return Response.json(workspace)
     }
-    if (url.startsWith('/api/uploads') || /\/(experiments|resource-folders)\/[^/]+\/uploads$/.test(url) || /\/resources\/search/.test(url) || /\/uploads\/[^/]+\/(entries|withdraw|download)/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
+    if (url.startsWith('/api/uploads') || /\/(experiments|resource-folders)\/[^/]+\/uploads$/.test(url) || /\/resources\/search/.test(url) || /\/record-files/.test(url) || /\/uploads\/[^/]+\/(entries|withdraw|download|move)/.test(url) || /^\/api\/projects\/[^/]+\/search(\?|$)/.test(url)) return current ? respondUploads(url, method, body, blobSize) : error(401, 'unauthenticated')
     if (url === '/api/catalog' || url.startsWith('/api/projects')) return respondCatalog(url, method, body, current !== undefined)
+    if (url.startsWith('/api/overview/activity?')) {
+      if (!current) return error(401, 'unauthenticated')
+      const query = new URLSearchParams(url.split('?')[1])
+      const from = Date.parse(query.get('from') ?? '')
+      const to = Date.parse(query.get('to') ?? '')
+      const projectId = query.get('projectId')
+      return Response.json({
+        items: activity.filter((item) => Date.parse(item.at) >= from && Date.parse(item.at) < to && (!projectId || item.projectId === projectId)),
+        stale: false,
+      })
+    }
     if (url === '/api/sync') return current ? Response.json(sync) : error(401, 'unauthenticated')
     if (url === '/api/sync/retry') {
       Object.assign(sync, { pending: 0, lastSuccessAt: '2026-11-26T11:00:00Z' })
@@ -179,6 +195,18 @@ export function installFakeApi(
     folder?: boolean
   }
   const uploads: FakeUpload[] = []
+  // Organization history, newest first like the real endpoint.
+  const history: Record<string, unknown>[] = []
+  const folderPath = (project: FakeProject, id: string | null): string[] => {
+    const names: string[] = []
+    for (let n = project.folders.find((f) => f.id === id); n; n = project.folders.find((f) => f.id === n?.parentId)) names.unshift(n.name)
+    return names
+  }
+  const record = (kind: string, subjectId: string, subjectName: string, from: string[], to: string[]) =>
+    history.unshift({
+      seq: 200 - history.length, at: '2026-11-27T09:00:00Z', actorId: team.role === 'admin' ? 'm1' : 'm2', actorName: team.role === 'admin' ? 'Ada' : 'Bob',
+      kind, subjectId, subjectName, from, to, recordId: null,
+    })
   // `failNextPut` makes the next file with that relative path fail once, to exercise per-item retry.
   const uploadFaults = { failNextPut: null as string | null, withdrawnElsewhere: false }
 
@@ -193,6 +221,30 @@ export function installFakeApi(
     })
     const listed = /^\/api\/projects\/([^/]+)\/(experiments|resource-folders)\/([^/]+)\/uploads$/.exec(path!)
     if (listed) return Response.json(uploads.filter((u) => u.experimentId === listed[3] && Boolean(u.folder) === (listed[2] === 'resource-folders')).map(view))
+    if (/^\/api\/projects\/[^/]+\/search$/.test(path!)) {
+      const raw = (query.get('q') ?? '').trim()
+      const q = raw.toLowerCase()
+      const size = Number(query.get('pageSize') ?? 10)
+      const slice = <T,>(all: T[], pageParam: string | null) => {
+        const page = Number(pageParam ?? 1)
+        return { items: all.slice((page - 1) * size, page * size), total: all.length, page, pageSize: size }
+      }
+      const projectId = /^\/api\/projects\/([^/]+)\//.exec(path!)![1]
+      const records = experiments.filter((e) => e.projectId === projectId && [e.vin, e.name].some((v) => String(v).toLowerCase().includes(q)))
+      const files = uploads
+        .filter((u) => u.projectId === projectId && u.published && !u.withdrawn)
+        .map((u) => ({ u, matches: [...u.entries].filter(([p, e]) => e.kind === 'file' && p && p.toLowerCase().includes(q)).map(([p]) => p) }))
+        .filter(({ u, matches }) => u.rootName.toLowerCase().includes(q) || matches.length > 0)
+        .map(({ u, matches }) => {
+          const record = u.folder ? undefined : experiments.find((e) => e.id === u.experimentId)
+          return {
+            item: view(u), source: u.folder ? 'folder' : 'record', recordId: record ? u.experimentId : null, vin: record?.vin ?? null,
+            testName: record?.name ?? null, testDate: record?.testDate ?? null, folderId: u.folder ? u.experimentId : null,
+            folderPath: u.folder ? ['instructions'] : [], matches,
+          }
+        })
+      return Response.json({ query: raw, stale: false, records: slice(records, query.get('recordPage')), files: slice(files, query.get('filePage')) })
+    }
     if (/^\/api\/projects\/[^/]+\/resources\/search$/.test(path!)) {
       const q = (query.get('q') ?? '').toLowerCase()
       const hits = uploads
@@ -200,7 +252,17 @@ export function installFakeApi(
         .map((u) => ({ u, matches: [...u.entries].filter(([p, e]) => e.kind === 'file' && p && p.toLowerCase().includes(q)).map(([p]) => p) }))
         .filter(({ u, matches }) => u.rootName.toLowerCase().includes(q) || matches.length > 0)
       return Response.json(hits.map(({ u, matches }) => ({ item: view(u), folderId: u.experimentId, folderName: 'instructions', matches })))
-    }    if (path === '/api/uploads' && method === 'POST') {
+    }
+    if (/^\/api\/projects\/[^/]+\/record-files$/.test(path!)) {
+      const wanted = query.get('recordId')
+      return Response.json(uploads
+        .filter((u) => !u.folder && u.published && !u.withdrawn && (!wanted || u.experimentId === wanted))
+        .map((u) => {
+          const record = experiments.find((e) => e.id === u.experimentId)
+          return { item: view(u), recordId: u.experimentId, vin: record?.vin ?? '', testName: record?.name ?? '', testDate: record?.testDate ?? '' }
+        }))
+    }
+    if (path === '/api/uploads' && method === 'POST') {
       const parent = String(body?.experimentId ?? body?.folderId)
       const clash = uploads.some((u) => u.published && !u.withdrawn && u.experimentId === parent && u.rootName.toLowerCase() === String(body?.name).toLowerCase())
       if (clash) return error(409, 'name-conflict', 'name')
@@ -212,11 +274,26 @@ export function installFakeApi(
       }
       return Response.json({ itemId: body?.itemId }, { status: 201 })
     }
-    const access = /^\/api\/projects\/[^/]+\/uploads\/([^/]+)\/(entries|withdraw|download)$/.exec(path!)
+    const access = /^\/api\/projects\/([^/]+)\/uploads\/([^/]+)\/(entries|withdraw|download|move)$/.exec(path!)
     if (access) {
-      const target = uploads.find((u) => u.itemId === access[1])
+      const target = uploads.find((u) => u.itemId === access[2])
       if (!target) return error(404, 'not-found')
-      if (access[2] === 'withdraw') {
+      if (access[3] === 'move') {
+        const project = projects.find((p) => p.id === access[1])
+        const destination = project?.folders.find((f) => f.id === body?.folderId)
+        if (!target.folder) return error(409, 'record-original')
+        if (target.withdrawn) return error(409, 'withdrawn')
+        if (!destination) return error(404, 'not-found')
+        if (destination.archived) return error(409, 'archived')
+        if (destination.id === target.experimentId) return error(409, 'invalid-target')
+        if (uploads.some((u) => u.folder && u.published && !u.withdrawn && u.experimentId === destination.id && u.rootName.toLowerCase() === target.rootName.toLowerCase()))
+          return error(409, 'name-conflict')
+        const from = project ? folderPath(project, target.experimentId) : []
+        target.experimentId = destination.id
+        record('material-moved', target.itemId, target.rootName, from, project ? folderPath(project, destination.id) : [])
+        return new Response(null, { status: 204 })
+      }
+      if (access[3] === 'withdraw') {
         if (team.role !== 'admin') return error(403, 'forbidden')
         target.withdrawn = true
         const owner = experiments.find((e) => e.id === target.experimentId)
@@ -224,7 +301,7 @@ export function installFakeApi(
         return Response.json({ itemId: target.itemId, withdrawn: true })
       }
       if (target.withdrawn || uploadFaults.withdrawnElsewhere) return error(409, 'withdrawn')
-      if (access[2] === 'download') return new Response('data')
+      if (access[3] === 'download') return new Response('data')
       return Response.json([...target.entries].map(([p, e]) => ({ path: p, entryKind: e.kind, size: e.size, sha256: null })))
     }
     const route = /^\/api\/uploads\/([^/]+)\/(files|directories|complete)$/.exec(path!)
@@ -254,13 +331,14 @@ export function installFakeApi(
 
   const respondExperiments = (url: string, method: string, body: Record<string, unknown> | undefined): Response => {
     const [path] = url.split('?')
-    const match = /^\/api\/projects\/([^/]+)\/experiments(?:\/([^/]+)(\/validity)?)?$/.exec(path!)
+    const match = /^\/api\/projects\/([^/]+)\/experiments(?:\/([^/]+)(\/validity|\/history)?)?$/.exec(path!)
     if (!match) return error(404, 'not-found')
-    const [, projectId, id, validity] = match
+    const [, projectId, id, action] = match
+    const validity = action === '/validity'
     const me = team.role === 'admin' ? 'm1' : 'm2'
     const fieldsOf = (value: unknown) => value as Record<string, string | null>
     const invalid = (f: Record<string, string | null>) =>
-      (['name', 'testDate', 'vin', 'vehicleModel'] as const).find((k) => !f[k] || String(f[k]).trim() === '') ?? (/^[A-Za-z0-9-]{3,32}$/.test(String(f.vin).trim()) ? null : 'vin')
+      (['name', 'vin'] as const).find((k) => !f[k] || String(f[k]).trim() === '') ?? (/^[A-Za-z0-9._-]{1,32}$/.test(String(f.vin).trim()) ? null : 'vin')
 
     if (id === 'import' && method === 'POST') {
       const sent = (body?.rows ?? []) as { row: number; validity: string; fields: Record<string, string | null> }[]
@@ -283,7 +361,7 @@ export function installFakeApi(
       const wanted = query.get('validity')
       const testId = query.get('testId')
       const matches = experiments.filter(
-        (e) => (!text || String(e.vin).toLowerCase().includes(text) || String(e.name).toLowerCase().includes(text)) && (!wanted || e.validity === wanted) && (!testId || e.testId === testId),
+        (e) => e.projectId === projectId && (!text || String(e.vin).toLowerCase().includes(text) || String(e.name).toLowerCase().includes(text)) && (!wanted || e.validity === wanted) && (!testId || e.testId === testId),
       )
       const page = Number(query.get('page') ?? 1)
       const size = Number(query.get('pageSize') ?? 25)
@@ -293,19 +371,30 @@ export function installFakeApi(
       const f = fieldsOf(body?.fields)
       const bad = invalid(f)
       if (bad) return error(400, 'field-invalid', bad)
+      if (registrationFailures > 0) {
+        registrationFailures -= 1
+        return error(409, 'shared-disconnected')
+      }
+      const retried = experiments.find((e) => e.opId === body?.opId)
+      if (retried) return Response.json(retried, { status: 201 })
       const created = {
-        id: `e${experiments.length + 1}`, projectId, categoryId: body?.categoryId, testId: body?.testId, ...f, vin: String(f.vin).trim().toUpperCase(),
-        executorName: 'Ada', registeredBy: me, registeredByName: 'Ada', createdAt: '2026-11-26T08:00:00Z', updatedAt: '2026-11-26T08:00:00Z',
-        validity: 'pending', version: 1, syncState: 'synced', syncError: null,
+        id: `e${experiments.length + 1}`, opId: body?.opId, projectId, categoryId: body?.categoryId ?? '', testId: body?.testId, ...f, vin: String(f.vin).trim().toUpperCase(),
+        testDate: f.testDate ?? '', vehicleModel: f.vehicleModel ?? '', executorId: f.executorId ?? '', executorName: '',
+        registeredBy: me, registeredByName: 'Ada', createdAt: '2026-11-26T08:00:00Z', updatedAt: '2026-11-26T08:00:00Z',
+        validity: 'pending', version: options.registration?.syncState === 'pending' ? 0 : 1, syncState: options.registration?.syncState ?? 'synced', syncError: null,
       }
       experiments.push(created)
       return Response.json(created, { status: 201 })
     }
     const target = experiments.find((e) => e.id === id) as Record<string, unknown> | undefined
     if (!target) return error(404, 'not-found')
+    if (method === 'GET' && action === '/history') return Response.json((target.history as unknown[] | undefined) ?? [])
     if (method === 'GET') return Response.json(target)
+    const record = (kind: string, changes: { field: string; before: unknown; after: unknown }[]) =>
+      ((target.history ??= []) as unknown[]).push({ seq: 100 + ((target.history as unknown[]).length), at: '2026-11-27T09:00:00Z', actorId: me, actorName: me === 'm1' ? 'Ada' : 'Bob', kind, changes })
     if (validity) {
-      if (team.role !== 'admin' && target.executorId !== me) return error(403, 'forbidden')
+      if (target.registeredBy !== me) return error(403, 'forbidden')
+      record('validity', [{ field: 'validity', before: target.validity, after: body?.validity }])
       Object.assign(target, { validity: body?.validity, version: Number(target.version) + 1 })
       return Response.json(target)
     }
@@ -313,6 +402,7 @@ export function installFakeApi(
     const f = fieldsOf(body?.fields)
     const bad = invalid(f)
     if (bad) return error(400, 'field-invalid', bad)
+    record('edited', Object.keys(f).filter((k) => (target[k] ?? null) !== (f[k] ?? null) && (target[k] || f[k])).map((k) => ({ field: k, before: target[k] || null, after: f[k] || null })))
     Object.assign(target, f, { version: Number(target.version) + 1 })
     return Response.json(target)
   }
@@ -342,6 +432,27 @@ export function installFakeApi(
       target.tests.push(created)
       return Response.json(created, { status: 201 })
     }
+    const organization = /^\/api\/projects\/([^/]+)\/(organization-history|resource-folders\/([^/]+)\/move)$/.exec(url)
+    if (organization) {
+      const owner = projects.find((p) => p.id === organization[1])
+      if (!owner) return error(404, 'not-found')
+      if (organization[2] === 'organization-history') return Response.json(history)
+      const moved = owner.folders.find((f) => f.id === organization[3])
+      if (!moved) return error(404, 'not-found')
+      if (moved.version !== body?.baseVersion) return error(409, 'version-conflict')
+      const parentId = (body?.parentId as string | null | undefined) || null
+      const destination = parentId ? owner.folders.find((f) => f.id === parentId) : undefined
+      if (parentId && !destination) return error(404, 'not-found')
+      if (destination?.archived || moved.archived) return error(409, 'archived')
+      for (let n = destination; n; n = owner.folders.find((f) => f.id === n?.parentId)) if (n.id === moved.id) return error(409, 'invalid-target')
+      if (parentId === moved.parentId) return error(409, 'invalid-target')
+      if (clash(owner.folders, moved.name, parentId)) return error(409, 'name-conflict')
+      const from = folderPath(owner, moved.id)
+      moved.parentId = parentId
+      moved.version++
+      record('folder-moved', moved.id, moved.name, from, folderPath(owner, moved.id))
+      return new Response(null, { status: 204 })
+    }
     const route = /^\/api\/projects(?:\/([^/]+)(?:\/(categories|resource-folders)(?:\/([^/]+))?)?)?$/.exec(url.split('?')[0]!)
     if (!route) return error(404, 'not-found')
     const [, projectId, kind, itemId] = route
@@ -359,7 +470,7 @@ export function installFakeApi(
       if (!project) return error(404, 'not-found')
       if (project.archived) return error(409, 'archived')
       const list = kind === 'categories' ? project.categories : project.folders
-      const parentId = kind === 'categories' ? ((body?.parentId as string | undefined) ?? null) : null
+      const parentId = (body?.parentId as string | undefined) ?? null
       if (clash(list, name, parentId)) return error(409, 'name-conflict')
       const created = node(`n${nextId++}`, name, parentId)
       list.push(created)
@@ -367,12 +478,21 @@ export function installFakeApi(
     }
 
     if (method === 'PATCH') {
-      if (team.role !== 'admin') return error(403, 'device-not-approved')
+      // Any approved member renames a folder; everything else stays with administrators.
+      if (team.role !== 'admin' && !(kind === 'resource-folders' && typeof body?.archived !== 'boolean')) return error(403, 'device-not-approved')
       const target = !kind ? project : (kind === 'categories' ? project?.categories : project?.folders)?.find((n) => n.id === itemId)
       if (!target) return error(404, 'not-found')
       if (target.version !== body?.baseVersion) return error(409, 'version-conflict')
       if (typeof body?.name === 'string') {
         if (bad(body.name)) return error(400, 'name-invalid', 'name')
+        const list = kind === 'categories' ? project?.categories : kind === 'resource-folders' ? project?.folders : undefined
+        if (list && (target as FakeNode).parentId !== undefined && list.some((n) => n.id !== target.id && n.parentId === (target as FakeNode).parentId && n.name.toLowerCase() === String(body.name).trim().toLowerCase()))
+          return error(409, 'name-conflict', 'name')
+        if (kind === 'resource-folders' && project && target.name !== body.name.trim()) {
+          const before = folderPath(project, target.id)
+          const renamed = body.name.trim()
+          record('folder-renamed', target.id, renamed, before, [...before.slice(0, -1), renamed])
+        }
         target.name = body.name.trim()
       }
       if (typeof body?.archived === 'boolean') target.archived = body.archived

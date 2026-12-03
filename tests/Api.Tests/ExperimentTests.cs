@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -93,10 +93,10 @@ public class ExperimentTests : IDisposable
     [Theory]
     [InlineData("name", "")]
     [InlineData("testDate", "2026-13-01")]
-    [InlineData("vin", "x")]
-    [InlineData("vehicleModel", " ")]
-    [InlineData("executorId", "")]
-    public async Task Each_required_field_is_checked_and_named_in_the_error(string field, string value)
+    [InlineData("vin", "has space")]
+    [InlineData("vin", "")]
+    [InlineData("vehicleModel", "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789X")]
+    public async Task Each_checked_field_is_named_in_the_error(string field, string value)
     {
         var s = await SetupAsync();
         var fields = new Dictionary<string, object?>
@@ -137,8 +137,132 @@ public class ExperimentTests : IDisposable
         Assert.Single((await ListAsync(s.Engineer, s)).Items);
     }
 
+    private static Task<HttpResponseMessage> RegisterDirect(Computer by, Setup s, object fields, string? opId = null, string? validity = null) =>
+        by.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments", new { opId = opId ?? Op(), validity, fields });
+
+    [Theory]
+    [InlineData("A1")]
+    [InlineData("7")]
+    [InlineData("LVSHCAMB1CE054249")]
+    public async Task A_project_entry_needs_only_a_vehicle_identifier_and_a_test_name_and_a_colleague_sees_it(string vehicle)
+    {
+        var s = await SetupAsync();
+
+        var created = await Created(await RegisterDirect(s.Engineer, s, new { name = " Cold start ", vin = vehicle }));
+        var seen = Assert.Single((await Query(s.Other, s, "")).Items);
+
+        Assert.Equal("synced", created.SyncState);
+        Assert.Equal(created.Id, seen.Id);
+        Assert.Equal("Cold start", seen.Name);
+        Assert.Equal(vehicle, seen.Vin);
+        Assert.Equal("", seen.CategoryId);
+        Assert.Null(seen.TestId);
+        Assert.Equal("", seen.TestDate);
+        Assert.Equal("", seen.VehicleModel);
+        Assert.Equal("", seen.ExecutorId);
+        Assert.Null(seen.BatteryConfig);
+        Assert.Null(seen.Comment);
+        Assert.Equal(s.EngineerId, seen.RegisteredBy);
+        Assert.Equal("Engineer Eve", seen.RegisteredByName);
+        Assert.NotEqual(default, seen.CreatedAt);
+    }
+
     [Fact]
-    public async Task Registering_for_a_colleague_records_both_people_and_only_the_executor_or_an_administrator_can_judge()
+    public async Task Optional_fields_that_are_blank_are_stored_as_not_provided_and_a_given_value_is_trimmed()
+    {
+        var s = await SetupAsync();
+
+        var blank = await Created(await RegisterDirect(s.Engineer, s,
+            new { name = "Blank", vin = "a1", testDate = "", vehicleModel = "  ", executorId = " ", batteryConfig = " ", comment = "\n" }));
+        var given = await Created(await RegisterDirect(s.Engineer, s,
+            new { name = "Given", vin = "a2", testDate = "2026-03-11", vehicleModel = " BYD Han ", executorId = s.OtherId, batteryConfig = " 75 kWh ", comment = " note " }));
+
+        Assert.Equal(("", "", "", null, null, "A1"), (blank.TestDate, blank.VehicleModel, blank.ExecutorId, blank.BatteryConfig, blank.Comment, blank.Vin));
+        Assert.Equal(("2026-03-11", "BYD Han", s.OtherId, "75 kWh", "note"), (given.TestDate, given.VehicleModel, given.ExecutorId, given.BatteryConfig, given.Comment));
+        Assert.Equal(HttpStatusCode.BadRequest, (await RegisterDirect(s.Engineer, s, new { name = "Bad", vin = "A3", testDate = "2026-13-01" })).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("name")]
+    [InlineData("vin")]
+    public async Task A_project_entry_without_its_vehicle_or_test_name_is_refused_and_names_the_field(string missing)
+    {
+        var s = await SetupAsync();
+        var fields = new Dictionary<string, object?> { ["name"] = "Cold start", ["vin"] = "A1" };
+        fields.Remove(missing);
+
+        var response = await RegisterDirect(s.Engineer, s, fields);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(missing, (await response.Content.ReadFromJsonAsync<ApiErrorBody>())?.Field);
+        Assert.Empty((await Query(s.Engineer, s, "")).Items);
+    }
+
+    [Fact]
+    public async Task Project_entries_with_the_same_vehicle_name_and_date_are_independent_but_retrying_one_operation_adds_nothing()
+    {
+        var s = await SetupAsync();
+        var fields = new { name = "Cold start", vin = "A1", testDate = "2026-03-11" };
+        var op = Op();
+
+        var first = await Created(await RegisterDirect(s.Engineer, s, fields, op));
+        var retry = await Created(await RegisterDirect(s.Engineer, s, fields, op));
+        var second = await Created(await RegisterDirect(s.Engineer, s, fields));
+
+        Assert.Equal(first.Id, retry.Id);
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(2, (await Query(s.Admin, s, "")).Total);
+    }
+
+    [Fact]
+    public async Task A_new_entry_always_starts_pending_and_cannot_be_registered_as_valid()
+    {
+        var s = await SetupAsync();
+
+        var created = await Created(await RegisterDirect(s.Engineer, s, new { name = "Cold start", vin = "A1" }, validity: "valid"));
+
+        Assert.Equal(Validities.Pending, created.Validity);
+    }
+
+    [Fact]
+    public async Task Project_entries_and_legacy_category_records_share_one_ledger_and_an_entry_can_be_edited_and_judged()
+    {
+        var s = await SetupAsync();
+        var legacy = await Created(await Register(s.Engineer, s, Fields(s.EngineerId)));
+        var direct = await Created(await RegisterDirect(s.Engineer, s, new { name = "Direct", vin = "A1" }));
+
+        var edit = await s.Engineer.Browser.PutAsync($"/api/projects/{s.ProjectId}/experiments/{direct.Id}",
+            new { opId = Op(), baseVersion = 1, fields = new { name = "Direct", vin = "A1", comment = "added later" } });
+        var judged = await s.Engineer.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/{direct.Id}/validity", new { opId = Op(), baseVersion = 2, validity = "valid" });
+
+        Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, judged.StatusCode);
+        var all = (await Query(s.Other, s, "")).Items;
+        Assert.Equal(2, all.Count);
+        Assert.Equal("added later", all.Single(i => i.Id == direct.Id).Comment);
+        Assert.Equal(s.CategoryId, all.Single(i => i.Id == legacy.Id).CategoryId);
+        Assert.Single((await ListAsync(s.Other, s)).Items);
+    }
+
+    [Fact]
+    public async Task A_project_entry_saved_offline_is_published_once_when_the_drive_returns()
+    {
+        var s = await SetupAsync();
+        await ListAsync(s.Engineer, s);
+        var hidden = _share.Path + "-offline";
+        Directory.Move(_share.Path, hidden);
+
+        var saved = await Created(await RegisterDirect(s.Engineer, s, new { name = "Field", vin = "A1" }));
+        Directory.Move(hidden, _share.Path);
+        await s.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+        await s.Engineer.Services.GetRequiredService<SyncEngine>().RunAsync();
+
+        Assert.Equal("pending", saved.SyncState);
+        Assert.Equal("Field", Assert.Single((await Query(s.Other, s, "")).Items).Name);
+    }
+
+    [Fact]
+    public async Task Registering_for_a_colleague_records_both_people_and_only_the_submitter_can_judge()
     {
         var s = await SetupAsync();
         var created = await Created(await Register(s.Other, s, Fields(s.EngineerId)));
@@ -146,31 +270,95 @@ public class ExperimentTests : IDisposable
         Assert.Equal(s.EngineerId, created.ExecutorId);
         string Url(string id) => $"/api/projects/{s.ProjectId}/experiments/{id}/validity";
 
-        var denied = await s.Other.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 1, validity = "valid" });
-        var judged = await s.Engineer.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 1, validity = "valid" });
-        var reversed = await s.Admin.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 2, validity = "invalid" });
+        var byExecutor = await s.Engineer.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 1, validity = "valid" });
+        var byAdmin = await s.Admin.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 1, validity = "invalid" });
+        Assert.Equal(HttpStatusCode.Forbidden, byExecutor.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, byAdmin.StatusCode);
+        Assert.Equal(Validities.Pending, Assert.Single((await ListAsync(s.Admin, s)).Items).Validity);
 
-        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        var judged = await s.Other.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 1, validity = "valid" });
+        var reversed = await s.Other.Browser.PostAsync(Url(created.Id), new { opId = Op(), baseVersion = 2, validity = "invalid" });
+
         Assert.Equal(HttpStatusCode.OK, judged.StatusCode);
         Assert.Equal(HttpStatusCode.OK, reversed.StatusCode);
-        Assert.Equal(Validities.Invalid, Assert.Single((await ListAsync(s.Other, s)).Items).Validity);
+        Assert.Equal(Validities.Invalid, Assert.Single((await ListAsync(s.Engineer, s)).Items).Validity);
     }
 
     [Fact]
-    public async Task The_registrant_the_executor_and_an_administrator_can_edit_but_nobody_else()
+    public async Task Any_approved_member_can_edit_basic_fields_without_changing_the_submitter_or_the_validity()
+    {
+        var s = await SetupAsync();
+        var created = await Created(await Register(s.Other, s, Fields(s.EngineerId)));
+        await s.Other.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}/validity", new { opId = Op(), baseVersion = 1, validity = "valid" });
+        string Url() => $"/api/projects/{s.ProjectId}/experiments/{created.Id}";
+
+        var byAdmin = await s.Admin.Browser.PutAsync(Url(), new { opId = Op(), baseVersion = 2, fields = Fields(s.AdminId, "Renamed by admin", comment: "checked") });
+        var byExecutor = await s.Engineer.Browser.PutAsync(Url(), new { opId = Op(), baseVersion = 3, fields = Fields(s.AdminId, "Renamed by admin", comment: "executor note") });
+
+        Assert.Equal(HttpStatusCode.OK, byAdmin.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, byExecutor.StatusCode);
+        var item = Assert.Single((await ListAsync(s.Engineer, s)).Items);
+        Assert.Equal("executor note", item.Comment);
+        Assert.Equal(s.AdminId, item.ExecutorId);
+        Assert.Equal(s.OtherId, item.RegisteredBy);
+        Assert.Equal(Validities.Valid, item.Validity);
+        Assert.Equal(4, item.Version);
+    }
+
+    [Fact]
+    public async Task A_rejected_judgement_or_a_stale_edit_leaves_the_published_record_unchanged()
+    {
+        var s = await SetupAsync();
+        var created = await Created(await Register(s.Other, s, Fields(s.EngineerId)));
+
+        var rejected = await s.Engineer.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}/validity",
+            new { opId = Op(), baseVersion = 1, validity = "invalid" });
+        var stale = await s.Admin.Browser.PutAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}",
+            new { opId = Op(), baseVersion = 0, fields = Fields(s.EngineerId, "Stale") });
+
+        Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var item = Assert.Single((await ListAsync(s.Other, s)).Items);
+        Assert.Equal(Validities.Pending, item.Validity);
+        Assert.Equal("Cold start", item.Name);
+    }
+
+    [Fact]
+    public async Task The_history_lists_registration_edits_and_validity_with_operator_time_and_before_after_values()
+    {
+        var s = await SetupAsync();
+        var created = await Created(await Register(s.Other, s, Fields(s.EngineerId)));
+        s.Admin.Factory.Time.Advance(TimeSpan.FromMinutes(5));
+        await s.Admin.Browser.PutAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}",
+            new { opId = Op(), baseVersion = 1, fields = Fields(s.AdminId, "Cold start", comment: "checked") });
+        await s.Other.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}/validity", new { opId = Op(), baseVersion = 2, validity = "valid" });
+
+        var response = await s.Engineer.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}/history");
+        var history = (await response.Content.ReadFromJsonAsync<List<ExperimentHistoryEntry>>(Json))!;
+
+        Assert.Equal(["registered", "edited", "validity"], history.Select(h => h.Kind).ToArray());
+        Assert.Equal([s.OtherId, s.AdminId, s.OtherId], history.Select(h => h.ActorId).ToArray());
+        Assert.Equal("Other Olga", history[0].ActorName);
+        Assert.True(history[1].At > history[0].At);
+        var edit = history[1].Changes;
+        Assert.Contains(edit, c => c.Field == "executorId" && c.Before == "Engineer Eve" && c.After == "Admin Ada");
+        Assert.Contains(edit, c => c.Field == "comment" && c.Before is null && c.After == "checked");
+        Assert.DoesNotContain(edit, c => c.Field == "name");
+        var judged = Assert.Single(history[2].Changes);
+        Assert.Equal(("validity", "pending", "valid"), (judged.Field, judged.Before, judged.After));
+    }
+
+    [Fact]
+    public async Task A_record_without_published_history_answers_an_empty_history_and_an_unknown_one_is_not_found()
     {
         var s = await SetupAsync();
         var created = await Created(await Register(s.Engineer, s, Fields(s.EngineerId)));
-        string Url() => $"/api/projects/{s.ProjectId}/experiments/{created.Id}";
 
-        var stranger = await s.Other.Browser.PutAsync(Url(), new { opId = Op(), baseVersion = 1, fields = Fields(s.EngineerId, "Hacked") });
-        var admin = await s.Admin.Browser.PutAsync(Url(), new { opId = Op(), baseVersion = 1, fields = Fields(s.EngineerId, "Renamed by admin", comment: "checked") });
+        var known = await s.Admin.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{created.Id}/history");
+        var unknown = await s.Admin.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{Guid.NewGuid()}/history");
 
-        Assert.Equal(HttpStatusCode.Forbidden, stranger.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
-        var item = Assert.Single((await ListAsync(s.Engineer, s)).Items);
-        Assert.Equal("Renamed by admin", item.Name);
-        Assert.Equal(2, item.Version);
+        Assert.Equal("registered", Assert.Single((await known.Content.ReadFromJsonAsync<List<ExperimentHistoryEntry>>(Json))!).Kind);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
     }
 
     [Fact]
@@ -338,6 +526,44 @@ public class ExperimentTests : IDisposable
     }
 
     [Fact]
+    public async Task A_fresh_profile_reads_the_project_ledger_across_legacy_categories_without_merging_or_leaking_records()
+    {
+        var s = await SetupAsync();
+        var first = await Created(await Register(s.Engineer, s, new
+        {
+            name = "Warm-up", testDate = "2026-03-11", vin = "LVSHCAMB1CE054249", vehicleModel = "BYD Han",
+            executorId = s.EngineerId, batteryConfig = "FIGHTER", comment = "Original comment", dataset = "Historical dataset",
+            legacyUrl = @"\\old-server\share\capture",
+        }));
+        var category = (await (await s.Admin.Browser.PostAsync($"/api/projects/{s.ProjectId}/categories",
+            new { opId = Op(), name = "Summer" })).Content.ReadFromJsonAsync<NodeView>(Json))!;
+        var second = await Created(await s.Other.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments",
+            new { opId = Op(), categoryId = category.Id, fields = Fields(s.OtherId, "Warm-up") }));
+        var another = (await (await s.Admin.Browser.PostAsync("/api/projects", new { opId = Op(), name = "Another project" })).Content.ReadFromJsonAsync<ProjectView>(Json))!;
+        var otherCategory = (await (await s.Admin.Browser.PostAsync($"/api/projects/{another.Id}/categories",
+            new { opId = Op(), name = "Winter" })).Content.ReadFromJsonAsync<NodeView>(Json))!;
+        var privateRecord = await Created(await s.Admin.Browser.PostAsync($"/api/projects/{another.Id}/experiments",
+            new { opId = Op(), categoryId = otherCategory.Id, fields = Fields(s.AdminId, "Warm-up") }));
+
+        var fresh = await JoinedAsync("Fresh reader", s.Admin);
+        var ledger = await Query(fresh, s, "");
+        Assert.Equal(new[] { first.Id, second.Id }.Order(), ledger.Items.Select(row => row.Id).Order());
+        Assert.Equal(2, ledger.Total);
+        Assert.Equal(first.CategoryId, ledger.Items.Single(row => row.Id == first.Id).CategoryId);
+        Assert.Equal(second.TestId, ledger.Items.Single(row => row.Id == second.Id).TestId);
+        var oldLink = await fresh.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{first.Id}");
+        oldLink.EnsureSuccessStatusCode();
+        var details = (await oldLink.Content.ReadFromJsonAsync<ExperimentView>(Json))!;
+        Assert.Equal("Original comment", details.Comment);
+        Assert.Equal("Historical dataset", details.Dataset);
+        Assert.Equal(@"\\old-server\share\capture", details.LegacyUrl);
+        Assert.Equal("FIGHTER", details.BatteryConfig);
+        Assert.Equal(first.RegisteredBy, details.RegisteredBy);
+        Assert.Equal(first.CreatedAt, details.CreatedAt);
+        Assert.Equal(HttpStatusCode.NotFound, (await fresh.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{privateRecord.Id}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Existing_records_are_grouped_and_keep_their_original_ids()
     {
         var s = await SetupAsync();
@@ -411,6 +637,9 @@ public class ExperimentTests : IDisposable
             var test = Assert.Single(Assert.Single(stale.Projects).Tests!);
             Assert.True(test.PendingOnly);
             var draft = Assert.Single((await Query(s.Engineer, s, $"testId={test.Id}")).Items);
+            var projectDraft = Assert.Single((await Query(s.Engineer, s, "")).Items);
+            Assert.Equal(id, projectDraft.Id);
+            Assert.Equal(draft.TestId, projectDraft.TestId);
             Assert.Equal(id, draft.Id);
             Assert.Equal("field note", draft.Comment);
         }
@@ -560,7 +789,7 @@ public class ExperimentTests : IDisposable
         var result = await Imported(await Import(s.Engineer, s, Op(),
             Row(2, Fields(s.EngineerId, "Cold start", vin: "LVSHCAMB1CE054249"), "valid"),
             Row(3, Fields(s.OtherId, "Hot soak", date: "2026-03-12", vin: "lvshcamb1ce054250")),
-            Row(4, Fields(s.EngineerId, "Bad VIN", vin: "x")),
+            Row(4, Fields(s.EngineerId, "Bad VIN", vin: "bad vin")),
             Row(5, Fields("someone-who-left", "Stranger")),
             Row(6, Fields(s.EngineerId, "Odd state"), "maybe")));
 
@@ -631,6 +860,86 @@ public class ExperimentTests : IDisposable
         Assert.Equal(2, result.Created);
         Assert.Equal(2, run.Published);
         Assert.Equal(2, (await ListAsync(s.Other, s)).Items.Count);
+    }
+
+    private static Task<HttpResponseMessage> ImportToProject(Computer by, Setup s, string batchId, params object[] rows) =>
+        by.Browser.PostAsync($"/api/projects/{s.ProjectId}/experiments/import", new { batchId, rows });
+
+    private static async Task<ExperimentList> ListProjectAsync(Computer by, Setup s) =>
+        (await (await by.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments")).Content.ReadFromJsonAsync<ExperimentList>(Json))!;
+
+    private static object ProjectRow(int row, object fields, string? validity = null, string? evidence = null) => new { row, validity, fields, evidence };
+
+    [Fact]
+    public async Task A_project_import_registers_independent_entries_with_only_the_required_fields_and_keeps_repeated_values()
+    {
+        var s = await SetupAsync();
+        var same = new { name = "Cold start", vin = "A1", testDate = "2026-03-11" };
+
+        var result = await Imported(await ImportToProject(s.Other, s, Op(),
+            ProjectRow(2, same), ProjectRow(3, same),
+            ProjectRow(4, new { name = "Bare", vin = "A2" }),
+            ProjectRow(5, new { name = "Old", vin = "A3", dataset = "D:\\legacy\\set1", legacyUrl = @"\\share\old\run1" })));
+
+        Assert.Equal(4, result.Created);
+        var all = (await ListProjectAsync(s.Admin, s)).Items.OrderBy(e => e.Name).ThenBy(e => e.Vin).ToList();
+        Assert.Equal(4, all.Count);
+        Assert.All(all, e => Assert.Equal("", e.CategoryId));
+        Assert.All(all, e => Assert.Equal(s.OtherId, e.RegisteredBy));
+        Assert.Equal(2, all.Count(e => e.Name == "Cold start"));
+        var bare = all.Single(e => e.Name == "Bare");
+        Assert.Equal(("", "", ""), (bare.TestDate, bare.VehicleModel, bare.ExecutorId));
+        var old = all.Single(e => e.Name == "Old");
+        Assert.Equal(("D:\\legacy\\set1", @"\\share\old\run1"), (old.Dataset, old.LegacyUrl));
+    }
+
+    [Fact]
+    public async Task Sending_a_project_import_again_creates_nothing_twice()
+    {
+        var s = await SetupAsync();
+        var batch = Op();
+        var rows = new[] { ProjectRow(2, new { name = "One", vin = "A1" }), ProjectRow(3, new { name = "One", vin = "A1" }) };
+
+        var first = await Imported(await ImportToProject(s.Engineer, s, batch, rows));
+        var again = await Imported(await ImportToProject(s.Engineer, s, batch, rows));
+
+        Assert.Equal(first.Rows.Select(r => r.Id), again.Rows.Select(r => r.Id));
+        Assert.Equal(2, (await ListProjectAsync(s.Admin, s)).Items.Count);
+    }
+
+    [Fact]
+    public async Task An_imported_row_keeps_the_source_row_color_evidence_in_its_history_without_deciding_validity()
+    {
+        var s = await SetupAsync();
+
+        var result = await Imported(await ImportToProject(s.Engineer, s, Op(),
+            ProjectRow(2, new { name = "Colored", vin = "A1" }, "valid", "colored:rgb FFC6EFCE"),
+            ProjectRow(3, new { name = "Plain", vin = "A2" }, null, "uncolored")));
+
+        var colored = await s.Admin.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{result.Rows[0].Id}/history");
+        var plain = await s.Admin.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/{result.Rows[1].Id}/history");
+        var coloredHistory = Assert.Single((await colored.Content.ReadFromJsonAsync<List<ExperimentHistoryEntry>>(Json))!);
+        var plainHistory = Assert.Single((await plain.Content.ReadFromJsonAsync<List<ExperimentHistoryEntry>>(Json))!);
+
+        Assert.Equal("colored:rgb FFC6EFCE", Assert.Single(coloredHistory.Changes, c => c.Field == "validityEvidence").After);
+        Assert.Equal("uncolored", Assert.Single(plainHistory.Changes, c => c.Field == "validityEvidence").After);
+        var items = (await ListProjectAsync(s.Admin, s)).Items;
+        Assert.Equal(Validities.Valid, items.Single(e => e.Name == "Colored").Validity);
+        Assert.Equal(Validities.Pending, items.Single(e => e.Name == "Plain").Validity);
+    }
+
+    [Fact]
+    public async Task A_project_import_is_refused_for_an_archived_project_and_rejects_a_row_without_a_vehicle_identifier()
+    {
+        var s = await SetupAsync();
+
+        var result = await Imported(await ImportToProject(s.Engineer, s, Op(), ProjectRow(2, new { name = "No vehicle" }), ProjectRow(3, new { name = "Fine", vin = "A1" })));
+        var project = (await (await s.Admin.Browser.GetAsync("/api/catalog")).Content.ReadFromJsonAsync<CatalogView>(Json))!.Projects[0];
+        await s.Admin.Browser.PatchAsync($"/api/projects/{s.ProjectId}", new { opId = Op(), archived = true, baseVersion = project.Version });
+
+        Assert.Equal(("invalid", "vin"), (result.Rows[0].Status, result.Rows[0].Field));
+        Assert.Equal(1, result.Created);
+        Assert.Equal("archived", await CodeAsync(await ImportToProject(s.Engineer, s, Op(), ProjectRow(2, new { name = "Late", vin = "A1" }))));
     }
 
     private async Task<(string ProjectId, string CategoryId)> ExtraProjectAsync(Setup s, string name)

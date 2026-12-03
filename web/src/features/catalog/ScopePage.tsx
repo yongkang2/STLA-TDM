@@ -60,7 +60,7 @@ export function ScopePage({ section, importing = false }: { section: 'experiment
   const item = nodes.find((n) => n.id === itemId)
   const test = project.tests?.find((candidate) => candidate.id === testId && candidate.categoryId === item?.id)
   const recordId = query.get('test')
-  if (section === 'experiments' && recordId && !testId)
+  if (section === 'experiments' && recordId && itemId && !testId)
     return <LegacyRecordLink key={`${project.id}/${recordId}`} projectId={project.id} recordId={recordId} />
   if (section === 'experiments' && testId && !test)
     return <Empty description={t('error.not-found')} />
@@ -73,6 +73,21 @@ export function ScopePage({ section, importing = false }: { section: 'experiment
     !categoryTrail(project.categories, item.id).some((node) => node.archived) &&
     !project.categories.some((node) => node.parentId === item.id))
 
+  if (importing && !itemId) {
+    if (project.archived) return <Navigate to={testPath(project.id)} replace />
+    return (
+      <section className="scope">
+        <p className="path">
+          {t('nav.ledger')} — <Link to={testPath(project.id)}>{project.name}</Link>
+        </p>
+        <h1 ref={heading} tabIndex={-1}>{t('import.title')}</h1>
+        <div className="scope-body">
+          <ImportWizard projectId={project.id} projectName={project.name} onDone={() => void navigate(testPath(project.id))} />
+        </div>
+      </section>
+    )
+  }
+
   if (importing) {
     if (!test || !item || !canRegister || test.pendingOnly) return <Navigate to={testPath(project.id, item?.id, test?.id)} replace />
     const back = testPath(project.id, item.id, test.id)
@@ -84,7 +99,7 @@ export function ScopePage({ section, importing = false }: { section: 'experiment
         </p>
         <h1 ref={heading} tabIndex={-1}>{t('import.title')}</h1>
         <div className="scope-body">
-          <ImportWizard projectId={project.id} categoryId={item.id} test={test} onDone={() => void navigate(back)} />
+          <ImportWizard projectId={project.id} projectName={project.name} categoryId={item.id} test={test} onDone={() => void navigate(back)} />
         </div>
       </section>
     )
@@ -104,7 +119,9 @@ export function ScopePage({ section, importing = false }: { section: 'experiment
       </h1>
       <div className="scope-body">
         {section === 'resources' ? (
-          <ResourcesPanel projectId={project.id} folderId={item?.id} canUpload={!project.archived && !item?.archived} archived={Boolean(item?.archived)} />
+          <ResourcesPanel projectId={project.id} folderId={item?.id} records={itemId === 'records' ? { recordId: query.get('record') ?? undefined } : undefined} canUpload={!project.archived && !item?.archived} archived={Boolean(item?.archived)} />
+        ) : !itemId ? (
+          <ExperimentsPanel key={project.id} projectId={project.id} canRegister={!project.archived} />
         ) : test ? (
           <ExperimentsPanel key={test.id} projectId={project.id} test={test} canRegister={canRegister && !test.pendingOnly} />
         ) : (
