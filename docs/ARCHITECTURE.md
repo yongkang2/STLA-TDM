@@ -2,7 +2,7 @@
 
 STLA-TDM is a Windows local browser/server application: one ASP.NET Core process per computer serves React pages and the local API; SQLite keeps accounts, drafts, pending operations, and a rebuildable query index. The SMB share holds published receipts, metadata, manifests, and original files. No central application server is required.
 
-The [PRD](PRD.md) owns product requirements; the [project entry](README.md#current-status) records current scope and verification limits. Technical details below describe the current implementation, with legacy behavior explicitly scoped to compatibility routes.
+The [PRD](PRD.md) owns product requirements; the [project entry](README.md#current-status) records current scope and verification limits. Technical details below describe the current implementation, with retained historical APIs and replay independent of the current UI.
 
 ## Read by change
 
@@ -21,7 +21,7 @@ Each computer runs one local web process that serves both the browser pages and 
 
 | Layer | Choice | Rationale for this project |
 | --- | --- | --- |
-| Browser UI | React, TypeScript, Ant Design | The ledger, filters, Excel field mapping, and batch upload can use mature table and form components directly. TypeScript keeps field names, nullable values, and upload states consistent across pages; the server still validates input independently. |
+| Browser UI | React, TypeScript, Ant Design | The ledger, forms, folder browser and upload can use mature table and form components directly. TypeScript keeps field names, nullable values, and upload states consistent across pages; the server still validates input independently. |
 | Frontend build | Vite | Builds pages during development and produces static files at release time, distributed with the local service. Engineer computers only need a browser and the release package. |
 | Local service | C#, ASP.NET Core 10 LTS, Kestrel | One process handles authentication, business rules, and streaming of large files. The self-contained package includes the runtime, and Kestrel listens only on `127.0.0.1`, suitable for unzip-and-run on each computer. [Microsoft self-contained deployment](https://learn.microsoft.com/zh-cn/dotnet/core/deploying/) |
 | Local database | SQLite, Microsoft.Data.Sqlite | Local transactions save drafts and pending sync operations together, and SQL indexes support paginated queries by VIN. Indexes can be evicted; original files stay on the shared drive. Each computer opens its own local database, and team data is exchanged through shared publish records. [SQLite over a network file system](https://www.sqlite.org/useovernet.html) |
@@ -53,7 +53,7 @@ Registration flows through browser, local API, a local draft/outbox transaction,
 
 ### Current implementation and required adjustments
 
-Project-level registration, team editing, submitter-owned validity, nested folders and logical moves, unified search, and the calendar overview are present in the current source. Categories and named tests remain for older records and routes. See [current status](README.md#current-status) for verification limits and [record compatibility](architecture/records.md#test-definitions-and-existing-records) before changing those routes.
+Project-level registration, team editing, submitter-owned validity, nested folders and logical moves, unified search, and the calendar overview are present in the current source. Categories and named tests remain server data; browser links resolve to project Test records. The signed-in shell and project pages follow prototype A exclusively. See [current status](README.md#current-status) for verification limits and [record compatibility](architecture/records.md#test-definitions-and-existing-records) before changing those routes.
 
 ## 4. Data Model Design
 

@@ -109,7 +109,7 @@ loginForm.addEventListener("submit", (event) => {
     }
     registerForm.reset();
     loginForm.reset();
-    window.location.assign("index.html");
+    window.location.assign("overview/dist/preview.html");
   });
 });
 
