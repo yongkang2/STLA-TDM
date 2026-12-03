@@ -63,7 +63,7 @@ public sealed class OverviewService(CatalogService catalog, TeamService team, Wo
         var items = new List<ActivityItem>();
         foreach (var record in state.Experiments.Values)
         {
-            foreach (var h in record.History.Where(h => Inside(h.At)))
+            foreach (var h in record.History.Where(h => Inside(h.At) && h.Kind is HistoryKinds.Registered or HistoryKinds.Edited or HistoryKinds.Validity))
             {
                 var kind = h.Kind switch
                 {
