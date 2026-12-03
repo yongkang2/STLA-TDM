@@ -12,13 +12,22 @@ dotnet run --project server
 dotnet test StlaTdm.slnx
 ```
 
+### Put the current source on the desktop
+
+Double-click `Install STLA-TDM.cmd` in the repository root. Its window hides at once, a tray icon shows while it builds the current source with `scripts\publish.ps1 -SkipSmokeTest` (a few minutes; the .NET 10 SDK and Node.js 24 must be installed), and a message box reports the result. It copies the executable to `%LOCALAPPDATA%\Programs\STLA-TDM\STLA-TDM.exe` and points the **STLA-TDM** desktop shortcut, with the application logo, at it; the message box can start it right away. If that installed copy is running, the installer asks before closing it; other copies are left alone. The build log is `%TEMP%\STLA-TDM-install.log` and `.log.err`.
+
 ## Get the Windows application
 
-Download `STLA-TDM.exe` and its `.sha256` file from GitHub Releases. Verify the hash, save the executable in a permanent local folder, and double-click it. The same executable is available in a ZIP for download. Extract it before running so that the desktop shortcut points to a permanent file. GitHub Actions → Release package → Run workflow builds, checks and publishes the files. Re-running it for the same version replaces the assets.
+GitHub Releases offers two downloads, each with a `.sha256` file:
+
+- `STLA-TDM.exe`: verify the hash, save the executable in a permanent local folder, and double-click it.
+- `STLA-TDM-<version>-win-x64.zip`: contains the same `STLA-TDM.exe`, `Install STLA-TDM.cmd`, and `install-desktop.ps1`. Extract it and either double-click `Install STLA-TDM.cmd`, which installs the executable for the current Windows user as described above (without building) so the extracted folder can be deleted, or keep the folder and double-click `STLA-TDM.exe` directly.
+
+GitHub Actions → Release package → Run workflow builds, checks and publishes the files. Re-running it for the same version replaces the assets.
 
 ## Build the release package
 
-Run `.\scripts\publish.ps1` from the repository root with the .NET 10 SDK and Node.js 24. It builds the pages and publishes a self-contained Windows x64 executable in `artifacts\STLA-TDM.exe`. It also creates `artifacts\STLA-TDM-<version>-win-x64.zip` containing the same executable and SHA-256 files for both downloads. The smoke check starts the executable from another directory with a throwaway profile and verifies the Windows GUI subsystem, version, web page and JavaScript, loopback-only listener, single-instance behavior, and data location. `-SkipWeb` uses an existing page build, and `-SkipSmokeTest` only builds. CI retains the executable, ZIP, and checksums for 14 days.
+Run `.\scripts\publish.ps1` from the repository root with the .NET 10 SDK and Node.js 24. It builds the pages and publishes a self-contained Windows x64 executable in `artifacts\STLA-TDM.exe`. It also creates `artifacts\STLA-TDM-<version>-win-x64.zip` containing the same executable with the desktop installer, and SHA-256 files for both downloads. The smoke check starts the executable from another directory with a throwaway profile and verifies the Windows GUI subsystem, version, web page and JavaScript, loopback-only listener, single-instance behavior, and data location. `-SkipWeb` uses an existing page build, and `-SkipSmokeTest` only builds. CI retains the executable, ZIP, and checksums for 14 days.
 
 ## Start and upgrade the installed application
 

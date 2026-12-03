@@ -36,7 +36,7 @@ jobs:
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --title "STLA-TDM $version" --target $env:GITHUB_SHA `
-              --notes "Download STLA-TDM.exe for Windows x64, keep it in a permanent local folder, and double-click it. It opens in your browser and creates a desktop shortcut. The ZIP contains the same executable; extract it before running. SHA-256 files are included. 下载 STLA-TDM.exe 并保存到固定的本机文件夹后双击启动。程序会打开浏览器并创建桌面快捷方式。ZIP 包含同一个 EXE，请先解压。"
+              --notes "Windows x64. Either download STLA-TDM.exe, keep it in a permanent local folder, and double-click it; or extract the ZIP and double-click 'Install STLA-TDM.cmd', which installs the same executable for the current user and puts the STLA-TDM icon on the desktop. The program opens in your browser. SHA-256 files are included. 直接下载 STLA-TDM.exe 保存到固定的本机文件夹后双击启动；或解压 ZIP 后双击 'Install STLA-TDM.cmd'，它会为当前用户安装同一个 EXE 并在桌面生成 STLA-TDM 图标。程序在浏览器中打开。"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           gh release upload $tag $exe "$exe.sha256" $zip "$zip.sha256" --clobber
