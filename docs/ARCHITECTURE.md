@@ -12,7 +12,7 @@ The [PRD](PRD.md) owns product requirements; the [project entry](README.md#curre
 | Registration, edits, validity, import, history, or search | [Ledger and search](architecture/records.md) | `server/Features/Experiments`, `Search`; corresponding `web/src/features` |
 | Folders, originals, streaming, withdrawal, or material moves | [Files and catalog](architecture/files.md) | `server/Features/Catalog`, `Uploads` |
 | Receipts, locks, offline queue, retry, snapshots, or takeover | [Shared publishing](architecture/sync.md) | `server/Storage/SharedFolder`, `server/Features/Sync`, `Uploads` |
-| Local profile, migrations, cache, recovery, or executable | [Local data and recovery](architecture/local-data.md) | `server/Storage`, `server/Features/Experiments/CacheBudget.cs`, `scripts/publish.ps1` |
+| Local profile, migrations, cache, recovery, or executable | [Local data and recovery](architecture/local-data.md) | `server/Storage`, `server/Features/Experiments/CacheBudget.cs`, `scripts/publish.ps1`, `scripts/install-desktop.ps1` |
 | UI, localization, calendar, routing, layers, or motion | [Frontend conventions](architecture/frontend.md), [interaction contract](UX-CONTRACT.md), [visual direction](DESIGN.md) | `web/src/app`, `web/src/features`, `web/src/i18n` |
 
 ## 1. Technology Stack and Rationale
