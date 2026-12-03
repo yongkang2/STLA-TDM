@@ -116,7 +116,7 @@ On 2026-12-02, the user adopted `Apple设计系统_AI使用指南.doc` as the bu
 
 Use Apple's Human Interface Guidelines, with macOS Tahoe 26 application interfaces as the visual reference for this Windows-browser product. Preserve the reviewed product workflows, clear information hierarchy, and actual desktop-browser keyboard behavior. The user-supplied guide provides the design criteria; ui-ux-pro-max supplies supporting platform and usability checks.
 
-The selected Stellantis website blue is **`#243882`**, RGB **36, 56, 130**, observed on 2026-12-02 in the official page stylesheet. The stylesheet uses it for links (`p a`), headings (`h2,h3`), selected navigation, and blue call-to-action backgrounds (`.cta-c44 a`). Its use as the business UI brand color is confirmed. Semantic roles, accessible contrast, hover/pressed variants, and the overall light/dark palette require design verification. The YAML above records the existing runtime palette; update shared tokens together with implementation when the adjusted UI is built. [Official website](https://www.stellantis.com/en) · [Inspected page stylesheet](https://www.stellantis.com/etc.clientlibs/stellantis-corporate/clientlibs/clientlib-site-page.min.2aec8d0a39dc247d845456262e3da505.css)
+The selected Stellantis website blue is **`#243882`**, RGB **36, 56, 130**, observed on 2026-12-02 in the official page stylesheet. The stylesheet uses it for links (`p a`), headings (`h2,h3`), selected navigation, and blue call-to-action backgrounds (`.cta-c44 a`). Its use as the business UI brand color is confirmed. Semantic roles, accessible contrast, hover/pressed variants, and the overall light/dark palette require design verification. The YAML above records the dark sign-in and historical shell palette; the signed-in shell uses the light theme described below. Keep shared tokens synchronized with visual changes. [Official website](https://www.stellantis.com/en) · [Inspected page stylesheet](https://www.stellantis.com/etc.clientlibs/stellantis-corporate/clientlibs/clientlib-site-page.min.2aec8d0a39dc247d845456262e3da505.css)
 
 ### Typography, Controls, and Materials
 
@@ -136,7 +136,7 @@ Before implementing a representative page, inspect the official reference and th
 
 ## Existing Implementation Baseline
 
-The remaining sections and the YAML palette describe the current implementation. The approved direction above governs the planned business-page adjustment. Detailed layout and material decisions are resolved through the [interaction discussion](UX-CONTRACT.md).
+The YAML palette and dark surfaces below describe the sign-in theme and the earlier dark business shell. The signed-in application now uses the light business shell and calendar overview; see [current frontend implementation](architecture/frontend.md#frontend-development). The approved direction above governs further visual changes. Detailed layout and material decisions are resolved through the [interaction discussion](UX-CONTRACT.md).
 
 ## Overview
 
@@ -222,13 +222,13 @@ GSAP Core drives these transitions through `web/src/app/motion.ts`: one easing c
 
 ## Do's and Don'ts
 
-- The ledger conveys project scope and record relationships through region position and alignment. Text serves orientation, actions, status and error recovery. See the [frontend development guidelines](ARCHITECTURE.md#frontend-development-conventions).
+- The ledger conveys project scope and record relationships through region position and alignment. Text serves orientation, actions, status and error recovery. See the [frontend development guidelines](architecture/frontend.md#frontend-development).
 - Titles identify the project view, folder, or record; buttons use verbs such as "Register test" (登记试验), "Upload files" (上传文件) and "Retry failed items" (重试失败项). Important status information stays next to the related object.
 - Brand expression is concentrated in the wordmark, the blue palette and the type scale. Data areas use uniform neutral colors, simple tables and real data.
 
 
 ## Reviewed overview direction (2026-12-02)
 
-The user selected calendar-first variant A in the isolated [overview prototype](../prototype/overview/README.md), captured in PR #44. Use the current prototype as the basis for the other project and record screens. Keep the existing Stellantis wordmark artwork, render it in brand blue directly on the light sidebar without a blue badge, and omit the top-right avatar. The default preview hides variant comparison controls. The historical application theme below documents the current application; production integration remains separate from this design decision.
+The user selected calendar-first variant A in the isolated [overview prototype](../prototype/overview/README.md), captured in PR #44. Use the current prototype as the basis for the other project and record screens. Keep the existing Stellantis wordmark artwork, render it in brand blue directly on the light sidebar without a blue badge, and omit the top-right avatar. The default preview hides variant comparison controls. The signed-in application now implements the light shell and calendar overview; the isolated prototype remains a sample-data design reference. The dark palette is retained for sign-in and historical comparison.
 
 The selected prototype places STLA-TDM in the toolbar breadcrumb in place of Workspace. The sidebar retains only the Stellantis wordmark above navigation. Its project section uses a native expandable disclosure with a folder icon and chevron; the separate create-project button remains available when the list is collapsed. Project navigation scrolls within the sidebar when needed.

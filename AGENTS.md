@@ -1,23 +1,16 @@
 # STLA-TDM Agent Entry Point
 
-When starting a task, locate `docs/` from the repository root. Read the [contribution guide](docs/CONTRIBUTING.md) first, then read the body of [README.md](docs/README.md), [PRD.md](docs/PRD.md), and [ARCHITECTURE.md](docs/ARCHITECTURE.md) in that order. Before delivery, use the contribution guide to check that the documents were updated along with the actual changes.
+Start each task by reading the [contribution guide](docs/CONTRIBUTING.md), then the [project entry and documentation map](docs/README.md). Follow task pointers below before exploring or editing the relevant area.
 
-Both collaborators and their agents must follow the [GitHub workflow](docs/CONTRIBUTING.md#github-workflow). The first time you use a clone, enable the repository's push hook. Start each task on its own branch from the latest `main`, and merge every change through a PR after the other collaborator approves the current commit.
+## Read by task
 
-Follow the [language conventions](docs/CONTRIBUTING.md#language-conventions): branch names, commits, PRs, and documents are in English first. Every user-visible string in the application exists in both Chinese and English.
+- **Product behavior, fields, or permissions:** read the [PRD](docs/PRD.md) and [domain rules](docs/agents/domain.md).
+- **Implementation changes:** use the [architecture map](docs/ARCHITECTURE.md#read-by-change) to select the module reference; read related [acceptance cases](docs/product/acceptance.md).
+- **UI changes:** read the [interaction contract](docs/UX-CONTRACT.md), [visual specification](docs/DESIGN.md), and [frontend conventions](docs/architecture/frontend.md).
+- **Running, packaging, or upgrading:** read [run and release](docs/guides/run-and-release.md); for load runs, read the [load harness guide](docs/guides/load-simulation.md).
+- **Issues or feature specs:** read the [issue tracker conventions](docs/agents/issue-tracker.md). For incoming-issue triage, also read the [label mapping](docs/agents/triage-labels.md).
+- **Documentation structure:** use the [ownership map](docs/README.md#documentation-ownership) and update affected pointers and relative links in the same change.
 
-When releasing or changing the product version, assess the compatibility impact according to the [product versioning rules](docs/CONTRIBUTING.md#product-versioning) and explain the reason for the version bump in the PR.
+## Deliver
 
-## Agent skills
-
-### Issue tracker
-
-Before creating or working from issues or feature specs, read [the GitHub Issues conventions](docs/agents/issue-tracker.md).
-
-### Triage labels
-
-Before triaging incoming issues, read [the label mapping](docs/agents/triage-labels.md).
-
-### Domain docs
-
-Before exploring domain behavior or updating terms and decisions, read [the single-context domain rules](docs/agents/domain.md). The canonical glossary is `docs/GLOSSARY.md`.
+Use the contribution guide's [GitHub workflow](docs/CONTRIBUTING.md#github-workflow), [language conventions](docs/CONTRIBUTING.md#language-conventions), and [versioning rules](docs/CONTRIBUTING.md#product-versioning). Before delivery, complete its [documentation check](docs/CONTRIBUTING.md#ship-documentation-with-project-changes), report actual checks and their environment, and retain the stated company-acceptance limits.

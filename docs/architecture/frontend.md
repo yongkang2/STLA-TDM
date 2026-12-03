@@ -1,0 +1,48 @@
+# Frontend Conventions and Overview
+
+Read this reference when changing application UI, localization, routing, layers, motion, or the activity calendar. Visual decisions belong to [DESIGN.md](../DESIGN.md); user interaction and UI acceptance belong to [UX-CONTRACT.md](../UX-CONTRACT.md).
+
+## Interface language
+
+The browser UI supports `zh-CN` (Simplified Chinese) and `en-US` (English). All UI strings live in `web/src/i18n/en-US.json` and `web/src/i18n/zh-CN.json` and are rendered through a single translation function by key; components contain no hard-coded UI strings. On first launch the locale follows the browser language: `zh-*` maps to `zh-CN`, anything else to `en-US`. The selection is stored per local account in the SQLite user preferences (before sign-in, in browser `localStorage`) and is applied immediately without a page reload. Switching updates the Ant Design `ConfigProvider` locale, date formatting (dayjs locale), accessible names, and `<html lang>`.
+
+The frontend maps stable API error codes to localized messages. Missing keys fall back to `en-US`; a missing `zh-CN` key fails the type check. The interface-language rules below apply to every feature.
+
+## Frontend development
+
+Avoid unnecessary helper labels and explanations; let the layout itself do the explaining.
+
+The frontend uses the font sizes, colors, spacing, and motion from the [visual specification](../DESIGN.md), and handles lists, forms, and feedback according to the [UI interaction conventions](../UX-CONTRACT.md). The Ant Design theme and shared application styles are maintained in `web/src/app/`, and the wordmark and fonts are shipped with the local program. Before delivering UI changes, check structure, visual hierarchy, interaction states, content, and the component system against the [five-pass UI review](../UX-CONTRACT.md#five-pass-ui-review).
+
+### Overview activity
+
+`GET /api/overview/activity?from=&to=&projectId=` in `server/Features/Overview/` folds the existing published project logs into one feed: record registrations, basic edits and validity changes come from `Experiment.History` (shared-folder receipts) and uploads from the upload index (`ParentKind` experiment or folder). There is no separate audit source. `from`/`to` are ISO instants, `to` exclusive, at most 70 days; a missing or invalid window returns 400 `field-invalid`, an unknown project 404, and a device or member that is not approved is refused at the service boundary. Items are newest first with the actor, project, record or upload, and `stale` is true when the shared drive cannot be reached.
+
+The browser buckets items by its own local date. The web feature lives in `web/src/features/overview/` (`OverviewPage`, `Calendar`, `calendarDays`) with `web/src/api/overview.ts`. The signed-in shell now uses a light theme: `AppShell` nests a light Ant Design `ConfigProvider` (`lightAntdTheme` in `theme.ts`) and adds the `shell-light` class on `<html>` so portaled overlays follow; the sign-in page keeps the dark theme. The wordmark is a CSS mask in brand blue in the sidebar, and the toolbar shows the `STLA-TDM` name.
+
+### Shared theme and API client
+
+ `web/src/app/theme.ts` holds the values from the DESIGN.md YAML and maps them to the Ant Design `ConfigProvider`; `web/src/index.css` holds the shared application styles and layout. Encode Sans and its license live in `web/public/fonts/` and the wordmark in `web/src/assets/`; both ship with the build output served by the local service. Routing uses `react-router`. `web/src/api/client.ts` provides `apiFetch`, which turns the server's `{ code, message }` body into an `ApiError`; the stable error codes match `ErrorCodes` in `server/ApiError.cs`, plus the browser-only `unavailable` (local service unreachable) and `unknown`.
+
+The UI renders each code through the `error.<code>` message keys, and the server `message` is an English diagnostic that is never shown directly. Front-end tests use Vitest and Testing Library (`npm test`). The login page's star-orbit entrance animation, the GSAP drawer, and the business pages are added with their features.
+
+### Overlay levels and motion
+
+ `web/src/app/Layers.tsx` provides `LayerDrawer` and `LayerModal`, which features use instead of Ant Design `Drawer` and `Modal` (one-line confirmations still use `Modal.confirm` or `Popconfirm`). Which one a feature uses follows the [overlay rule](../UX-CONTRACT.md#components-and-feedback), and the look follows [Overlay Levels](../DESIGN.md#overlay-levels). Long multi-step work, currently the Excel import, is a route instead of an overlay. `web/src/app/motion.ts` holds the shared easing and durations for GSAP (`gsap` dependency); the layers, the page entrance, the sliding navigation highlight and the sidebar collapse use it, and it reports reduced motion so every transition can show its end state directly. `web/src/test/setup.ts` makes jsdom report reduced motion, so tests check states, not animation.
+
+### Overlay and motion rules
+
+- Choose the container by how much the task holds and whether the engineer must read the page beside it: a route for long multi-step work or wide editable tables, `LayerDrawer` for details, record forms and result lists read against the page, `LayerModal` for short blocking decisions. Do not import Ant Design `Drawer` or `Modal` in features, except `Modal.confirm` for one-line confirmations.
+- Never stack overlays for one task. A form that belongs to a drawer replaces the drawer's content and returns to it; a short item confirmation inside a drawer uses `Popconfirm` next to the action.
+- A drawer gives its context (for example the test) through `context` and names the record or form in `title`. A route-level page shows its parent in the breadcrumb and returns there when done.
+- An overlay stays mounted while it animates out. Drive it with a separate open flag, or keep the last shown data in state, so its content does not disappear mid-exit.
+- Animate only transform and opacity with GSAP, using the easing and durations from `motion.ts`, and skip the animation when `reducedMotion()` is true. CSS handles hover and press feedback (120 ms). Never animate width, height, margins or position, and add no looping or decorative motion.
+- Keep spacing on the 4 px scale from the `--space-*` tokens, and use the text roles (`--text`, `--muted`) instead of opacity for secondary text.
+
+### Interface language rules
+
+- Render every UI string through the translation function in `web/src/i18n/` by key; do not hard-code UI strings in components.
+- Every new or changed UI string is added to both `en-US.json` and `zh-CN.json` in the same change.
+- English is the source and key language: keys are English, and `en-US.json` is the reference text and fallback.
+- Locale-dependent output (Ant Design `ConfigProvider` locale, dayjs date formatting, accessible names, `<html lang>`) follows the current locale and updates on switch without a reload.
+- Server errors are displayed by mapping their stable error codes to localized messages. User data is shown as entered and never translated.
