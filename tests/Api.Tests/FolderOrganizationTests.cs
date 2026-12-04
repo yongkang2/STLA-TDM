@@ -129,7 +129,7 @@ public class FolderOrganizationTests : IDisposable
         var entry = Assert.Single(history, h => h.Kind == OrganizationKinds.FolderRenamed);
         Assert.Equal(("Engineer Eve", parent.Id, "ECU coding", "ECU 编码 files"), (entry.ActorName, entry.SubjectId, string.Join("/", entry.From), string.Join("/", entry.To)));
         Assert.True(Math.Abs((DateTimeOffset.UtcNow - entry.At).TotalMinutes) < 5);
-        Assert.Equal(2, history.Count(h => h.Kind == OrganizationKinds.FolderCreated));
+        Assert.Equal(3, history.Count(h => h.Kind == OrganizationKinds.FolderCreated));
     }
 
     [Fact]

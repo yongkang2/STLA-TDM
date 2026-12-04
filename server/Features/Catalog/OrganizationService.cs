@@ -19,6 +19,8 @@ public sealed class OrganizationService(CatalogService catalog, WorkspaceStore w
 
     public async Task MoveFolderAsync(string opId, string projectId, string folderId, string? parentId, int baseVersion, string actor)
     {
+        if (folderId == TestDataFolder.Id(projectId))
+            throw new CommitConflictException(ErrorCodes.InvalidTarget, "The Test data folder cannot be moved.");
         var shared = Shared();
         await catalog.RequireOpenProjectAsync(shared, projectId);
         var replayer = catalog.Project(shared, projectId);
@@ -59,7 +61,7 @@ public sealed class OrganizationService(CatalogService catalog, WorkspaceStore w
             }
             s.RequireOpenFolder(folderId);
             if (item.FolderId == folderId) throw new CommitConflictException(ErrorCodes.InvalidTarget, "The material is already in that folder.");
-            if (s.Uploads.Values.Any(u => u.FolderId == folderId && !u.Withdrawn && u.ItemId != itemId
+            if (s.Uploads.Values.Any(u => TestDataFolder.Location(projectId, u) == folderId && !u.Withdrawn && u.ItemId != itemId
                     && string.Equals(u.RootName, item.RootName, StringComparison.OrdinalIgnoreCase)))
                 throw new CommitConflictException(ErrorCodes.NameConflict, "The folder already has an item with that name.");
         }, null);

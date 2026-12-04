@@ -78,7 +78,7 @@ public sealed class UploadService(
         var parent = replayer.Read(s => experiment is null ? s.RequireOpenFolder(parentId) : s.Categories.GetValueOrDefault(experiment.CategoryId));
         if (parent is null && experiment?.CategoryId is not "") throw new UploadException(ErrorCodes.NotFound, "That resource folder does not exist.");
         if (parent?.Archived == true) throw new UploadException(ErrorCodes.Archived, experiment is null ? "The resource folder is archived." : "The category is archived.");
-        if (replayer.Read(s => s.Uploads.Values.Any(u => (parentKind == UploadParents.Folder ? u.FolderId == parentId : u.ParentKind == parentKind && u.ParentId == parentId) && !u.Withdrawn && string.Equals(u.RootName, name, StringComparison.OrdinalIgnoreCase))))
+        if (replayer.Read(s => s.Uploads.Values.Any(u => (parentKind == UploadParents.Folder ? TestDataFolder.Location(projectId, u) == parentId : u.ParentKind == parentKind && u.ParentId == parentId) && !u.Withdrawn && string.Equals(u.RootName, name, StringComparison.OrdinalIgnoreCase))))
         {
             throw new UploadException(ErrorCodes.NameConflict, "An upload with that name already exists here. Rename it or withdraw the existing one.", "name");
         }
@@ -227,7 +227,7 @@ public sealed class UploadService(
         var names = (await team.ListMembersAsync()).Members.ToDictionary(m => m.MemberId, m => m.DisplayName);
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
-        var published = replayer.Read(s => s.Uploads.Values.Where(u => parentKind == UploadParents.Folder ? u.FolderId == parentId : u.ParentKind == parentKind && u.ParentId == parentId).OrderBy(u => u.UploadedAt).ToList());
+        var published = replayer.Read(s => s.Uploads.Values.Where(u => parentKind == UploadParents.Folder ? TestDataFolder.Location(projectId, u) == parentId : u.ParentKind == parentKind && u.ParentId == parentId).OrderBy(u => u.UploadedAt).ToList());
         var waiting = outbox.List(account.Id, OutboxStatus.Pending, OutboxStatus.Blocked)
             .Where(o => o.Scope == projectId && o.Action == UploadActions.Withdraw).Select(o => o.TargetId).ToHashSet();
         var views = published.Select(u => View(u, names) with { WithdrawalPending = !u.Withdrawn && waiting.Contains(u.ItemId) }).ToList();

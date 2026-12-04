@@ -22,6 +22,11 @@ export interface ProjectView {
   directoryName: string
   archived: boolean
   version: number
+  description?: string
+  recordCount?: number
+  fileCount?: number
+  updatedAt?: string | null
+  testDataFolderId?: string | null
   categories: NodeView[]
   folders: NodeView[]
   tests?: TestDefinition[]
@@ -43,6 +48,8 @@ export const createCategory = (projectId: string, name: string, parentId?: strin
 
 export const createTest = (projectId: string, categoryId: string, name: string) =>
   postJson<TestDefinition>(`/api/projects/${projectId}/tests`, { opId: newOperationId(), parentId: categoryId, name })
+
+export const ensureTestDataFolder = (projectId: string) => postJson<NodeView>(`/api/projects/${projectId}/test-data-folder`, {})
 
 export const createFolder = (projectId: string, name: string, parentId?: string) =>
   postJson<NodeView>(`/api/projects/${projectId}/resource-folders`, { opId: newOperationId(), name, parentId })

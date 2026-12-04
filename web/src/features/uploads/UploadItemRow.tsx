@@ -1,8 +1,7 @@
-import { Link } from 'react-router'
-import { Button, Popconfirm } from 'antd'
+import { Button } from 'antd'
 import { useState, type ReactNode } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
-import { downloadUrl, listUploadEntries, withdrawUpload, type UploadEntry, type UploadItem } from '../../api/uploads.ts'
+import { downloadUrl, listUploadEntries, type UploadEntry, type UploadItem } from '../../api/uploads.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { formatBytes } from './collect.ts'
@@ -26,10 +25,9 @@ interface Props {
 }
 
 // One published or unfinished item: its details, the download of the original, and the withdrawal.
-export function UploadItemRow({ projectId, item, canWithdraw, selection, location, matches, extra, onMove, onChanged, onFailure }: Props) {
+export function UploadItemRow({ projectId, item, selection, location, matches, extra, onMove, onChanged, onFailure }: Props) {
   const { t, locale } = useI18n()
   const [entries, setEntries] = useState<UploadEntry[]>()
-  const [busy, setBusy] = useState(false)
 
   const format = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   const live = item.state === 'published' && !item.withdrawn
@@ -64,19 +62,6 @@ export function UploadItemRow({ projectId, item, canWithdraw, selection, locatio
     }
   }
 
-  const withdraw = async () => {
-    onFailure(undefined)
-    setBusy(true)
-    try {
-      await withdrawUpload(projectId, item.itemId)
-      onChanged()
-    } catch (error) {
-      onFailure(t(errorMessageKey(error)))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const summary =
     item.state === 'published'
       ? `${formatBytes(item.byteSize)} · ${t('uploads.entries', { count: item.entryCount })} · ${item.uploadedByName} · ${format(item.uploadedAt)}`
@@ -102,7 +87,6 @@ export function UploadItemRow({ projectId, item, canWithdraw, selection, locatio
       )}
       {item.withdrawalPending && <div className="upload-meta">{t('uploads.withdrawalPending')}</div>}
       {item.comment && <div className="upload-comment">{item.comment}</div>}
-      {item.recordId && <Link to={`/experiments/${projectId}?test=${item.recordId}`}>{t('resources.openRecord')}</Link>}
       {extra}
 
       {live && (
@@ -120,18 +104,7 @@ export function UploadItemRow({ projectId, item, canWithdraw, selection, locatio
               {t('resources.move')}
             </Button>
           )}
-          {canWithdraw && !item.withdrawalPending && (
-            <Popconfirm
-              title={t('uploads.withdrawConfirm', { name: item.rootName })}
-              okText={t('uploads.withdraw')}
-              cancelText={t('uploads.cancel')}
-              onConfirm={() => withdraw()}
-            >
-              <Button size="small" danger loading={busy}>
-                {t('uploads.withdraw')}
-              </Button>
-            </Popconfirm>
-          )}
+
         </div>
       )}
 

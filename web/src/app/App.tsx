@@ -4,7 +4,6 @@ import { LoginPage } from '../features/account/LoginPage.tsx'
 import { RequireAuth } from '../features/account/RequireAuth.tsx'
 import { CatalogProvider } from '../features/catalog/CatalogProvider.tsx'
 import { ScopePage } from '../features/catalog/ScopePage.tsx'
-import { SearchPage } from '../features/search/SearchPage.tsx'
 import { OverviewPage } from '../features/overview/OverviewPage.tsx'
 import { SyncProvider } from '../features/sync/SyncProvider.tsx'
 import { JoinPage } from '../features/team/JoinPage.tsx'
@@ -67,7 +66,7 @@ export function App() {
             path="experiments/:projectId/import"
             element={
               <RequireTeam>
-                <ScopePage section="experiments" importing />
+                <ScopePage section="experiments" />
               </RequireTeam>
             }
           />
@@ -75,7 +74,7 @@ export function App() {
             path="experiments/:projectId/:itemId/:testId/import"
             element={
               <RequireTeam>
-                <ScopePage section="experiments" importing />
+                <ScopePage section="experiments" />
               </RequireTeam>
             }
           />
@@ -91,7 +90,7 @@ export function App() {
             path="search/:projectId"
             element={
               <RequireTeam>
-                <SearchPage />
+                <ScopePage section="search" />
               </RequireTeam>
             }
           />

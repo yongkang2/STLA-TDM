@@ -20,9 +20,9 @@ The frontend uses the font sizes, colors, spacing, and motion from the [visual s
 
 The browser buckets items by its own local date. The web feature lives in `web/src/features/overview/` (`OverviewPage`, `Calendar`, `calendarDays`) with `web/src/api/overview.ts`. The signed-in shell now uses a light theme: `AppShell` nests a light Ant Design `ConfigProvider` (`lightAntdTheme` in `theme.ts`) and adds the `shell-light` class on `<html>` so portaled overlays follow; the sign-in page keeps the dark theme. The wordmark is a CSS mask in brand blue in the sidebar, and the toolbar shows the `STLA-TDM` name.
 
-### Workspace UI follow-ups (S10/S11)
+### Prototype A workspace
 
-`ScopePage` provides bilingual project-scoped registration/file links with the active section exposed through `aria-current`. `LayerDrawer` includes the existing `LanguageToggle` alongside caller-supplied header actions without remounting form content. The shared toolbar wraps instead of overflowing; the original image crop rules remain alongside the sidebar mask so account-page wordmarks retain their existing appearance. Rendered application regressions cover hidden-sidebar navigation in both locales and in-drawer language changes with entered values and focus retained. Narrow-screen geometry and account-page appearance require the integrated real-browser check; jsdom does not measure them.
+`AppShell` owns the sidebar/account menu and responsive left navigation drawer. `ScopePage` owns the project header, segmented switch, persistent project search and the active view/results. `ExperimentsPanel` exposes only validity filtering and service paging; record actions and History live in `ExperimentDrawer`. Legacy category/test and record-original links resolve into these views. `ResourcesPanel` owns the folder tree, breadcrumb, subfolders and file action table, reusing UploadsSection's transfer/retry path. The removed browser workflows have no navigation or components; their service contracts remain in place. Both locales change together and obsolete feature keys are removed.
 
 ### Shared theme and API client
 
@@ -32,7 +32,7 @@ The UI renders each code through the `error.<code>` message keys, and the server
 
 ### Overlay levels and motion
 
- `web/src/app/Layers.tsx` provides `LayerDrawer` and `LayerModal`, which features use instead of Ant Design `Drawer` and `Modal` (one-line confirmations still use `Modal.confirm` or `Popconfirm`). Which one a feature uses follows the [overlay rule](../UX-CONTRACT.md#components-and-feedback), and the look follows [Overlay Levels](../DESIGN.md#overlay-levels). Long multi-step work, currently the Excel import, is a route instead of an overlay. `web/src/app/motion.ts` holds the shared easing and durations for GSAP (`gsap` dependency); the layers, the page entrance, the sliding navigation highlight and the sidebar collapse use it, and it reports reduced motion so every transition can show its end state directly. `web/src/test/setup.ts` makes jsdom report reduced motion, so tests check states, not animation.
+ `web/src/app/Layers.tsx` provides `LayerDrawer` and `LayerModal`, which features use instead of Ant Design `Drawer` and `Modal` (one-line confirmations still use `Modal.confirm` or `Popconfirm`). Which one a feature uses follows the [overlay rule](../UX-CONTRACT.md#components-and-feedback), and the look follows [Overlay Levels](../DESIGN.md#overlay-levels). Long multi-step work would use a route instead of an overlay; 1.0.0 offers no Excel import UI. `web/src/app/motion.ts` holds the shared easing and durations for GSAP (`gsap` dependency); the layers, the page entrance, the sliding navigation highlight and the sidebar collapse use it, and it reports reduced motion so every transition can show its end state directly. `web/src/test/setup.ts` makes jsdom report reduced motion, so tests check states, not animation.
 
 ### Overlay and motion rules
 

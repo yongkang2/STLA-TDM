@@ -1,4 +1,4 @@
-import { Alert, Button, Radio } from 'antd'
+import { Alert, Button, Radio, Tabs } from 'antd'
 import { useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import type { Experiment, ExperimentFields, Validity } from '../../api/experiments.ts'
@@ -22,6 +22,7 @@ interface Props {
   members: MemberView[]
   onCancelForm: () => void
   onSubmitForm: (fields: ExperimentFields) => Promise<void>
+  readOnly?: boolean
   canEdit: boolean
   canJudge: boolean
   memberId: string | undefined
@@ -34,11 +35,7 @@ interface Props {
 
 const noValue = '-'
 
-function safeLink(url: string): string | undefined {
-  return /^https?:\/\//i.test(url) ? url : undefined
-}
-
-export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedName, form: liveForm, members, onCancelForm, onSubmitForm, canEdit, canJudge, memberId, isAdmin, onClose, onEdit, onJudge, onUploaded }: Props) {
+export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedName, form: liveForm, members, onCancelForm, onSubmitForm, readOnly = false, canEdit, canJudge, memberId, isAdmin, onClose, onEdit, onJudge, onUploaded }: Props) {
   const { t, locale } = useI18n()
   const [choice, setChoice] = useState<Validity>()
   const [busy, setBusy] = useState(false)
@@ -53,8 +50,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
 
   const copyLink = async (test: Experiment) => {
     try {
-      const scope = test.categoryId ? `/${test.categoryId}${test.testId ? `/${test.testId}` : ''}` : ''
-      const url = new URL(`/experiments/${test.projectId}${scope}`, window.location.origin)
+      const url = new URL(`/experiments/${test.projectId}`, window.location.origin)
       url.searchParams.set('test', test.id)
       await navigator.clipboard.writeText(url.href)
       setCopied(true)
@@ -110,7 +106,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
           onSubmit={onSubmitForm}
         />
       ) : experiment && (
-        <>
+        <Tabs key={experiment.id} items={[{ key: 'details', label: t('record.details'), children: <>
           {experiment.syncState !== 'synced' && (
             <Alert type="warning" showIcon title={t(syncMessageKey(experiment.syncState, experiment.syncError))} style={{ marginBottom: 16 }} />
           )}
@@ -119,8 +115,6 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
             <dd>{experiment.testDate || noValue}</dd>
             <dt>{t('ledger.col.vin')}</dt>
             <dd>{experiment.vin}</dd>
-            <dt>{t('ledger.col.model')}</dt>
-            <dd>{experiment.vehicleModel || noValue}</dd>
             <dt>{t('ledger.col.executor')}</dt>
             <dd>{experiment.executorName || noValue}</dd>
             <dt>{t('ledger.col.validity')}</dt>
@@ -131,26 +125,6 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
               <>
                 <dt>{t('ledger.field.battery')}</dt>
                 <dd>{experiment.batteryConfig}</dd>
-              </>
-            )}
-            {experiment.dataset && (
-              <>
-                <dt>{t('ledger.field.dataset')}</dt>
-                <dd>{experiment.dataset}</dd>
-              </>
-            )}
-            {experiment.legacyUrl && (
-              <>
-                <dt>{t('ledger.field.legacy')}</dt>
-                <dd>
-                  {safeLink(experiment.legacyUrl) ? (
-                    <a href={safeLink(experiment.legacyUrl)} target="_blank" rel="noreferrer">
-                      {experiment.legacyUrl}
-                    </a>
-                  ) : (
-                    experiment.legacyUrl
-                  )}
-                </dd>
               </>
             )}
             {experiment.comment && (
@@ -192,9 +166,9 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
               <Button onClick={onEdit}>{t('ledger.edit')}</Button>
             </div>
           )}
-          {published && <ExperimentHistory projectId={experiment.projectId} experimentId={experiment.id} version={`${experiment.version}/${experiment.attachmentCount ?? 0}/${uploadsVersion}`} />}
-          {published && <UploadsSection projectId={experiment.projectId} scope={{ kind: 'experiment', id: experiment.id }} canUpload memberId={memberId} isAdmin={isAdmin} onChanged={() => { setUploadsVersion((n) => n + 1); onUploaded() }} />}
-        </>
+
+          {published && <UploadsSection projectId={experiment.projectId} scope={{ kind: 'experiment', id: experiment.id }} canUpload={!readOnly} memberId={memberId} isAdmin={isAdmin} onChanged={() => { setUploadsVersion((n) => n + 1); onUploaded() }} />}
+        </> }, { key: 'history', label: t('ledger.history.title'), children: <ExperimentHistory projectId={experiment.projectId} experimentId={experiment.id} version={`${experiment.version}/${experiment.attachmentCount ?? 0}/${uploadsVersion}`} /> }]} />
       )}
     </LayerDrawer>
   )

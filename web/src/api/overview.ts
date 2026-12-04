@@ -37,6 +37,7 @@ export function getActivity(from: Date, to: Date, projectId: string | undefined,
 // Where an activity item leads: the record, the record's originals, or the project folder that received the upload.
 export function activityHref(item: ActivityItem): string {
   const project = encodeURIComponent(item.projectId)
+  if (item.recordId) return `/experiments/${project}?test=${encodeURIComponent(item.recordId)}`
   if (item.kind === 'uploaded') {
     if (item.parentKind === 'folder' && item.folderId) return `/resources/${project}/${encodeURIComponent(item.folderId)}`
     return `/resources/${project}/records${item.recordId ? `?record=${encodeURIComponent(item.recordId)}` : ''}`

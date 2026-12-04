@@ -12,9 +12,21 @@ _Avoid_: Vehicle model, VIN
 A user-named folder within a **Project** for organizing materials, independent of test registration. It may contain subfolders without a fixed category-depth limit; its logical location and stable original-file storage identity are separate. It can also contain a logical placement of a record original: the upload remains owned by its Test record and uses the same bytes and identity from either route.
 _Avoid_: Test category, required battery taxonomy
 
+**Test records (试验登记)**:
+A **Project**'s ledger: the list of its **Test records**, where new entries are registered. Together with **Project files**, it is one of the project's two views.
+_Avoid_: Test Ledger as a workspace-wide page, test registration as a separate object
+
+**Project files (项目文件)**:
+A **Project**'s materials, organized in **Project folders**. Together with **Test records**, it is one of the project's two views.
+_Avoid_: Project Resources
+
+**Test data folder (试验数据)**:
+The **Project folder** that every **Project** has from the start, where a **Test record**'s uploaded originals first appear in **Project files**. It can be renamed like any folder, and its originals can be moved to other folders while they still belong to their **Test record**.
+_Avoid_: Record originals view, date folder
+
 **Test category**:
-A historical project classification of **Tests**, with up to two levels. Categories are retained for older records and navigation; choosing one is not required to browse a project's records.
-_Avoid_: Battery configuration, required folder taxonomy
+A historical classification of **Tests**, with up to two levels, still carried by some older **Test records**. It is kept as record data only: nobody creates categories or browses by them.
+_Avoid_: Battery configuration, required folder taxonomy, navigation tree
 
 **Test**:
 An activity named on **Test records**. The same test can produce multiple data entries across dates.
@@ -32,7 +44,5 @@ The judgment for an individual **Test record**, with three distinct states: pend
 The team member who creates a **Test record**, retained as its submission identity through later edits. The submitting member can differ from the optional executing engineer.
 
 **Record history**:
-The sequence of registration, field edits, **Data validity** changes, and file upload/withdrawal events for a **Test record**, identifying the operator and time and retaining field values before and after each edit. Folder renames and moves, and material moves, are recorded separately as **Organization history** of the project.
-
-**Organization history**:
-The project's newest-first list of folder creation, rename and move events and of material addition, move and withdrawal events, each with operator, time, and the old and new folder names or locations. It is shown in Project files and never replaces a **Test record**'s own **Record history**.
+The sequence of registration, field edits, **Data validity** changes, and file upload events for a **Test record**, identifying the operator and time and retaining field values before and after each edit. It is the only history people read; folder and file organization has no separate history view.
+_Avoid_: Organization history, audit log

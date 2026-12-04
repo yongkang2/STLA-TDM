@@ -59,6 +59,9 @@ public static class CatalogEndpoints
                 return Results.Json(await s.CreateTestAsync(Op(r.OpId), id, r.ParentId, name, me.MemberId!), statusCode: 201);
             }));
 
+        app.MapPost("/api/projects/{id}/test-data-folder", (string id, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+            Guard(c, a, t, false, async me => Results.Json(await s.EnsureTestDataFolderAsync(id, me.MemberId!))));
+
         app.MapPost("/api/projects/{id}/resource-folders", (string id, NameRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
             Guard(c, a, t, false, async me =>
             {

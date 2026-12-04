@@ -80,7 +80,7 @@ public sealed class OverviewService(CatalogService catalog, TeamService team, Wo
         foreach (var upload in state.Uploads.Values.Where(u => Inside(u.UploadedAt)))
         {
             var record = upload.ParentKind == UploadParents.Experiment ? state.Experiments.GetValueOrDefault(upload.ParentId) : null;
-            var folder = upload.ParentKind == UploadParents.Folder ? state.Folders.GetValueOrDefault(upload.ParentId) : null;
+            var folder = upload.ParentKind == UploadParents.Folder ? state.Folders.GetValueOrDefault(upload.FolderId ?? upload.ParentId) : null;
             items.Add(new ActivityItem(
                 $"{project.Id}:upload:{upload.ItemId}", ActivityKinds.Uploaded, upload.UploadedAt, project.Id, project.Name, upload.UploadedBy, Actor(upload.UploadedBy),
                 record?.Id, record?.Name, record?.Vin, null, [], upload.ItemId, upload.RootName, upload.ParentKind, folder?.Id, folder?.Name));

@@ -104,7 +104,7 @@ public class OverviewTests : IDisposable
     {
         var c = await SetupAsync();
         var record = await RegisterAsync(c.Engineer, c.ProjectId, "A1", "Cold start");
-        var folder = (await (await c.Admin.Browser.PostAsync($"/api/projects/{c.ProjectId}/resource-folders", new { opId = Op(), name = "Test data" }))
+        var folder = (await (await c.Admin.Browser.PostAsync($"/api/projects/{c.ProjectId}/resource-folders", new { opId = Op(), name = "Materials" }))
             .Content.ReadFromJsonAsync<NodeView>(Json))!;
         var originalId = await UploadAsync(c.Engineer, new { projectId = c.ProjectId, experimentId = record.Id, name = "run.bin", kind = "file" });
         await UploadAsync(c.Engineer, new { projectId = c.ProjectId, folderId = folder.Id, name = "manual.pdf", kind = "file" });
@@ -112,7 +112,7 @@ public class OverviewTests : IDisposable
         var uploads = (await ActivityAsync(c.Admin)).Items.Where(i => i.Kind == "uploaded").OrderBy(i => i.UploadName).ToList();
 
         Assert.Equal(2, uploads.Count);
-        Assert.Equal(("manual.pdf", "folder", folder.Id, "Test data"), (uploads[0].UploadName, uploads[0].ParentKind, uploads[0].FolderId, uploads[0].FolderName));
+        Assert.Equal(("manual.pdf", "folder", folder.Id, "Materials"), (uploads[0].UploadName, uploads[0].ParentKind, uploads[0].FolderId, uploads[0].FolderName));
         Assert.Equal(("run.bin", "experiment", record.Id), (uploads[1].UploadName, uploads[1].ParentKind, uploads[1].RecordId));
         Assert.Equal("Engineer Eve", uploads[1].ActorName);
         var all = (await ActivityAsync(c.Admin)).Items;

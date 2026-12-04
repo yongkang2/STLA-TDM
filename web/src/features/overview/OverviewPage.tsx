@@ -1,10 +1,11 @@
 import { Button, Select } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { activityHref, getActivity, type ActivityItem } from '../../api/overview.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useCatalog } from '../catalog/useCatalog.ts'
+import { NameDialog, type NameDialogSpec } from '../catalog/NameDialog.tsx'
 import { Calendar } from './Calendar.tsx'
 import { addDays, dayKey, kinds, monthGrid, sameMonth, startOfMonth, type DaySummary } from './calendarDays.ts'
 
@@ -17,7 +18,9 @@ const kindLabel: Record<ActivityItem['kind'], MessageKey> = {
 
 export function OverviewPage() {
   const { t, locale } = useI18n()
-  const { state } = useCatalog()
+  const { state, createProject } = useCatalog()
+  const navigate = useNavigate()
+  const [dialog, setDialog] = useState<NameDialogSpec | null>(null)
   const [today] = useState(() => new Date())
   const [selected, setSelected] = useState(() => new Date(today.getFullYear(), today.getMonth(), today.getDate()))
   const [month, setMonth] = useState(() => startOfMonth(today))
@@ -62,13 +65,9 @@ export function OverviewPage() {
   const dayItems = items
     .filter((item) => dayKey(new Date(item.at)) === selectedKey)
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-  const monthCounts = new Map<string, number>()
-  for (const item of items)
-    if (sameMonth(new Date(item.at), month)) monthCounts.set(item.projectId, (monthCounts.get(item.projectId) ?? 0) + 1)
-
   const projects = (state.status === 'ready' ? state.catalog.projects : [])
-    .filter((project) => !project.archived && (!projectId || project.id === projectId))
-  const allProjects = state.status === 'ready' ? state.catalog.projects.filter((project) => !project.archived) : []
+    .filter((project) => (!projectId || project.id === projectId))
+  const allProjects = state.status === 'ready' ? state.catalog.projects : []
 
   const choose = (date: Date, byKeyboard: boolean) => {
     setSelected(date)
@@ -128,7 +127,7 @@ export function OverviewPage() {
           </ul>
         </section>
         <section className="activity-pane" role="region" aria-label={t('overview.activity')}>
-          <h2>{dayTitle}</h2>
+          <h2>{t('overview.activity')}</h2><p className="activity-date">{dayTitle}</p>
           {dayItems.length === 0 ? (
             <p className="activity-empty">{t('overview.emptyDay')}</p>
           ) : (
@@ -151,7 +150,7 @@ export function OverviewPage() {
         </section>
       </div>
       <section className="project-cards" role="region" aria-label={t('overview.projects')}>
-        <h2>{t('overview.projects')}</h2>
+        <div className="files-actions"><h2>{t('overview.projects')}</h2><Button onClick={() => setDialog({ title: 'catalog.newVehicle', okText: 'catalog.create', submit: async name => { const p = await createProject(name); void navigate(`/experiments/${p.id}`) } })}>{t('catalog.newVehicle')}</Button></div>
         <ul>
           {projects.map((project) => (
             <li key={project.id}>
@@ -159,13 +158,14 @@ export function OverviewPage() {
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" /></svg>
                 <span className="project-card-text">
                   <span className="project-card-name">{project.name}</span>
-                  <span className="project-card-count">{t('overview.cardCount', { count: monthCounts.get(project.id) ?? 0 })}</span>
+                  <span className="project-card-count">{project.description || t('project.noDescription')}</span><span className="project-card-count">{t('overview.summary', { records: project.recordCount ?? 0, files: project.fileCount ?? 0 })}</span><span className="project-card-count">{project.updatedAt ? t('overview.updated', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(project.updatedAt)) }) : t('overview.noUpdate')}</span>
                 </span>
               </Link>
             </li>
           ))}
         </ul>
       </section>
+      <NameDialog spec={dialog} onClose={() => setDialog(null)} />
     </div>
   )
 }

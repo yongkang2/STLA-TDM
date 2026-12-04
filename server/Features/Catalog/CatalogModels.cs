@@ -139,7 +139,8 @@ public sealed record ChangePayload(string Id, string? Name, bool? Archived, int 
 public sealed record NodeView(string Id, string? ParentId, string Name, string DirectoryName, bool Archived, int Version);
 
 public sealed record ProjectView(
-    string Id, string Name, string DirectoryName, bool Archived, int Version, List<NodeView> Categories, List<NodeView> Folders, List<TestDefinition>? Tests = null);
+    string Id, string Name, string DirectoryName, bool Archived, int Version, List<NodeView> Categories, List<NodeView> Folders, List<TestDefinition>? Tests = null,
+    string Description = "", int RecordCount = 0, int FileCount = 0, DateTimeOffset? UpdatedAt = null, string? TestDataFolderId = null);
 
 public sealed record CatalogView(List<ProjectView> Projects, bool Stale);
 

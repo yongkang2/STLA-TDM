@@ -1,6 +1,5 @@
 import { Alert, Button, Checkbox, Input, Progress } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
-import { Link } from 'react-router'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { apiFetch, newOperationId } from '../../api/client.ts'
 import {
@@ -29,6 +28,8 @@ interface Row {
 interface Props {
   projectId: string
   scope: UploadScope
+  showPicker?: boolean
+  hideItems?: boolean
   title?: string
   canUpload: boolean
   memberId: string | undefined
@@ -40,7 +41,7 @@ interface Props {
 const folderPickerAttributes = { webkitdirectory: '', directory: '' } as Record<string, string>
 
 // Files and folders of one test or resource folder: pick or drop them, watch each item upload, retry the ones that failed.
-export function UploadsSection({ projectId, scope, title, canUpload, memberId, isAdmin, onMove, onChanged }: Props) {
+export function UploadsSection({ projectId, scope, title, canUpload, memberId, hideItems = false, showPicker = true, onMove, onChanged }: Props) {
   const { t } = useI18n()
   const target = useMemo<UploadScope>(() => ({ kind: scope.kind, id: scope.id }), [scope.kind, scope.id])
   const [items, setItems] = useState<UploadItem[]>([])
@@ -50,6 +51,7 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
   const [notice, setNotice] = useState<string>()
   const [selected, setSelected] = useState<string[]>([])
   const [downloading, setDownloading] = useState(false)
+  const shownItems = items.filter(item => !item.withdrawn && (!hideItems || item.state === 'staging' || item.state === 'failed'))
   const live = items.filter((item) => item.state === 'published' && !item.withdrawn)
   const selectedItems = live.filter((item) => selected.includes(item.itemId))
   const batchDownload = async () => {
@@ -152,12 +154,9 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
   return (
     <section className="uploads" aria-label={title ?? t('uploads.title')}>
       <h2>{title ?? t('uploads.title')}</h2>
-      {scope.kind === 'experiment' && (
-        <p className="upload-hint"><Link to={`/resources/${projectId}/records?record=${scope.id}`}>{t('uploads.showInProjectFiles')}</Link></p>
-      )}
       {(failure ?? notice) && <Alert type="error" showIcon title={failure ?? notice} role="alert" style={{ marginBottom: 12 }} />}
 
-      {canUpload && (
+      {canUpload && showPicker && (
         <div className="upload-drop" onDragOver={(event) => event.preventDefault()} onDrop={dropped}>
           <div className="setup-actions">
             <Button onClick={() => filePicker.current?.click()}>{t('uploads.addFiles')}</Button>
@@ -204,18 +203,17 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
         </ul>
       )}
 
-      {live.length > 1 && (
+      {!hideItems && live.length > 1 && (
         <div className="setup-actions">
           <Button loading={downloading} disabled={selectedItems.length < 2} onClick={() => void batchDownload()}>
             {t('uploads.batchDownload', { count: selectedItems.length })}
           </Button>
         </div>
       )}
-      {items.length === 0 && rows.length === 0 ? (
-        <p className="setup-intro">{t('uploads.none')}</p>
-      ) : (
+      {!hideItems && items.length === 0 && rows.length === 0 && <p className="setup-intro">{t('uploads.none')}</p>}
+      {shownItems.length > 0 && (
         <ul className="upload-list">
-          {items.map((item) => (
+          {shownItems.map((item) => (
             <UploadItemRow
               key={item.itemId}
               projectId={projectId}
@@ -231,9 +229,9 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, i
                   style={{ marginInlineEnd: 8 }}
                 />
               )}
-              canWithdraw={isAdmin || item.uploadedBy === memberId}
+              canWithdraw={false}
               onMove={onMove}
-              extra={item.uploadedBy === memberId && canUpload && (item.state === 'failed' || item.state === 'staging') && !rows.some((r) => r.itemId === item.itemId) && (
+              extra={(item.uploadedBy === '' || item.uploadedBy === memberId) && canUpload && (item.state === 'failed' || item.state === 'staging') && !rows.some((r) => r.itemId === item.itemId) && (
                 <div className="setup-actions">
                   <Button size="small" onClick={(event) => event.currentTarget.nextElementSibling instanceof HTMLInputElement && event.currentTarget.nextElementSibling.click()}>
                     {t(item.kind === 'directory' ? 'uploads.reselectFolder' : 'uploads.reselectFile')}

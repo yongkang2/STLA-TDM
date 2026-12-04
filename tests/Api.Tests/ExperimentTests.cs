@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -672,7 +672,7 @@ public class ExperimentTests : IDisposable
         Assert.True(offline.Stale);
         Assert.Equal("Edited", Assert.Single(offline.Items).Name);
         var index = s.Other.Services.GetRequiredService<ExperimentIndex>();
-        Assert.Equal(3, index.Cursor(s.ProjectId));
+        Assert.Equal(4, index.Cursor(s.ProjectId));
     }
     [Fact]
     public async Task An_offline_registration_survives_closing_the_program_and_is_published_once_after_reconnecting()

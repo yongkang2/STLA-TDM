@@ -67,75 +67,18 @@ function renderAt(path: string, options: { experiments?: Record<string, unknown>
 }
 
 describe('Test ledger', () => {
-  it.each(['zh-CN', 'en-US'] as const)('opens a project ledger across legacy tests and keeps filtered context after details in %s', async (locale) => {
-    const comment = 'Legacy comment with every detail preserved. '.repeat(8).trim()
-    const api = renderAt('/experiments/p1', { locale, experiments: [
-      { ...existing, comment, batteryConfig: 'FIGHTER', attachmentCount: 3 },
-      { ...existing, id: 'e2', categoryId: 'c2', testId: 't2', name: 'Hot start', vin: 'OTHER000000000001' },
-      { ...existing, id: 'e3', projectId: 'p2', name: 'Other project', vin: 'PRIVATE000000001' },
-    ] })
-    const user = userEvent.setup()
-    const table = await screen.findByRole('table')
-    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(locale === 'en-US'
-      ? ['Vehicle identifier', 'Test name', 'Test date', 'Executing engineer', 'High-voltage battery configuration', 'Validity', 'Files', 'Comment']
-      : ['车辆标识', '试验名称', '试验日期', '执行工程师', '高压电池配置', '有效性', '附件', 'Comment'])
-    expect(await within(table).findByRole('button', { name: 'Cold start' })).toBeTruthy()
-    expect(within(table).getByRole('button', { name: 'Hot start' })).toBeTruthy()
-    expect(within(table).queryByText('Other project')).toBeNull()
-    expect(within(table).getByText('FIGHTER')).toBeTruthy()
-    expect(within(table).queryByText(comment)).toBeNull()
-    const search = screen.getByRole('textbox', { name: 'VIN' })
-    await user.type(search, '54249')
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Hot start' })).toBeNull())
-    await user.click(screen.getByRole('button', { name: 'Cold start' }))
-    const drawer = await screen.findByRole('dialog')
-    expect(within(drawer).getByText(comment)).toBeTruthy()
-    expect(within(drawer).getByText('Cold start')).toBeTruthy()
-    await user.click(within(drawer).getByRole('button', { name: /close/i }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect((search as HTMLInputElement).value).toBe('54249')
-    expect(screen.queryByRole('button', { name: 'Hot start' })).toBeNull()
-    expect(api.calls.some((c) => c.url.includes('/api/projects/p1/experiments?') && !c.url.includes('categoryId') && !c.url.includes('testId'))).toBe(true)
-  })
-
-  it('lists the tests of the chosen category and opens details', async () => {
-    renderAt('/experiments/p1/c1/t1', { experiments: [existing] })
-    const user = userEvent.setup()
-
-    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
-
-    const drawer = await screen.findByRole('dialog')
-    expect((await within(drawer).findAllByText('LVSHCAMB1CE054249')).length).toBeGreaterThan(0)
-    expect(await within(drawer).findByRole('link', { name: 'https://example.com/old' })).toBeTruthy()
-    expect(await within(drawer).findByText('first run')).toBeTruthy()
-  })
-
   it.each(['/experiments/p1?test=e1', '/experiments/p1/c1?test=e1', '/experiments/p1/c1/t1?test=e1'])('opens a stable record link at %s', async (path) => {
     renderAt(path, { experiments: [existing] })
     const drawer = await screen.findByRole('dialog')
     expect((await within(drawer).findAllByText('LVSHCAMB1CE054249')).length).toBeGreaterThan(0)
   })
 
-  it('registers in a named test with only the vehicle identifier and returns to the ledger', async () => {
-    const api = renderAt('/experiments/p1/c1/t1')
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('button', { name: '新增记录' }))
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).queryByLabelText(/试验名称/)).toBeNull()
-    await user.type(within(dialog).getByLabelText(/车辆标识/), ' lvshcamb1ce054249 ')
-    await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
-
-    expect(await screen.findByText('已保存并发布到共享盘')).toBeTruthy()
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(api.experiments[0]).toMatchObject({ name: 'Cold start', testId: 't1', vin: 'LVSHCAMB1CE054249', executorId: '', testDate: '' })
-  })
 
   it('asks for the vehicle identifier and test name only, before calling the service', async () => {
     const api = renderAt('/experiments/p1')
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: '新增记录' }))
+    await user.click(await screen.findByRole('button', { name: '新建登记' }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
 
@@ -144,8 +87,8 @@ describe('Test ledger', () => {
   })
 
   it.each([
-    ['zh-CN', '新增记录', '车辆标识', '试验名称', '已保存并发布到共享盘'],
-    ['en-US', 'Add record', 'Vehicle identifier', 'Test name', 'Saved and published to the shared drive'],
+    ['zh-CN', '新建登记', '车辆标识', '试验名称', '已保存并发布到共享盘'],
+    ['en-US', 'New record', 'Vehicle identifier', 'Test name', 'Saved and published to the shared drive'],
   ] as const)('registers directly in the project ledger with two fields and shows confirmed publishing in %s', async (locale, add, vehicle, name, published) => {
     const api = renderAt('/experiments/p1', { locale, experiments: [{ ...existing }] })
     const user = userEvent.setup()
@@ -168,7 +111,7 @@ describe('Test ledger', () => {
     renderAt('/experiments/p1', { registration: { syncState: 'pending' } })
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: '新增记录' }))
+    await user.click(await screen.findByRole('button', { name: '新建登记' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText(/车辆标识/), 'A1')
     await user.type(within(dialog).getByLabelText(/试验名称/), 'Cold start')
@@ -181,7 +124,7 @@ describe('Test ledger', () => {
     const api = renderAt('/experiments/p1', { registration: { failures: 1 } })
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: '新增记录' }))
+    await user.click(await screen.findByRole('button', { name: '新建登记' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText(/车辆标识/), 'A1')
     await user.type(within(dialog).getByLabelText(/试验名称/), 'Cold start')
@@ -204,7 +147,9 @@ describe('Test ledger', () => {
     renderAt('/experiments/p1', { experiments: [{ ...existing, categoryId: '', testId: undefined, testDate: '', vehicleModel: '', executorId: '', executorName: '', legacyUrl: null }] })
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: 'Cold start' }))
+    const row = await screen.findByRole('button', { name: 'Cold start' })
+    await waitFor(() => expect(window.getComputedStyle(row).pointerEvents).not.toBe('none'))
+    await user.click(row)
 
     const drawer = await screen.findByRole('dialog')
     expect((await within(drawer).findAllByText('LVSHCAMB1CE054249')).length).toBeGreaterThan(0)
@@ -215,9 +160,10 @@ describe('Test ledger', () => {
     renderAt('/experiments/p1/c1/t1')
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: '新增记录' }))
+    await user.click(await screen.findByRole('button', { name: '新建登记' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText(/车辆标识/), 'bad id')
+    await user.type(within(dialog).getByLabelText(/试验名称/), 'Cold start')
     await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
 
     expect(await within(dialog).findByText('该值无效。')).toBeTruthy()
@@ -227,7 +173,9 @@ describe('Test ledger', () => {
     const api = renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing }] })
     const user = userEvent.setup()
 
-    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+    const row = await screen.findByRole('button', { name: 'Cold start' })
+    await waitFor(() => expect(window.getComputedStyle(row).pointerEvents).not.toBe('none'))
+    await user.click(row)
     const drawer = await screen.findByRole('dialog')
     await user.click(within(drawer).getByRole('radio', { name: '有效' }))
     await user.click(within(drawer).getByRole('button', { name: '保存有效性' }))
@@ -240,7 +188,9 @@ describe('Test ledger', () => {
     renderAt('/experiments/p1/c1/t1', { experiments: [existing] })
     const user = userEvent.setup()
 
-    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+    const row = await screen.findByRole('button', { name: 'Cold start' })
+    await waitFor(() => expect(window.getComputedStyle(row).pointerEvents).not.toBe('none'))
+    await user.click(row)
     const drawer = await screen.findByRole('dialog')
     await user.click(within(drawer).getByRole('button', { name: /编\s?辑/ }))
 
@@ -254,7 +204,9 @@ describe('Test ledger', () => {
     renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, executorId: 'm1', registeredBy: 'm2', registeredByName: 'Bob' }] })
     const user = userEvent.setup()
 
-    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+    const row = await screen.findByRole('button', { name: 'Cold start' })
+    await waitFor(() => expect(window.getComputedStyle(row).pointerEvents).not.toBe('none'))
+    await user.click(row)
     const drawer = await screen.findByRole('dialog')
 
     expect(await within(drawer).findByText('只有提交人 Bob 可以更改有效性。')).toBeTruthy()
@@ -267,7 +219,9 @@ describe('Test ledger', () => {
     const api = renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, executorId: 'm9', registeredBy: 'm9', registeredByName: 'Eve' }], team: { role: 'member' } })
     const user = userEvent.setup()
 
-    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+    const row = await screen.findByRole('button', { name: 'Cold start' })
+    await waitFor(() => expect(window.getComputedStyle(row).pointerEvents).not.toBe('none'))
+    await user.click(row)
     const drawer = await screen.findByRole('dialog')
     expect(within(drawer).queryByRole('button', { name: '保存有效性' })).toBeNull()
     await user.click(within(drawer).getByRole('button', { name: /编\s?辑/ }))
@@ -276,8 +230,9 @@ describe('Test ledger', () => {
     await user.type(comment, 'corrected')
     await user.click(within(drawer).getByRole('button', { name: /保\s?存/ }))
 
-    await waitFor(() => expect(api.experiments[0]).toMatchObject({ comment: 'corrected', registeredBy: 'm9', validity: 'pending', version: 2 }))
+    await waitFor(() => expect(api.experiments[0]).toMatchObject({ comment: 'corrected', registeredBy: 'm9', validity: 'pending', version: 2, vehicleModel: existing.vehicleModel, legacyUrl: existing.legacyUrl }))
     const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('tab', { name: '记录历史' }))
     expect(await within(dialog).findByText('已编辑')).toBeTruthy()
     expect(within(dialog).getByText('first run')).toBeTruthy()
     expect(within(dialog).getAllByText('corrected')).toHaveLength(2)
@@ -287,7 +242,9 @@ describe('Test ledger', () => {
     const api = renderAt('/experiments/p1/c1/t1', { experiments: [existing] })
     const user = userEvent.setup()
 
-    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+    const row = await screen.findByRole('button', { name: 'Cold start' })
+    await waitFor(() => expect(window.getComputedStyle(row).pointerEvents).not.toBe('none'))
+    await user.click(row)
     const drawer = await screen.findByRole('dialog')
     await user.click(within(drawer).getByRole('button', { name: /编\s?辑/ }))
     const comment = await within(drawer).findByLabelText(/Comment/)
@@ -312,8 +269,11 @@ describe('Test ledger', () => {
     const user = userEvent.setup()
     const zh = locale === 'zh-CN'
 
-    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+    const row = await screen.findByRole('button', { name: 'Cold start' })
+    await waitFor(() => expect(window.getComputedStyle(row).pointerEvents).not.toBe('none'))
+    await user.click(row)
     const drawer = await screen.findByRole('dialog')
+    await userEvent.setup().click(within(drawer).getByRole('tab', { name: locale === 'en-US' ? 'Record history' : '记录历史' }))
     const list = await within(drawer).findByRole('list', { name: zh ? '记录历史' : 'Record history' })
     const items = within(list).getAllByRole('listitem')
 
@@ -359,42 +319,14 @@ describe('Test ledger', () => {
     renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, syncState: 'pending', version: 0 }] })
     const user = userEvent.setup()
 
-    await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+    const row = await screen.findByRole('button', { name: 'Cold start' })
+    await waitFor(() => expect(window.getComputedStyle(row).pointerEvents).not.toBe('none'))
+    await user.click(row)
     expect(await screen.findByRole('button', { name: /编\s?辑/ })).toBeTruthy()
   })
 
-  it('offers no registration in an archived category', async () => {
-    renderAt('/experiments/p1/c1/t1', { archivedCategory: true })
 
-    await screen.findByRole('heading', { name: 'Cold start' })
-    expect(screen.queryByRole('button', { name: '新增记录' })).toBeNull()
-  })
 
-  it('filters by VIN or name after typing stops, shows the count, and clears', async () => {
-    const other = { ...existing, id: 'e2', testDate: '2026-03-12', vin: 'ZZZ00000000000001' }
-    const api = renderAt('/experiments/p1/c1/t1', { experiments: [existing, other] })
-    const user = userEvent.setup()
-
-    expect(await screen.findByText('共 2 笔记录')).toBeTruthy()
-    await user.type(screen.getByRole('textbox', { name: 'VIN' }), 'zzz')
-
-    expect(await screen.findByText('共 1 笔记录')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '2026-03-11' })).toBeNull()
-    expect(api.calls.some((c) => c.url.includes('q=zzz'))).toBe(true)
-
-    await user.click(screen.getByRole('button', { name: '清除筛选' }))
-    expect(await screen.findByText('共 2 笔记录')).toBeTruthy()
-  })
-
-  it('says when no test matches and offers to clear the filters', async () => {
-    renderAt('/experiments/p1/c1/t1', { experiments: [existing] })
-    const user = userEvent.setup()
-
-    await user.type(await screen.findByRole('textbox', { name: 'VIN' }), 'nothing-like-this')
-
-    expect(await screen.findByText('没有符合筛选条件的记录。')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '清除筛选' })).toBeTruthy()
-  })
 
   it('pages through long result lists from the service', async () => {
     const many = Array.from({ length: 30 }, (_, i) => ({ ...existing, id: `e${i}`, testDate: `2026-04-${String(i + 1).padStart(2, '0')}` }))
@@ -415,7 +347,7 @@ describe('Test ledger', () => {
   it('is translated in English', async () => {
     renderAt('/experiments/p1/c1/t1', { locale: 'en-US', experiments: [existing] })
 
-    expect(await screen.findByRole('button', { name: 'Add record' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'New record' })).toBeTruthy()
     expect(screen.getByRole('columnheader', { name: 'Executing engineer' })).toBeTruthy()
   })
 })

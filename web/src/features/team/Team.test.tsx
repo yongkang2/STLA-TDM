@@ -74,7 +74,7 @@ describe('Joining the team', () => {
     const user = userEvent.setup()
 
     expect(await screen.findByRole('heading', { name: '等待批准' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: '试验台账' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: '试验台账' })).toBeNull()
     api.team.state = 'approved'
     await user.click(screen.getByRole('button', { name: '重新检查' }))
 

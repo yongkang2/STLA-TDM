@@ -64,8 +64,15 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
                 projects.Add(replayer.Read(s => new ProjectView(
                     node.Id, node.Name, node.DirectoryName, node.Archived, node.Version,
                     s.Categories.Values.Select(CatalogReducers.View).ToList(),
-                    s.Folders.Values.Select(CatalogReducers.View).ToList(),
-                    s.TestDefinitions().OrderBy(test => test.Name, StringComparer.CurrentCultureIgnoreCase).ToList())));
+                    s.Folders.Values.Select(CatalogReducers.View).Concat(
+                        node.Archived && !s.Folders.ContainsKey(TestDataFolder.Id(id))
+                            ? [new NodeView(TestDataFolder.Id(id), null, "Test data", "", false, 1)]
+                            : []).ToList(),
+                    s.TestDefinitions().OrderBy(test => test.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
+                    RecordCount: s.Experiments.Count, FileCount: s.Uploads.Values.Count(u => !u.Withdrawn),
+                    UpdatedAt: s.Experiments.Values.Select(e => (DateTimeOffset?)e.UpdatedAt)
+                        .Concat(s.Uploads.Values.Select(u => (DateTimeOffset?)u.UploadedAt)).Max(),
+                    TestDataFolderId: TestDataFolder.Id(id))));
             }
             _ = catalogState;
             var view = new CatalogView(projects.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), false);
@@ -91,6 +98,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         var id = Guid.ParseExact(opId, "N").ToString("D");
         if (catalog.Read(s => s.Projects.ContainsKey(id)))
         {
+            await EnsureTestDataFolderAsync(id, actor);
             return (await GetAsync()).Projects.First(p => p.Id == id);
         }
         var dir = catalog.Read(s => UniqueDirectory(s.Projects.Values.Select(p => p.DirectoryName), name, id));
@@ -104,7 +112,29 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             Directory.CreateDirectory(Path.Combine(shared, dir, "tests"));
             Directory.CreateDirectory(Path.Combine(shared, dir, "resources"));
         });
+        await EnsureTestDataFolderAsync(id, actor);
         return (await GetAsync()).Projects.First(p => p.Id == id);
+    }
+
+    public async Task<NodeView> EnsureTestDataFolderAsync(string projectId, string actor)
+    {
+        var replayer = Project(Shared(), projectId);
+        await replayer.RefreshAsync();
+        var id = TestDataFolder.Id(projectId);
+        if (replayer.Read(s => s.Folders.GetValueOrDefault(id)) is { } existing)
+            return CatalogReducers.View(existing);
+        // Candidate names and operation IDs are independent of the client locale.
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await CreateFolderAsync(TestDataFolder.OperationId(projectId), projectId, null, "Test data", actor, id);
+            }
+            catch (CommitConflictException error) when (error.Code == ErrorCodes.NameConflict && attempt < 2)
+            {
+                // A sibling may have claimed the candidate since the pre-read. Refresh and try the next available one.
+            }
+        }
     }
 
     public async Task ChangeProjectAsync(string opId, string id, string? name, bool? archived, int baseVersion, string actor)
@@ -230,31 +260,64 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         }, null);
     }
 
-    public async Task<NodeView> CreateFolderAsync(string opId, string projectId, string? parentId, string name, string actor)
+    public Task<NodeView> CreateFolderAsync(string opId, string projectId, string? parentId, string name, string actor) =>
+        CreateFolderAsync(opId, projectId, parentId, name, actor, null);
+
+    private async Task<NodeView> CreateFolderAsync(string opId, string projectId, string? parentId, string name, string actor, string? automaticId)
     {
         var shared = Shared();
         var project = await RequireOpenProjectAsync(shared, projectId);
         var replayer = Project(shared, projectId);
         await replayer.RefreshAsync();
-        var id = Guid.ParseExact(opId, "N").ToString("D");
+        var id = automaticId ?? Guid.ParseExact(opId, "N").ToString("D");
+        if (id == TestDataFolder.Id(projectId) && parentId is not null)
+            throw new CommitConflictException(ErrorCodes.InvalidTarget, "The Test data folder must be at the project root.");
         if (replayer.Read(s => s.Folders.TryGetValue(id, out _)))
         {
             return replayer.Read(s => CatalogReducers.View(s.Folders[id]));
         }
         if (parentId is not null) replayer.Read(s => s.RequireOpenFolder(parentId));
-        var dir = replayer.Read(s => UniqueDirectory(s.Folders.Values.Select(f => f.DirectoryName), name, id));
-        await PublishAsync(replayer, CatalogActions.FolderCreate, opId, id, new CreatePayload(id, parentId, name, dir), actor, s =>
+        if (automaticId is not null)
         {
-            if (parentId is not null) s.RequireOpenFolder(parentId);
-            RequireUniqueName(s.Folders.Values, name, null, parentId);
-            RequireUniqueDirectory(s.Folders.Values, dir, null);
-        }, () => Directory.CreateDirectory(Path.Combine(shared, project.DirectoryName, "resources", dir)));
+            name = replayer.Read(s =>
+            {
+                var names = s.Folders.Values.Where(f => f.ParentId is null).Select(f => f.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var directories = s.Folders.Values.Select(f => f.DirectoryName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var candidate = "Test data";
+                for (var suffix = 2; names.Contains(candidate) || directories.Contains(UniqueDirectory(directories, candidate, id)); suffix++)
+                    candidate = $"Test data ({suffix})";
+                return candidate;
+            });
+        }
+        var dir = replayer.Read(s => UniqueDirectory(s.Folders.Values.Select(f => f.DirectoryName), name, id));
+        var payload = new CreatePayload(id, parentId, name, dir);
+        // A different candidate gets its own deterministic operation; an earlier failed candidate stays immutable.
+        if (automaticId is not null && (name != "Test data" || dir != "Test data"))
+            opId = TestDataFolder.CandidateOperationId(projectId, ChangeStore.Serialize(payload));
+        try
+        {
+            await PublishAsync(replayer, CatalogActions.FolderCreate, opId, id, payload, actor, s =>
+            {
+                if (automaticId is not null && s.Folders.ContainsKey(id))
+                    throw new CommitConflictException(ErrorCodes.VersionConflict, "The Test data folder was created by another client.");
+                if (parentId is not null) s.RequireOpenFolder(parentId);
+                RequireUniqueName(s.Folders.Values, name, null, parentId);
+                RequireUniqueDirectory(s.Folders.Values, dir, null);
+            }, () => Directory.CreateDirectory(Path.Combine(shared, project.DirectoryName, "resources", dir)));
+        }
+        catch (CommitConflictException) when (automaticId is not null)
+        {
+            await replayer.RefreshAsync();
+            if (!replayer.Read(s => s.Folders.ContainsKey(id))) throw;
+        }
         await replayer.RefreshAsync();
         return replayer.Read(s => CatalogReducers.View(s.Folders[id]));
     }
 
     public async Task ChangeFolderAsync(string opId, string projectId, string folderId, string? name, bool? archived, int baseVersion, string actor)
     {
+        if (folderId == TestDataFolder.Id(projectId) && archived is not null)
+            throw new CommitConflictException(ErrorCodes.InvalidTarget, "The Test data folder cannot be archived.");
         var shared = Shared();
         if (name is not null && archived is null) await RequireOpenProjectAsync(shared, projectId);
         var replayer = Project(shared, projectId);
