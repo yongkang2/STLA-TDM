@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -119,3 +119,48 @@ describe('Prototype A shell', () => {
     expect(within(dialog).getByRole('tab', { name: 'Record history' })).toBeTruthy()
   })
 })
+
+
+describe('Workspace replacement boundaries', () => {
+  const cases = (['en-US', 'zh-CN'] as const).flatMap(locale =>
+    (['admin', 'member'] as const).flatMap(role =>
+      (['experiments', 'resources'] as const).map(section => ({ locale, role, section }))))
+  it.each(cases)('has one search and only canonical navigation in $section for $role / $locale', async ({ locale, role, section }) => {
+    mount('/' + section + '/p1', locale, role)
+    await screen.findByRole('heading', { level: 1, name: 'byd01' })
+    await waitFor(() => {
+      expect(screen.getByRole('searchbox', { name: locale === 'en-US' ? 'Search this project' : '在项目中搜索' })).toBeTruthy()
+      expect(screen.getAllByRole('searchbox')).toHaveLength(1)
+    })
+    const sidebar = within(document.querySelector('aside')!)
+    await waitFor(() => expect(sidebar.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/overview', '/experiments/p1']))
+    const retired = /^(Import Excel|Export Excel|Consistency check|More filters|New category|New subcategory|New test|Move folder|Organization history|Favorites|Recent projects|Test Ledger|Project Resources|导入 Excel|导出 Excel|一致性检查|更多筛选|新建分类|新建子分类|新建试验|移动文件夹|组织历史|收藏|最近项目|试验台账|项目资源)$/
+    expect(screen.queryAllByRole('region', { name: /^(Test Ledger|试验台账)$/ })).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: retired })).toHaveLength(0)
+    expect(screen.queryAllByRole('link', { name: retired })).toHaveLength(0)
+    await userEvent.setup().click(screen.getByRole('button', { name: locale === 'en-US' ? 'Settings' : '设置' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual(
+      locale === 'en-US'
+        ? [...(role === 'admin' ? ['Team approval'] : []), 'Shared drive', 'Sign out']
+        : [...(role === 'admin' ? ['团队审批'] : []), '共享盘', '退出登录'])
+  })
+  it.each(['/experiments/p1/import', '/experiments/p1/c1/t1/import', '/experiments/p1/c1/t1'])('resolves the old page %s without reviving its controls', async path => {
+    mount(path)
+    expect(await screen.findByRole('button', { name: 'New record' })).toBeTruthy()
+    await waitFor(() => expect(screen.getAllByRole('searchbox')).toHaveLength(1))
+    expect(screen.queryAllByRole('button', { name: /^(Import Excel|New category|New test)$/ })).toHaveLength(0)
+    expect(screen.queryByText('fighter')).toBeNull()
+  })
+})
+
+
+
+it.each([['en-US', 'New record', 'Test records'], ['zh-CN', '新建登记', '试验登记']] as const)(
+  'names the registration drawer from the current workspace in %s', async (locale, action, context) => {
+    mount('/experiments/p1', locale)
+    await userEvent.setup().click(await screen.findByRole('button', { name: action }))
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByText(context, { exact: true })).toBeTruthy()
+    expect(within(drawer).queryByText(/^(Test Ledger|试验台账)$/)).toBeNull()
+  })

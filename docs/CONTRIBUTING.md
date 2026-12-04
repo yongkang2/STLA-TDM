@@ -27,6 +27,12 @@ Each collaborator uses their own GitHub account, and each agent acts under its o
 5. **Sync and verify before merging.** On the task branch, run `git fetch origin` and `git merge origin/main`. Resolve conflicts locally, re-verify, and push any new commits. Fix verification or CI failures and repeat the affected checks. If a fix or conflict resolution changes behavior already accepted by the developer, return to local acceptance and wait for a renewed instruction to submit the PR before merging. Before merging, run `git fetch origin` again, confirm that `git merge-base --is-ancestor origin/main '@{upstream}'` returns 0, and confirm that the relevant verification and all existing PR CI jobs have passed for the latest commit. If `main` moves again, repeat the sync and checks.
 6. **Clean up the remote branch after merging.** Once the PR status is **Merged**, GitHub deletes the task branch automatically. If the remote branch still exists, the branch author confirms it still points to the PR's last commit and then deletes it. Both clones can clear stale references with `git fetch --prune origin`.
 
+### Interface Replacement Checks
+
+For a replacement of UI, navigation or browser workflows, follow the [replacement procedure](agents/ui-replacement.md). Record the design authority, superseded clauses and per-layer capability disposition before coding. Each slice owns its removed entries and old-link resolution; the integration task owns the complete user path and negative assertions. Keep company deployment acceptance separate from local completion.
+
+Use the existing rendered/API checks and the [isolated workspace browser check](guides/run-and-release.md#workspace-regression-check). Provide the actual source, failure evidence, desktop/narrow screenshots and remaining checks for developer acceptance. This adds no human or AI review requirement to the workflow above.
+
 ### Enable the Push Hook in Every Clone
 
 In a new clone, the agent runs `git config --local core.hooksPath .githooks` the first time it works there. A clone that already uses custom hooks keeps its hook directory and adds the check from this repository's [pre-push](../.githooks/pre-push) hook to its existing push checks. The hook blocks any push whose target is `refs/heads/main`, including an accidental push from a task branch to `main`.

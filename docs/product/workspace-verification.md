@@ -1,5 +1,23 @@
 # Project workspace verification
 
+## 1.0.1 replacement checks (2026-12-04)
+
+The guardrail task follows the accepted 1.0.0 source b487d32. Direct sign-in had retained the old default ledger destination, and the registration context/ledger accessible region retained the old global label. New tests reproduced these before the narrow UI corrections; explicit return-to-project sign-in and the antiforgery/remember assertions remain covered.
+
+- Complete rendered suite: **119 passed, 0 failed** with two workers. Lint, TypeScript and production build passed. Initial new-test failures included catalog-refresh timing and an incorrect expected Chinese label; assertions were corrected to wait for the named canonical controls and complete navigation rather than weakening expected counts. Search-clear assertions now distinguish returning to the canonically named ledger.
+- A controlled test-only duplicate-shell-search mutation was rejected by **all 8 role/locale/page cases**. The test setup was restored and the temporary mock removed; the complete suite passed afterward.
+- Public RecordOriginals API suite: **8 passed, 0 failed, 0 skipped**, including legacy-name/staged-payload collision, archived reads without publication and same-ID upload retry. No backend product code or storage contract changed.
+- Pinned Playwright 1.65.2 / Chromium159 against the real local .NET service: one complete scenario passed. It covers direct sign-in, canonical navigation at1440/390 px, one project search, drawer context, legacy record/import/originals URLs, persisted staging/failed recovery, owning-record navigation and identical downloaded bytes. Eight screenshots were captured and desktop/narrow samples inspected; reports/traces/service logs are retained outside source control.
+- The Windows PowerShell runner builds its API into its own temporary directory, verifies ownership of the selected loopback port, and stops/removes its own service/profile/share on success or failure. A running development executable initially exposed a locked-output problem; isolated build output resolved it without stopping that process. Another task's dependency installer was left alone. Business acceptance-data generation stays local.
+
+Developer acceptance of this 1.0.1 task is pending. The new browser step is wired into existing CI but has not run on GitHub before PR submission. The release package/company two-computer/SMB checks were not repeated locally; existing package/load CI remains. Current acceptance and merge status belong in the eventual task PR.
+
+## 1.0.0 delivery disposition (2026-12-04)
+
+The developer accepted the local result and explicitly authorized direct merge of [PR #71](https://github.com/yongkang2/STLA-TDM/pull/71). It merged as b487d32 after CI passed for accepted head 4986a59; the merge has identical file content. Issues #61–#68 closed. Company two-computer/SMB acceptance remains excluded.
+
+The dated check runs below are historical, as-of records of their named commits. Their statements about pending acceptance, draft state or merge authorization describe that earlier point; current PR acceptance/merge state belongs in the linked PR.
+
 ## PR #71 review fixes (2026-12-04)
 
 The `fix/prototype-a-review` worktree starts at `983d4da` and includes integration documentation update `79d8f84`. Review regressions use the public multi-client HTTP API and the rendered application with its existing fake API.

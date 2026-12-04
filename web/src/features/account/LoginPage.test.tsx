@@ -53,7 +53,7 @@ describe('Sign-in and registration', () => {
     await user.type(screen.getByLabelText('密码'), 'correct horse')
     await user.click(screen.getByLabelText('记住登录'))
     await user.click(screen.getByRole('button', { name: '登录' }))
-    await screen.findByRole('heading', { name: 'byd01' })
+    await screen.findByRole('heading', { name: '概览' })
 
     const login = api.calls.find((c) => c.url === '/api/session/login')
     expect(login?.csrf).toBe('tok')
@@ -135,4 +135,17 @@ describe('Sign-in and registration', () => {
     expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('grace')
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Grace')
   })
+})
+
+
+describe('Canonical default entry', () => {
+  it.each([['en-US', 'Username', 'Password', 'Sign in', 'Overview'], ['zh-CN', '账号', '密码', '登录', '概览']] as const)(
+    'opens Overview from direct sign-in in %s', async (locale, username, password, submit, overview) => {
+      renderAt('/login', locale)
+      const user = userEvent.setup()
+      await user.type(await screen.findByLabelText(username), 'ada')
+      await user.type(screen.getByLabelText(password), 'correct horse')
+      await user.click(screen.getByRole('button', { name: submit }))
+      expect(await screen.findByRole('heading', { level: 1, name: overview })).toBeTruthy()
+    })
 })

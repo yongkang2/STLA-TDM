@@ -52,6 +52,8 @@ Every visible label and accessible name exists in zh-CN and en-US. User data is 
 | `/search/{project}?q=` | In-page grouped project results |
 | `/team`, `/setup`, `/join` | Existing protected-core flows |
 
+Replacement changes follow the [migration and completion procedure](agents/ui-replacement.md). The [PRD disposition](PRD.md#workspace-replacement-baseline) distinguishes retained service/data capabilities from offered browser controls. Old URLs resolve into the canonical map above.
+
 ## UI Acceptance
 
 ### Five-Pass UI Review

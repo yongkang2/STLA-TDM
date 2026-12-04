@@ -40,7 +40,7 @@ export function LoginPage() {
   }
   if (state.status === 'authenticated') {
     const from = (location.state as { from?: string } | null)?.from
-    return <Navigate to={from ?? '/experiments'} replace />
+    return <Navigate to={from ?? '/overview'} replace />
   }
 
   const registering = mode === 'register'
