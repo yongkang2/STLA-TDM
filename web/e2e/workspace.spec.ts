@@ -1,0 +1,161 @@
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+
+const operation = () => randomUUID().replaceAll('-', '')
+
+test('one workspace survives legacy links and interrupted uploads at desktop and narrow widths', async ({ page, request }, testInfo) => {
+  const base = process.env.STLA_TDM_BROWSER_URL!
+  let csrf = ''
+  const call = async (method: string, path: string, data?: unknown) => {
+    const response = await request.fetch(path, {
+      method, data, headers: { Origin: base, 'X-CSRF-TOKEN': csrf },
+    })
+    expect(response.ok(), method + ' ' + path + ': ' + await response.text()).toBeTruthy()
+    return response
+  }
+  csrf = (await (await call('GET', '/api/session')).json()).csrfToken
+  await call('POST', '/api/account/register', {
+    username: 'browser-check', displayName: 'Browser Engineer', password: 'Browser-check-2026',
+  })
+  await call('POST', '/api/session/login', { username: 'browser-check', password: 'Browser-check-2026' })
+  csrf = (await (await call('GET', '/api/session')).json()).csrfToken
+  await call('PUT', '/api/workspace', { sharedPath: process.env.STLA_TDM_BROWSER_SHARE })
+  await call('POST', '/api/team/create')
+  const project = await (await call('POST', '/api/projects', { opId: operation(), name: 'Workspace check' })).json()
+
+  await page.clock.setFixedTime(new Date('2026-12-02T10:00:00+08:00'))
+  await page.goto('/login')
+  await page.getByRole('textbox', { name: 'Username', exact: true }).fill('browser-check')
+  await page.getByLabel('Password', { exact: true }).fill('Browser-check-2026')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/overview$/)
+  await expect(page.getByRole('link', { name: 'Workspace check', exact: true })).toBeVisible()
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+    await checkNavigation(page, project.id, width)
+    await capture(page, testInfo.outputPath('overview-' + width + '.png'))
+  }
+
+  const record = await (await call('POST', '/api/projects/' + project.id + '/experiments', {
+    opId: operation(), fields: { vin: 'A1', name: 'Cold start', testDate: '2026-12-02' },
+  })).json()
+  const original = Buffer.from('original bytes retained through the workspace')
+  const uploaded = await begin(request, base, csrf, project.id, { experimentId: record.id }, 'capture.txt')
+  await call('PUT', '/api/uploads/' + uploaded + '/files', original)
+  // Binary content uses the same public streaming endpoint as the browser.
+  await call('POST', '/api/uploads/' + uploaded + '/complete', {
+    entries: [{ path: '', kind: 'file', size: original.length }],
+  })
+  const pending = await begin(request, base, csrf, project.id, { folderId: project.testDataFolderId }, 'resume.txt')
+  const failed = await begin(request, base, csrf, project.id, { folderId: project.testDataFolderId }, 'retry.txt')
+  const incomplete = await request.post('/api/uploads/' + failed + '/complete', {
+    headers: { Origin: base, 'X-CSRF-TOKEN': csrf },
+    data: { entries: [{ path: '', kind: 'file', size: 10 }] },
+  })
+  expect(incomplete.status()).toBe(409)
+  expect((await incomplete.json()).code).toBe('upload-incomplete')
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+    await page.goto('/experiments/' + project.id)
+    await expect(page.getByRole('button', { name: 'Cold start', exact: true })).toBeVisible()
+    await checkProject(page)
+    await capture(page, testInfo.outputPath('records-' + width + '.png'))
+    await page.getByRole('button', { name: 'New record', exact: true }).click()
+    const drawer = page.getByRole('dialog')
+    await expect(drawer).toHaveAccessibleName(/^Test records /)
+    await expect(drawer.getByRole('textbox', { name: /Vehicle identifier$/ })).toBeVisible()
+    await capture(page, testInfo.outputPath('record-drawer-' + width + '.png'))
+    await drawer.getByRole('button', { name: /close/i }).click()
+    await expect(drawer).toBeHidden()
+  }
+
+  for (const path of [
+    '/experiments/' + project.id + '/legacy-category/legacy-test?test=' + record.id,
+    '/resources/' + project.id + '/records?record=' + record.id,
+  ]) {
+    await page.goto(path)
+    await expect(page).toHaveURL(base + '/experiments/' + project.id + '?test=' + record.id)
+    await expect(page.getByRole('dialog').getByRole('tab', { name: 'Record history', exact: true })).toBeVisible()
+  }
+  for (const path of [
+    '/experiments/' + project.id + '/import',
+    '/experiments/' + project.id + '/legacy-category/legacy-test/import',
+  ]) {
+    await page.goto(path)
+    await expect(page).toHaveURL(base + '/experiments/' + project.id)
+    await checkProject(page)
+  }
+
+  await page.goto('/resources/' + project.id + '/records')
+  await expect(page).toHaveURL(base + '/resources/' + project.id + '/' + project.testDataFolderId)
+  await page.reload()
+  await expect(page.getByRole('listitem').filter({ hasText: 'resume.txt' }).getByRole('button', { name: 'Reselect file' })).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'retry.txt' }).getByRole('button', { name: 'Reselect file' })).toBeVisible()
+  for (const [name, id] of [['resume.txt', pending], ['retry.txt', failed]]) {
+    await page.getByRole('listitem').filter({ hasText: name }).locator('input[type=file]').setInputFiles({
+      name: name!, mimeType: 'text/plain', buffer: Buffer.from('resumed original'),
+    })
+    await expect(page.getByRole('rowheader', { name: name!, exact: true })).toBeVisible()
+    const listed = await (await call('GET', '/api/projects/' + project.id + '/resource-folders/' + project.testDataFolderId + '/uploads')).json()
+    const matches = listed.filter((item: { rootName: string }) => item.rootName === name)
+    expect(matches).toHaveLength(1)
+    expect(matches[0]).toMatchObject({ itemId: id, state: 'published' })
+  }
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+    await checkProject(page)
+    await capture(page, testInfo.outputPath('files-' + width + '.png'))
+  }
+  await page.getByRole('button', { name: 'File actions: capture.txt', exact: true }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Move', 'Download'])
+  const downloadReady = page.waitForEvent('download')
+  await page.getByRole('menuitem', { name: 'Download', exact: true }).click()
+  const download = await downloadReady
+  const path = testInfo.outputPath('capture.txt')
+  await download.saveAs(path)
+  expect(await readFile(path)).toEqual(original)
+  await page.getByRole('link', { name: 'Open record', exact: true }).click()
+  await expect(page).toHaveURL(base + '/experiments/' + project.id + '?test=' + record.id)
+  await expect(page.getByRole('dialog').getByRole('tab', { name: 'Record history', exact: true })).toBeVisible()
+})
+
+async function begin(request: APIRequestContext, base: string, csrf: string, projectId: string, scope: { folderId?: string; experimentId?: string }, name: string) {
+  const response = await request.post('/api/uploads', {
+    headers: { Origin: base, 'X-CSRF-TOKEN': csrf },
+    data: { itemId: operation(), projectId, ...scope, name, kind: 'file' },
+  })
+  expect(response.ok(), await response.text()).toBeTruthy()
+  return (await response.json()).itemId as string
+}
+
+async function checkNavigation(page: Page, projectId: string, width: number) {
+  if (width === 390) await page.getByRole('button', { name: 'Show sidebar', exact: true }).click()
+  const scope = width === 390 ? page.getByRole('dialog') : page.getByRole('complementary')
+  await expect(scope.getByRole('link')).toHaveCount(2)
+  expect(await scope.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual([
+    '/overview', '/experiments/' + projectId,
+  ])
+  if (width === 390) {
+    await page.keyboard.press('Escape')
+    await expect(scope).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Show sidebar', exact: true })).toBeFocused()
+  }
+}
+
+async function checkProject(page: Page) {
+  await expect(page.getByRole('searchbox', { name: 'Search this project', exact: true })).toBeVisible()
+  await expect(page.getByRole('searchbox')).toHaveCount(1)
+  await expect(page.getByRole('radiogroup', { name: 'Project workspace', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^(Import Excel|Export Excel|Consistency check|More filters|New category|New subcategory|New test|Move folder|Organization history)$/ })).toHaveCount(0)
+}
+
+async function capture(page: Page, path: string) {
+  // The browser calendar is fixed; retain real service audit times in the evidence.
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path, fullPage: true, animations: 'disabled' })
+  expect(await page.locator('html').evaluate(element => element.scrollWidth <= window.innerWidth)).toBe(true)
+}

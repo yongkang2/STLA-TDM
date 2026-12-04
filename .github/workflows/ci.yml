@@ -27,6 +27,21 @@ jobs:
           npm run build
       - name: Back end build and test
         run: dotnet test StlaTdm.slnx
+      - name: Install pinned Chromium
+        working-directory: web
+        run: npx playwright install chromium
+      - name: Check the integrated workspace
+        working-directory: web
+        run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-browser-evidence
+          path: |
+            web/test-results
+            web/playwright-report
+          if-no-files-found: ignore
+          retention-days: 14
 
   # The release package is built and started the way a person would: self-contained, loopback only, data outside the folder.
   package:

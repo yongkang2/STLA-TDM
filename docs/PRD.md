@@ -2,6 +2,20 @@
 
 The workspace baseline is [specification #61](https://github.com/yongkang2/STLA-TDM/issues/61), implemented as version 1.0.0. The selected A layout at `59a8a04` is the sole signed-in UI authority. [Current status](README.md#current-status) distinguishes implementation evidence from company acceptance.
 
+## Workspace replacement baseline
+
+Specification #61 supersedes the UI clauses of #45 and its slices #46–#56. Prototype A at 59a8a04 is the selected signed-in design; its sample data and comparison variants are not production requirements. The [replacement procedure](agents/ui-replacement.md) defines how a later change replaces this baseline.
+
+| Capability / disposition | Current UI | Old links | Service and data contract |
+| --- | --- | --- | --- |
+| Workspace navigation / Replace | Overview and project records/files; one project search | Resolve through the [canonical UI map](UX-CONTRACT.md#canonical-ui-map) | Existing project/record identities remain |
+| Category/test navigation and import pages / Remove | None | Resolve into the project ledger or record drawer | Categories, imports, receipts and historical fields remain supported |
+| Other retired controls / Remove | None; [release notes](product/release-1.0.0.md) list each removed feature | Preserve applicable record/file targets, not former screens | Retain endpoints, replay, original bytes and history |
+| Original-file browsing / Replace | Deterministic Test data folder and record backlinks | Former originals links resolve to the new folder or record | Placement is projected; pending uploads resume with the same ID |
+| Accounts, approval, shared storage, sync and recovery / Retain | Existing protected flows; settings entries follow UX-CONTRACT | Existing protected routes | No identity, lock, storage or recovery contract change |
+
+Evidence is owned by the rendered app/Resources tests, public API upgrade cases, and [browser/acceptance procedures](guides/run-and-release.md#workspace-regression-check). Reconcile this table and those tests when a later specification changes a row.
+
 ## 1. Product Positioning
 
 STLA-TDM lets a calibration team register, find, organize and retrieve test records and original project materials. Each Windows computer runs a local application. Accounts and pending drafts stay local; the approved SMB share holds team data and originals. A project contains a ledger and nested project folders. Each ledger row is one Test record (一笔数据); repeated names or vehicles create independent entries.

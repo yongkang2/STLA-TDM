@@ -143,7 +143,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
       {linkFailure && <Alert type="error" title={linkFailure} role="alert" />}
       {stale && <Alert type="warning" showIcon title={t('ledger.staleNote')} style={{ margin: '12px 0' }} />}
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ margin: '12px 0' }} />}
-      <div role="region" aria-label={t('nav.ledger')} aria-busy={loading} tabIndex={0} style={{ overflowX: 'auto' }}>
+      <div role="region" aria-label={t('project.registration')} aria-busy={loading} tabIndex={0} style={{ overflowX: 'auto' }}>
         <Table<Experiment>
           scroll={{ x: 1130 }}
           rowKey="id"
@@ -197,7 +197,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
 
       <ExperimentDrawer
         experiment={open}
-        testName={open?.name ?? test?.name ?? t('nav.ledger')}
+        testName={open?.name ?? test?.name ?? t('project.registration')}
         fixedName={form === 'edit' ? (open?.testId ? open.name : undefined) : test?.name}
         form={form}
         members={members}

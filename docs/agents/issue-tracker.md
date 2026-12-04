@@ -18,6 +18,12 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 File issues only into the user's own repo. Never file into `mattpocock/skills` (the repo these skills come from) unless the user owns it. In a fork, `gh` can default to the upstream parent, so before the first `gh issue create` of a session, check the target with `gh repo view --json nameWithOwner` and confirm it with the user if it is not their repo.
 
+## Replacement specifications and tasks
+
+For changes to an existing UI, use the [replacement procedure](ui-replacement.md). A specification names its authority and the exact clauses it supersedes, and accounts for Add/Replace/Remove/Retain decisions across UI, old links, APIs and stored/pending data.
+
+Each child task declares which old entries it retires and which mechanisms it preserves. Add one integration closeout task blocked by all affected slices, with complete navigation, absence and upgrade evidence. Company equipment/SMB acceptance has a separate task and environment; skipping it does not waive locally executable UI criteria.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_

@@ -24,6 +24,12 @@ The browser buckets items by its own local date. The web feature lives in `web/s
 
 `AppShell` owns the sidebar/account menu and responsive left navigation drawer. `ScopePage` owns the project header, segmented switch, persistent project search and the active view/results. `ExperimentsPanel` exposes only validity filtering and service paging; record actions and History live in `ExperimentDrawer`. Legacy category/test and record-original links resolve into these views. `ResourcesPanel` owns the folder tree, breadcrumb, subfolders and file action table, reusing UploadsSection's transfer/retry path. The removed browser workflows have no navigation or components; their service contracts remain in place. Both locales change together and obsolete feature keys are removed.
 
+### Replacement and regression boundaries
+
+Follow the [replacement procedure](../agents/ui-replacement.md) when changing this workspace. Keep old URL parsing at the routing boundary and render the canonical page. Shared components may suppress retired actions, but must retain accessible pending/failed transfer recovery and stable operation identities. The PRD owns capability disposition; the UX contract owns the expected navigation and actions.
+
+The rendered App and Resources suites assert removed controls, role/locale differences, legacy destinations and resumed item IDs. Existing RecordOriginalsTests owns real legacy/archived/name-collision and publication-retry fixtures. The [workspace regression command](../guides/run-and-release.md#workspace-regression-check) additionally runs Chromium against the real local service and saves desktop/narrow screenshots and failure traces; no fake API stands in for that service.
+
 ### Shared theme and API client
 
  `web/src/app/theme.ts` holds the values from the DESIGN.md YAML and maps them to the Ant Design `ConfigProvider`; `web/src/index.css` holds the shared application styles and layout. Encode Sans and its license live in `web/public/fonts/` and the wordmark in `web/src/assets/`; both ship with the build output served by the local service. Routing uses `react-router`. `web/src/api/client.ts` provides `apiFetch`, which turns the server's `{ code, message }` body into an `ApiError`; the stable error codes match `ErrorCodes` in `server/ApiError.cs`, plus the browser-only `unavailable` (local service unreachable) and `unknown`.

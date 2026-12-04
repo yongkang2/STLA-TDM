@@ -108,7 +108,8 @@ describe('Project search', () => {
     expect(await screen.findByText('No test records or project files match “zzz”.')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Test records' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull())
+    expect(await screen.findByRole('button', { name: 'New record' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1, name: 'byd01' })).toBeTruthy()
     expect((screen.getByRole('searchbox', { name: 'Search this project' }) as HTMLInputElement).value).toBe('')
   })

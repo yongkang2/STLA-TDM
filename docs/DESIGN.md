@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: STLA-TDM
-description: "Existing STLA-TDM visual baseline for the test ledger and project files."
+description: "Sign-in and registration tokens; the signed-in workspace follows prototype A."
 colors:
   primary: "#3860C7"
   primary-hover: "#2F52AD"

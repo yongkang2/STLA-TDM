@@ -39,6 +39,26 @@ Before go-live, verify access permissions, browser folder upload, concurrent sub
 
 The application runs in the background without a console window. Closing the browser leaves it running. Double-click the shortcut again to reopen the page. To stop the application before upgrading, finish active transfers and end `STLA-TDM.exe` in Task Manager. For the older release with a command window, close that window. Then launch the new executable from a permanent folder. Accounts, device identity, pending drafts, and the language preference are stored in the current Windows user's `%LOCALAPPDATA%\STLA-TDM\data`. The new package reuses this folder, and the originals stay on the share. Pending registrations with a test name that has never been published appear under that name in the original category for the account that saved them. [Upgrade acceptance](../product/acceptance.md#72-package-upgrade-and-shared-lock-acceptance)
 
+## Workspace regression check
+
+Requires the existing .NET 10 SDK, Node.js 24 and Windows PowerShell 5.1. From the repository root, restore the solution once; from web, install dependencies and the pinned Chromium browser:
+
+~~~powershell
+dotnet restore StlaTdm.slnx
+cd web
+npm ci
+npx playwright install chromium
+npm run test:browser
+~~~
+
+The npm command invokes scripts/check-workspace.ps1 through the system Windows PowerShell path, with no PowerShell 7 requirement. The script builds the current pages and places its API output inside the temporary run directory, selects a free loopback port, starts its own hidden service, and gives the test a temporary profile and simulated share. It clears inherited application-data overrides for the child and restores them afterward. A running development executable is not replaced. Only that test service and its bounded temporary directory are stopped/deleted; existing accounts and shares are untouched.
+
+The browser case uses the actual HTTP API and application: sign-in, canonical navigation, exactly one project search, legacy record/import/originals links, a record drawer, staging/failed upload source reselection with unchanged IDs, file-to-record navigation, and identical downloaded bytes. Existing API tests retain upgrade/archived/collision cases.
+
+Reports, eight key-surface screenshots (1440×1000 and 390×844), service logs and failure traces are written to ignored web/test-results and web/playwright-report. CI runs this command and retains these artifacts even on failure. Compare screenshots with prototype A and the accepted 1.0.0 references during developer acceptance. Screenshots are not a cross-OS pixel approval gate: rendering varies by environment; intentional reference updates require accepted UI changes, never an automatic CI update.
+
+Run npm test for rendered/API-fake interactions; it uses at most two workers. Preserve the first failure log and only repeat affected checks after changes. The browser runner uses one worker and no automatic retries. These checks do not accept company two-computer/SMB deployment or replace the existing package/load checks. Business sample-data generators for developer acceptance remain local.
+
 ## Isolated prototypes
 
 The selected calendar-first overview is a sample-data demonstration; see its [run/export guide](../../prototype/overview/README.md). Production uses the application commands above.

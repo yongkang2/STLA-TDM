@@ -133,7 +133,6 @@
   "locale.switch": "Switch language: {target}",
   "locale.target": "中文",
   "nav.label": "Tests and resources",
-  "nav.ledger": "Test Ledger",
   "nav.showSidebar": "Show sidebar",
   "nav.team": "Team approval",
   "team.approve": "Approve",
