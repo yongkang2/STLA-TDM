@@ -2,7 +2,7 @@ import { Alert, Button, Dropdown, Table, Tree } from 'antd'
 import type { DataNode } from 'antd/es/tree'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { categoryTrail, ensureTestDataFolder } from '../../api/catalog.ts'
+import { categoryTrail, ensureTestDataFolder, type NodeView } from '../../api/catalog.ts'
 import { downloadUrl, listUploadEntries, listUploads, moveUpload, type UploadItem } from '../../api/uploads.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
@@ -73,8 +73,8 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
           setItems([
             ...new Map(
               lists
-                .flat()
-                .filter((i) => !i.withdrawn && i.state === 'published')
+                .flatMap((list, index) => list.map((i) => ({ ...i, folderId: i.folderId ?? ids[index] })))
+                .filter((i) => !i.withdrawn)
                 .map((i) => [i.itemId, i]),
             ).values(),
           ])
@@ -87,16 +87,22 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
       })
     return () => controller.abort()
   }, [projectId, selectedId, signature, revision, t])
+  const recoveryFolders = [...new Set(items.filter((i) => i.state === 'staging' || i.state === 'failed').map((i) => i.folderId!))]
+  const uploadFolders = [...new Set([...recoveryFolders, ...(uploadOpen && selectedId ? [selectedId] : [])])]
+  const displayName = (node: NodeView) => {
+    const defaultName = /^Test data( \(\d+\))?$/.exec(node.name)
+    return node.id === dataId && defaultName ? t('files.testData') + (defaultName[1] ?? '') : node.name
+  }
   const label = (id: string) =>
     categoryTrail(folders, id)
-      .map((n) => n.name)
+      .map(displayName)
       .join(' / ')
   const tree = (parent: string | null): DataNode[] =>
     folders
       .filter((n) => n.parentId === parent)
       .map((n) => ({
         key: n.id,
-        title: n.name === 'Test data' && n.id === dataId ? t('files.testData') : n.name,
+        title: displayName(n),
         children: tree(n.id),
       }))
   const go = (id?: string) => {
@@ -137,7 +143,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
                 {' '}
                 /{' '}
                 <Link to={`/resources/${projectId}/${n.id}`}>
-                  {n.name === 'Test data' && n.id === dataId ? t('files.testData') : n.name}
+                  {displayName(n)}
                 </Link>
               </span>
             ))}
@@ -193,27 +199,29 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
             .map((n) => (
               <li key={n.id}>
                 <button className="link-button" onClick={() => go(n.id)}>
-                  {n.name === 'Test data' && n.id === dataId ? t('files.testData') : n.name}
+                  {displayName(n)}
                 </button>
               </li>
             ))}
         </ul>
-        {uploadOpen && selectedId && (
+        {uploadFolders.map((id) => (
           <UploadsSection
+            key={id}
             projectId={projectId}
-            scope={{ kind: 'folder', id: selectedId }}
-            canUpload={canWriteHere}
+            scope={{ kind: 'folder', id }}
+            showPicker={uploadOpen && selectedId === id}
+            canUpload={writable && !categoryTrail(folders, id).some((n) => n.archived)}
             memberId={team.status === 'ready' ? (team.team.memberId ?? undefined) : undefined}
             isAdmin={false}
             hideItems
             onChanged={() => setRevision((n) => n + 1)}
           />
-        )}
+        ))}
         <div role="region" aria-label={t('resources.files')} tabIndex={0} style={{ overflowX: 'auto' }}>
           <Table<UploadItem>
             rowKey="itemId"
             loading={loading}
-            dataSource={items}
+            dataSource={items.filter((i) => i.state === 'published')}
             scroll={{ x: 640 }}
             pagination={{ hideOnSinglePage: true, pageSize: 25 }}
             columns={[

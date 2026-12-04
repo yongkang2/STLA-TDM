@@ -195,6 +195,7 @@ export function installFakeApi(
     comment: string | null
     entries: Map<string, { kind: string; size: number }>
     published: boolean
+    state?: 'staging' | 'failed'
     withdrawn?: boolean
     uploadedBy?: string
     // Set for a resource folder; experimentId then holds the folder's id.
@@ -223,7 +224,7 @@ export function installFakeApi(
       itemId: u.itemId, kind: u.kind, rootName: u.rootName, byteSize: [...u.entries.values()].reduce((s, e) => s + e.size, 0),
       entryCount: u.entries.size, comment: u.comment, uploadedBy: u.uploadedBy ?? 'm1', uploadedByName: 'Ada', uploadedAt: '2026-11-26T09:00:00Z',
       withdrawn: Boolean(u.withdrawn), withdrawnByName: u.withdrawn ? 'Ada' : null, withdrawnAt: u.withdrawn ? '2026-11-26T10:00:00Z' : null,
-      withdrawalPending: false, state: u.published ? 'published' : 'staging', errorCode: null, parentId: u.experimentId, folderId: u.folder ? u.experimentId : u.projectFolderId ?? null, recordId: u.folder ? null : u.experimentId,
+      withdrawalPending: false, state: u.published ? 'published' : u.state ?? 'staging', errorCode: null, parentId: u.experimentId, folderId: u.folder ? u.experimentId : u.projectFolderId ?? null, recordId: u.folder ? null : u.experimentId,
     })
     const uploadHistory = (u: FakeUpload, kind: string) => {
       const owner = !u.folder && experiments.find((e) => e.id === u.experimentId)

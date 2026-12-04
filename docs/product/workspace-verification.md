@@ -1,5 +1,15 @@
 # Project workspace verification
 
+## PR #71 review fixes (2026-12-04)
+
+The `fix/prototype-a-review` worktree starts at `983d4da` and includes integration documentation update `79d8f84`. Review regressions use the public multi-client HTTP API and the rendered application with its existing fake API.
+
+- The complete backend run passed **272 tests, 0 failures, 0 skipped** on local Windows with .NET SDK 10.0.404 and independent temporary profiles/local simulated shares. New API cases cover archived legacy reads/download bytes without a folder receipt and concurrent collision backfill preserving ordinary folders. The subsequently extended retained-directory/poisoned-candidate case also passed in the progress-logged run; that complete repeat was still running when this record was written.
+- The complete rendered suite passed **103 tests in 12 files** with `npm test -- --reporter=dot --maxWorkers=2`. The initial default-worker run had eight async rendering/wait failures and one worker-start timeout; its log is retained. Test assertions and time limits were unchanged. After the final generated-default-name localization and empty recovery refinements, all **9 Project files rendered cases** passed; lint, TypeScript project check and production build passed again. The existing large-bundle and jsdom `<search>` warnings remain.
+- Persisted failed/staging folder uploads can be resumed under their original upload ID from All project files or the folder. Published rows retain the prototype A table; empty recovery sections are suppressed. Default and automatically numbered Test data labels, including destination ancestors, share identity-aware localization; custom names remain unchanged.
+
+Local machine-readable logs and the red/green command record are in the operator workspace `outputs/review-71/`. Integrated Edge verification and developer acceptance are pending in the parent task. No company two-computer/SMB acceptance was performed. The existing PR remains draft; no main merge is authorized.
+
 ## Prototype A / 1.0.0 verification (2026-12-03)
 
 The `feature/prototype-a-workspace` integration branch implements #61–#68 on the glossary baseline `21e1f93`; backend slice `db64f4b` adds the deterministic Test data folder and its integration coverage. The PR diff identifies the complete delivered source. The older sections below record historical 0.22.0 evidence, not the current UI.

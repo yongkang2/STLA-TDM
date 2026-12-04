@@ -84,6 +84,31 @@ describe('Prototype A project files', () => {
       expect(screen.queryByText(/Withdraw|撤回/)).toBeNull()
     },
   )
+  it.each([['/resources/p1', 'failed'], ['/resources/p1/f1', 'staging']] as const)('resumes a persisted folder upload from %s with the same identity', async (path, state) => {
+    const api = mount(path)
+    api.uploads.push({ itemId: 'unfinished', projectId: 'p1', experimentId: 'f1', folder: true,
+      kind: 'file', rootName: 'pending.bin', comment: null, entries: new Map(), published: false, state, uploadedBy: '' })
+    const picker = await screen.findByLabelText('Reselect pending.bin', { selector: 'input' })
+    await userEvent.setup().upload(picker, new File(['raw'], 'pending.bin'))
+    await waitFor(() => expect(api.uploads.find(u => u.itemId === 'unfinished')?.published).toBe(true))
+    expect(api.uploads.filter(u => u.rootName === 'pending.bin')).toHaveLength(1)
+    expect(screen.queryByText(/Withdraw/)).toBeNull()
+  })
+  it.each([['Test data', '试验数据'], ['Test data (2)', '试验数据 (2)'], ['Raw captures', 'Raw captures']])('displays %s move destinations and ancestor paths without translating user names', async (name, displayed) => {
+    const api = mount('/resources/p1', 'zh-CN')
+    api.projects[0]!.testDataFolderId = 'test-data-p1'
+    api.projects[0]!.folders.push(
+      { id: 'test-data-p1', parentId: null, name, directoryName: 'data', archived: false, version: 1 },
+      { id: 'child', parentId: 'test-data-p1', name: 'Captures', directoryName: 'child', archived: false, version: 1 })
+    api.uploads.push({ itemId: 'u1', projectId: 'p1', experimentId: 'f1', folder: true,
+      kind: 'file', rootName: 'capture.bin', comment: null, entries: new Map(), published: true })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: '文件操作: capture.bin' }))
+    await user.click(await screen.findByRole('menuitem', { name: '移动' }))
+    expect(await screen.findByRole('radio', { name: displayed })).toBeTruthy()
+    expect(screen.getByRole('radio', { name: `${displayed} / Captures` })).toBeTruthy()
+    expect(screen.queryByRole('radio', { name: 'Test data / Captures' })).toBeNull()
+  })
   it('opens a record-originals link without a record at the Test data folder', async () => {
     mount('/resources/p1/records')
     await waitFor(() => expect(screen.getAllByText('Test data').length).toBeGreaterThan(0))
