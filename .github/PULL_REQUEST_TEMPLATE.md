@@ -2,7 +2,7 @@
 
 <!-- Title: type(scope): short imperative English summary. Omit scope when unnecessary. Example: feat(ui): add a runnable ledger prototype. -->
 
-<!-- Summarize the changes, the actual verification results, and the environment. Write the PR in English. -->
+<!-- Summarize the changes, the actual verification results, and the environment. Write the PR in English. Create the PR only after the developer instructs you to submit it; follow docs/CONTRIBUTING.md#github-workflow. -->
 
 <!-- When changing the product version, state old version → new version and the reasoning for the level. For breaking changes, list the affected usages and how to migrate. -->
 
@@ -15,5 +15,8 @@
 
 ## Pre-merge Check
 
-- [ ] The task branch includes the latest `main`, and the relevant verification has passed.
-- [ ] The other collaborator has approved the PR's latest commit with their own account.
+- [ ] The developer accepted the result and instructed the agent to submit the PR, authorizing merge and cleanup without human or AI review.
+- [ ] Disposable local acceptance data and launch/cleanup instructions were provided, or the reason no test data was needed is recorded.
+- [ ] The task branch includes the latest `main`, and the relevant verification and all existing PR CI jobs have passed for the latest commit.
+
+<!-- Record developer acceptance and the test-data locations or exemption reason. If later fixes or conflict resolution change accepted behavior, obtain renewed local acceptance and an instruction to submit the PR before merging. -->
