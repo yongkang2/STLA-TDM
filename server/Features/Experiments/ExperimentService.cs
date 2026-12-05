@@ -68,8 +68,9 @@ public sealed class ExperimentService(
             cache.Enforce(projectId);
             return true;
         }
-        catch (SharedFolderException)
+        catch (SharedFolderException e) when (e.Code != ErrorCodes.UnsupportedFormat)
         {
+            catalog.RequireNotKnownRecycled(projectId);
             return false;
         }
     }
@@ -387,8 +388,9 @@ public sealed class ExperimentService(
         {
             await catalog.RequireOpenProjectAsync(Shared(), projectId);
         }
-        catch (SharedFolderException)
+        catch (SharedFolderException e) when (e.Code != ErrorCodes.UnsupportedFormat)
         {
+            catalog.RequireNotKnownRecycled(projectId);
         }
     }
 
@@ -403,8 +405,9 @@ public sealed class ExperimentService(
             await replayer.RefreshAsync();
             replayer.Read(s => s.RequireOpenCategory(categoryId));
         }
-        catch (SharedFolderException)
+        catch (SharedFolderException e) when (e.Code != ErrorCodes.UnsupportedFormat)
         {
+            catalog.RequireNotKnownRecycled(projectId);
         }
     }
 

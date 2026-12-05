@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using StlaTdm.Api.Features.Identity;
+using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Features.Sync;
 
@@ -47,8 +48,15 @@ public static class SyncEndpoints
         group.MapGet("/", (HttpContext context, OutboxStore outbox, SyncEngine engine) => Results.Json(Describe(context, outbox, engine)));
         group.MapPost("/retry", async (HttpContext context, OutboxStore outbox, SyncEngine engine, CancellationToken cancellationToken) =>
         {
-            await engine.RunAsync(cancellationToken, retryRecycledProjects: true);
-            return Results.Json(Describe(context, outbox, engine));
+            try
+            {
+                await engine.RunAsync(cancellationToken, retryRecycledProjects: true);
+                return Results.Json(Describe(context, outbox, engine));
+            }
+            catch (SharedFolderException e) when (e.Code == ErrorCodes.UnsupportedFormat)
+            {
+                return ApiResults.Error(409, e.Code, e.Message);
+            }
         });
     }
 

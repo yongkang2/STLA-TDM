@@ -1,7 +1,8 @@
 import { Tag } from 'antd'
+import gsap from 'gsap'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
-import { reducedMotion } from '../../app/motion.ts'
+import { Link, useNavigate } from 'react-router'
+import { motion, reducedMotion } from '../../app/motion.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { NameDialog, type NameDialogSpec } from './NameDialog.tsx'
 import { projectCreateDialog } from './projectDialog.ts'
@@ -16,16 +17,15 @@ function readOrder(key: string): string[] {
   }
 }
 
-export function CatalogSidebar({ accountId, rail, onNavigate }: {
+export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: {
   accountId: string
+  currentProject: string | undefined
   rail: boolean
   onNavigate: () => void
 }) {
   const { t } = useI18n()
   const { state, createProject } = useCatalog()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
-  const currentProject = /^\/(?:experiments|resources|search)\/([^/]+)/.exec(pathname)?.[1]
   const storageKey = 'stla-tdm.sidebar-order.' + accountId
   const [order, setOrder] = useState(() => readOrder(storageKey))
   const [groupOpen, setGroupOpen] = useState(true)
@@ -51,8 +51,7 @@ export function CatalogSidebar({ accountId, rail, onNavigate }: {
       const top = before.get(row.dataset.projectId!)
       if (top === undefined) continue
       const offset = top - row.getBoundingClientRect().top
-      if (offset) row.animate([{ transform: 'translateY(' + offset + 'px)' }, { transform: 'none' }],
-        { duration: 220, easing: 'cubic-bezier(.2,.74,.18,1)', id: 'project-reorder' })
+      if (offset) gsap.fromTo(row, { y: offset }, { y: 0, duration: motion.enter, ease: motion.ease, clearProps: 'transform' })
     }
   }, [order])
 
@@ -67,7 +66,8 @@ export function CatalogSidebar({ accountId, rail, onNavigate }: {
       const positions = new Map<string, number>()
       for (const row of list.current?.querySelectorAll<HTMLElement>('[data-project-id]') ?? []) {
         positions.set(row.dataset.projectId!, row.getBoundingClientRect().top)
-        row.getAnimations().find((animation) => animation.id === 'project-reorder')?.cancel()
+        gsap.killTweensOf(row)
+        gsap.set(row, { clearProps: 'transform' })
       }
       previousTop.current = positions
     }

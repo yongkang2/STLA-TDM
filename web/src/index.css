@@ -1458,6 +1458,7 @@ html.shell-light .status-checking {
   --workspace-settle: cubic-bezier(.2, .74, .18, 1);
   min-height: 100svh;
   display: flex;
+  overflow-x: clip;
   background: radial-gradient(ellipse at 0 0, #c4d6e8, transparent 62%), #f1f4f7;
 }
 .prototype-workspace .sidebar {
@@ -1471,7 +1472,6 @@ html.shell-light .status-checking {
   border-radius: 20px;
   background: var(--glass-surface-fill);
   backdrop-filter: var(--glass-workspace-filter, blur(6px) saturate(110%));
-  transition: width 220ms var(--workspace-settle);
 }
 .prototype-workspace .primary-nav { flex: none; }
 .catalog-sidebar { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -1482,7 +1482,6 @@ html.shell-light .status-checking {
   margin-inline-start: var(--workspace-nav-space);
   flex: 1;
   min-width: 0;
-  transition: margin-inline-start 220ms var(--workspace-settle);
 }
 .prototype-workspace .topbar {
   position: sticky;
@@ -1769,7 +1768,7 @@ button.project-grip {
   background: #527ebf55;
 }
 
-.prototype-workspace[data-resizing] :is(.sidebar, .workspace-content, .navigation-highlight) {
+.prototype-workspace[data-resizing] .navigation-highlight {
   transition: none;
 }
 

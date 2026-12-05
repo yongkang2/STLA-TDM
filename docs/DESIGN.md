@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: STLA-TDM
-description: "Sign-in and registration tokens; the signed-in workspace follows prototype A."
+description: "Released 1.0.1 sign-in tokens. The approved glass redesign is specified below."
 colors:
   primary: "#3860C7"
   primary-hover: "#2F52AD"
@@ -110,7 +110,21 @@ components:
 
 ## Approved Design Direction
 
-The signed-in workspace follows selected [prototype A](../prototype/overview/README.md) at `59a8a04` and [specification #61](https://github.com/yongkang2/STLA-TDM/issues/61). No comparison controls or earlier business layouts ship. Use the existing React/Ant Design components, system/Encode Sans typography and Stellantis blue `#243882`.
+The [glass prototype](../prototype/glass/index.html) is the visual reference for the current development interface, from sign-in and registration through team setup, project work and administration. Open the file locally and use the prototype navigator to select a screen. The navigator, sample data and layout comparison switch are demonstration controls.
+
+| Surface | Treatment | Reading order |
+| --- | --- | --- |
+| Account panel, toolbar and sidebar | Translucent blue-gray fill, narrow directional highlight and soft shadow. Keep the panel edge visible against the lightest background. | Preserve the account form layout, wordmark and background orbit. Keep labels and the password visibility control legible. |
+| Menu, confirmation and detail drawer | Carry the same edge lighting into the overlay. Give text and editable fields a denser backing. | Show the item or decision first, supporting context next and actions together. |
+| Calendar, project cards and tables | Use light, mostly opaque surfaces, fine dividers and restrained shadows. | In activity rows lead with the record name. Follow with the action, project and actor; align times separately. In project cards lead with the name and description, then counts and last update. |
+
+Give navigation items, folders and activity rows rounded hover and selection backgrounds. Center each icon in its collapsed hit area. A record's validity uses a localized label, icon and semantic color. A separate pending-sync label belongs to the affected record. Honor reduced transparency with solid surfaces and maintain visible boundaries and focus in forced colors.
+
+The desktop glass sidebar starts at 238 CSS px, resizes from 200 to 360 px and collapses to a 64 px rail. Collapse and reorder apply the final layout immediately and animate the visible changes with shared GSAP transforms. Below 1024 CSS px the navigation uses a left drawer. The account pages use the light glass palette and retain the established form layout.
+
+### Released 1.0.1 baseline
+
+The YAML tokens above and the implementation details below describe the shipped interface. Its workspace follows [prototype A](../prototype/overview/README.md) at `59a8a04` and [specification #61](https://github.com/yongkang2/STLA-TDM/issues/61). Use this baseline when maintaining 1.0.1 and the glass reference when implementing the redesign.
 
 ## Overview
 
@@ -154,4 +168,4 @@ Keep the existing GSAP transform/opacity transitions and Ant Design focus manage
 
 ## Verification
 
-Compare the integrated app with A at 1440 and 390 px, both locales, keyboard and reduced motion. See the [verification record](product/workspace-verification.md) for actual results and environment limits.
+Compare the development interface with the approved glass prototype at 1440 and 390 px in both locales, including keyboard and reduced motion. Use prototype A for the released 1.0.1 baseline. See the [verification record](product/workspace-verification.md) for actual results and environment limits.

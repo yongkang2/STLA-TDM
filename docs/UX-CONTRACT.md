@@ -2,7 +2,18 @@
 
 ## Business Basis
 
-[Specification #61](https://github.com/yongkang2/STLA-TDM/issues/61), [PRD](PRD.md) and [glossary](GLOSSARY.md) define the workspace. Prototype A at `59a8a04` is the sole layout authority. Account sign-in/registration, device approval, shared-folder setup, locks, sync and recovery retain their contracts.
+[Specification #61](https://github.com/yongkang2/STLA-TDM/issues/61), [PRD](PRD.md) and [glossary](GLOSSARY.md) define the released workspace. Prototype A at `59a8a04` is the 1.0.1 layout baseline. The following interaction rules accompany the [glass redesign](DESIGN.md#approved-design-direction).
+
+## Glass redesign interaction rules
+
+- Move one selection highlight between sidebar items or tabs. Keep the labels still. When the sidebar collapses, fade its labels, align the icons and expand the content in the same transition. The collapsed Projects icon opens its submenu directly. Preserve keyboard access and an accessible name for every icon-only action.
+- Expand project groups with a rotating chevron. Edge dragging resizes the desktop sidebar; when a project is reordered, adjacent rows move aside and settle into the new order.
+- Pressed buttons compress slightly and settle on release. Menus open near their trigger and record drawers enter from the side. Use a short, gentle spring for controls. Use a small, quiet transition for reading content. Rapid input must settle on the last selection. With reduced motion, show the final state immediately.
+- For an empty ledger, offer New record to an authorized editor. For an empty search or filter result, offer the matching clear action. Track pending synchronization on each affected record independently of its validity judgment.
+- Closing a modified record form asks whether to discard changes and initially focuses Continue editing. Returning to editing preserves entered values. Closing an unmodified form returns directly to its context.
+- Online administrators can move projects and published records to the recycle bin. Project confirmation uses a modal. Record confirmation replaces the drawer body, focuses Cancel, and returns focus to the action on cancellation. Restore a project before separately recycled records. Active record and activity views remove recycled content when they next refresh.
+
+For redesign acceptance, exercise the same controls with pointer and keyboard, including rapid navigation, a collapsed project submenu and Escape from a modified form. Check the account panel, setup, a populated ledger, an empty result and an overlay at desktop and narrow widths in both locales. Verify reduced-motion behavior, focus restoration and that a long file name cannot widen the document.
 
 ## Home Page Skeleton
 
@@ -10,7 +21,7 @@ Overview is the signed-in landing page. A full month calendar and selected day's
 
 ### Navigation Hierarchy
 
-The sidebar has the Stellantis wordmark, Overview and a collapsible Projects disclosure with folder icon, chevron, independent New project action and scrolling list. Archived projects remain listed. The bottom account row settings menu offers Team approval to online administrators, Shared folder and Sign out. Shared folder reuses the path, check, change and sync-status dialog. The toolbar shows `STLA-TDM / Overview` or the project name, local date `YYYY.MM.DD` and language toggle. Unavailable shared storage shows a page-top banner.
+The sidebar has the Stellantis wordmark, Overview and a collapsible Projects disclosure with folder icon, chevron, independent New project action and scrolling list. Archived projects remain listed. The bottom account row settings menu offers Team approval and Recycle bin to online administrators, Shared folder and Sign out. Shared folder reuses the path, check, change and sync-status dialog. The toolbar shows `STLA-TDM / Overview` or the project name, local date `YYYY.MM.DD` and language toggle. Unavailable shared storage shows a page-top banner.
 
 On screens narrower than 1024 CSS px, a toolbar button opens navigation in a left drawer, with a named dialog, focus containment, Escape/backdrop dismissal and focus restoration. Selecting a project closes the drawer.
 
@@ -24,7 +35,7 @@ Project files shows a folder tree with All project files, breadcrumb and Rename 
 
 ### Existing Sign-in Prototype
 
-The [sign-in demo](../prototype/login.html), its dark theme and assets remain. Round-one business pages are removed. Production sign-in/registration uses the existing account components unchanged.
+The [1.0.1 sign-in demo](../prototype/login.html) retains the released dark theme and assets. The glass sign-in and registration screens apply a light palette to the existing account flow.
 
 ## Navigation and Data Lists
 
@@ -51,6 +62,7 @@ Every visible label and accessible name exists in zh-CN and en-US. User data is 
 | `/resources/{project}/{folder?}` | Project files |
 | `/search/{project}?q=` | In-page grouped project results |
 | `/team`, `/setup`, `/join` | Existing protected-core flows |
+| `/recycle-bin` | Glass interface, online administrator only |
 
 Replacement changes follow the [migration and completion procedure](agents/ui-replacement.md). The [PRD disposition](PRD.md#workspace-replacement-baseline) distinguishes retained service/data capabilities from offered browser controls. Old URLs resolve into the canonical map above.
 
@@ -58,7 +70,7 @@ Replacement changes follow the [migration and completion procedure](agents/ui-re
 
 ### Five-Pass UI Review
 
-Check structure against prototype A, hierarchy and reading order, states and errors, bilingual content, and consistency of shared components. Use real integrated data flows and distinguish them from isolated sample-data previews.
+Check structure against the approved glass prototype, hierarchy and reading order, states and errors, bilingual content, and consistency of shared components. Use real integrated data flows and distinguish them from isolated sample-data previews.
 
 ### Browser Acceptance
 

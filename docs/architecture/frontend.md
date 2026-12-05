@@ -32,7 +32,7 @@ An interrupted registration can leave an account saved even when the browser rec
 
 `ScopePage` owns the project header, segmented switch, persistent project search and the active view/results. `ExperimentsPanel` exposes only validity filtering and service paging; record actions and History live in `ExperimentDrawer`. Legacy category/test and record-original links resolve into these views. `ResourcesPanel` owns the folder tree, breadcrumb, subfolders and file action table, reusing UploadsSection's transfer/retry path. The removed browser workflows have no navigation or components; their service contracts remain in place.
 
-The record form keeps its Ant Design inputs mounted while an in-drawer discard confirmation takes focus. The administrator account menu opens `/recycle-bin`. Project and published-record actions use a confirmation dialog with one operation ID per attempt. The bin shows independently deleted records under deleted projects with their restore buttons disabled until the project is restored.
+The record form keeps its Ant Design inputs mounted while an in-drawer discard confirmation takes focus. The administrator account menu opens `/recycle-bin`. Project actions use a modal, while a published-record confirmation replaces the drawer body and restores focus to its trigger on cancellation. Both keep one operation ID across retries of the same attempt. The bin shows independently deleted records under deleted projects with their restore buttons disabled until the project is restored.
 
 ### Replacement and regression boundaries
 
@@ -53,7 +53,7 @@ The UI renders each code through the `error.<code>` message keys, and the server
 ### Overlay and motion rules
 
 - Choose the container by how much the task holds and whether the engineer must read the page beside it: a route for long multi-step work or wide editable tables, `LayerDrawer` for details, record forms and result lists read against the page, `LayerModal` for short blocking decisions. Do not import Ant Design `Drawer` or `Modal` in features, except `Modal.confirm` for one-line confirmations.
-- Never stack overlays for one task. A form that belongs to a drawer replaces the drawer's content and returns to it; a short item confirmation inside a drawer uses `Popconfirm` next to the action.
+- Never stack overlays for one task. Forms and confirmations that need space for error and retry feedback replace the drawer content and return to it. Use `Popconfirm` next to the action for a short confirmation without that feedback.
 - A drawer gives its context (for example the test) through `context` and names the record or form in `title`. A route-level page shows its parent in the breadcrumb and returns there when done.
 - An overlay stays mounted while it animates out. Drive it with a separate open flag, or keep the last shown data in state, so its content does not disappear mid-exit.
 - Animate only transform and opacity with GSAP, using the easing and durations from `motion.ts`, and skip the animation when `reducedMotion()` is true. CSS handles hover and press feedback (120 ms). Never animate width, height, margins or position, and add no looping or decorative motion.

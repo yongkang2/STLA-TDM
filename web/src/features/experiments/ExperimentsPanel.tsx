@@ -1,5 +1,5 @@
 import { Alert, Button, Select, Table } from 'antd'
-import { newOperationId } from '../../api/client.ts'
+import { ApiError, newOperationId } from '../../api/client.ts'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useEffect, useRef, useState } from 'react'
 import { type TestDefinition } from '../../api/catalog.ts'
@@ -18,6 +18,7 @@ import {
 } from '../../api/experiments.ts'
 import { getMembers, type MemberView } from '../../api/team.ts'
 import type { RecycleTarget } from '../../api/recycle.ts'
+import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useTeam } from '../team/useTeam.ts'
 import type { ReturnTarget } from '../search/SearchPage.tsx'
@@ -92,7 +93,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
       .catch(() => undefined)
   }, [])
 
-  const [linkFailure, setLinkFailure] = useState<string>()
+  const [linkFailure, setLinkFailure] = useState<MessageKey>()
   useEffect(() => {
     if (!linkedId) return
     const controller = new AbortController()
@@ -100,17 +101,38 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
       .then((experiment) => {
         if (controller.signal.aborted) return
         if ((categoryId && experiment.categoryId !== categoryId) || (testId && experiment.testId !== testId) || experiment.version < 1) {
-          setLinkFailure(t('error.not-found'))
+          setOpened(undefined)
+          setLinkFailure('error.not-found')
           return
         }
         setLinkFailure(undefined)
         setOpened(experiment)
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setLinkFailure(t(errorMessageKey(error)))
+        if (controller.signal.aborted) return
+        if (error instanceof ApiError && error.status === 404) setOpened(undefined)
+        setLinkFailure(errorMessageKey(error))
       })
     return () => controller.abort()
-  }, [projectId, categoryId, linkedId, testId, t])
+  }, [projectId, categoryId, linkedId, testId])
+
+  const viewedId = form ? undefined : opened?.id
+  useEffect(() => {
+    if (!viewedId) return
+    const controller = new AbortController()
+    const timer = window.setInterval(() => {
+      void getExperiment(projectId, viewedId, controller.signal).catch((error: unknown) => {
+        if (controller.signal.aborted || !(error instanceof ApiError) || error.status !== 404) return
+        setOpened((current) => current?.id === viewedId ? undefined : current)
+        setRecycle((current) => current?.recordId === viewedId ? undefined : current)
+        setLinkFailure(errorMessageKey(error))
+      })
+    }, pollIntervalMs)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+    }
+  }, [projectId, viewedId])
 
   const reload = () => setReloadKey((key) => key + 1)
   const change = (patch: Partial<ExperimentFilters>) => {
@@ -127,6 +149,10 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const canJudge = canRegister && open !== undefined && me?.memberId === open.registeredBy
 
   const syncText = (row: Experiment) => (row.syncState === 'synced' ? undefined : t(syncMessageKey(row.syncState, row.syncError)))
+  const openRecord = (row: Experiment) => {
+    setLinkFailure(undefined)
+    setOpened(row)
+  }
   const closeDrawer = () => {
     setOpened(undefined)
     setForm(undefined)
@@ -160,7 +186,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
           style={{ margin: '12px 0' }}
         />
       )}
-      {linkFailure && <Alert type="error" title={linkFailure} role="alert" />}
+      {linkFailure && <Alert type="error" title={t(linkFailure)} role="alert" />}
       {stale && <Alert type="warning" showIcon title={t('ledger.staleNote')} style={{ margin: '12px 0' }} />}
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ margin: '12px 0' }} />}
       <div role="region" aria-label={t('project.registration')} aria-busy={loading} tabIndex={0} style={{ overflowX: 'auto' }}>
@@ -183,7 +209,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               title: t('ledger.col.name'), dataIndex: 'name', width: 180,
               render: (name: string, row) => (
                 <>
-                  <button type="button" className="link-button" onClick={() => setOpened(row)}>{name}</button>
+                  <button type="button" className="link-button" onClick={() => openRecord(row)}>{name}</button>
                   {row.syncState !== 'synced' && <div className="upload-meta">{syncText(row)}</div>}
                 </>
               ),
@@ -192,7 +218,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               title: t('ledger.col.date'),
               dataIndex: 'testDate',
               render: (date: string, row) => (
-                <button type="button" className="link-button" onClick={() => setOpened(row)}>
+                <button type="button" className="link-button" onClick={() => openRecord(row)}>
                   {date || '-'}
                 </button>
               ),
@@ -245,7 +271,10 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         canJudge={canJudge}
         memberId={me?.memberId ?? undefined}
         isAdmin={isAdmin}
-        recycleOpen={Boolean(recycle)}
+        recycleConfirmation={recycle && <RecycleDialog inline target={recycle} onClose={() => setRecycle(undefined)} onChanged={(committed) => {
+          if (committed) closeDrawer()
+          reload()
+        }} />}
         onRecycle={canRecycle ? () => setRecycle({ recordId: open.id, projectId, name: open.name, version: open.version }) : undefined}
         onClose={closeDrawer}
         onUploaded={reload}
@@ -257,10 +286,6 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
           reload()
         }}
       />
-      {recycle && <RecycleDialog target={recycle} onClose={() => setRecycle(undefined)} onChanged={(committed) => {
-        if (committed) closeDrawer()
-        reload()
-      }} />}
     </div>
   )
 }

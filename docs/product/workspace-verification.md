@@ -1,6 +1,6 @@
 # Project workspace verification
 
-## Glass workspace local acceptance (2026-12-05)
+## Glass workspace local verification (2026-12-05, `8ed0e83`)
 
 The glass journey runs on Windows with Node.js 24.21.0, .NET SDK 10.0.404, and Playwright 1.65.2 with Chromium 159. Two disposable accounts use separate loopback service processes and profile directories. A temporary directory junction lets the test disconnect the member while the administrator remains connected to the simulated share.
 

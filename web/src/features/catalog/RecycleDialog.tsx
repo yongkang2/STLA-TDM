@@ -1,5 +1,5 @@
-import { Alert } from 'antd'
-import { useState } from 'react'
+import { Alert, Button } from 'antd'
+import { useId, useState } from 'react'
 import { ApiError, newOperationId } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { changeRecycled, type RecycleTarget } from '../../api/recycle.ts'
@@ -7,15 +7,17 @@ import { LayerModal } from '../../app/Layers.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 
-export function RecycleDialog({ target, onClose, onChanged }: {
+export function RecycleDialog({ target, onClose, onChanged, inline = false }: {
   target: RecycleTarget
   onClose: () => void
   onChanged: (committed: boolean) => void
+  inline?: boolean
 }) {
   const { t } = useI18n()
   const [operationId] = useState(newOperationId)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<MessageKey>()
+  const headingId = useId()
 
   const commit = async () => {
     if (busy || failure === 'error.version-conflict') return
@@ -33,15 +35,34 @@ export function RecycleDialog({ target, onClose, onChanged }: {
     }
   }
 
+  const title = t(target.recordId ? 'recycle.confirmRecord' : 'recycle.confirmProject')
+  const cancel = () => { if (!busy) onClose() }
+  const details = <>
+    <p><strong>{target.name}</strong></p>
+    <p>{t(target.recordId ? 'recycle.recordHelp' : 'recycle.projectHelp')}</p>
+    {failure && <Alert role="alert" type="error" showIcon title={t(failure)} />}
+  </>
+  if (inline) return (
+    <section aria-labelledby={headingId} onKeyDown={(event) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      cancel()
+    }}>
+      <h2 id={headingId}>{title}</h2>
+      {details}
+      <div className="layer-actions">
+        <Button autoFocus disabled={busy} onClick={cancel}>{t('common.cancel')}</Button>
+        <Button danger loading={busy} disabled={failure === 'error.version-conflict'} onClick={() => void commit()}>{t('recycle.move')}</Button>
+      </div>
+    </section>
+  )
   return (
-    <LayerModal open title={t(target.recordId ? 'recycle.confirmRecord' : 'recycle.confirmProject')}
+    <LayerModal open title={title}
       okText={t('recycle.move')} cancelText={t('common.cancel')} confirmLoading={busy}
       okButtonProps={{ danger: true, disabled: failure === 'error.version-conflict' }}
       cancelButtonProps={{ autoFocus: true, disabled: busy }}
-      onOk={() => void commit()} onCancel={() => { if (!busy) onClose() }}>
-      <p><strong>{target.name}</strong></p>
-      <p>{t(target.recordId ? 'recycle.recordHelp' : 'recycle.projectHelp')}</p>
-      {failure && <Alert role="alert" type="error" showIcon title={t(failure)} />}
+      onOk={() => void commit()} onCancel={cancel}>
+      {details}
     </LayerModal>
   )
 }

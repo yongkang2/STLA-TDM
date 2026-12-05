@@ -51,7 +51,7 @@ export function RecycleBinPage() {
         }
       })
       void refreshCatalog().catch(() => undefined)
-      setNotice(t('recycle.restored', { name: target.name }))
+      setNotice(target.name)
       heading.current?.focus()
     } catch (error) {
       setFailure(errorMessageKey(error))
@@ -89,7 +89,7 @@ export function RecycleBinPage() {
   return (
     <div className="project-page recycle-bin">
       <h1 ref={heading} tabIndex={-1}>{t('nav.recycleBin')}</h1>
-      {notice && <Alert role="status" showIcon type="success" title={notice} />}
+      {notice && <Alert role="status" showIcon type="success" title={t('recycle.restored', { name: notice })} />}
       {failure && <Alert role="alert" showIcon type="error" title={t(failure)}
         action={<Button onClick={() => { setFailure(undefined); setAttempt((value) => value + 1) }}>{t('common.retry')}</Button>} />}
       {bin ? <>{group(bin.projects, false)}{group(bin.records, true)}</> : !failure && <Spin aria-label={t('common.loading')} />}

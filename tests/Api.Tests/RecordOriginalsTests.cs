@@ -132,8 +132,20 @@ public class RecordOriginalsTests : IDisposable
             Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync(recordPath + "/recycle", delete)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(downloadPath)).StatusCode);
             Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync(projectPath + "/recycle", deleteProject)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync(recordPath + "/recycle", delete)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(projectPath + "/search?q=recovery")).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync(recordPath + "/recycle", new { opId = Op(), baseVersion = deletedRecordVersion, recycled = false })).StatusCode);
+            var disconnected = _share.Path + "-offline";
+            Directory.Move(_share.Path, disconnected);
+            try
+            {
+                Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(recordPath)).StatusCode);
+                Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(projectPath + "/experiments")).StatusCode);
+            }
+            finally
+            {
+                Directory.Move(disconnected, _share.Path);
+            }
         }
 
         using var restarted = new ApiFactory(profile);

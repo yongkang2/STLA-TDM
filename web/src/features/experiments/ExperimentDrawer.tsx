@@ -1,5 +1,5 @@
 import { Alert, Button, Radio, Tabs } from 'antd'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import type { Experiment, ExperimentFields, Validity } from '../../api/experiments.ts'
 import type { MemberView } from '../../api/team.ts'
@@ -28,7 +28,7 @@ interface Props {
   memberId: string | undefined
   isAdmin: boolean
   onRecycle?: () => void
-  recycleOpen?: boolean
+  recycleConfirmation?: ReactNode
   onClose: () => void
   onEdit: () => void
   onJudge: (validity: Validity) => Promise<void>
@@ -37,7 +37,7 @@ interface Props {
 
 const noValue = '-'
 
-export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedName, form: liveForm, members, onCancelForm, onSubmitForm, readOnly = false, canEdit, canJudge, memberId, isAdmin, onRecycle, recycleOpen, onClose, onEdit, onJudge, onUploaded }: Props) {
+export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedName, form: liveForm, members, onCancelForm, onSubmitForm, readOnly = false, canEdit, canJudge, memberId, isAdmin, onRecycle, recycleConfirmation, onClose, onEdit, onJudge, onUploaded }: Props) {
   const { t, locale } = useI18n()
   const [choice, setChoice] = useState<Validity>()
   const [busy, setBusy] = useState(false)
@@ -49,6 +49,13 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
   const [confirmClose, setConfirmClose] = useState<'form' | 'drawer'>()
   const continueButton = useRef<HTMLButtonElement>(null)
   const previousFocus = useRef<HTMLElement | null>(null)
+  const recycleButton = useRef<HTMLButtonElement>(null)
+  const recycleOpen = Boolean(recycleConfirmation)
+  const wasRecycling = useRef(false)
+  useLayoutEffect(() => {
+    if (wasRecycling.current && !recycleOpen && liveExperiment) recycleButton.current?.focus()
+    wasRecycling.current = recycleOpen
+  }, [recycleOpen, liveExperiment])
   useLayoutEffect(() => {
     if (confirmClose) continueButton.current?.focus()
     else if (previousFocus.current) {
@@ -115,17 +122,18 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
     <LayerDrawer
       open={open}
       context={testName}
-      onClose={() => requestClose('drawer')}
+      onClose={() => { if (!recycleOpen) requestClose('drawer') }}
       keyboard={!recycleOpen}
+      closable={!recycleOpen}
       size={form ? 560 : 480}
       title={form ? t(form === 'create' ? 'ledger.form.registerTitle' : 'ledger.form.editTitle') : experiment && [experiment.testDate, experiment.vin].filter(Boolean).join(' · ')}
-      extra={!form && experiment && published && (
+      extra={!recycleOpen && !form && experiment && published && (
         <Button size="small" onClick={() => void copyLink(experiment)}>
           {t(copied ? 'ledger.linkCopied' : 'ledger.copyLink')}
         </Button>
       )}
     >
-      {form ? (
+      {recycleConfirmation ?? (form ? (
         <>
           {confirmClose && (
             <section aria-labelledby="discard-record-title">
@@ -213,13 +221,13 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
           {(canEdit || onRecycle) && (
             <div className="setup-actions">
               {canEdit && <Button onClick={onEdit}>{t('ledger.edit')}</Button>}
-              {published && onRecycle && <Button danger onClick={onRecycle}>{t('recycle.move')}</Button>}
+              {published && onRecycle && <Button ref={recycleButton} danger onClick={onRecycle}>{t('recycle.move')}</Button>}
             </div>
           )}
 
           {published && <UploadsSection projectId={experiment.projectId} scope={{ kind: 'experiment', id: experiment.id }} canUpload={!readOnly} memberId={memberId} isAdmin={isAdmin} onChanged={() => { setUploadsVersion((n) => n + 1); onUploaded() }} />}
         </> }, { key: 'history', label: t('ledger.history.title'), children: <ExperimentHistory projectId={experiment.projectId} experimentId={experiment.id} version={`${experiment.version}/${experiment.attachmentCount ?? 0}/${uploadsVersion}`} /> }]} />
-      )}
+      ))}
     </LayerDrawer>
   )
 }

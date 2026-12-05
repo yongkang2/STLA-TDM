@@ -18,6 +18,7 @@ const kindLabel: Record<ActivityItem['kind'], MessageKey> = {
 }
 
 const emptyActivity: ActivityItem[] = []
+const pollIntervalMs = 20_000
 
 export function OverviewPage() {
   const { t, locale } = useI18n()
@@ -35,23 +36,40 @@ export function OverviewPage() {
   const grid = useMemo(() => monthGrid(month), [month])
   const gridStart = grid[0]!.getTime()
   const gridEnd = addDays(grid[41]!, 1).getTime()
-  const requestKey = `${gridStart}:${gridEnd}:${projectId ?? ''}:${attempt}`
+  const catalog = state.status === 'ready' ? state.catalog : undefined
+  const activeProjectId = catalog && !catalog.projects.some((project) => project.id === projectId) ? undefined : projectId
+  const requestKey = `${gridStart}:${gridEnd}:${activeProjectId ?? ''}:${attempt}`
   const result = response?.key === requestKey ? response : undefined
-  const items = result?.data?.items ?? emptyActivity
+  const items = useMemo(() => {
+    const activity = result?.data?.items ?? emptyActivity
+    if (!catalog) return activity
+    const ids = new Set(catalog.projects.map((project) => project.id))
+    return activity.filter((item) => ids.has(item.projectId))
+  }, [catalog, result])
   const stale = result?.data?.stale
   const failed = result && !result.data
 
   useEffect(() => {
-    const controller = new AbortController()
-    getActivity(new Date(gridStart), new Date(gridEnd), projectId, controller.signal)
-      .then((result) => {
-        if (!controller.signal.aborted) setResponse({ key: requestKey, data: result })
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setResponse({ key: requestKey })
-      })
-    return () => controller.abort()
-  }, [gridStart, gridEnd, projectId, requestKey])
+    let current: AbortController
+    const load = () => {
+      current?.abort()
+      const controller = new AbortController()
+      current = controller
+      void getActivity(new Date(gridStart), new Date(gridEnd), activeProjectId, controller.signal)
+        .then((result) => {
+          if (!controller.signal.aborted) setResponse({ key: requestKey, data: result })
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setResponse({ key: requestKey })
+        })
+    }
+    load()
+    const timer = window.setInterval(load, pollIntervalMs)
+    return () => {
+      current.abort()
+      window.clearInterval(timer)
+    }
+  }, [gridStart, gridEnd, activeProjectId, requestKey])
 
   const days = useMemo(() => {
     const map = new Map<string, DaySummary>()
@@ -70,7 +88,7 @@ export function OverviewPage() {
     .filter((item) => dayKey(new Date(item.at)) === selectedKey)
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   const projects = (state.status === 'ready' ? state.catalog.projects : [])
-    .filter((project) => (!projectId || project.id === projectId))
+    .filter((project) => (!activeProjectId || project.id === activeProjectId))
   const allProjects = state.status === 'ready' ? state.catalog.projects : []
 
   const choose = (date: Date, byKeyboard: boolean) => {
@@ -95,7 +113,7 @@ export function OverviewPage() {
           <label htmlFor="overview-project" className="sr-only">{t('catalog.vehicle')}</label>
           <Select
             id="overview-project"
-            value={projectId ?? ''}
+            value={activeProjectId ?? ''}
             onChange={(value: string) => setProjectId(value || undefined)}
             options={[{ value: '', label: t('overview.allProjects') }, ...allProjects.map((project) => ({ value: project.id, label: project.name }))]}
           />

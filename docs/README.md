@@ -13,12 +13,15 @@ STLA-TDM helps a calibration team register, find, and share test data and projec
 | Verify behavior, performance, upgrades, or company deployment | [Product acceptance](product/acceptance.md); [load harness](guides/load-simulation.md) |
 | Change navigation, feedback, keyboard behavior, or UI layout | [Interaction contract](UX-CONTRACT.md) |
 | Change colors, typography, surfaces, or visual hierarchy | [Visual specification](DESIGN.md) |
+| Migrate the released workspace to the glass design | [Journey inventory, legacy decisions and delivery sequence](product/glass-migration.md) |
 | Resolve a business term | [Glossary](GLOSSARY.md) |
 | Contribute code or documentation | [Contribution guide](CONTRIBUTING.md) |
 | Replace UI or retire workflows | [Replacement procedure](agents/ui-replacement.md) |
 | Run real-browser workspace regressions | [Workspace regression check](guides/run-and-release.md#workspace-regression-check) |
 
 ## Current status
+
+The development branch implements the approved glass interface from sign-in through team setup, Overview, project work and administration. See the [implementation specification](product/glass-implementation-spec.md), [standalone prototype](../prototype/glass/index.html), [visual specification](DESIGN.md#approved-design-direction) and [interaction rules](UX-CONTRACT.md#glass-redesign-interaction-rules). The version descriptions below refer to the released app.
 
 Version 1.0.1 uses [prototype A](../prototype/overview/README.md), as specified in [#61](https://github.com/yongkang2/STLA-TDM/issues/61). Overview leads with the activity calendar and project cards. Each project has Test records, Project files and one in-page search. Record registration, collaborative editing, submitter-owned validity, supplementary uploads and history use the right drawer. Project files provides a folder tree, renamed folders, file moves and downloads, with unplaced record originals shown in the project's deterministic Test data folder.
 

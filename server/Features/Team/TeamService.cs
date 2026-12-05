@@ -61,7 +61,7 @@ public sealed class TeamService(
             SaveCache(account.Id, status);
             return status;
         }
-        catch (SharedFolderException)
+        catch (SharedFolderException e) when (e.Code != ErrorCodes.UnsupportedFormat)
         {
             // Offline: an approved device keeps working from its last verified approval until it can re-check.
             if (LoadCache(account.Id) is { State: TeamStates.Approved } cached)

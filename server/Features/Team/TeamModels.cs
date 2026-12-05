@@ -28,9 +28,9 @@ public sealed record RosterDevice(
 // The team's approval roster, kept on the shared drive and edited only by administrators.
 public sealed record Roster(int FormatVersion, int Version, List<RosterMember> Members, List<RosterDevice> Devices)
 {
-    public const int CurrentFormat = 1;
+    public const int CurrentFormat = 2;
 
-    public static Roster Empty() => new(CurrentFormat, 0, [], []);
+    public static Roster Empty() => new(1, 0, [], []);
 }
 
 // A device asking to join. The file's presence in team/requests means "pending".

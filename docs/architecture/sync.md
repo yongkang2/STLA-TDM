@@ -20,6 +20,10 @@ The shared-drive dialog shows the counts and its "Check now" also syncs. The Exp
 
 Project and record recycle actions are versioned receipts in the catalog and project logs respectively. Active projections filter recycled projects and records, including related originals. A recycled project blocks new queued publications with `project-recycled` and retains the payload and original operation ID locally. The shared-drive dialog explains the block. Its **Check now** retries the operations after restoration. Record restoration changes the derived ledger index while preserving history and attachment links.
 
+Clients store the project's last observed recycle visibility by share in SQLite. Cached records from a project already known to be recycled stay hidden when the share disconnects. Retrying an already committed record operation returns its receipt even if its parent project has since entered the bin. New record transitions still require an active parent.
+
+The first recycle operation raises the shared roster format to 2 under the roster lock. Recycle and restore receipts use the `STL2` marker. Current readers accept both `STLC` and `STL2`. A legacy reader refuses affected logs instead of skipping the transition. See [upgrade order](../guides/run-and-release.md#start-and-upgrade-the-installed-application) before enabling recycling on a share.
+
 ## Snapshots and receipt index
 
 `ScopeReplayer` (`server/Storage/SharedFolder/ScopeReplayer.cs`) now remembers the log position it has reached (byte offset and sequence number) and a receipt index (operation ID to receipt) of everything it has applied. Catching up reads only the bytes after that position (`CommitLog.ReadFromAsync`); a reader that has nothing yet starts from a snapshot instead of the first receipt. A writer (`ScopeReplayer.AppendAsync`) passes its position, so under the lock it reads only the new tail, answers "was this operation already published?" from the receipt index for anything older (an old operation is recognised and returns its original receipt, or conflicts if the content differs), and hands only the new receipts to its validator; the diagnostics report `bytesRead`.

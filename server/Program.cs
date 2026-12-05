@@ -44,7 +44,7 @@ builder.Services.AddSingleton<OrganizationService>();
 builder.Services.AddSingleton<OverviewService>();
 builder.Services.AddSingleton(sp => new CatalogService(
     sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>(),
-    sp.GetRequiredService<OutboxStore>()));
+    sp.GetRequiredService<OutboxStore>(), sp.GetRequiredService<RosterStore>()));
 builder.Services.AddSingleton(sp => new OutboxStore(sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<SyncEngine>(sp => new SyncEngine(
     sp.GetRequiredService<OutboxStore>(), sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<TeamService>(),

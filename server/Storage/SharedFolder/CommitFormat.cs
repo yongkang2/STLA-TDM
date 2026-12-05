@@ -55,10 +55,12 @@ public sealed class CommitConflictException(string code, string message) : Excep
     public string Code { get; } = code;
 }
 
-// Binary record format: "STLC", int32 payload length, JSON payload, first 8 bytes of SHA-256(payload).
+// Binary record format: four-byte magic, int32 payload length, JSON payload, first 8 bytes of SHA-256(payload).
 public static class CommitFormat
 {
     private static readonly byte[] Magic = "STLC"u8.ToArray();
+    // Legacy readers stop at these receipts instead of silently ignoring recycle transitions.
+    private static readonly byte[] RecycleMagic = "STL2"u8.ToArray();
     private const int HeaderLength = 8;
     private const int ChecksumLength = 8;
     private const int MaxPayload = 1 << 20;
@@ -68,7 +70,9 @@ public static class CommitFormat
     {
         var payload = JsonSerializer.SerializeToUtf8Bytes(record, Json);
         var bytes = new byte[HeaderLength + payload.Length + ChecksumLength];
-        Magic.CopyTo(bytes, 0);
+        var magic = record.Action is "project.recycle" or "project.restore" or "experiment.recycle" or "experiment.restore"
+            ? RecycleMagic : Magic;
+        magic.CopyTo(bytes, 0);
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(4), payload.Length);
         payload.CopyTo(bytes, HeaderLength);
         SHA256.HashData(payload).AsSpan(0, ChecksumLength).CopyTo(bytes.AsSpan(HeaderLength + payload.Length));
@@ -93,7 +97,8 @@ public static class CommitFormat
             {
                 return new CommitLogContents(new CommitTail(records, starts, baseOffset + offset), CommitLogState.TornTail, baseOffset + offset);
             }
-            if (!data.AsSpan(offset, 4).SequenceEqual(Magic))
+            var magic = data.AsSpan(offset, 4);
+            if (!magic.SequenceEqual(Magic) && !magic.SequenceEqual(RecycleMagic))
             {
                 return new CommitLogContents(new CommitTail(records, starts, baseOffset + offset), CommitLogState.Corrupt, baseOffset + offset);
             }
