@@ -128,12 +128,23 @@ describe('Sign-in and registration', () => {
     await user.click(screen.getByRole('button', { name: '注册' }))
     await user.type(screen.getByLabelText('账号'), 'grace')
     await user.type(screen.getByLabelText('姓名'), 'Grace')
+    const password = screen.getByLabelText('密码')
+    await user.type(password, 'long enough pw')
+    await user.tab()
+    const reveal = screen.getByRole('button', { name: '显示密码' })
+    expect(document.activeElement).toBe(reveal)
+    await user.keyboard('[Space]')
+    expect(password.getAttribute('type')).toBe('text')
 
     await user.click(screen.getByRole('button', { name: '切换语言：English' }))
 
     expect(await screen.findByRole('heading', { name: 'Register' })).toBeTruthy()
     expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('grace')
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Grace')
+    expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('long enough pw')
+    expect(password.getAttribute('type')).toBe('text')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.getByLabelText('Password').getAttribute('type')).toBe('password')
   })
 })
 

@@ -18,7 +18,13 @@ The frontend uses the font sizes, colors, spacing, and motion from the [visual s
 
 `GET /api/overview/activity?from=&to=&projectId=` in `server/Features/Overview/` folds the existing published project logs into one feed: record registrations, basic edits and validity changes come from `Experiment.History` (shared-folder receipts) and uploads from the upload index (`ParentKind` experiment or folder). Record upload/withdrawal history is excluded from that record-event projection; the upload index emits each upload once, and withdrawal is not a basic edit. There is no separate audit source. `from`/`to` are ISO instants, `to` exclusive, at most 70 days; a missing or invalid window returns 400 `field-invalid`, an unknown project 404, and a device or member that is not approved is refused at the service boundary. Items are newest first with the actor, project, record or upload, and `stale` is true when the shared drive cannot be reached.
 
-The browser buckets items by its own local date. The web feature lives in `web/src/features/overview/` (`OverviewPage`, `Calendar`, `calendarDays`) with `web/src/api/overview.ts`. The signed-in shell now uses a light theme: `AppShell` nests a light Ant Design `ConfigProvider` (`lightAntdTheme` in `theme.ts`) and adds the `shell-light` class on `<html>` so portaled overlays follow; the sign-in page keeps the dark theme. The wordmark is a CSS mask in brand blue in the sidebar, and the toolbar shows the `STLA-TDM` name.
+The browser buckets items by its own local date. The web feature lives in `web/src/features/overview/` (`OverviewPage`, `Calendar`, `calendarDays`) with `web/src/api/overview.ts`. `AppShell` nests a light Ant Design `ConfigProvider` (`lightAntdTheme` in `theme.ts`) and adds the `shell-light` class on `<html>` so portaled overlays follow. The wordmark is a CSS mask in brand blue in the sidebar, and the toolbar shows the `STLA-TDM` name.
+
+### Account screens
+
+`/login` hosts sign-in and registration. Both modes use `AuthField` for labeled inputs, field feedback and the keyboard-operated password visibility button. `web/src/app/glass.css` owns the shared glass surface and button treatments, including the opaque and reduced-motion variants. The light account palette and form layout are scoped to the account page. Language changes update the existing fields in place, and switching between sign-in and registration clears the password and resets its visibility.
+
+An interrupted registration can leave an account saved even when the browser receives no confirmation. The form retains input and prompts the user to try signing in with the same credentials or retry registration. The existing account service handles both actions and still rejects duplicate usernames. Remembered sessions and protected destinations use the existing session and routing contracts.
 
 ### Prototype A workspace
 

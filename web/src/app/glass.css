@@ -1,0 +1,73 @@
+.glass-surface {
+  border: 1px solid #56739126;
+  background: #e6eff8;
+  box-shadow: inset 0 1px 0 #ffffffad, 0 3px 7px -4px #253f5b35,
+    0 19px 34px -14px #29415f45, 0 35px 65px -32px #3b536a2e;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .glass-surface {
+    background:
+      radial-gradient(ellipse 26% 3px at 28% 0%, #ffffffa6, transparent),
+      radial-gradient(ellipse 3px 19% at 0% 22%, #ffffff59, transparent),
+      linear-gradient(148deg, #ffffff66, #f7fbff40 43%, #e7f1fa59 76%, #ffffff59);
+    backdrop-filter: blur(6px) saturate(110%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-surface {
+    background: #eaf1f8;
+    backdrop-filter: none;
+  }
+}
+
+button.glass-button {
+  min-height: 2rem;
+  padding: 0 var(--space-xs);
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #355982;
+  transition: background-color var(--feedback-duration) ease, scale 220ms cubic-bezier(.22, 1.32, .32, 1);
+}
+
+button.glass-button:hover:not(:disabled) {
+  background: #38577c14;
+  color: #254671;
+}
+
+button.glass-button-primary {
+  min-height: 2.75rem;
+  background: #294a7f;
+  color: white;
+  font-weight: 600;
+}
+
+button.glass-button-primary:hover:not(:disabled) {
+  background: #34588d;
+  color: white;
+}
+
+button.glass-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button.glass-button:active:not(:disabled) {
+    scale: 0.974;
+  }
+}
+
+@media (forced-colors: active) {
+  .glass-surface {
+    border-color: CanvasText;
+    background: Canvas;
+    backdrop-filter: none;
+  }
+
+  button.glass-button {
+    border-color: ButtonText;
+  }
+}

@@ -43,7 +43,7 @@ export const antdTheme: ThemeConfig = {
   },
 }
 
-// The calendar-first shell uses light content surfaces; sign-in keeps the dark glass theme above.
+// The calendar-first shell uses its own light content surfaces.
 export const lightTokens = {
   primary: '#243882',
   primaryHover: '#1d2d6b',

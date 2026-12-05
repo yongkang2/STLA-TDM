@@ -28,17 +28,25 @@ function drawOrbit(g: CanvasRenderingContext2D, w: number, h: number, p: number)
   const oy = h * 0.5
 
   const base = g.createLinearGradient(0, 0, w, h)
-  base.addColorStop(0, '#080e26')
-  base.addColorStop(0.55, '#101c4d')
-  base.addColorStop(1, '#0a1334')
+  base.addColorStop(0, '#c5d7e8')
+  base.addColorStop(0.55, '#e6eef6')
+  base.addColorStop(1, '#f4f6fa')
   g.fillStyle = base
   g.fillRect(0, 0, w, h)
 
   const glow = g.createRadialGradient(ox, oy, 0, ox, oy, size * 2.2)
-  glow.addColorStop(0, 'rgba(70, 120, 255, .32)')
-  glow.addColorStop(0.5, 'rgba(70, 120, 255, .1)')
-  glow.addColorStop(1, 'rgba(70, 120, 255, 0)')
+  glow.addColorStop(0, 'rgba(139, 166, 201, .32)')
+  glow.addColorStop(0.5, 'rgba(139, 166, 201, .1)')
+  glow.addColorStop(1, 'rgba(139, 166, 201, 0)')
   g.fillStyle = glow
+  g.fillRect(0, 0, w, h)
+
+  const washX = ox - size * 0.58
+  const washY = oy + size * 0.08
+  const wash = g.createRadialGradient(washX, washY, 0, washX, washY, size * 1.18)
+  wash.addColorStop(0, 'rgba(102, 146, 192, .42)')
+  wash.addColorStop(1, 'rgba(102, 146, 192, 0)')
+  g.fillStyle = wash
   g.fillRect(0, 0, w, h)
 
   const rand = seeded(11)
@@ -47,7 +55,7 @@ function drawOrbit(g: CanvasRenderingContext2D, w: number, h: number, p: number)
     const y = rand() * h
     const r = 0.4 + rand() * 1.1
     const a = (0.15 + rand() * 0.5) * easeOut(span(p, rand() * 0.5, 0.8))
-    g.fillStyle = `rgba(200, 220, 255, ${a})`
+    g.fillStyle = `rgba(111, 139, 172, ${a})`
     g.beginPath()
     g.arc(x, y, r, 0, Math.PI * 2)
     g.fill()
@@ -60,7 +68,7 @@ function drawOrbit(g: CanvasRenderingContext2D, w: number, h: number, p: number)
     g.rotate(ring.tilt - 0.45 * settle * (index % 2 ? -1 : 1))
     const major = size * ring.major
     const minor = size * ring.minor
-    g.strokeStyle = `rgba(160, 195, 255, ${0.16 * ring.light})`
+    g.strokeStyle = `rgba(72, 107, 153, ${0.16 * ring.light})`
     g.lineWidth = 1
     g.beginPath()
     g.ellipse(0, 0, major, minor, 0, 0, Math.PI * 2)
@@ -71,7 +79,7 @@ function drawOrbit(g: CanvasRenderingContext2D, w: number, h: number, p: number)
       const depth = (Math.sin(t + index * 1.7) + 1) / 2
       const accent = dot % 17 === 0
       const alpha = easeOut(arrival) * (0.18 + depth * 0.72) * ring.light
-      g.fillStyle = accent ? `rgba(225, 238, 255, ${alpha})` : `rgba(140, 180, 255, ${alpha})`
+      g.fillStyle = accent ? `rgba(67, 100, 144, ${alpha})` : `rgba(96, 129, 169, ${alpha})`
       g.beginPath()
       g.arc(Math.cos(t) * major, Math.sin(t) * minor, size * (accent ? 0.012 : 0.0035 + depth * 0.006), 0, Math.PI * 2)
       g.fill()
@@ -116,8 +124,13 @@ export function BrandScene({ animate = false, replayKey = 0, className = 'brand-
       drawOrbit(g, box.width, box.height, progress.current)
     }
 
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    if (animate && !reduced) {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const showStill = () => {
+      cancelAnimationFrame(frame)
+      progress.current = 1
+      render()
+    }
+    if (animate && !motion.matches) {
       progress.current = 0
       const start = performance.now()
       const tick = (now: number) => {
@@ -129,15 +142,16 @@ export function BrandScene({ animate = false, replayKey = 0, className = 'brand-
       }
       frame = requestAnimationFrame(tick)
     } else {
-      progress.current = 1
-      render()
+      showStill()
     }
+    motion.addEventListener('change', showStill)
 
     const observer = new ResizeObserver(render)
     observer.observe(canvas)
     return () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
+      motion.removeEventListener('change', showStill)
     }
   }, [animate, replayKey])
 
