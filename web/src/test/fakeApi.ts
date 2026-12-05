@@ -29,6 +29,7 @@ export interface FakeWorkspace {
 export interface FakeTeam {
   state: 'noWorkspace' | 'noTeam' | 'unrequested' | 'pending' | 'approved' | 'rejected' | 'revoked' | 'unreachable'
   role: 'admin' | 'member'
+  offline: boolean
   requests: { key: string; deviceId: string; localAccountId: string; windowsSid: string; windowsUser: string; deviceName: string; displayName: string; requestedAt: string }[]
 }
 
@@ -95,7 +96,7 @@ export function installFakeApi(
   const calls: RecordedCall[] = []
   let checkResult: 'up' | 'down' = 'up'
   const sharedPath = 'sharedPath' in options ? options.sharedPath : 'Z:\\TDM'
-  const team: FakeTeam = { state: 'approved', role: 'admin', requests: [], ...options.team }
+  const team: FakeTeam = { state: 'approved', role: 'admin', offline: false, requests: [], ...options.team }
   const sync = { pending: 0, blocked: 0, conflict: 0, lastSuccessAt: null as string | null, running: false, ...options.sync }
   const workspace: FakeWorkspace = {
     configured: Boolean(sharedPath),
@@ -539,7 +540,7 @@ export function installFakeApi(
         memberId: state === 'approved' ? 'm1' : null,
         displayName: state === 'approved' ? 'Ada' : null,
         role: state === 'approved' ? team.role : null,
-        offline: false,
+        offline: state === 'approved' && team.offline,
         requestedAt: state === 'pending' ? '2026-11-26T08:30:00Z' : null,
       })
     }
