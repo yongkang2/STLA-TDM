@@ -119,6 +119,38 @@ public class SnapshotTests : IDisposable
     }
 
     [Fact]
+    public async Task A_catalog_rebuilds_descriptions_skipped_by_legacy_snapshots()
+    {
+        var scope = Scope();
+        var legacy = new ScopeReplayer<CatalogState>(scope, () => new(), (state, receipt, body) =>
+        {
+            var oldBody = JsonSerializer.SerializeToElement(new
+            {
+                id = body.GetProperty("id").GetString(),
+                name = body.GetProperty("name").GetString(),
+                directoryName = body.GetProperty("directoryName").GetString(),
+            });
+            CatalogReducers.ApplyCatalog(state, receipt, oldBody);
+        }, snapshotEvery: 1);
+        const string opId = "create-project";
+        const string description = "Winter calibration";
+        var digest = legacy.Changes.Write(opId, ChangeStore.Serialize(new CreatePayload("project", null, "Winter", "Winter", description)));
+        await legacy.AppendAsync(opId, CatalogActions.ProjectCreate, "project", digest, "member-1");
+        Assert.Null((await legacy.RefreshAsync()).Projects["project"].Description);
+        await WaitForSnapshotsAsync(scope, 1);
+
+        var writer = new ScopeReplayer<CatalogState>(scope, () => new(), CatalogReducers.ApplyCatalog,
+            snapshotEvery: 1, snapshotFormat: CatalogState.SnapshotFormat);
+        Assert.Equal(description, (await writer.RefreshAsync()).Projects["project"].Description);
+        await WaitForSnapshotsAsync(scope, 1, CatalogState.SnapshotFormat);
+
+        File.Delete(Path.Combine(scope, "changes", opId + ".json"));
+        var restarted = new ScopeReplayer<CatalogState>(scope, () => new(), CatalogReducers.ApplyCatalog,
+            snapshotFormat: CatalogState.SnapshotFormat);
+        Assert.Equal(description, (await restarted.RefreshAsync()).Projects["project"].Description);
+    }
+
+    [Fact]
     public async Task A_new_reader_continues_from_the_newest_snapshot_and_matches_a_full_replay()
     {
         var scope = Scope();

@@ -27,6 +27,8 @@ public sealed class Node
     public string? ParentId { get; set; }
     public required string Name { get; set; }
     public required string DirectoryName { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Description { get; init; }
     public bool Archived { get; set; }
     public int Version { get; set; } = 1;
 }
@@ -35,6 +37,8 @@ public sealed class Node
 [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
 public sealed class CatalogState
 {
+    public const int SnapshotFormat = 2;
+
     public Dictionary<string, Node> Projects { get; } = [];
 }
 
@@ -132,7 +136,8 @@ public sealed record TestDefinition(string Id, string CategoryId, string Name,
     }
 }
 
-public sealed record CreatePayload(string Id, string? ParentId, string Name, string DirectoryName);
+public sealed record CreatePayload(string Id, string? ParentId, string Name, string DirectoryName,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Description = null);
 
 public sealed record ChangePayload(string Id, string? Name, bool? Archived, int BaseVersion);
 
@@ -206,7 +211,11 @@ public static class CatalogReducers
     private static Node Create(Dictionary<string, Node> nodes, JsonElement body)
     {
         var payload = body.Deserialize<CreatePayload>(Json)!;
-        return nodes[payload.Id] = new Node { Id = payload.Id, ParentId = payload.ParentId, Name = payload.Name, DirectoryName = payload.DirectoryName };
+        return nodes[payload.Id] = new Node
+        {
+            Id = payload.Id, ParentId = payload.ParentId, Name = payload.Name, DirectoryName = payload.DirectoryName,
+            Description = payload.Description,
+        };
     }
 
     private static void Change(Dictionary<string, Node> nodes, JsonElement body)

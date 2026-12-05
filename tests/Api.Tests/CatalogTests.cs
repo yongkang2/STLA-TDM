@@ -64,6 +64,41 @@ public class CatalogTests : IDisposable
     }
 
     [Fact]
+    public async Task Project_descriptions_survive_a_restart_and_a_rename()
+    {
+        using var profile = new TempDirectory();
+        const string description = "Cold-start calibration\n冬季验证";
+        var opId = NewOp();
+        string id;
+        using (var factory = new ApiFactory(profile))
+        {
+            var browser = new TestBrowser(factory);
+            await browser.RegisterAsync("owner");
+            await browser.LoginAsync("owner");
+            (await browser.PutAsync("/api/workspace", new { sharedPath = _share.Path })).EnsureSuccessStatusCode();
+            (await browser.PostAsync("/api/team/create")).EnsureSuccessStatusCode();
+            var request = new { opId, name = "Winter", description = "  " + description + "  " };
+            var first = (await (await browser.PostAsync("/api/projects", request)).Content.ReadFromJsonAsync<ProjectView>(Json))!;
+            var retry = (await (await browser.PostAsync("/api/projects", request)).Content.ReadFromJsonAsync<ProjectView>(Json))!;
+            Assert.Equal(description, first.Description);
+            Assert.Equal((first.Id, description), (retry.Id, retry.Description));
+            id = first.Id;
+            (await browser.PostAsync("/api/projects", new { opId = NewOp(), name = "Plain" })).EnsureSuccessStatusCode();
+        }
+
+        using var reopened = new ApiFactory(profile);
+        var again = new TestBrowser(reopened);
+        await again.LoginAsync("owner");
+        var catalog = (await (await again.GetAsync("/api/catalog")).Content.ReadFromJsonAsync<CatalogView>(Json))!;
+        Assert.Equal(description, catalog.Projects.Single(p => p.Id == id).Description);
+        Assert.Equal("", catalog.Projects.Single(p => p.Name == "Plain").Description);
+        (await again.PatchAsync($"/api/projects/{id}", new { opId = NewOp(), name = "Renamed", baseVersion = 1 })).EnsureSuccessStatusCode();
+        var after = (await (await again.GetAsync("/api/catalog")).Content.ReadFromJsonAsync<CatalogView>(Json))!;
+        var project = after.Projects.Single(p => p.Id == id);
+        Assert.Equal(("Renamed", description, "Winter"), (project.Name, project.Description, project.DirectoryName));
+    }
+
+    [Fact]
     public async Task Two_vehicles_keep_separate_trees_with_Chinese_and_spaced_names_on_disk()
     {
         var (admin, _) = await TeamAsync();
@@ -172,7 +207,7 @@ public class CatalogTests : IDisposable
     public async Task Only_administrators_rename_or_archive()
     {
         var (admin, engineer) = await TeamAsync();
-        var project = await CreateProjectAsync(admin, "byd01");
+        var project = await CreateProjectAsync(engineer, "byd01");
 
         var rename = await Change(engineer, $"/api/projects/{project.Id}", new { opId = NewOp(), name = "x", baseVersion = 1 });
         var archive = await Change(engineer, $"/api/projects/{project.Id}", new { opId = NewOp(), archived = true, baseVersion = 1 });

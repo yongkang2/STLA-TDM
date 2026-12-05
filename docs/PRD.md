@@ -26,7 +26,7 @@ STLA-TDM lets a calibration team register, find, organize and retrieve test reco
 | --- | --- | --- |
 | Accounts and devices | Preserve sign-in, registration, remember login, approval and revocation. | AC01, AC02 |
 | Overview | Full month calendar, keyboard day navigation, daily activity, project filter and project cards with description, counts and last update. | AC03, AC07, AC17 |
-| Projects | Create from sidebar or Overview; list archived projects too. Project pages offer Test records, Project files and one unified search. | AC03 |
+| Projects | Approved members can create projects with an optional description from the sidebar or Overview. The description appears on the project page and Overview card. Administrators can rename a project with a version check. Archived projects remain listed. Project pages offer Test records, Project files and one unified search. | AC03 |
 | Test records | Only vehicle identifier and test name required; save without files, supplement later. Expose validity filter and server paging. | AC04, AC07 |
 | Editing and validity | Any approved member edits basic information; only the submitter judges validity. Record history shows operator, time and before/after values. | AC05, AC12, AC13 |
 | Project files | Browse nested folders; create/rename folders, upload, move files and download. Originals link to their record. | AC08, AC11 |

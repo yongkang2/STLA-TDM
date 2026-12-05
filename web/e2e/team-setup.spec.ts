@@ -50,6 +50,7 @@ test('uses two independent profiles to connect, approve, decline, revoke and rec
     await registerAndSignIn(applicant, 'team-glass-applicant', 'Team Applicant')
     const statuses = await Promise.all([admin, applicant].map(async (page) => (await page.request.get('/api/team')).json()))
     expect(statuses[0].deviceId).not.toBe(statuses[1].deviceId)
+    await applicant.goto('/setup')
     await sharedFolder(applicant).fill(share)
     await applicant.getByRole('button', { name: 'Switch language: 中文' }).click()
     await expect(applicant.getByRole('textbox', { name: '共享目录', exact: true })).toHaveValue(share)

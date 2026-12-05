@@ -41,7 +41,8 @@ export type NodeKind = 'project' | 'category' | 'folder'
 
 export const getCatalog = (signal?: AbortSignal) => apiFetch<Catalog>('/api/catalog', { signal })
 
-export const createProject = (name: string) => postJson<ProjectView>('/api/projects', { opId: newOperationId(), name })
+export const createProject = (name: string, description?: string, opId = newOperationId()) =>
+  postJson<ProjectView>('/api/projects', { opId, name, description })
 
 export const createCategory = (projectId: string, name: string, parentId?: string) =>
   postJson<NodeView>(`/api/projects/${projectId}/categories`, { opId: newOperationId(), name, parentId })

@@ -6,6 +6,7 @@ using StlaTdm.Api.Storage.SharedFolder;
 namespace StlaTdm.Api.Features.Catalog;
 
 public sealed record NameRequest(string? OpId, string? Name, string? ParentId);
+public sealed record CreateProjectRequest(string? OpId, string? Name, string? Description);
 
 public sealed record ChangeRequest(string? OpId, string? Name, bool? Archived, int BaseVersion);
 
@@ -20,11 +21,12 @@ public static class CatalogEndpoints
         app.MapGet("/api/catalog", (HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
             Guard(c, a, t, false, async _ => Results.Json(await s.GetForAccountAsync(c.User.FindFirstValue(ClaimTypes.NameIdentifier)!))));
 
-        app.MapPost("/api/projects", (NameRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+        app.MapPost("/api/projects", (CreateProjectRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
             Guard(c, a, t, false, async me =>
             {
                 if (Invalid(r.Name) is { } bad) return bad;
-                return Results.Json(await s.CreateProjectAsync(Op(r.OpId), r.Name!.Trim(), me.MemberId!), statusCode: 201);
+                var description = string.IsNullOrWhiteSpace(r.Description) ? null : r.Description.Trim();
+                return Results.Json(await s.CreateProjectAsync(Op(r.OpId), r.Name!.Trim(), me.MemberId!, description), statusCode: 201);
             }));
         app.MapPatch("/api/projects/{id}", (string id, ChangeRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
             Guard(c, a, t, true, async me =>

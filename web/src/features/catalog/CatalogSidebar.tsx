@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { reducedMotion } from '../../app/motion.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { NameDialog, type NameDialogSpec } from './NameDialog.tsx'
+import { projectCreateDialog } from './projectDialog.ts'
 import { useCatalog } from './useCatalog.ts'
 
 function readOrder(key: string): string[] {
@@ -88,15 +89,10 @@ export function CatalogSidebar({ accountId, rail, onNavigate }: {
   }
   const startProject = () => {
     closeFlyout()
-    setDialog({
-      title: 'catalog.newVehicle',
-      okText: 'catalog.create',
-      submit: async (name) => {
-        const project = await createProject(name)
-        void navigate('/experiments/' + project.id)
-        onNavigate()
-      },
-    })
+    setDialog(projectCreateDialog(createProject, (project) => {
+      void navigate('/experiments/' + project.id)
+      onNavigate()
+    }))
   }
 
   const newButton = (

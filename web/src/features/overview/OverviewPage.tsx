@@ -6,6 +6,7 @@ import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useCatalog } from '../catalog/useCatalog.ts'
 import { NameDialog, type NameDialogSpec } from '../catalog/NameDialog.tsx'
+import { projectCreateDialog } from '../catalog/projectDialog.ts'
 import { Calendar } from './Calendar.tsx'
 import { addDays, dayKey, kinds, monthGrid, sameMonth, startOfMonth, type DaySummary } from './calendarDays.ts'
 
@@ -154,7 +155,12 @@ export function OverviewPage() {
         </section>
       </div>
       <section className="project-cards" role="region" aria-label={t('overview.projects')}>
-        <div className="files-actions"><h2>{t('overview.projects')}</h2><Button onClick={() => setDialog({ title: 'catalog.newVehicle', okText: 'catalog.create', submit: async name => { const p = await createProject(name); void navigate(`/experiments/${p.id}`) } })}>{t('catalog.newVehicle')}</Button></div>
+        <div className="files-actions">
+          <h2>{t('overview.projects')}</h2>
+          <Button onClick={() => setDialog(projectCreateDialog(createProject, (project) => { void navigate(`/experiments/${project.id}`) }))}>
+            {t('catalog.newVehicle')}
+          </Button>
+        </div>
         <ul>
           {projects.map((project) => (
             <li key={project.id}>
@@ -162,7 +168,7 @@ export function OverviewPage() {
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" /></svg>
                 <span className="project-card-text">
                   <span className="project-card-name">{project.name}</span>
-                  <span className="project-card-count">{project.description || t('project.noDescription')}</span>
+                  <span className="project-card-count project-card-description">{project.description || t('project.noDescription')}</span>
                   <span className="project-card-count">{t('overview.summary', { records: project.recordCount ?? 0, files: project.fileCount ?? 0 })}</span>
                   <span className="project-card-count">{project.updatedAt ? t('overview.updated', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(project.updatedAt)) }) : t('overview.noUpdate')}</span>
                 </span>

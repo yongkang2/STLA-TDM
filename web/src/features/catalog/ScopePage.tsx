@@ -6,6 +6,7 @@ import { ExperimentsPanel } from '../experiments/ExperimentsPanel.tsx'
 import { ResourcesPanel } from '../resources/ResourcesPanel.tsx'
 import { ProjectSearchBar } from '../search/ProjectSearchBar.tsx'
 import { SearchPage } from '../search/SearchPage.tsx'
+import { ProjectHeading } from './ProjectHeading.tsx'
 import { useCatalog } from './useCatalog.ts'
 
 export function ScopePage({ section }: { section: 'experiments' | 'resources' | 'search' }) {
@@ -38,8 +39,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
     return <Navigate to={`/experiments/${projectId}?test=${encodeURIComponent(query.get('record')!)}`} replace />
   return (
     <section className="project-page">
-      <h1>{project.name}</h1>
-      <p className="project-description">{project.description || t('project.noDescription')}</p>
+      <ProjectHeading key={project.id} project={project} />
       <div className="project-toolbar">
         <Segmented
           aria-label={t('project.workspace')}

@@ -491,7 +491,8 @@ export function installFakeApi(
       const name = String(body?.name).trim()
       if (!projectId) {
         if (projects.some((p) => p.name.toLowerCase() === name.toLowerCase())) return error(409, 'name-conflict')
-        const created: FakeProject = { id: `p${nextId++}`, name, directoryName: name, archived: false, version: 1, categories: [], folders: [] }
+        const description = typeof body?.description === 'string' ? body.description.trim() : ''
+        const created: FakeProject = { id: `p${nextId++}`, name, description, directoryName: name, archived: false, version: 1, categories: [], folders: [] }
         projects.push(created)
         return Response.json(created, { status: 201 })
       }

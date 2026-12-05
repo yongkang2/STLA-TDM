@@ -22,7 +22,8 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
     private ScopeReplayer<CatalogState> Catalog(string shared)
     {
         var dir = CommitLog.CatalogDirectory(shared);
-        return _catalogs.GetOrAdd(dir, d => new ScopeReplayer<CatalogState>(d, () => new CatalogState(), CatalogReducers.ApplyCatalog, shared));
+        return _catalogs.GetOrAdd(dir, d => new ScopeReplayer<CatalogState>(d, () => new CatalogState(),
+            CatalogReducers.ApplyCatalog, shared, snapshotFormat: CatalogState.SnapshotFormat));
     }
 
     public ScopeReplayer<ProjectScopeState> Project(string shared, string projectId)
@@ -69,6 +70,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
                             ? [new NodeView(TestDataFolder.Id(id), null, "Test data", "", false, 1)]
                             : []).ToList(),
                     s.TestDefinitions().OrderBy(test => test.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
+                    Description: node.Description ?? "",
                     RecordCount: s.Experiments.Count, FileCount: s.Uploads.Values.Count(u => !u.Withdrawn),
                     UpdatedAt: s.Experiments.Values.Select(e => (DateTimeOffset?)e.UpdatedAt)
                         .Concat(s.Uploads.Values.Select(u => (DateTimeOffset?)u.UploadedAt)).Max(),
@@ -90,7 +92,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         }
     }
 
-    public async Task<ProjectView> CreateProjectAsync(string opId, string name, string actor)
+    public async Task<ProjectView> CreateProjectAsync(string opId, string name, string actor, string? description = null)
     {
         var shared = Shared();
         var catalog = Catalog(shared);
@@ -102,7 +104,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             return (await GetAsync()).Projects.First(p => p.Id == id);
         }
         var dir = catalog.Read(s => UniqueDirectory(s.Projects.Values.Select(p => p.DirectoryName), name, id));
-        var payload = new CreatePayload(id, null, name, dir);
+        var payload = new CreatePayload(id, null, name, dir, description);
         await PublishAsync(catalog, CatalogActions.ProjectCreate, opId, id, payload, actor, s =>
         {
             RequireUniqueName(s.Projects.Values, name, null, null);
