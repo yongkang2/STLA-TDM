@@ -39,7 +39,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
     return <Navigate to={`/experiments/${projectId}?test=${encodeURIComponent(query.get('record')!)}`} replace />
   return (
     <section className="project-page">
-      <ProjectHeading key={project.id} project={project} />
+      <ProjectHeading key={'heading-' + project.id} project={project} />
       <div className="project-toolbar">
         <Segmented
           aria-label={t('project.workspace')}
@@ -50,10 +50,10 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
           ]}
           onChange={(value) => void navigate(`/${value}/${project.id}`)}
         />
-        <ProjectSearchBar key={project.id} projectId={project.id} />
+      <ProjectSearchBar key={'search-' + project.id} projectId={project.id} />
       </div>
       {section === 'search' ? (
-        <SearchPage />
+        <SearchPage key={'results-' + project.id} />
       ) : section === 'resources' ? (
         <ResourcesPanel
           projectId={project.id}

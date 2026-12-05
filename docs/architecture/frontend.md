@@ -32,6 +32,8 @@ An interrupted registration can leave an account saved even when the browser rec
 
 `ScopePage` owns the project header, segmented switch, persistent project search and the active view/results. `ExperimentsPanel` exposes only validity filtering and service paging; record actions and History live in `ExperimentDrawer`. Legacy category/test and record-original links resolve into these views. `ResourcesPanel` owns the folder tree, breadcrumb, subfolders and file action table, reusing UploadsSection's transfer/retry path. The removed browser workflows have no navigation or components; their service contracts remain in place.
 
+The record form keeps its Ant Design inputs mounted while an in-drawer discard confirmation takes focus. The administrator account menu opens `/recycle-bin`. Project and published-record actions use a confirmation dialog with one operation ID per attempt. The bin shows independently deleted records under deleted projects with their restore buttons disabled until the project is restored.
+
 ### Replacement and regression boundaries
 
 Follow the [replacement procedure](../agents/ui-replacement.md) when changing this workspace. Keep old URL parsing at the routing boundary and render the canonical page. Shared components may suppress retired actions, but must retain accessible pending/failed transfer recovery and stable operation identities. The PRD owns capability disposition; the UX contract owns the expected navigation and actions.

@@ -1,5 +1,21 @@
 # Project workspace verification
 
+## Glass workspace local acceptance (2026-12-05)
+
+The glass journey runs on Windows with Node.js 24.21.0, .NET SDK 10.0.404, and Playwright 1.65.2 with Chromium 159. Two disposable accounts use separate loopback service processes and profile directories. A temporary directory junction lets the test disconnect the member while the administrator remains connected to the simulated share.
+
+| Task | Evidence |
+| --- | --- |
+| 05 Test records | The member registers with two fields, changes validity, edits and reads history. Escape focuses Continue editing. Continuing preserves the input, and discarding leaves the saved fields intact. The validity filter has a clear action. The offline registration API regression checks restart and one publication. |
+| 06 Files and search | The browser creates and renames folders, renames Test data, moves an original and opens its source. Project search verifies results and clearing an empty query. A separate browser case verifies interrupted transfers, retry and downloaded bytes. Long folder names and tab changes are exercised at 1440 and 390 CSS px. |
+| 07 Project recycle | The administrator removes a populated project. Active navigation, ledger reads, search and download are unavailable while recycled. Restoration returns an active record and the original bytes. An offline draft stays blocked on the member's device until restoration and publishes once after two retries. |
+| 08 Record recycle | A deleted record and its original disappear from active reads and search. The project must be restored first. Restoring the record returns history and the original bytes. The public API checks duplicate operation IDs, stale versions and replay after a service restart. |
+| 09 Integrated acceptance | The browser registers both accounts, creates a team, approves the member and completes the project journey. Direct API requests verify role boundaries. The recycle bin is captured at desktop and narrow sizes in both locales with reduced motion enabled. |
+
+Run the [workspace Chromium command](../guides/run-and-release.md#workspace-regression-check) to reproduce the browser evidence. The local screenshots are in `artifacts/glass-acceptance/`. Company two-computer SMB, endpoint policy, permissions and deployment acceptance remain pending.
+
+The full API suite passed 275 tests. The final affected API rerun passed 29 tests. The rendered frontend suite passed 120 tests and the real-browser suite passed 8 tests. Lint, TypeScript and the production build passed. Vite reported its bundle-size advisory.
+
 ## 1.0.1 replacement checks (2026-12-04)
 
 The guardrail task follows the accepted 1.0.0 source b487d32. Direct sign-in had retained the old default ledger destination, and the registration context/ledger accessible region retained the old global label. New tests reproduced these before the narrow UI corrections; explicit return-to-project sign-in and the antiforgery/remember assertions remain covered.

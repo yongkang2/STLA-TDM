@@ -11,6 +11,7 @@ export type ApiErrorCode =
   | 'last-admin'
   | 'name-invalid'
   | 'archived'
+  | 'project-recycled'
   | 'lock-busy'
   | 'log-corrupt'
   | 'field-invalid'
@@ -53,6 +54,7 @@ const knownCodes: readonly ApiErrorCode[] = [
   'last-admin',
   'name-invalid',
   'archived',
+  'project-recycled',
   'lock-busy',
   'log-corrupt',
   'field-invalid',

@@ -11,6 +11,8 @@ public static class ExperimentActions
     public const string Create = "experiment.create";
     public const string Update = "experiment.update";
     public const string Validity = "experiment.validity";
+    public const string Recycle = "experiment.recycle";
+    public const string Restore = "experiment.restore";
 }
 
 public static class Validities
@@ -59,6 +61,8 @@ public sealed class Experiment
     public long LastSeq { get; set; }
     public string DirectoryName { get; set; } = "";
     public int AttachmentCount { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public RecycleMarker? Recycled { get; set; }
 
     // Folded from the receipts; snapshots written before history existed are not used (see ProjectScopeState.SnapshotFormat).
     public List<HistoryEvent> History { get; set; } = [];
@@ -167,6 +171,17 @@ public static class ExperimentReducers
                     e.LastSeq = receipt.Seq;
                     e.Version++;
                 }
+                break;
+            }
+            case ExperimentActions.Recycle or ExperimentActions.Restore:
+            {
+                var change = body.Deserialize<RecycleChange>(Json)!;
+                var record = state.Experiments[change.Id];
+                if (receipt.Action == ExperimentActions.Recycle) state.UnindexRecord(record.CategoryId, record.Name);
+                else state.IndexRecord(record.CategoryId, record.Name);
+                record.Recycled = receipt.Action == ExperimentActions.Recycle ? new(receipt.At, receipt.Actor) : null;
+                record.Version++;
+                record.LastSeq = receipt.Seq;
                 break;
             }
         }

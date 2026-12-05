@@ -55,13 +55,14 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             var shared = Shared();
             var catalogState = await Catalog(shared).RefreshAsync();
             _ = catalogState;
-            var ids = Catalog(shared).Read(s => s.Projects.Keys.ToList());
+            var ids = Catalog(shared).Read(s => s.Projects.Values.Where(p => p.Recycled is null).Select(p => p.Id).ToList());
             var projects = new List<ProjectView>();
             foreach (var id in ids)
             {
                 var replayer = Project(shared, id);
                 await replayer.RefreshAsync();
                 var node = Catalog(shared).Read(s => s.Projects[id]);
+                if (node.Recycled is not null) continue;
                 projects.Add(replayer.Read(s => new ProjectView(
                     node.Id, node.Name, node.DirectoryName, node.Archived, node.Version,
                     s.Categories.Values.Select(CatalogReducers.View).ToList(),
@@ -71,9 +72,10 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
                             : []).ToList(),
                     s.TestDefinitions().OrderBy(test => test.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
                     Description: node.Description ?? "",
-                    RecordCount: s.Experiments.Count, FileCount: s.Uploads.Values.Count(u => !u.Withdrawn),
-                    UpdatedAt: s.Experiments.Values.Select(e => (DateTimeOffset?)e.UpdatedAt)
-                        .Concat(s.Uploads.Values.Select(u => (DateTimeOffset?)u.UploadedAt)).Max(),
+                    RecordCount: s.Experiments.Values.Count(e => e.Recycled is null),
+                    FileCount: s.Uploads.Values.Count(u => !u.Withdrawn && s.HasActiveParent(u)),
+                    UpdatedAt: s.Experiments.Values.Where(e => e.Recycled is null).Select(e => (DateTimeOffset?)e.UpdatedAt)
+                        .Concat(s.Uploads.Values.Where(s.HasActiveParent).Select(u => (DateTimeOffset?)u.UploadedAt)).Max(),
                     TestDataFolderId: TestDataFolder.Id(id))));
             }
             _ = catalogState;
@@ -120,7 +122,9 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
 
     public async Task<NodeView> EnsureTestDataFolderAsync(string projectId, string actor)
     {
-        var replayer = Project(Shared(), projectId);
+        var shared = Shared();
+        await RequireProjectAsync(shared, projectId);
+        var replayer = Project(shared, projectId);
         await replayer.RefreshAsync();
         var id = TestDataFolder.Id(projectId);
         if (replayer.Read(s => s.Folders.GetValueOrDefault(id)) is { } existing)
@@ -148,8 +152,71 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         await PublishAsync(catalog, action, opId, id, new ChangePayload(id, name, archived, baseVersion), actor, s =>
         {
             var node = RequireNode(s.Projects, id, baseVersion);
+            RequireActive(node);
             if (name is not null) RequireUniqueName(s.Projects.Values, name, node.Id, null);
         }, null);
+    }
+
+    public async Task<RecycleBin> GetRecycleBinAsync()
+    {
+        var shared = Shared();
+        var catalog = Catalog(shared);
+        await catalog.RefreshAsync();
+        var projects = catalog.Read(s => s.Projects.Values.Select(p => (p.Id, p.Name, p.Version, p.Recycled)).ToList());
+        var deletedProjects = new List<RecycleEntry>();
+        var deletedRecords = new List<RecycleEntry>();
+        foreach (var project in projects)
+        {
+            if (project.Recycled is { } deleted)
+                deletedProjects.Add(new(project.Id, project.Id, project.Name, project.Name, null, project.Version, true, deleted));
+            var replayer = Project(shared, project.Id);
+            await replayer.RefreshAsync();
+            deletedRecords.AddRange(replayer.Read(s => s.Experiments.Values
+                .Where(e => e.Recycled is not null)
+                .Select(e => new RecycleEntry(e.Id, project.Id, e.Name, project.Name, e.Vin, e.Version, project.Recycled is not null, e.Recycled!))
+                .ToList()));
+        }
+        return new(deletedProjects.OrderByDescending(e => e.Recycled.At).ToList(), deletedRecords.OrderByDescending(e => e.Recycled.At).ToList());
+    }
+
+    public async Task SetProjectRecycledAsync(string opId, string id, int version, bool recycled, string actor)
+    {
+        var shared = Shared();
+        var catalog = Catalog(shared);
+        await catalog.RefreshAsync();
+        if (catalog.Read(s => !s.Projects.ContainsKey(id)))
+            throw new CommitConflictException(ErrorCodes.NotFound, "The project does not exist.");
+        // Project writers validate against the catalog while holding the project log lock.
+        await Project(shared, id).Log.WithWriteLockAsync(() =>
+            PublishAsync(catalog, recycled ? CatalogActions.ProjectRecycle : CatalogActions.ProjectRestore,
+                opId, id, new RecycleChange(id, version), actor, s =>
+                {
+                    var node = RequireNode(s.Projects, id, version);
+                    CheckRecycleTransition(node.Recycled, recycled);
+                }, null));
+    }
+
+    public async Task SetRecordRecycledAsync(string opId, string projectId, string id, int version, bool recycled, string actor)
+    {
+        var shared = Shared();
+        await RequireProjectAsync(shared, projectId);
+        var project = Project(shared, projectId);
+        await project.RefreshAsync();
+        await PublishProjectAsync(shared, projectId, project, recycled ? ExperimentActions.Recycle : ExperimentActions.Restore,
+            opId, id, new RecycleChange(id, version), actor, s =>
+            {
+                var record = s.Experiments.GetValueOrDefault(id)
+                    ?? throw new CommitConflictException(ErrorCodes.NotFound, "The record does not exist.");
+                if (record.Version != version)
+                    throw new CommitConflictException(ErrorCodes.VersionConflict, "The record was changed by someone else.");
+                CheckRecycleTransition(record.Recycled, recycled);
+            }, null);
+    }
+
+    private static void CheckRecycleTransition(RecycleMarker? marker, bool recycled)
+    {
+        if ((marker is not null) == recycled)
+            throw new CommitConflictException(ErrorCodes.VersionConflict, "The item already has this recycle status.");
     }
 
     public async Task<NodeView> CreateCategoryAsync(string opId, string projectId, string? parentId, string name, string actor)
@@ -169,7 +236,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             return true;
         });
         var dir = replayer.Read(s => UniqueDirectory(s.Categories.Values.Where(c => c.ParentId == parentId).Select(c => c.DirectoryName), name, id));
-        await PublishAsync(replayer, CatalogActions.CategoryCreate, opId, id, new CreatePayload(id, parentId, name, dir), actor, s =>
+        await PublishProjectAsync(shared, projectId, replayer, CatalogActions.CategoryCreate, opId, id, new CreatePayload(id, parentId, name, dir), actor, s =>
         {
             RequireSubcategoryParent(s, parentId);
             RequireUniqueName(s.Categories.Values, name, null, parentId);
@@ -197,7 +264,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         var replayer = Project(shared, projectId);
         await replayer.RefreshAsync();
         var test = TestDefinition.For(categoryId, name);
-        await PublishAsync(replayer, CatalogActions.TestCreate, opId, test.Id, test, actor, state =>
+        await PublishProjectAsync(shared, projectId, replayer, CatalogActions.TestCreate, opId, test.Id, test, actor, state =>
         {
             state.RequireOpenCategory(categoryId);
             if (state.FindTest(test.Id) is not null)
@@ -210,7 +277,9 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
     {
         try
         {
-            var replayer = Project(Shared(), projectId);
+            var shared = Shared();
+            if (refresh) await RequireProjectAsync(shared, projectId);
+            var replayer = Project(shared, projectId);
             if (refresh) await replayer.RefreshAsync();
             if (replayer.Read(state => state.FindTest(testId)) is { } test) return test;
         }
@@ -252,10 +321,11 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
     public async Task ChangeCategoryAsync(string opId, string projectId, string categoryId, string? name, bool? archived, int baseVersion, string actor)
     {
         var shared = Shared();
+        await RequireProjectAsync(shared, projectId);
         var replayer = Project(shared, projectId);
         await replayer.RefreshAsync();
         var action = archived is not null && name is null ? CatalogActions.CategoryArchive : CatalogActions.CategoryRename;
-        await PublishAsync(replayer, action, opId, categoryId, new ChangePayload(categoryId, name, archived, baseVersion), actor, s =>
+        await PublishProjectAsync(shared, projectId, replayer, action, opId, categoryId, new ChangePayload(categoryId, name, archived, baseVersion), actor, s =>
         {
             var node = RequireNode(s.Categories, categoryId, baseVersion);
             if (name is not null) RequireUniqueName(s.Categories.Values, name, node.Id, node.ParentId);
@@ -298,7 +368,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             opId = TestDataFolder.CandidateOperationId(projectId, ChangeStore.Serialize(payload));
         try
         {
-            await PublishAsync(replayer, CatalogActions.FolderCreate, opId, id, payload, actor, s =>
+            await PublishProjectAsync(shared, projectId, replayer, CatalogActions.FolderCreate, opId, id, payload, actor, s =>
             {
                 if (automaticId is not null && s.Folders.ContainsKey(id))
                     throw new CommitConflictException(ErrorCodes.VersionConflict, "The Test data folder was created by another client.");
@@ -321,11 +391,13 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         if (folderId == TestDataFolder.Id(projectId) && archived is not null)
             throw new CommitConflictException(ErrorCodes.InvalidTarget, "The Test data folder cannot be archived.");
         var shared = Shared();
-        if (name is not null && archived is null) await RequireOpenProjectAsync(shared, projectId);
+        var project = await RequireProjectAsync(shared, projectId);
+        if (name is not null && archived is null && project.Archived)
+            throw new CommitConflictException(ErrorCodes.Archived, "That vehicle is archived.");
         var replayer = Project(shared, projectId);
         await replayer.RefreshAsync();
         var action = archived is not null && name is null ? CatalogActions.FolderArchive : CatalogActions.FolderRename;
-        await PublishAsync(replayer, action, opId, folderId, new ChangePayload(folderId, name, archived, baseVersion), actor, s =>
+        await PublishProjectAsync(shared, projectId, replayer, action, opId, folderId, new ChangePayload(folderId, name, archived, baseVersion), actor, s =>
         {
             var node = RequireNode(s.Folders, folderId, baseVersion);
             if (name is not null && archived is null) s.RequireOpenFolder(folderId);
@@ -344,13 +416,23 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
     {
         var catalog = Catalog(shared);
         await catalog.RefreshAsync();
-        return catalog.Read(s => s.Projects.GetValueOrDefault(projectId))
-            ?? throw new CommitConflictException(ErrorCodes.NotFound, "That vehicle does not exist.");
+        return catalog.Read(s => RequireActive(s.Projects.GetValueOrDefault(projectId)
+            ?? throw new CommitConflictException(ErrorCodes.NotFound, "That vehicle does not exist.")));
     }
 
-    internal static async Task PublishAsync<TState>(
+    private static Node RequireActive(Node project) =>
+        project.Recycled is not null
+            ? throw new CommitConflictException(ErrorCodes.ProjectRecycled, "The project is in the recycle bin.")
+            : project;
+
+    internal Task PublishProjectAsync(string shared, string projectId, ScopeReplayer<ProjectScopeState> replayer,
+        string action, string opId, string targetId, object payload, string actor, Action<ProjectScopeState> validate, Action? prepare) =>
+        PublishAsync(replayer, action, opId, targetId, payload, actor, validate, prepare,
+            () => RequireProjectAsync(shared, projectId).GetAwaiter().GetResult());
+
+    private static async Task PublishAsync<TState>(
         ScopeReplayer<TState> replayer, string action, string opId, string targetId, object payload, string actor,
-        Action<TState> validate, Action? prepare)
+        Action<TState> validate, Action? prepare, Action? guard = null)
     {
         var json = ChangeStore.Serialize(payload);
         var digest = await SharedIo.RunAsync(() =>
@@ -361,6 +443,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         });
         await replayer.AppendAsync(opId, action, targetId, digest, actor, receipts =>
         {
+            guard?.Invoke();
             replayer.CatchUp(receipts);
             replayer.Read(state =>
             {

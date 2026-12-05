@@ -9,6 +9,7 @@ public sealed record NameRequest(string? OpId, string? Name, string? ParentId);
 public sealed record CreateProjectRequest(string? OpId, string? Name, string? Description);
 
 public sealed record ChangeRequest(string? OpId, string? Name, bool? Archived, int BaseVersion);
+public sealed record RecycleRequest(string OpId, int BaseVersion, bool Recycled);
 
 public sealed record MoveFolderRequest(string? OpId, string? ParentId, int BaseVersion);
 
@@ -20,6 +21,25 @@ public static class CatalogEndpoints
     {
         app.MapGet("/api/catalog", (HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
             Guard(c, a, t, false, async _ => Results.Json(await s.GetForAccountAsync(c.User.FindFirstValue(ClaimTypes.NameIdentifier)!))));
+
+        app.MapGet("/api/recycle-bin", (HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+            Guard(c, a, t, true, async _ => Results.Json(await s.GetRecycleBinAsync())));
+
+        app.MapPost("/api/projects/{id:guid}/recycle", (string id, RecycleRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+            Guard(c, a, t, true, async me =>
+            {
+                if (!Guid.TryParse(r.OpId, out var opId)) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "An operation ID is required.", "opId");
+                await s.SetProjectRecycledAsync(opId.ToString("N"), id, r.BaseVersion, r.Recycled, me.MemberId!);
+                return Results.NoContent();
+            }));
+
+        app.MapPost("/api/projects/{projectId:guid}/experiments/{id:guid}/recycle", (string projectId, string id, RecycleRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+            Guard(c, a, t, true, async me =>
+            {
+                if (!Guid.TryParse(r.OpId, out var opId)) return ApiResults.Error(400, ErrorCodes.FieldInvalid, "An operation ID is required.", "opId");
+                await s.SetRecordRecycledAsync(opId.ToString("N"), projectId, id, r.BaseVersion, r.Recycled, me.MemberId!);
+                return Results.NoContent();
+            }));
 
         app.MapPost("/api/projects", (CreateProjectRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
             Guard(c, a, t, false, async me =>
@@ -119,7 +139,7 @@ public static class CatalogEndpoints
         }
         catch (CommitConflictException e)
         {
-            return ApiResults.Error(e.Code == ErrorCodes.NotFound ? 404 : 409, e.Code, e.Message);
+            return ApiResults.Error(e.Code is ErrorCodes.NotFound or ErrorCodes.ProjectRecycled ? 404 : 409, e.Code, e.Message);
         }
         catch (CommitLockBusyException e)
         {

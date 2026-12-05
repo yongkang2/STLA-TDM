@@ -73,6 +73,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         await api.moveFolder(projectId, id, parentId, baseVersion)
         await refresh()
       },
+      refresh,
       retry: () => {
         setState({ status: 'loading' })
         setAttempt((n) => n + 1)

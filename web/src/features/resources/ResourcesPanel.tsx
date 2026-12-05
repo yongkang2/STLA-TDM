@@ -131,7 +131,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
           key={signature}
           selectedKeys={[selectedId ?? 'root']}
           treeData={[{ key: 'root', title: t('resources.root'), children: tree(null) }]}
-          onSelect={(keys) => go(keys[0] === 'root' ? undefined : String(keys[0]))}
+          onSelect={([key]) => { if (key !== undefined) go(key === 'root' ? undefined : String(key)) }}
         />
       </nav>
       <section className="files-content" aria-label={t('project.files')}>
@@ -198,9 +198,9 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
             .filter((n) => n.parentId === (selectedId ?? null))
             .map((n) => (
               <li key={n.id}>
-                <button className="link-button" onClick={() => go(n.id)}>
-                  {displayName(n)}
-                </button>
+                <Link to={`/resources/${projectId}/${n.id}`} onClick={() => setUploadOpen(false)}>
+                  <span>{displayName(n)}</span>
+                </Link>
               </li>
             ))}
         </ul>

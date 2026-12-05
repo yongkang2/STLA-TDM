@@ -141,6 +141,14 @@ export function AppShell() {
                         void navigate('/team')
                       },
                     },
+                    {
+                      key: 'recycle',
+                      label: t('nav.recycleBin'),
+                      onClick: () => {
+                        setNavOpen(false)
+                        void navigate('/recycle-bin')
+                      },
+                    },
                   ]
                 : []),
               {
@@ -189,7 +197,7 @@ export function AppShell() {
             <nav className="toolbar-crumb" aria-label={t('workspace.breadcrumb')}>
               <span>STLA-TDM</span>
               <span aria-hidden="true">/</span>
-              <span>{project?.name ?? t(pathname === '/team' ? 'nav.team' : 'nav.overview')}</span>
+              <span>{project?.name ?? t(pathname === '/team' ? 'nav.team' : pathname === '/recycle-bin' ? 'nav.recycleBin' : 'nav.overview')}</span>
             </nav>
             <div className="header-right">
               <time dateTime={date.replaceAll('.', '-')}>{date}</time>

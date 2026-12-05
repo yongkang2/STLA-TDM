@@ -1,5 +1,5 @@
 import { Alert, Button, Radio, Tabs } from 'antd'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import type { Experiment, ExperimentFields, Validity } from '../../api/experiments.ts'
 import type { MemberView } from '../../api/team.ts'
@@ -27,6 +27,8 @@ interface Props {
   canJudge: boolean
   memberId: string | undefined
   isAdmin: boolean
+  onRecycle?: () => void
+  recycleOpen?: boolean
   onClose: () => void
   onEdit: () => void
   onJudge: (validity: Validity) => Promise<void>
@@ -35,13 +37,25 @@ interface Props {
 
 const noValue = '-'
 
-export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedName, form: liveForm, members, onCancelForm, onSubmitForm, readOnly = false, canEdit, canJudge, memberId, isAdmin, onClose, onEdit, onJudge, onUploaded }: Props) {
+export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedName, form: liveForm, members, onCancelForm, onSubmitForm, readOnly = false, canEdit, canJudge, memberId, isAdmin, onRecycle, recycleOpen, onClose, onEdit, onJudge, onUploaded }: Props) {
   const { t, locale } = useI18n()
   const [choice, setChoice] = useState<Validity>()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string>()
   const [copied, setCopied] = useState(false)
   const [uploadsVersion, setUploadsVersion] = useState(0)
+  const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [confirmClose, setConfirmClose] = useState<'form' | 'drawer'>()
+  const continueButton = useRef<HTMLButtonElement>(null)
+  const previousFocus = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    if (confirmClose) continueButton.current?.focus()
+    else if (previousFocus.current) {
+      previousFocus.current.focus()
+      previousFocus.current = null
+    }
+  }, [confirmClose])
   // The drawer keeps showing the last record or form while it animates out after the ledger has cleared them.
   const open = liveExperiment !== undefined || liveForm !== undefined
   const [shown, setShown] = useState({ experiment: liveExperiment, form: liveForm })
@@ -62,6 +76,26 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
   const format = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   const published = experiment !== undefined && experiment.version > 0
   const selected = choice ?? experiment?.validity
+  const close = (target: 'form' | 'drawer') => {
+    setConfirmClose(undefined)
+    setDirty(false)
+    previousFocus.current = null
+    if (target === 'form') onCancelForm()
+    else {
+      setChoice(undefined)
+      setCopied(false)
+      setFailure(undefined)
+      onClose()
+    }
+  }
+  const requestClose = (target: 'form' | 'drawer') => {
+    if (saving) return
+    if (confirmClose) setConfirmClose(undefined)
+    else if (liveForm && dirty) {
+      previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+      setConfirmClose(target)
+    } else close(target)
+  }
 
   const save = async () => {
     if (!choice) return
@@ -81,12 +115,8 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
     <LayerDrawer
       open={open}
       context={testName}
-      onClose={() => {
-        setChoice(undefined)
-        setCopied(false)
-        setFailure(undefined)
-        onClose()
-      }}
+      onClose={() => requestClose('drawer')}
+      keyboard={!recycleOpen}
       size={form ? 560 : 480}
       title={form ? t(form === 'create' ? 'ledger.form.registerTitle' : 'ledger.form.editTitle') : experiment && [experiment.testDate, experiment.vin].filter(Boolean).join(' · ')}
       extra={!form && experiment && published && (
@@ -96,15 +126,34 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
       )}
     >
       {form ? (
-        <ExperimentForm
-          key={form === 'edit' ? experiment?.id : 'create'}
-          mode={form}
-          initial={form === 'edit' ? experiment : undefined}
-          fixedName={fixedName}
-          members={members}
-          onClose={onCancelForm}
-          onSubmit={onSubmitForm}
-        />
+        <>
+          {confirmClose && (
+            <section aria-labelledby="discard-record-title">
+              <h2 id="discard-record-title">{t('ledger.form.discardTitle')}</h2>
+              <p>{t('ledger.form.discardHint')}</p>
+              <div className="layer-actions">
+                <Button ref={continueButton} type="primary" onClick={() => setConfirmClose(undefined)}>{t('ledger.form.keepEditing')}</Button>
+                <Button danger onClick={() => close(confirmClose)}>{t('ledger.form.discard')}</Button>
+              </div>
+            </section>
+          )}
+          <div hidden={Boolean(confirmClose)}>
+            <ExperimentForm
+              key={form === 'edit' ? experiment?.id : 'create'}
+              mode={form}
+              initial={form === 'edit' ? experiment : undefined}
+              fixedName={fixedName}
+              members={members}
+              onClose={() => requestClose('form')}
+              onDirtyChange={setDirty}
+              onSavingChange={setSaving}
+              onSubmit={async (fields) => {
+                await onSubmitForm(fields)
+                setDirty(false)
+              }}
+            />
+          </div>
+        </>
       ) : experiment && (
         <Tabs key={experiment.id} items={[{ key: 'details', label: t('record.details'), children: <>
           {experiment.syncState !== 'synced' && (
@@ -161,9 +210,10 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
           {published && !canJudge && (
             <p className="setup-intro">{t('ledger.judge.submitterOnly', { name: experiment.registeredByName })}</p>
           )}
-          {canEdit && (
+          {(canEdit || onRecycle) && (
             <div className="setup-actions">
-              <Button onClick={onEdit}>{t('ledger.edit')}</Button>
+              {canEdit && <Button onClick={onEdit}>{t('ledger.edit')}</Button>}
+              {published && onRecycle && <Button danger onClick={onRecycle}>{t('recycle.move')}</Button>}
             </div>
           )}
 

@@ -94,6 +94,12 @@ export function SharedStatus({ open, onClose }: { open: boolean; onClose: () => 
             <dd>{t('sync.attentionValue', { count: attention })}</dd>
           </>
         )}
+        {Boolean(sync?.recycledProjectBlocked) && (
+          <>
+            <dt>{t('error.project-recycled')}</dt>
+            <dd>{t('ledger.sync.projectRecycled')}</dd>
+          </>
+        )}
         <dt>{t('sync.lastSynced')}</dt>
         <dd>{format(sync?.lastSuccessAt ?? null)}</dd>
       </dl>

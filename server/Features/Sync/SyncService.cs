@@ -37,7 +37,7 @@ public sealed class SyncService(SyncEngine engine, IConfiguration configuration,
     }
 }
 
-public sealed record SyncStatusResponse(int Pending, int Blocked, int Conflict, DateTimeOffset? LastSuccessAt, bool Running);
+public sealed record SyncStatusResponse(int Pending, int Blocked, int Conflict, DateTimeOffset? LastSuccessAt, bool Running, int RecycledProjectBlocked);
 
 public static class SyncEndpoints
 {
@@ -47,7 +47,7 @@ public static class SyncEndpoints
         group.MapGet("/", (HttpContext context, OutboxStore outbox, SyncEngine engine) => Results.Json(Describe(context, outbox, engine)));
         group.MapPost("/retry", async (HttpContext context, OutboxStore outbox, SyncEngine engine, CancellationToken cancellationToken) =>
         {
-            await engine.RunAsync(cancellationToken);
+            await engine.RunAsync(cancellationToken, retryRecycledProjects: true);
             return Results.Json(Describe(context, outbox, engine));
         });
     }
@@ -55,6 +55,6 @@ public static class SyncEndpoints
     private static SyncStatusResponse Describe(HttpContext context, OutboxStore outbox, SyncEngine engine)
     {
         var counts = outbox.Counts(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        return new SyncStatusResponse(counts.Pending, counts.Blocked, counts.Conflict, engine.LastSuccessAt(), engine.IsRunning);
+        return new SyncStatusResponse(counts.Pending, counts.Blocked, counts.Conflict, engine.LastSuccessAt(), engine.IsRunning, counts.RecycledProjectBlocked);
     }
 }

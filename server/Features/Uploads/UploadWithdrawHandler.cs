@@ -31,10 +31,12 @@ public sealed class UploadWithdrawHandler(CatalogService catalog, RosterStore ro
             operation.OpId, operation.Action, operation.TargetId, digest, memberId,
             receipts =>
             {
+                catalog.RequireProjectAsync(sharedPath, operation.Scope).GetAwaiter().GetResult();
                 replayer.CatchUp(receipts);
                 replayer.Read(s =>
                 {
                     var item = s.Uploads.GetValueOrDefault(w.ItemId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "That upload does not exist.");
+                    if (!s.HasActiveParent(item)) throw new CommitConflictException(ErrorCodes.NotFound, "That upload does not exist.");
                     if (actor.Role != Roles.Admin && item.UploadedBy != memberId)
                     {
                         throw new CommitConflictException(ErrorCodes.Forbidden, "Only the uploader or an administrator can withdraw this upload.");

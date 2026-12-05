@@ -1,10 +1,10 @@
 # STLA-TDM Product Requirements Document
 
-The workspace baseline is [specification #61](https://github.com/yongkang2/STLA-TDM/issues/61), implemented as version 1.0.0. The selected A layout at `59a8a04` is the sole signed-in UI authority. [Current status](README.md#current-status) distinguishes implementation evidence from company acceptance.
+The current glass workspace builds on the navigation and storage contracts from [specification #61](https://github.com/yongkang2/STLA-TDM/issues/61), implemented as version 1.0.0. [Current status](README.md#current-status) distinguishes implementation evidence from company acceptance.
 
 ## Workspace replacement baseline
 
-Specification #61 supersedes the UI clauses of #45 and its slices #46–#56. Prototype A at 59a8a04 is the selected signed-in design; its sample data and comparison variants are not production requirements. The [replacement procedure](agents/ui-replacement.md) defines how a later change replaces this baseline.
+Specification #61 superseded the UI clauses of #45 and its slices #46–#56. The [replacement procedure](agents/ui-replacement.md) defines how the glass workspace replaces parts of that baseline.
 
 | Capability / disposition | Current UI | Old links | Service and data contract |
 | --- | --- | --- | --- |
@@ -12,6 +12,7 @@ Specification #61 supersedes the UI clauses of #45 and its slices #46–#56. Pro
 | Category/test navigation and import pages / Remove | None | Resolve into the project ledger or record drawer | Categories, imports, receipts and historical fields remain supported |
 | Other retired controls / Remove | None; [release notes](product/release-1.0.0.md) list each removed feature | Preserve applicable record/file targets, not former screens | Retain endpoints, replay, original bytes and history |
 | Original-file browsing / Replace | Deterministic Test data folder and record backlinks | Former originals links resolve to the new folder or record | Placement is projected; pending uploads resume with the same ID |
+| Recycle and restore | Approved administrators move projects and individual records to the recycle bin and restore them | Active links stop resolving while the corresponding item is in the bin | Preserve IDs, record history, original bytes and placements. Independently deleted records require separate restoration. Pending drafts from a recycled project stay on their originating computer until retry after restoration. |
 | Accounts, approval, shared storage, sync and recovery / Retain | Existing protected flows; settings entries follow UX-CONTRACT | Existing protected routes | No identity, lock, storage or recovery contract change |
 
 Evidence is owned by the rendered app/Resources tests, public API upgrade cases, and [browser/acceptance procedures](guides/run-and-release.md#workspace-regression-check). Reconcile this table and those tests when a later specification changes a row.
@@ -42,6 +43,8 @@ Excel import/export, consistency checking, advanced ledger filters, withdrawal, 
 ### 3.1 Registering and Uploading After a Test
 
 Open a project, choose New record and enter vehicle identifier and test name. Optional fields may stay blank. Save shows whether the record is published or saved on this computer. Reopen the record drawer to upload files, folders or archives. Approved members edit basic data; the submitting member judges pending/valid/invalid. The History tab shows registrations, edits, validity and uploads, including historical withdrawals.
+
+Closing a record form with unsaved changes offers a choice to continue editing or discard. Approved administrators can move a project or a published record to the recycle bin. The administrator opens the bin from Settings to restore an item. A deleted project must be restored before any of its independently deleted records. The bin supports restoration and retains original files.
 
 ### 3.3 Uploading and Browsing Project Files
 

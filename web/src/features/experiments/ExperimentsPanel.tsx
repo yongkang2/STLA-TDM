@@ -17,9 +17,11 @@ import {
   type Validity,
 } from '../../api/experiments.ts'
 import { getMembers, type MemberView } from '../../api/team.ts'
+import type { RecycleTarget } from '../../api/recycle.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useTeam } from '../team/useTeam.ts'
 import type { ReturnTarget } from '../search/SearchPage.tsx'
+import { RecycleDialog } from '../catalog/RecycleDialog.tsx'
 import { ExperimentDrawer } from './ExperimentDrawer.tsx'
 import { syncMessageKey } from './syncMessage.ts'
 import { validityText } from './validity.ts'
@@ -46,7 +48,8 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const [members, setMembers] = useState<MemberView[]>([])
   const [reloadKey, setReloadKey] = useState(0)
   const [opened, setOpened] = useState<Experiment>()
-  const [form, setForm] = useState<'create' | 'edit'>()
+  const [form, setForm] = useState<'create' | Experiment>()
+  const [recycle, setRecycle] = useState<RecycleTarget>()
   const [notice, setNotice] = useState<'published' | 'local'>()
   // One operation ID per registration form, so retrying a save after a failure cannot register the entry twice.
   const registrationOp = useRef('')
@@ -63,6 +66,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
     const load = () =>
       listExperiments(projectId, categoryId, filters, page, pageSize, controller.signal, testId)
         .then((list) => {
+          if (controller.signal.aborted) return
           setItems(list.items)
           setTotal(list.total)
           setStale(list.stale)
@@ -72,7 +76,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         .catch((error: unknown) => {
           if (!controller.signal.aborted) setFailure(t(errorMessageKey(error)))
         })
-        .finally(() => setLoading(false))
+        .finally(() => { if (!controller.signal.aborted) setLoading(false) })
 
     void load()
     const timer = window.setInterval(() => void load(), pollIntervalMs)
@@ -115,12 +119,28 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   }
   const active = Boolean(filters.validity)
   const open = opened
+  const editing = typeof form === 'object' ? form : undefined
   const isAdmin = me?.role === 'admin'
+  const canRecycle = isAdmin && !me?.offline && open && open.version > 0
   // Any approved member edits basic fields; only the submitting member judges.
   const canEdit = canRegister && open !== undefined
   const canJudge = canRegister && open !== undefined && me?.memberId === open.registeredBy
 
   const syncText = (row: Experiment) => (row.syncState === 'synced' ? undefined : t(syncMessageKey(row.syncState, row.syncError)))
+  const closeDrawer = () => {
+    setOpened(undefined)
+    setForm(undefined)
+    if (linkedId) {
+      const back = (location.state as ReturnTarget | null)?.returnTo
+      if (back) {
+        void navigate(back.to, { replace: true, state: back.state })
+        return
+      }
+      const next = new URLSearchParams(link)
+      next.delete('test')
+      setLink(next, { replace: true })
+    }
+  }
 
   return (
     <div>
@@ -150,7 +170,13 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
           loading={loading}
           dataSource={items}
           pagination={{ current: page, pageSize, total, showSizeChanger: false, hideOnSinglePage: true, onChange: setPage }}
-          locale={{ emptyText: active ? t('ledger.noMatch') : t(test ? 'ledger.noRecords' : 'ledger.noEntries') }}
+          locale={{ emptyText: (
+            <div className="ledger-empty">
+              <p>{t(active ? 'ledger.noMatch' : test ? 'ledger.noRecords' : 'ledger.noEntries')}</p>
+              {active ? <Button onClick={() => change({ validity: '' })}>{t('ledger.clearFilter')}</Button>
+                : canRegister && <Button onClick={openRegistration}>{t('ledger.addFirst')}</Button>}
+            </div>
+          ) }}
           columns={[
             { title: t('ledger.col.vehicle'), dataIndex: 'vin', width: 190, rowScope: 'row', fixed: 'left' },
             {
@@ -158,7 +184,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               render: (name: string, row) => (
                 <>
                   <button type="button" className="link-button" onClick={() => setOpened(row)}>{name}</button>
-                  {row.syncState !== 'synced' && <div>{syncText(row)}</div>}
+                  {row.syncState !== 'synced' && <div className="upload-meta">{syncText(row)}</div>}
                 </>
               ),
             },
@@ -196,15 +222,16 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
       </div>
 
       <ExperimentDrawer
-        experiment={open}
+        experiment={editing ?? open}
         testName={open?.name ?? test?.name ?? t('project.registration')}
-        fixedName={form === 'edit' ? (open?.testId ? open.name : undefined) : test?.name}
-        form={form}
+        fixedName={editing ? (editing.testId ? editing.name : undefined) : test?.name}
+        form={editing ? 'edit' : form === 'create' ? 'create' : undefined}
         members={members}
         onCancelForm={() => setForm(undefined)}
         onSubmitForm={async (fields: ExperimentFields) => {
-          if (form === 'edit' && open) {
-            await updateExperiment(projectId, open.id, open.version, fields)
+          if (editing) {
+            const updated = await updateExperiment(projectId, editing.id, editing.version, fields)
+            setOpened((current) => current?.id === editing.id ? updated : current)
           } else {
             const created = await registerExperiment(projectId, fields, categoryId && testId ? { categoryId, testId } : {}, registrationOp.current)
             setNotice(created.syncState === 'synced' ? 'published' : 'local')
@@ -218,28 +245,22 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         canJudge={canJudge}
         memberId={me?.memberId ?? undefined}
         isAdmin={isAdmin}
-        onClose={() => {
-          setOpened(undefined)
-          setForm(undefined)
-          if (linkedId) {
-            const back = (location.state as ReturnTarget | null)?.returnTo
-            if (back) {
-              void navigate(back.to, { replace: true, state: back.state })
-              return
-            }
-            const next = new URLSearchParams(link)
-            next.delete('test')
-            setLink(next, { replace: true })
-          }
-        }}
+        recycleOpen={Boolean(recycle)}
+        onRecycle={canRecycle ? () => setRecycle({ recordId: open.id, projectId, name: open.name, version: open.version }) : undefined}
+        onClose={closeDrawer}
         onUploaded={reload}
-        onEdit={() => setForm('edit')}
+        onEdit={() => setForm(open)}
         onJudge={async (validity) => {
           if (!open) return
-          await setValidity(projectId, open.id, open.version, validity)
+          const updated = await setValidity(projectId, open.id, open.version, validity)
+          setOpened((current) => current?.id === open.id ? updated : current)
           reload()
         }}
       />
+      {recycle && <RecycleDialog target={recycle} onClose={() => setRecycle(undefined)} onChanged={(committed) => {
+        if (committed) closeDrawer()
+        reload()
+      }} />}
     </div>
   )
 }

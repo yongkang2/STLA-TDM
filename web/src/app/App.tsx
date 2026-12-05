@@ -3,6 +3,7 @@ import { AuthProvider } from '../features/account/AuthProvider.tsx'
 import { LoginPage } from '../features/account/LoginPage.tsx'
 import { RequireAuth } from '../features/account/RequireAuth.tsx'
 import { CatalogProvider } from '../features/catalog/CatalogProvider.tsx'
+import { RecycleBinPage } from '../features/catalog/RecycleBinPage.tsx'
 import { ScopePage } from '../features/catalog/ScopePage.tsx'
 import { OverviewPage } from '../features/overview/OverviewPage.tsx'
 import { SyncProvider } from '../features/sync/SyncProvider.tsx'
@@ -46,6 +47,7 @@ export function App() {
           />
           <Route path="setup" element={<SetupPage />} />
           <Route path="join" element={<JoinPage />} />
+          <Route path="recycle-bin" element={<RequireTeam admin><RecycleBinPage /></RequireTeam>} />
           <Route
             path="team"
             element={

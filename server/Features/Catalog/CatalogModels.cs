@@ -11,6 +11,8 @@ public static class CatalogActions
     public const string ProjectCreate = "project.create";
     public const string ProjectRename = "project.rename";
     public const string ProjectArchive = "project.archive";
+    public const string ProjectRecycle = "project.recycle";
+    public const string ProjectRestore = "project.restore";
     public const string TestCreate = "test.create";
     public const string CategoryCreate = "category.create";
     public const string CategoryRename = "category.rename";
@@ -31,13 +33,15 @@ public sealed class Node
     public string? Description { get; init; }
     public bool Archived { get; set; }
     public int Version { get; set; } = 1;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RecycleMarker? Recycled { get; set; }
 }
 
 // The state classes are written into snapshots, so their collections are filled in place when a snapshot is read.
 [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
 public sealed class CatalogState
 {
-    public const int SnapshotFormat = 2;
+    public const int SnapshotFormat = 3;
 
     public Dictionary<string, Node> Projects { get; } = [];
 }
@@ -45,7 +49,7 @@ public sealed class CatalogState
 [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
 public sealed class ProjectScopeState : IJsonOnDeserialized
 {
-    public const int SnapshotFormat = 5;
+    public const int SnapshotFormat = 6;
 
     private readonly Dictionary<string, (TestDefinition Test, int Count)> _recordTests = [];
     private readonly HashSet<string> _categoriesWithTests = [];
@@ -56,6 +60,12 @@ public sealed class ProjectScopeState : IJsonOnDeserialized
     public Dictionary<string, TestDefinition> Tests { get; } = [];
     public Dictionary<string, Features.Experiments.Experiment> Experiments { get; } = [];
     public Dictionary<string, Features.Uploads.UploadItem> Uploads { get; } = [];
+
+    internal Features.Experiments.Experiment? ActiveRecord(string id) =>
+        Experiments.GetValueOrDefault(id) is { Recycled: null } record ? record : null;
+
+    internal bool HasActiveParent(Features.Uploads.UploadItem item) =>
+        item.ParentKind != Features.Uploads.UploadParents.Experiment || ActiveRecord(item.ParentId) is not null;
 
     // Folded from the receipts; snapshots written before this existed are not used (see SnapshotFormat).
     public List<OrganizationEvent> OrganizationHistory { get; } = [];
@@ -86,20 +96,31 @@ public sealed class ProjectScopeState : IJsonOnDeserialized
         {
             var previousId = TestDefinition.For(categoryId, previousName).Id;
             if (previousId == test.Id) return;
-            var previous = _recordTests[previousId];
-            if (previous.Count == 1) _recordTests.Remove(previousId);
-            else _recordTests[previousId] = (previous.Test, previous.Count - 1);
+            UnindexRecord(categoryId, previousName);
         }
         var entry = _recordTests.GetValueOrDefault(test.Id);
         _recordTests[test.Id] = (entry.Test ?? test, entry.Count + 1);
         _categoriesWithTests.Add(categoryId);
     }
 
+    internal void UnindexRecord(string categoryId, string name)
+    {
+        if (categoryId.Length == 0) return;
+        var id = TestDefinition.For(categoryId, name).Id;
+        var previous = _recordTests[id];
+        if (previous.Count == 1) _recordTests.Remove(id);
+        else _recordTests[id] = (previous.Test, previous.Count - 1);
+    }
+
     void IJsonOnDeserialized.OnDeserialized()
     {
         foreach (var category in Categories.Values) IndexCategory(category);
         foreach (var test in Tests.Values) _categoriesWithTests.Add(test.CategoryId);
-        foreach (var record in Experiments.Values) IndexRecord(record.CategoryId, record.Name);
+        foreach (var record in Experiments.Values)
+        {
+            if (record.Recycled is null) IndexRecord(record.CategoryId, record.Name);
+            else if (record.CategoryId.Length > 0) _categoriesWithTests.Add(record.CategoryId);
+        }
     }
 
     internal Node RequireOpenFolder(string folderId)
@@ -141,6 +162,15 @@ public sealed record CreatePayload(string Id, string? ParentId, string Name, str
 
 public sealed record ChangePayload(string Id, string? Name, bool? Archived, int BaseVersion);
 
+public sealed record RecycleMarker(DateTimeOffset At, string Actor);
+
+public sealed record RecycleChange(string Id, int BaseVersion);
+
+public sealed record RecycleEntry(string Id, string ProjectId, string Name, string ProjectName, string? Vin,
+    int Version, bool ProjectRecycled, RecycleMarker Recycled);
+
+public sealed record RecycleBin(List<RecycleEntry> Projects, List<RecycleEntry> Records);
+
 public sealed record NodeView(string Id, string? ParentId, string Name, string DirectoryName, bool Archived, int Version);
 
 public sealed record ProjectView(
@@ -162,6 +192,12 @@ public static class CatalogReducers
                 break;
             case CatalogActions.ProjectRename or CatalogActions.ProjectArchive:
                 Change(state.Projects, body);
+                break;
+            case CatalogActions.ProjectRecycle or CatalogActions.ProjectRestore:
+                var change = body.Deserialize<RecycleChange>(Json)!;
+                var project = state.Projects[change.Id];
+                project.Recycled = receipt.Action == CatalogActions.ProjectRecycle ? new(receipt.At, receipt.Actor) : null;
+                project.Version++;
                 break;
         }
     }
@@ -199,7 +235,9 @@ public static class CatalogReducers
             case OrganizationActions.FolderMove:
                 OrganizationReducers.MoveFolder(state, receipt, body);
                 break;
-            case Features.Experiments.ExperimentActions.Create or Features.Experiments.ExperimentActions.Update or Features.Experiments.ExperimentActions.Validity:
+            case Features.Experiments.ExperimentActions.Create or Features.Experiments.ExperimentActions.Update
+                or Features.Experiments.ExperimentActions.Validity or Features.Experiments.ExperimentActions.Recycle
+                or Features.Experiments.ExperimentActions.Restore:
                 Features.Experiments.ExperimentReducers.Apply(state, receipt, body);
                 break;
             case Features.Uploads.UploadActions.Publish or Features.Uploads.UploadActions.Withdraw or Features.Uploads.UploadActions.Move:

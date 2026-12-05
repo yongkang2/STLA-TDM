@@ -52,6 +52,14 @@ public sealed class ExperimentIndex(StateDatabase database)
         {
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
+            command.Parameters.AddWithValue("$p", projectId);
+            command.Parameters.AddWithValue("$id", e.Id);
+            if (e.Recycled is not null)
+            {
+                command.CommandText = "DELETE FROM experiment_index WHERE project_id = $p AND id = $id";
+                command.ExecuteNonQuery();
+                continue;
+            }
             command.CommandText = """
                 INSERT INTO experiment_index (project_id, id, category_id, name, test_date, vin, vehicle_model, executor_id, registered_by,
                     created_at, updated_at, validity, battery_config, comment, dataset, legacy_url, version, directory_name, attachment_count)
@@ -62,8 +70,6 @@ public sealed class ExperimentIndex(StateDatabase database)
                     dataset = excluded.dataset, legacy_url = excluded.legacy_url, version = excluded.version,
                     directory_name = excluded.directory_name, attachment_count = excluded.attachment_count
                 """;
-            command.Parameters.AddWithValue("$p", projectId);
-            command.Parameters.AddWithValue("$id", e.Id);
             command.Parameters.AddWithValue("$cat", e.CategoryId);
             command.Parameters.AddWithValue("$name", e.Name);
             command.Parameters.AddWithValue("$date", e.TestDate);

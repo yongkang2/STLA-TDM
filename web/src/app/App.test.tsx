@@ -144,8 +144,8 @@ describe('Workspace replacement boundaries', () => {
     const menu = await screen.findByRole('menu')
     expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual(
       locale === 'en-US'
-        ? [...(role === 'admin' ? ['Team approval'] : []), 'Shared drive', 'Sign out']
-        : [...(role === 'admin' ? ['团队审批'] : []), '共享盘', '退出登录'])
+        ? [...(role === 'admin' ? ['Team approval', 'Recycle bin'] : []), 'Shared drive', 'Sign out']
+        : [...(role === 'admin' ? ['团队审批', '回收站'] : []), '共享盘', '退出登录'])
   })
   it.each(['/experiments/p1/import', '/experiments/p1/c1/t1/import', '/experiments/p1/c1/t1'])('resolves the old page %s without reviving its controls', async path => {
     mount(path)
