@@ -53,7 +53,7 @@ Registration flows through browser, local API, a local draft/outbox transaction,
 
 ### Current implementation and required adjustments
 
-Project-level registration, team editing, submitter-owned validity, nested folders and logical moves, unified search, and the calendar overview are present in the current source. Categories and named tests remain server data; browser links resolve to project Test records. The signed-in shell and project pages follow prototype A exclusively. See [current status](README.md#current-status) for verification limits and [record compatibility](architecture/records.md#test-definitions-and-existing-records) before changing those routes.
+Project-level registration, team editing, submitter-owned validity, nested folders and logical moves, unified search, and the calendar overview are present in the current source. Categories and named tests remain server data, and browser links resolve to project Test records. The shell and Overview use the approved glass design. The project pages retain the prototype A layout. See [current status](README.md#current-status) for verification limits and [record compatibility](architecture/records.md#test-definitions-and-existing-records) before changing those routes.
 
 ## 4. Data Model Design
 

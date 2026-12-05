@@ -1,13 +1,14 @@
 .glass-surface {
+  --glass-surface-fill: #e6eff8;
   border: 1px solid #56739126;
-  background: #e6eff8;
+  background: var(--glass-surface-fill);
   box-shadow: inset 0 1px 0 #ffffffad, 0 3px 7px -4px #253f5b35,
     0 19px 34px -14px #29415f45, 0 35px 65px -32px #3b536a2e;
 }
 
 @supports (backdrop-filter: blur(1px)) {
   .glass-surface {
-    background:
+    --glass-surface-fill:
       radial-gradient(ellipse 26% 3px at 28% 0%, #ffffffa6, transparent),
       radial-gradient(ellipse 3px 19% at 0% 22%, #ffffff59, transparent),
       linear-gradient(148deg, #ffffff66, #f7fbff40 43%, #e7f1fa59 76%, #ffffff59);
@@ -17,7 +18,7 @@
 
 @media (prefers-reduced-transparency: reduce) {
   .glass-surface {
-    background: #eaf1f8;
+    --glass-surface-fill: #eaf1f8;
     backdrop-filter: none;
   }
 }
@@ -63,7 +64,7 @@ button.glass-button:disabled {
 @media (forced-colors: active) {
   .glass-surface {
     border-color: CanvasText;
-    background: Canvas;
+    --glass-surface-fill: Canvas;
     backdrop-filter: none;
   }
 

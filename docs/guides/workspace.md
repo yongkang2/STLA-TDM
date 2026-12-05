@@ -2,6 +2,8 @@
 
 Sign in using the existing local account and approved device. Overview opens with a month calendar, daily activity and project cards. Filter by project or open a card. Create projects from the sidebar or beside the cards. The account settings menu opens Team approval (online administrators), Shared folder and Sign out.
 
+On desktop, drag the sidebar's right edge or focus it and use Left and Right to resize. Collapse the sidebar to an icon rail and use its Projects button to open the project list. Drag a project's grip or focus it and use Up and Down to change the order. The browser remembers your order for the signed-in local account. On narrow screens, open navigation from the toolbar and press Escape or select a destination to close it.
+
 Inside a project, switch between Test records and Project files. Search the project for vehicle identifier, test name or file name; clear or Escape returns to the active view.
 
 Choose New record, enter vehicle identifier and test name, and save. Other fields and files are optional. The record drawer provides details, edit, submitter-owned validity, uploads and a History tab. Saved-on-this-computer feedback means colleagues cannot see the change until publication.

@@ -13,6 +13,8 @@ import { useTeam } from '../features/team/useTeam.ts'
 import { SharedStatus } from '../features/workspace/SharedStatus.tsx'
 import { useWorkspace } from '../features/workspace/useWorkspace.ts'
 import { LayerDrawer } from './Layers.tsx'
+import { NavigationHighlight } from './NavigationHighlight.tsx'
+import { SidebarResize } from './SidebarResize.tsx'
 import { enterContent } from './motion.ts'
 import { lightAntdTheme } from './theme.ts'
 
@@ -27,6 +29,9 @@ export function AppShell() {
   const setup = useMatch('/setup')
   const joining = useMatch('/join')
   const [navOpen, setNavOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  const [sidebarWidth, setSidebarWidth] = useState(238)
+  const [resizing, setResizing] = useState(false)
   const [sharedOpen, setSharedOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState<MessageKey>()
@@ -53,6 +58,8 @@ export function AppShell() {
   }, [])
   const approved = team.status === 'ready' && team.team.state === 'approved'
   const admin = approved && team.team.role === 'admin' && !team.team.offline
+  const canCollapse = !narrow && 'popover' in HTMLElement.prototype
+  const rail = canCollapse && collapsed
   const projectId = /^\/(?:experiments|resources|search)\/([^/]+)/.exec(pathname)?.[1]
   const project = catalog.status === 'ready' ? catalog.catalog.projects.find((p) => p.id === projectId) : undefined
   const date = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`
@@ -88,17 +95,38 @@ export function AppShell() {
   }
   const navigation = (
     <>
-      <span className="brand-mark" role="img" aria-label={t('brand.stellantis')}>
-        <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
-      </span>
-      <nav aria-label={t('nav.label')} className="primary-nav">
-        <NavLink to="/overview" className="nav-item" onClick={() => setNavOpen(false)}>
-          {t('nav.overview')}
-        </NavLink>
-      </nav>
-      {approved && <CatalogSidebar onNavigate={() => setNavOpen(false)} />}
+      <div className="sidebar-brand">
+        <span className="brand-mark" role="img" aria-label={t('brand.stellantis')} aria-hidden={rail || undefined}>
+          <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
+        </span>
+        {canCollapse && (
+          <button type="button" className="glass-button sidebar-toggle"
+            aria-label={t(rail ? 'nav.expandSidebar' : 'nav.collapseSidebar')}
+            aria-expanded={!rail} aria-controls="sidebar-navigation"
+            onClick={() => setCollapsed((value) => !value)}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
+              <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M9 5v14" />
+            </svg>
+          </button>
+        )}
+      </div>
+      <div className="workspace-navigation" id="sidebar-navigation">
+        <NavigationHighlight />
+        <nav aria-label={t('nav.label')} className="primary-nav">
+          <NavLink to="/overview" className="nav-item" onClick={() => setNavOpen(false)} aria-label={t('nav.overview')}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
+              <rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 10h16M10 10v10" />
+            </svg>
+            <span className="navigation-label">{t('nav.overview')}</span>
+          </NavLink>
+        </nav>
+        {approved && state.status === 'authenticated' && (
+          <CatalogSidebar key={state.account.id} accountId={state.account.id} rail={rail} onNavigate={() => setNavOpen(false)} />
+        )}
+      </div>
       <div className="account-row">
-        <span>{state.status === 'authenticated' ? state.account.displayName : ''}</span>
+        <span className="navigation-label">{state.status === 'authenticated' ? state.account.displayName : ''}</span>
         <Dropdown
           trigger={['click']}
           menu={{
@@ -136,14 +164,16 @@ export function AppShell() {
   )
   return (
     <ConfigProvider theme={lightAntdTheme}>
-      <div className="prototype-workspace">
+      <div className="prototype-workspace" data-rail={rail || undefined} data-resizing={resizing || undefined}
+        style={{ '--workspace-nav-width': `${narrow ? 0 : rail ? 64 : sidebarWidth}px` } as CSSProperties}>
         {!narrow && (
-          <aside id="sidebar" className="sidebar">
+          <aside id="sidebar" className="sidebar glass-surface">
             {navigation}
+            {!rail && <SidebarResize width={sidebarWidth} onResize={setSidebarWidth} onDrag={setResizing} />}
           </aside>
         )}
         <div className="workspace-content">
-          <header className="topbar">
+          <header className="topbar glass-surface">
             {narrow && (
               <button
                 type="button"

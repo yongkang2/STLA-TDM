@@ -121,6 +121,118 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await page.getByRole('link', { name: 'Open record', exact: true }).click()
   await expect(page).toHaveURL(base + '/experiments/' + project.id + '?test=' + record.id)
   await expect(page.getByRole('dialog').getByRole('tab', { name: 'Record history', exact: true })).toBeVisible()
+
+  const second = await (await call('POST', '/api/projects', { opId: operation(), name: 'Aero pilot' })).json()
+  const fileName = 'Overview instructions.txt'
+  const file = await begin(request, base, csrf, second.id, { folderId: second.testDataFolderId }, fileName)
+  await call('PUT', '/api/uploads/' + file + '/files', original)
+  await call('POST', '/api/uploads/' + file + '/complete', {
+    entries: [{ path: '', kind: 'file', size: original.length }],
+  })
+  await page.clock.setFixedTime(new Date())
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/overview')
+  const activity = page.getByRole('region', { name: 'Daily activity' })
+  await expect(activity.getByRole('link', { name: /^Cold start/ })).toBeVisible()
+  await expect(activity.getByRole('link', { name: /Overview instructions/ })).toBeVisible()
+  await capture(page, testInfo.outputPath('overview-populated-en-1440.png'))
+  await activity.getByRole('link', { name: /^Cold start/ }).click()
+  await expect(page).toHaveURL(base + '/experiments/' + project.id + '?test=' + record.id)
+  await expect(page.getByRole('dialog').getByRole('tab', { name: 'Record history' })).toBeVisible()
+  await page.goto('/overview')
+  await page.getByRole('combobox', { name: 'Project' }).click()
+  await page.getByTitle('Aero pilot', { exact: true }).click()
+  await expect(activity.getByRole('link')).toHaveCount(1)
+  const cards = page.getByRole('region', { name: 'Projects', exact: true })
+  await expect(cards.getByRole('link')).toHaveCount(1)
+  await activity.getByRole('link', { name: /Overview instructions/ }).click()
+  await expect(page).toHaveURL(base + '/resources/' + second.id + '/' + second.testDataFolderId)
+  await expect(page.getByRole('rowheader', { name: fileName })).toBeVisible()
+  await page.goto('/overview')
+  await page.locator('.calendar-day[aria-current="date"]').press('ArrowRight')
+  await expect(activity.getByText('No changes on this day')).toBeVisible()
+  await page.getByRole('button', { name: 'Today', exact: true }).click()
+  await expect(activity.getByRole('link', { name: /Overview instructions/ })).toBeVisible()
+  await cards.getByRole('link', { name: /^Aero pilot/ }).click()
+  await expect(page).toHaveURL(base + '/experiments/' + second.id)
+
+  const sidebar = page.getByRole('complementary')
+  const projectList = sidebar.getByRole('region', { name: 'Project list' })
+  const initialOrder = await projectList.getByRole('link').allTextContents()
+  expect(initialOrder).toHaveLength(2)
+  const grip = (name: string) => projectList.getByRole('button', { name: 'Reorder ' + name, exact: true })
+  await grip(initialOrder[0]!).press('ArrowDown')
+  await expect(grip(initialOrder[0]!)).toBeFocused()
+  await expect(projectList.getByRole('link')).toHaveText([...initialOrder].reverse())
+  await page.reload()
+  await expect(projectList.getByRole('link')).toHaveText([...initialOrder].reverse())
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await grip(initialOrder[0]!).dragTo(projectList.getByRole('link', { name: initialOrder[1]!, exact: true }))
+  await expect(projectList.getByRole('link')).toHaveText(initialOrder)
+  await projectList.getByRole('link', { name: 'Aero pilot', exact: true }).hover()
+  await expect(projectList.getByRole('link', { name: 'Aero pilot', exact: true })).toHaveCSS('text-decoration-line', 'none')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(page.locator('.navigation-highlight')).toHaveCSS('transition-duration', '0s')
+
+  const resize = sidebar.getByRole('separator', { name: 'Sidebar width' })
+  const edge = (await resize.boundingBox())!
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + 50)
+  await page.mouse.down()
+  await page.mouse.move(edge.x + edge.width / 2 + 48, edge.y + 50)
+  await page.mouse.up()
+  await expect(resize).toHaveAttribute('aria-valuenow', '286')
+  await resize.press('End')
+  await expect(resize).toHaveAttribute('aria-valuenow', '360')
+  await sidebar.getByRole('button', { name: 'Collapse sidebar' }).press('Enter')
+  await expect(sidebar).toHaveCSS('width', '64px')
+  const projects = sidebar.getByRole('button', { name: 'Projects', exact: true })
+  const railCenter = (await sidebar.boundingBox())!
+  for (const item of [projects, sidebar.getByRole('link', { name: 'Overview', exact: true }), sidebar.getByRole('button', { name: 'Expand sidebar' })]) {
+    const icon = (await item.locator('svg:not(.project-chevron)').boundingBox())!
+    expect(Math.abs((icon.x + icon.width / 2) - (railCenter.x + railCenter.width / 2))).toBeLessThan(2)
+  }
+  await projects.press('Enter')
+  await expect(projectList).toBeVisible()
+  await capture(page, testInfo.outputPath('overview-project-rail-1440.png'))
+  await projectList.getByRole('link', { name: 'Workspace check', exact: true }).focus()
+  await page.keyboard.press('Escape')
+  await expect(projectList).toBeHidden()
+  await expect(projects).toBeFocused()
+  await projects.press('Enter')
+  await projectList.getByRole('link', { name: 'Workspace check', exact: true }).press('Enter')
+  await expect(page).toHaveURL(base + '/experiments/' + project.id)
+  await expect(projectList).toBeHidden()
+  await sidebar.getByRole('button', { name: 'Expand sidebar' }).press('Enter')
+  await expect(sidebar).toHaveCSS('width', '360px')
+  await expect(projectList.getByRole('link', { name: 'Workspace check', exact: true })).toHaveAttribute('aria-current', 'page')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await sidebar.evaluate((element) => {
+    const links = [...element.querySelectorAll('a')]
+    links.find((link) => link.textContent === 'Overview')?.click()
+    links.find((link) => link.textContent === 'Workspace check')?.click()
+    links.find((link) => link.textContent === 'Aero pilot')?.click()
+  })
+  await expect(page).toHaveURL(base + '/experiments/' + second.id)
+  await expect(projectList.getByRole('link', { name: 'Aero pilot', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect.poll(async () => {
+    const marker = await page.locator('.navigation-highlight').boundingBox()
+    const active = await projectList.getByRole('link', { name: 'Aero pilot', exact: true }).boundingBox()
+    return marker && active ? Math.abs(marker.y - active.y) : 99
+  }).toBeLessThan(2)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/overview')
+  await page.getByRole('button', { name: 'Switch language: 中文' }).click()
+  await expect(page.getByRole('heading', { name: '概览' })).toBeVisible()
+  await expect(page.getByRole('region', { name: '当日操作' }).getByRole('link', { name: /^Cold start/ })).toBeVisible()
+  await capture(page, testInfo.outputPath('overview-populated-zh-390.png'))
+  await page.getByRole('button', { name: '显示侧栏' }).press('Enter')
+  const navigation = page.getByRole('dialog', { name: '试验与资源' })
+  await expect(navigation.getByRole('link', { name: 'Aero pilot', exact: true })).toBeVisible()
+  await capture(page, testInfo.outputPath('overview-navigation-zh-390.png'), false)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: '显示侧栏' })).toBeFocused()
 })
 
 async function begin(request: APIRequestContext, base: string, csrf: string, projectId: string, scope: { folderId?: string; experimentId?: string }, name: string) {
@@ -153,9 +265,9 @@ async function checkProject(page: Page) {
   await expect(page.getByRole('button', { name: /^(Import Excel|Export Excel|Consistency check|More filters|New category|New subcategory|New test|Move folder|Organization history)$/ })).toHaveCount(0)
 }
 
-async function capture(page: Page, path: string) {
+async function capture(page: Page, path: string, fullPage = true) {
   // The browser calendar is fixed; retain real service audit times in the evidence.
   await page.evaluate(() => document.fonts.ready)
-  await page.screenshot({ path, fullPage: true, animations: 'disabled' })
+  await page.screenshot({ path, fullPage, animations: 'disabled' })
   expect(await page.locator('html').evaluate(element => element.scrollWidth <= window.innerWidth)).toBe(true)
 }

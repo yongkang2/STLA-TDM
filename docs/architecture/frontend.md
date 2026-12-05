@@ -18,7 +18,7 @@ The frontend uses the font sizes, colors, spacing, and motion from the [visual s
 
 `GET /api/overview/activity?from=&to=&projectId=` in `server/Features/Overview/` folds the existing published project logs into one feed: record registrations, basic edits and validity changes come from `Experiment.History` (shared-folder receipts) and uploads from the upload index (`ParentKind` experiment or folder). Record upload/withdrawal history is excluded from that record-event projection; the upload index emits each upload once, and withdrawal is not a basic edit. There is no separate audit source. `from`/`to` are ISO instants, `to` exclusive, at most 70 days; a missing or invalid window returns 400 `field-invalid`, an unknown project 404, and a device or member that is not approved is refused at the service boundary. Items are newest first with the actor, project, record or upload, and `stale` is true when the shared drive cannot be reached.
 
-The browser buckets items by its own local date. The web feature lives in `web/src/features/overview/` (`OverviewPage`, `Calendar`, `calendarDays`) with `web/src/api/overview.ts`. `AppShell` nests a light Ant Design `ConfigProvider` (`lightAntdTheme` in `theme.ts`) and adds the `shell-light` class on `<html>` so portaled overlays follow. The wordmark is a CSS mask in brand blue in the sidebar, and the toolbar shows the `STLA-TDM` name.
+The browser buckets items by its own local date. The web feature lives in `web/src/features/overview/` (`OverviewPage`, `Calendar`, `calendarDays`) with `web/src/api/overview.ts`. The current date window and project filter identify the displayed response. Switching either cancels the superseded request and shows loading until the matching result is available. Activity leads with the record or file name and opens the source through the existing record or folder route. Project cards use the shared catalog's project order.
 
 ### Account screens
 
@@ -26,9 +26,11 @@ The browser buckets items by its own local date. The web feature lives in `web/s
 
 An interrupted registration can leave an account saved even when the browser receives no confirmation. The form retains input and prompts the user to try signing in with the same credentials or retry registration. The existing account service handles both actions and still rejects duplicate usernames. Remembered sessions and protected destinations use the existing session and routing contracts.
 
-### Prototype A workspace
+### Workspace navigation
 
-`AppShell` owns the sidebar/account menu and responsive left navigation drawer. `ScopePage` owns the project header, segmented switch, persistent project search and the active view/results. `ExperimentsPanel` exposes only validity filtering and service paging; record actions and History live in `ExperimentDrawer`. Legacy category/test and record-original links resolve into these views. `ResourcesPanel` owns the folder tree, breadcrumb, subfolders and file action table, reusing UploadsSection's transfer/retry path. The removed browser workflows have no navigation or components; their service contracts remain in place. Both locales change together and obsolete feature keys are removed.
+`AppShell` owns the glass sidebar, toolbar, account menu and responsive left navigation drawer. It uses the light Ant Design theme and adds `shell-light` on `<html>` for portaled overlays. The desktop sidebar resizes from 200 to 360 CSS px and collapses to a 64 px icon rail. Its Projects button opens a native popover in rail mode. Dragging a project grip or pressing Up or Down on its focused grip changes the presentation order. The order persists in browser storage keyed by the local account ID and is independent of the catalog. An accessible separator resizes the sidebar with Left and Right, and Home and End select its limits. The current sidebar entry drives one sliding highlight. Reduced motion disables the slide and reorder animations.
+
+`ScopePage` owns the project header, segmented switch, persistent project search and the active view/results. `ExperimentsPanel` exposes only validity filtering and service paging; record actions and History live in `ExperimentDrawer`. Legacy category/test and record-original links resolve into these views. `ResourcesPanel` owns the folder tree, breadcrumb, subfolders and file action table, reusing UploadsSection's transfer/retry path. The removed browser workflows have no navigation or components; their service contracts remain in place.
 
 ### Replacement and regression boundaries
 

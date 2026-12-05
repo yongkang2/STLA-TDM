@@ -12,6 +12,8 @@ The local glass account check extends AC01 via the [Chromium workspace runner](.
 
 The same runner extends AC02 using two services with distinct disposable profile and device IDs, and one simulated shared folder. Exercise an unreachable path, create a team in an empty folder, approve a second profile and verify its access, then decline a separate request and revoke the approved device. Check protected views and API reads before approval and after revocation. Move the test share out of the configured path temporarily and use Check now to verify disconnection and recovery in the shared-drive drawer.
 
+For the glass Overview check, seed two projects, a record and a regular upload. Verify the calendar and project filter, then follow the activity links to the record or folder and a project card to Test records. Resize, collapse and reopen the desktop sidebar. Reorder projects by drag and keyboard, reload, and verify the sidebar order while project cards retain catalog order. Check focus on closing the Projects popover and the narrow drawer. Review screenshots at 1440 and 390 CSS px and verify reduced-motion behavior.
+
 | ID | Scenario | Procedure and pass criteria |
 | --- | --- | --- |
 | AC01 | Registration, password, and remember login | Register and sign in under a new Windows user; a wrong password does not grant access. After checking "Remember login" and closing the program, reopening with the same user and browser resumes the valid session. After signing out, opening a protected page again requires signing in. Inspect the local account record: the password field stores only a salted hash. |

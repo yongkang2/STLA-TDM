@@ -1,7 +1,7 @@
 import { Button, Select } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { activityHref, getActivity, type ActivityItem } from '../../api/overview.ts'
+import { activityHref, getActivity, type ActivityItem, type OverviewActivity } from '../../api/overview.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useCatalog } from '../catalog/useCatalog.ts'
@@ -16,6 +16,8 @@ const kindLabel: Record<ActivityItem['kind'], MessageKey> = {
   validity: 'ledger.history.validity',
 }
 
+const emptyActivity: ActivityItem[] = []
+
 export function OverviewPage() {
   const { t, locale } = useI18n()
   const { state, createProject } = useCatalog()
@@ -26,28 +28,29 @@ export function OverviewPage() {
   const [month, setMonth] = useState(() => startOfMonth(today))
   const [projectId, setProjectId] = useState<string | undefined>()
   const [focusSelected, setFocusSelected] = useState(false)
-  const [items, setItems] = useState<ActivityItem[]>([])
-  const [stale, setStale] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [response, setResponse] = useState<{ key: string; data?: OverviewActivity }>()
   const [attempt, setAttempt] = useState(0)
 
   const grid = useMemo(() => monthGrid(month), [month])
   const gridStart = grid[0]!.getTime()
   const gridEnd = addDays(grid[41]!, 1).getTime()
+  const requestKey = `${gridStart}:${gridEnd}:${projectId ?? ''}:${attempt}`
+  const result = response?.key === requestKey ? response : undefined
+  const items = result?.data?.items ?? emptyActivity
+  const stale = result?.data?.stale
+  const failed = result && !result.data
 
   useEffect(() => {
     const controller = new AbortController()
     getActivity(new Date(gridStart), new Date(gridEnd), projectId, controller.signal)
       .then((result) => {
-        setItems(result.items)
-        setStale(result.stale)
-        setFailed(false)
+        if (!controller.signal.aborted) setResponse({ key: requestKey, data: result })
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailed(true)
+        if (!controller.signal.aborted) setResponse({ key: requestKey })
       })
     return () => controller.abort()
-  }, [gridStart, gridEnd, projectId, attempt])
+  }, [gridStart, gridEnd, projectId, requestKey])
 
   const days = useMemo(() => {
     const map = new Map<string, DaySummary>()
@@ -92,7 +95,6 @@ export function OverviewPage() {
           <Select
             id="overview-project"
             value={projectId ?? ''}
-            style={{ minWidth: 200 }}
             onChange={(value: string) => setProjectId(value || undefined)}
             options={[{ value: '', label: t('overview.allProjects') }, ...allProjects.map((project) => ({ value: project.id, label: project.name }))]}
           />
@@ -126,9 +128,11 @@ export function OverviewPage() {
             ))}
           </ul>
         </section>
-        <section className="activity-pane" role="region" aria-label={t('overview.activity')}>
+        <section className="activity-pane" role="region" aria-label={t('overview.activity')} aria-busy={!result}>
           <h2>{t('overview.activity')}</h2><p className="activity-date">{dayTitle}</p>
-          {dayItems.length === 0 ? (
+          {!result ? (
+            <p className="activity-empty" role="status">{t('common.loading')}</p>
+          ) : failed ? null : dayItems.length === 0 ? (
             <p className="activity-empty">{t('overview.emptyDay')}</p>
           ) : (
             <ul className="activity-list">
@@ -137,8 +141,8 @@ export function OverviewPage() {
                   <Link to={activityHref(item)} className="activity-item">
                     <i className={`dot dot-${item.kind}`} aria-hidden="true" />
                     <span className="activity-text">
-                      <span className="activity-kind">{t(kindLabel[item.kind])}</span>
                       <span className="activity-detail">{item.uploadName ?? item.recordName ?? item.vin}</span>
+                      <span className="activity-kind">{t(kindLabel[item.kind])}</span>
                       <span className="activity-meta">{item.projectName} · {item.actorName}</span>
                     </span>
                     <time dateTime={item.at}>{time.format(new Date(item.at))}</time>
@@ -158,7 +162,9 @@ export function OverviewPage() {
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" /></svg>
                 <span className="project-card-text">
                   <span className="project-card-name">{project.name}</span>
-                  <span className="project-card-count">{project.description || t('project.noDescription')}</span><span className="project-card-count">{t('overview.summary', { records: project.recordCount ?? 0, files: project.fileCount ?? 0 })}</span><span className="project-card-count">{project.updatedAt ? t('overview.updated', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(project.updatedAt)) }) : t('overview.noUpdate')}</span>
+                  <span className="project-card-count">{project.description || t('project.noDescription')}</span>
+                  <span className="project-card-count">{t('overview.summary', { records: project.recordCount ?? 0, files: project.fileCount ?? 0 })}</span>
+                  <span className="project-card-count">{project.updatedAt ? t('overview.updated', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(project.updatedAt)) }) : t('overview.noUpdate')}</span>
                 </span>
               </Link>
             </li>
