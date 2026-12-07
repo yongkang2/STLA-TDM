@@ -40,22 +40,45 @@ function Find-Package {
     $publish = Join-Path $PSScriptRoot 'publish.ps1'
     if (-not (Test-Path -LiteralPath $publish)) { throw "STLA-TDM.exe was not found next to this installer: $PSScriptRoot" }
 
-    $userDotnet = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet'
-    if (Test-Path (Join-Path $userDotnet 'dotnet.exe')) { $env:PATH = "$userDotnet;$env:PATH" }
-    foreach ($tool in @('dotnet', 'npm')) {
-        if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-            throw "Building from source needs the .NET 10 SDK and Node.js 24; '$tool' was not found.`n从源码生成需要 .NET 10 SDK 和 Node.js 24，未找到 '$tool'。"
+    $dotnetCandidates = @()
+    $localDotnet = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Microsoft\dotnet\dotnet.exe'
+    if (Test-Path -LiteralPath $localDotnet) { $dotnetCandidates += $localDotnet }
+    $dotnetCandidates += @(where.exe dotnet 2>$null)
+    $dotnetExe = $null
+    foreach ($candidate in ($dotnetCandidates | Select-Object -Unique)) {
+        if (-not (Test-Path -LiteralPath $candidate)) { continue }
+        $sdks = @(& $candidate --list-sdks 2>$null)
+        if ($LASTEXITCODE -eq 0 -and @($sdks | Where-Object { $_ -match '^\s*10\.' }).Count -gt 0) {
+            $dotnetExe = $candidate
+            break
         }
+    }
+    if (-not $dotnetExe) {
+        throw "The .NET 10 SDK was not found. Install the .NET 10 SDK (not just the runtime), then run this file again.`n找不到 .NET 10 SDK。请安装 .NET 10 SDK（仅运行时不够），再重新双击此文件。"
+    }
+    $env:PATH = "$(Split-Path -Parent $dotnetExe);$env:PATH"
+    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+        throw "Node.js 24 and npm were not found. Install Node.js 24, then run this file again.`n找不到 Node.js 24 和 npm。请安装 Node.js 24，再重新双击此文件。"
+    }
+    $nodeVersion = (& node.exe --version 2>$null).Trim()
+    if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v24\.') {
+        throw "Node.js 24 is required; found '$nodeVersion'.`n需要 Node.js 24；当前检测到 '$nodeVersion'。"
     }
     if (-not $Quiet) {
         $script:tray = New-Object Windows.Forms.NotifyIcon
-        $script:tray.Icon = New-Object Drawing.Icon (Join-Path $PSScriptRoot '..\server\STLA-TDM.ico')
+        $iconPath = Join-Path $PSScriptRoot '..\server\STLA-TDM.ico'
+        if (Test-Path -LiteralPath $iconPath) {
+            $script:tray.Icon = New-Object Drawing.Icon -ArgumentList $iconPath
+        }
+        else {
+            $script:tray.Icon = [Drawing.SystemIcons]::Application
+        }
         $script:tray.Text = 'STLA-TDM: building / 正在生成'
         $script:tray.Visible = $true
         $script:tray.ShowBalloonTip(10000, $title, "Building STLA-TDM from source. This takes a few minutes.`n正在从源码生成 STLA-TDM，需要几分钟。", 'Info')
     }
     $process = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden `
-        -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$publish`"", '-SkipSmokeTest') `
+        -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$publish`"") `
         -RedirectStandardOutput $log -RedirectStandardError "$log.err"
     $null = $process.Handle
     $process.WaitForExit()
@@ -107,9 +130,8 @@ try {
     $shortcut.Save()
 
     if (-not $Quiet) {
-        $answer = Show-Message ("STLA-TDM is on your desktop. Double-click the STLA-TDM icon to start it. Start it now?`n" +
-            "STLA-TDM 已添加到桌面，双击 STLA-TDM 图标即可启动。现在启动吗？") 'Information' 'YesNo'
-        if ($answer -eq 'Yes') { Start-Process -FilePath $target -WorkingDirectory $InstallDir }
+        Show-Message "The current source passed its startup check and is ready on your desktop. Starting it now.`n当前源码已通过启动检查并更新到桌面，现在启动程序。" | Out-Null
+        Start-Process -FilePath $target -WorkingDirectory $InstallDir
     }
 }
 catch {

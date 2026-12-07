@@ -3,5 +3,7 @@ obj/
 server/wwwroot/
 *.user
 artifacts/
+/.scratch/
+/.local/
 web/test-results/
 web/playwright-report/

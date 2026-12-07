@@ -149,7 +149,7 @@ if (-not (Test-Path (Join-Path $repo 'server\wwwroot\index.html'))) { throw 'ser
 
 Step 'Publishing a single Windows executable with its runtime and pages'
 Invoke-Tool 'dotnet' @('publish', 'server\StlaTdm.Api.csproj', '-c', 'Release', '-r', $Runtime, '--self-contained', 'true',
-    '-o', $stage, '-p:DebugType=none', '-p:DebugSymbols=false', '-p:OutputType=WinExe', '-p:PublishSingleFile=true',
+    '--artifacts-path', (Join-Path $OutputRoot '.build'), '-o', $stage, '-p:DebugType=none', '-p:DebugSymbols=false', '-p:OutputType=WinExe', '-p:PublishSingleFile=true',
     '-p:IncludeAllContentForSelfExtract=true', '-p:EnableCompressionInSingleFile=true', '-p:IsTransformWebConfigDisabled=true')
 
 $files = @(Get-ChildItem -LiteralPath $stage -Force)
