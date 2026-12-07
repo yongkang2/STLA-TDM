@@ -144,7 +144,7 @@ Blue marks selection, links and primary actions. Validity has text plus a status
 
 ## Typography
 
-Use shipped Encode Sans with Microsoft YaHei UI/standard system fallbacks. Preserve original user names, vehicles and file names. Titles are 28 px; body/control labels remain readable at narrow widths and browser zoom.
+Use the prototype's Segoe UI font stack with Microsoft YaHei UI/standard system fallbacks. Preserve original user names, vehicles and file names. Page titles use the prototype's responsive 26–36 px scale; body/control labels remain readable at narrow widths and browser zoom.
 
 ## Layout
 

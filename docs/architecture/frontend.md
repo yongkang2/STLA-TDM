@@ -42,7 +42,7 @@ The rendered App and Resources suites assert removed controls, role/locale diffe
 
 ### Shared theme and API client
 
- `web/src/app/theme.ts` holds the values from the DESIGN.md YAML and maps them to the Ant Design `ConfigProvider`; `web/src/index.css` holds the shared application styles and layout. Encode Sans and its license live in `web/public/fonts/` and the wordmark in `web/src/assets/`; both ship with the build output served by the local service. Routing uses `react-router`. `web/src/api/client.ts` provides `apiFetch`, which turns the server's `{ code, message }` body into an `ApiError`; the stable error codes match `ErrorCodes` in `server/ApiError.cs`, plus the browser-only `unavailable` (local service unreachable) and `unknown`.
+ `web/src/app/theme.ts` holds the values from the DESIGN.md YAML and maps them to the Ant Design `ConfigProvider`; `web/src/index.css` holds the shared application styles and layout. The Stellantis wordmark in `web/src/assets/` ships with the build output served by the local service. Routing uses `react-router`. `web/src/api/client.ts` provides `apiFetch`, which turns the server's `{ code, message }` body into an `ApiError`; the stable error codes match `ErrorCodes` in `server/ApiError.cs`, plus the browser-only `unavailable` (local service unreachable) and `unknown`.
 
 The UI renders each code through the `error.<code>` message keys, and the server `message` is an English diagnostic that is never shown directly. Front-end tests use Vitest and Testing Library (`npm test`). The login page's star-orbit entrance animation, the GSAP drawer, and the business pages are added with their features.
 

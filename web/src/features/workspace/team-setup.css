@@ -1,13 +1,14 @@
 .team-entry-shell {
-  --muted: #506078;
+  --muted: #61728a;
   min-height: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr;
   background:
-    radial-gradient(ellipse at 0% 0%, #c4d6e8, transparent 65%),
+    radial-gradient(ellipse at -10% -13%, #9fb8d6 0%, rgba(194, 214, 230, 0.92) 24%, transparent 59%),
     radial-gradient(ellipse at 100% 20%, #e1e9f2, transparent 56%),
     #f1f4f7;
-  color: #23334b;
+  background-attachment: fixed;
+  color: #1c2940;
 }
 
 .team-entry-header {
@@ -53,7 +54,9 @@
 }
 
 .team-entry-form h1 {
-  margin-bottom: var(--space-sm);
+  margin-bottom: 6px;
+  font-size: 26px;
+  letter-spacing: -0.04em;
 }
 
 .team-entry-path {
