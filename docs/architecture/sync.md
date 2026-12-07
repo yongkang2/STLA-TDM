@@ -1,6 +1,6 @@
 # Shared Publishing, Sync, and Recovery
 
-Read this reference when changing receipt persistence, locks, offline publication, retry, snapshots, or takeover. Company SMB behavior requires the [dedicated acceptance run](../product/acceptance.md#72-package-upgrade-and-shared-lock-acceptance).
+Read this reference when changing receipt persistence, locks, offline publication, retry, snapshots, or takeover. Company SMB behavior requires the [dedicated acceptance run](../ACCEPTANCE.md#72-package-upgrade-and-shared-lock-acceptance).
 
 ## Commit log encoding
 
@@ -22,7 +22,7 @@ Project and record recycle actions are versioned receipts in the catalog and pro
 
 Clients store the project's last observed recycle visibility by share in SQLite. Cached records from a project already known to be recycled stay hidden when the share disconnects. Retrying an already committed record operation returns its receipt even if its parent project has since entered the bin. New record transitions still require an active parent.
 
-The first recycle operation raises the shared roster format to 2 under the roster lock. Recycle and restore receipts use the `STL2` marker. Current readers accept both `STLC` and `STL2`. A legacy reader refuses affected logs instead of skipping the transition. See [upgrade order](../guides/run-and-release.md#start-and-upgrade-the-installed-application) before enabling recycling on a share.
+The first recycle operation raises the shared roster format to 2 under the roster lock. Recycle and restore receipts use the `STL2` marker. Current readers accept both `STLC` and `STL2`. A legacy reader refuses affected logs instead of skipping the transition. See [upgrade order](../DEVELOPMENT.md#start-and-upgrade-the-installed-application) before enabling recycling on a share.
 
 ## Snapshots and receipt index
 

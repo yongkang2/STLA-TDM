@@ -1,14 +1,14 @@
 # Product Acceptance
 
-Company two-computer/SMB acceptance has not been performed. On 2026-12-03 the operator permitted checks unavailable locally to be skipped for #56; see the [workspace verification record](workspace-verification.md) for the source, results and explicit exclusions. Local automated tests and simulated shares establish only their recorded scope. Record the program version, environment, evidence, and result for every acceptance run.
+Company two-computer/SMB acceptance has not been performed. On 2026-12-03 the operator permitted checks unavailable locally to be skipped for #56; see the [workspace verification record](#verification-history) for the source, results and explicit exclusions. Local automated tests and simulated shares establish only their recorded scope. The [engineering verification policy](DEVELOPMENT.md#engineering-verification) makes GitHub CI the authoritative full automated gate; company and human acceptance remain separate. Record the program version, environment, evidence, and result for every acceptance run.
 
 The organization follow-up is verified by local multi-client HTTP/file tests and rendered application interactions: an approved colleague places a record original in a nested folder, moves it again, follows its record link, and downloads the same bytes; collisions and withdrawal permissions remain enforced, search counts the item once, and receipt-derived upload/withdrawal history survives replay. Company two-PC/SMB acceptance (#56) remains pending.
 
 ## 7. First Release Acceptance Criteria
 
-These criteria define acceptance for the [product requirements](../PRD.md). Implemented features still require the stated verification environment. Account, deployment, recovery, sync, and lock cases retain their existing contracts. Existing test results apply to the implementation they exercised. Functional acceptance uses independent accounts, a test project, and a verifiable list of original files; each run records the version, test environment, and expected and actual results. Performance and package upgrade are covered separately in Sections 7.1 and 7.2. UI consistency, keyboard operation, and status feedback are checked against [UI acceptance](../UX-CONTRACT.md#ui-acceptance).
+These criteria define acceptance for the [product requirements](PRD.md). Implemented features still require the stated verification environment. Account, deployment, recovery, sync, and lock cases retain their existing contracts. Existing test results apply to the implementation they exercised. Functional acceptance uses independent accounts, a test project, and a verifiable list of original files; each run records the version, test environment, and expected and actual results. Performance and package upgrade are covered separately in Sections 7.1 and 7.2. UI consistency, keyboard operation, and status feedback are checked against [UI acceptance](UI.md#ui-acceptance).
 
-The local glass account check extends AC01 via the [Chromium workspace runner](../guides/run-and-release.md#workspace-regression-check). In a disposable profile, register, try a wrong password, sign in with Remember me selected, reopen using the persistent session, sign out and sign in again. Interrupt a registration response after the service saves the account, then confirm a retry reports the duplicate at the username field and the original credentials sign in. At 1440 and 390 CSS px in both locales, check the soft glass edge, keyboard focus and password visibility, preservation of values and selection across a language switch, and button press and release with normal and reduced motion.
+The local glass account check extends AC01 via the [Chromium workspace runner](DEVELOPMENT.md#workspace-regression-check). In a disposable profile, register, try a wrong password, sign in with Remember me selected, reopen using the persistent session, sign out and sign in again. Interrupt a registration response after the service saves the account, then confirm a retry reports the duplicate at the username field and the original credentials sign in. At 1440 and 390 CSS px in both locales, check the soft glass edge, keyboard focus and password visibility, preservation of values and selection across a language switch, and button press and release with normal and reduced motion.
 
 For local glass workspace acceptance, run the same Chromium command with two independent profiles. Approve the second account, register and edit a record, verify validity ownership, and upload and download an original. Move the record and its project to the recycle bin. Verify direct reads and search exclude deleted data, the parent must be restored first, and restoring the record returns its history and original bytes. Disconnect one profile's share path to create a draft, then recycle the project on the connected profile. Reconnect the first profile, check for the blocked status, restore the project and retry twice. Verify the ledger shows the restored data and exactly one copy of the offline record.
 
@@ -39,6 +39,7 @@ For the glass project check, create a described project as a member and an undes
 | AC15 | Startup and firewall on company computers | On a standard Windows computer that keeps the company firewall and endpoint policies, double-click the release executable as a regular user from a permanent local folder. Verify that it opens the browser without a console window, creates a desktop shortcut that reopens the page, and keeps the loopback service running after the browser tab closes. Two approved computers complete one registration, search, and download through an existing SMB shared directory, without adding inbound rules or disabling protection. |
 | AC16 | Company shared-drive permission boundary | IT designates the actual shared path. Test on two regular company computers with different Windows accounts, and use an administrator account to verify permissions. Record the read, write, rename, and delete results for the approval roster, request directory, publish log and snapshots, staging area, and published originals, and compare them with the agreed permission matrix. Regular members must not modify the approval roster. In-app withdrawal permissions are verified per AC09; direct access permissions via File Explorer are recorded separately. If the company requires preventing users with shared write access from directly modifying published data, this deployment plan must be re-reviewed before go-live. |
 | AC17 | Interface language switch | Switch the language on the login page and in the ledger. Check that every visible label, dialog, empty/error state, date picker, and accessible name changes language with no mixed leftovers. A partially filled registration form and active filters remain after switching. Reloading and restarting keep the chosen language. With a fresh profile, browser language zh-CN opens in Chinese and en-US opens in English. User data stays unchanged. |
+| AC18 | Recycle and restore | Use two approved profiles and a simulated share. Verify admin-only recycle and restore, exclusion from active reads and search, parent-first restoration, preserved bytes and history, and exactly one publication after retry of a blocked offline draft. |
 
 ### 7.1 Shared Drive Performance and Local Footprint
 
@@ -68,14 +69,69 @@ Upgrade tests use two actual Windows release packages and synthetic accounts. Sh
 Using the 50-client load from Section 7.1, on the same shared drive with the same client version and operation mix, compare a single team-wide write lock against per-project locks. Fix one hotspot project while another project keeps registering, and repeat three rounds for each approach. Record P95 lock wait and hold times, lock-busy counts, time from local save to visibility for others, and counts of omissions, duplicates, and overwrites. With per-project locks, the median across three rounds of the P95 lock wait for publishing in the other project should be lower than the team-wide lock baseline, and both data sets must be complete.
 
 
-## Pilot Feature Acceptance
+## Pilot Candidate Status
 
-| ID | Feature | Acceptance |
-| --- | --- | --- |
-| PILOT01 | Diagnostic bundle | A signed-in operator downloads a ZIP with the version, sanitized events and publish-lock timing samples during an interrupted publish. |
-| PILOT02 | Administrator consistency check | On a project in the active workspace, compare published manifests and the original files' SHA-256. Report missing or mismatching entries without changing them. Use the same check after configuring the restored test workspace for AC14. |
-| PILOT03 | Version notice | After sign-in, a client older than the version recorded by the maintainer on the share displays the new version and where to obtain it. Opening the workspace succeeds offline. |
-| PILOT04 | Excel ledger export | Export all matches for the active filters to an XLSX workbook, including records beyond the current page. Verify the row count and contents against the ledger. |
-| PILOT05 | Experiment link | Copy a link on one computer and open the same experiment on a second approved computer. Verify that sign-in returns to the experiment and unauthorized access cannot display its data. |
-| PILOT06 | Batch download | Download selected published upload items in one streamed ZIP preserving their layouts. Verify that withdrawn and unavailable items are identified and never served. |
-| PILOT07 | Recent and favorite projects | Reopen a project from the recent or favorite list after restarting the browser. Another local account sees its own lists. |
+This table records what already exists in the 1.0.1 source and what still needs a product or acceptance decision. It is not a roadmap commitment. Source implementation and local API tests do not count as company deployment acceptance.
+
+| ID | Feature | Current implementation | Recommendation |
+| --- | --- | --- | --- |
+| PILOT01 | Diagnostic bundle | A signed-in user can download a ZIP containing the version, sanitized event headers and publish-lock timing samples. `DiagnosticBundleTests` verifies the ZIP entries and ensures event messages are excluded. | Keep the feature; retain the regression test for ZIP contents and sanitization. |
+| PILOT02 | Administrator consistency check | An administrator-only API and integration test compare published originals with their manifests. There is no user-facing control. | Use the endpoint during AC14 backup/restore acceptance. Add a UI only if administrators need this check as a recurring workflow. |
+| PILOT03 | Version notice | The API and UI show a newer version when the shared control directory contains `latest-version.txt`; an API test covers the marker. | Keep the notice. Follow the release-marker step in the [development guide](DEVELOPMENT.md#get-the-windows-application). |
+| PILOT04 | Excel ledger export | The server can export filtered rows to XLSX and an API test covers the workbook. There is no user-facing export control; export remains excluded from the 1.0.0 UI scope. | Defer the UI unless users request reporting/export again. |
+| PILOT05 | Test record link | The record drawer has Copy record link, and tests cover the copied link and direct record routes. | No new feature work. Keep the current “Test record” terminology and verify link access across accounts during deployment acceptance. |
+| PILOT06 | Batch download | The file UI and API download selected published items as one ZIP; the API test covers ZIP contents and withdrawn items. | No new feature work. Retain it in local regression coverage; company share behavior remains subject to deployment acceptance. |
+| PILOT07 | Recent and favorite projects | Not implemented. The current product uses the scrolling Projects list and Overview cards instead. | Defer unless user feedback shows project discovery is a problem. |
+
+## Integrated local acceptance
+
+
+
+1. Open the application with an empty test profile and a simulated shared folder. Register the first account, create a team, then register a second account and approve its join request from the administrator session. Verify that the approved account reaches Overview.
+2. Create a project with a description. Add two test records and attach an original to each. Verify that Overview links to the right record and that Project files can download the original. Rename its folder, move one original, then follow its link back to the same record.
+3. Edit a record, press Escape and choose Continue editing. Verify the changed value is still in the form. Repeat and discard, then reopen the record to check its saved value. Switch tabs rapidly and confirm that the final visible content matches the last selected tab.
+4. Interrupt the simulated share connection, save a record and restart the local application. Verify that the affected record still shows pending sync. Reconnect and verify that it publishes once and the pending label clears.
+5. As an administrator, move one record to the bin first, then move the populated project. Check that the project disappears from navigation and search and that its direct link cannot expose its contents. Restore the project and download the remaining record's original. Check that the separately deleted record stays in the bin until restored. Repeat a delete or restore as a regular member through the local API and verify authorization denies it.
+6. Compare the running application with the approved prototype at 1440 and 390 CSS px in both locales. Check sidebar icon alignment, rounded hover feedback, reading order and the panel edge over the light background. Repeat navigation and dialog dismissal using the keyboard and the reduced-motion setting.
+
+For implementation acceptance, run `npm run test:browser` from the web application directory using the linked workspace regression guide. Keep the expected outcomes above with the test evidence. Include a two-profile check where an offline draft survives project deletion, then publishes once after restoration and retry.
+
+## Verification history
+
+### Operator local check and CI policy (2026-12-07)
+
+The operator reported that testing on the local Windows machine was successful. The exact commands, test counts and logs were not supplied; this is an operator-reported result, not a measured full-suite or CI pass. Earlier restricted-agent failures below remain historical records of that environment. Full automated acceptance is now assigned to GitHub CI for the latest PR head; no CI run is claimed for this documentation change.
+
+### SDK resolution and integration retry (2026-12-07, working tree based on 66c274e)
+
+The user-installed .NET SDK 10.0.404 was found on PATH behind the runtime-only system host. The environment checker now enumerates all PATH hosts; SDK and Node checks pass. The unified verifier passed dependency inspection, documentation, lint, 120 frontend tests in 12 files, TypeScript and production build. The solution-level API command produced no progress and was stopped. A direct Release build with existing restored dependencies passed with zero warnings/errors, and the API test assembly compiled. Direct API testing aborted because VSTest could not connect to testhost in 90 seconds; no test pass count is established.
+
+The independent browser runner rebuilt the application with zero backend warnings/errors; the isolated profile service logged a loopback listener, but the readiness/ownership gate did not pass and browser tests did not begin. Online package restore failed with NU1301 (socket access refused) and NU1900 (vulnerability data unavailable). A retry using only the existing local NuGet cache restored and built a self-contained Windows executable (52,481,745 bytes) in an isolated verification output. Its package smoke health request timed out; no successful smoke or release ZIP is established. Offline compilation does not constitute online dependency-audit acceptance. The restrictions and failure results are not evidence of a product regression or a passing full gate. Company SMB and dual-computer acceptance remain pending.
+
+### Engineering verification gate (2026-12-07, working tree based on 66c274e)
+
+Windows PowerShell: Node 24.21.0 and npm 11.19.0 matched the environment check; installed direct dependencies passed npm ls. The unified verifier passed frontend lint (one existing warning), 120 tests in 12 files, TypeScript and production build (existing chunk-size advisory). It returned exit 1 because no compatible SDK was resolved; API, browser and package smoke stages were explicitly skipped. Port inspection was unavailable under the local execution restrictions. The final documentation and layer check separately passed 161 links, 25 acceptance IDs and 19 API/i18n source files; an injected forbidden feature import was rejected and removed. Demo scenario scripts passed syntax checks but were not run against a service. No new pixel baseline or company acceptance is claimed.
+
+### Repository consolidation (2026-12-07, working tree based on 66c274e)
+
+Local Windows, Node.js 24.21.0 and .NET SDK 10.0.404 (user-local SDK selected explicitly): 12 frontend test files / 120 tests passed; lint passed with one existing ExperimentDrawer effect warning; TypeScript, production build and documentation check passed. The .NET suite passed 276 tests, the real-browser suite passed 8 tests, and the 1.0.1 single-file package passed its health, page/JavaScript, loopback-only, single-instance, data-location and no-package-write checks. After the developer confirmed no transfer was active, the installed executable was replaced with that tested package, its desktop shortcut and SHA-256 were verified, and the started app passed its health check. Company SMB and deployment acceptance remain pending. The historical results below apply only to their recorded revisions.
+
+
+## Glass workspace local verification (2026-12-05, `8ed0e83`)
+
+The glass journey runs on Windows with Node.js 24.21.0, .NET SDK 10.0.404, and Playwright 1.65.2 with Chromium 159. Two disposable accounts use separate loopback service processes and profile directories. A temporary directory junction lets the test disconnect the member while the administrator remains connected to the simulated share.
+
+| Task | Evidence |
+| --- | --- |
+| 05 Test records | The member registers with two fields, changes validity, edits and reads history. Escape focuses Continue editing. Continuing preserves the input, and discarding leaves the saved fields intact. The validity filter has a clear action. The offline registration API regression checks restart and one publication. |
+| 06 Files and search | The browser creates and renames folders, renames Test data, moves an original and opens its source. Project search verifies results and clearing an empty query. A separate browser case verifies interrupted transfers, retry and downloaded bytes. Long folder names and tab changes are exercised at 1440 and 390 CSS px. |
+| 07 Project recycle | The administrator removes a populated project. Active navigation, ledger reads, search and download are unavailable while recycled. Restoration returns an active record and the original bytes. An offline draft stays blocked on the member's device until restoration and publishes once after two retries. |
+| 08 Record recycle | A deleted record and its original disappear from active reads and search. The project must be restored first. Restoring the record returns history and the original bytes. The public API checks duplicate operation IDs, stale versions and replay after a service restart. |
+| 09 Integrated acceptance | The browser registers both accounts, creates a team, approves the member and completes the project journey. Direct API requests verify role boundaries. The recycle bin is captured at desktop and narrow sizes in both locales with reduced motion enabled. |
+
+Run the [workspace Chromium command](DEVELOPMENT.md#workspace-regression-check) to reproduce the browser evidence. The local screenshots are in `artifacts/glass-acceptance/`. Company two-computer SMB, endpoint policy, permissions and deployment acceptance remain pending.
+
+The full API suite passed 275 tests. The final affected API rerun passed 29 tests. The rendered frontend suite passed 120 tests and the real-browser suite passed 8 tests. Lint, TypeScript and the production build passed. Vite reported its bundle-size advisory.
+
+
+Earlier evidence is available in Git history of this document predecessor and PR #59 and #71. Results apply only to their tested revisions.

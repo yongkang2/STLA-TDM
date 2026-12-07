@@ -1,17 +1,13 @@
 # STLA-TDM Agent Entry Point
 
-Start each task by reading the [contribution guide](docs/CONTRIBUTING.md), then the [project entry and documentation map](docs/README.md). Follow task pointers below before exploring or editing the relevant area.
+Read [Development](docs/DEVELOPMENT.md) and the [project entry](README.md) before making changes.
 
-## Read by task
+- Product behavior, fields, permissions and terminology: [PRD](docs/PRD.md).
+- Implementation: [architecture map](docs/ARCHITECTURE.md#read-by-change) and relevant [acceptance cases](docs/ACCEPTANCE.md).
+- UI: [UI contract](docs/UI.md) and [frontend architecture](docs/ARCHITECTURE.md#frontend-architecture).
+- UI replacement: [replacement procedure](docs/DEVELOPMENT.md#replacing-an-interface).
+- Run, package or upgrade: [run and release](docs/DEVELOPMENT.md#run-and-release); load: [load harness](docs/guides/load-simulation.md).
+- Issues and triage: [issue tracker](docs/DEVELOPMENT.md#issue-tracker).
+- Documentation changes: [ownership map](README.md#documentation-ownership).
 
-- **Product behavior, fields, or permissions:** read the [PRD](docs/PRD.md) and [domain rules](docs/agents/domain.md).
-- **Implementation changes:** use the [architecture map](docs/ARCHITECTURE.md#read-by-change) to select the module reference; read related [acceptance cases](docs/product/acceptance.md).
-- **Replacing UI, navigation, or retiring workflows:** follow the [replacement procedure](docs/agents/ui-replacement.md) before splitting tasks and after integration.
-- **UI changes:** read the [interaction contract](docs/UX-CONTRACT.md), [visual specification](docs/DESIGN.md), and [frontend conventions](docs/architecture/frontend.md).
-- **Running, packaging, or upgrading:** read [run and release](docs/guides/run-and-release.md); for load runs, read the [load harness guide](docs/guides/load-simulation.md).
-- **Issues or feature specs:** read the [issue tracker conventions](docs/agents/issue-tracker.md). For incoming-issue triage, also read the [label mapping](docs/agents/triage-labels.md).
-- **Documentation structure:** use the [ownership map](docs/README.md#documentation-ownership) and update affected pointers and relative links in the same change.
-
-## Deliver
-
-Use the contribution guide's [GitHub workflow](docs/CONTRIBUTING.md#github-workflow), [language conventions](docs/CONTRIBUTING.md#language-conventions), and [versioning rules](docs/CONTRIBUTING.md#product-versioning). Before delivery, complete its [documentation check](docs/CONTRIBUTING.md#ship-documentation-with-project-changes), report actual checks and their environment, and retain the stated company-acceptance limits.
+Follow the [GitHub workflow](docs/DEVELOPMENT.md#github-workflow), [language conventions](docs/DEVELOPMENT.md#language-conventions), [versioning](docs/DEVELOPMENT.md#product-versioning) and [documentation check](docs/DEVELOPMENT.md#ship-documentation-with-project-changes). Use the [engineering verification](docs/DEVELOPMENT.md#engineering-verification) gate: run relevant available local checks, report environment-blocked checks, and require all GitHub CI jobs to pass on the latest PR head before merging. Do not revive retired features, weaken tests or present historical results as current acceptance. Report actual checks and environment; retain company acceptance limits.

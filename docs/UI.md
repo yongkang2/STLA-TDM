@@ -1,14 +1,64 @@
-# STLA-TDM UI Interaction Contract
+# STLA-TDM Frontend Visual Specification
 
-## Business Basis
+## Approved Design Direction
 
-[Specification #61](https://github.com/yongkang2/STLA-TDM/issues/61), [PRD](PRD.md) and [glossary](GLOSSARY.md) define the released workspace. Prototype A at `59a8a04` is the 1.0.1 layout baseline. The following interaction rules accompany the [glass redesign](DESIGN.md#approved-design-direction).
+The [glass prototype](../prototype/glass/index.html) is the visual reference for the current development interface, from sign-in and registration through team setup, project work and administration. Open the file locally and use the prototype navigator to select a screen. The navigator, sample data and layout comparison switch are demonstration controls.
+
+| Surface | Treatment | Reading order |
+| --- | --- | --- |
+| Account panel, toolbar and sidebar | Translucent blue-gray fill, narrow directional highlight and soft shadow. Keep the panel edge visible against the lightest background. | Preserve the account form layout, wordmark and background orbit. Keep labels and the password visibility control legible. |
+| Menu, confirmation and detail drawer | Carry the same edge lighting into the overlay. Give text and editable fields a denser backing. | Show the item or decision first, supporting context next and actions together. |
+| Calendar, project cards and tables | Use light, mostly opaque surfaces, fine dividers and restrained shadows. | In activity rows lead with the record name. Follow with the action, project and actor; align times separately. In project cards lead with the name and description, then counts and last update. |
+
+Give navigation items, folders and activity rows rounded hover and selection backgrounds. Center each icon in its collapsed hit area. A record's validity uses a localized label, icon and semantic color. A separate pending-sync label belongs to the affected record. Honor reduced transparency with solid surfaces and maintain visible boundaries and focus in forced colors.
+
+The desktop glass sidebar starts at 238 CSS px, resizes from 200 to 360 px and collapses to a 64 px rail. Reproduce the approved prototype's separate sidebar, selection and reorder transitions, including their timing and easing. Do not replace them with one shared animation if that changes the result. Below 1024 CSS px the navigation uses a left drawer. The account pages use the light glass palette and retain the established form layout.
+
+## Theme implementation
+
+The current appearance is owned by the approved Glass prototype and implemented in `web/src/app/glass.css`, `web/src/app/theme.ts` and relevant feature styles. Keep the light account and workspace surfaces and accessible overlay boundaries.
+
+## Colors
+
+Blue marks selection, links and primary actions. Validity has text plus a status dot. Errors and offline warnings retain labels/icons. Focus must remain clearly visible; high-contrast mode uses system colors.
+
+## Typography
+
+Use the prototype's Segoe UI font stack with Microsoft YaHei UI/standard system fallbacks. Preserve original user names, vehicles and file names. Page titles use the prototype's responsive 26–36 px scale; body/control labels remain readable at narrow widths and browser zoom.
+
+## Layout
+
+Desktop sidebar: 238 px, fixed full height, wordmark above navigation and account row anchored below the scrolling project list. Toolbar: 68 px with breadcrumb, date and language. Page: 32 px vertical and 40 px horizontal padding. Calendar/activity lead Overview; project cards follow. Projects show a title/description, segmented switch with search, then the active view. Project files has a 200 px tree alongside folder content.
+
+Below 1024 px use the left navigation drawer, 16 px page margins and wrapping project controls. The file tree stacks above contents. Constrain horizontal scrolling to table regions; drawers fit the viewport. Match the 390 px prototype hierarchy without document overflow.
+
+## Components
+
+### Language Toggle
+
+Show the target language, EN or 中文, with the existing accessible name and preference behavior. Preserve forms when switched.
+
+### Overlay Levels
+
+Record details/forms use LayerDrawer, short name/destination decisions LayerModal. Workspace overlays use light surfaces, a subtle border and the existing level-specific scrim/shadow. The [interaction contract](#components-and-feedback) owns focus, dismissal and flow.
+
+### Motion
+
+Match the approved prototype's transitions and reduced-motion behavior. The implementation may use CSS or GSAP, but the choice must preserve each interaction's visible result. Avoid looping business-page decoration. Sign-in retains its existing entrance and replay behavior.
+
+## Verification
+
+Compare the development interface with the approved glass prototype at 1440 and 390 px in both locales, including keyboard and reduced motion. See the [verification record](ACCEPTANCE.md#verification-history) for actual results and environment limits.
+
+## Interaction contract
+
+The PRD owns business rules. Use the approved Glass prototype for visual and transition decisions.
 
 ## Glass redesign interaction rules
 
 - Move one selection highlight between sidebar items or tabs. Keep the labels still. When the sidebar collapses, fade its labels, align the icons and expand the content in the same transition. The collapsed Projects icon opens its submenu directly. Preserve keyboard access and an accessible name for every icon-only action.
 - Expand project groups with a rotating chevron. Edge dragging resizes the desktop sidebar; when a project is reordered, adjacent rows move aside and settle into the new order.
-- Pressed buttons compress slightly and settle on release. Menus open near their trigger and record drawers enter from the side. Use a short, gentle spring for controls. Use a small, quiet transition for reading content. Rapid input must settle on the last selection. With reduced motion, show the final state immediately.
+- Pressed buttons compress slightly and settle on release. Menus open near their trigger and record drawers enter from the side. Keep the brief spring response on controls and the quiet reveal on reading content as shown in the prototype. Rapid input must settle on the last selection. With reduced motion, show the final state immediately.
 - For an empty ledger, offer New record to an authorized editor. For an empty search or filter result, offer the matching clear action. Track pending synchronization on each affected record independently of its validity judgment.
 - Closing a modified record form asks whether to discard changes and initially focuses Continue editing. Returning to editing preserves entered values. Closing an unmodified form returns directly to its context.
 - Online administrators can move projects and published records to the recycle bin. Project confirmation uses a modal. Record confirmation replaces the drawer body, focuses Cancel, and returns focus to the action on cancellation. Restore a project before separately recycled records. Active record and activity views remove recycled content when they next refresh.
@@ -33,9 +83,6 @@ Test records exposes the section title, count, validity filter and New record. C
 
 Project files shows a folder tree with All project files, breadcrumb and Rename for the current folder, its subfolders, New folder and Upload files, and a table of name, size, uploader and time. Record originals link back to their record. File menus offer Move to… and Download. Test data is a normal root folder with a deterministic identity, localized default label and rename support; it cannot be moved or archived. Archived projects disable registration, edits, judgments, folder creation/rename, uploads and file moves; reads and downloads remain available.
 
-### Existing Sign-in Prototype
-
-The [1.0.1 sign-in demo](../prototype/login.html) retains the released dark theme and assets. The glass sign-in and registration screens apply a light palette to the existing account flow.
 
 ## Navigation and Data Lists
 
@@ -64,7 +111,7 @@ Every visible label and accessible name exists in zh-CN and en-US. User data is 
 | `/team`, `/setup`, `/join` | Existing protected-core flows |
 | `/recycle-bin` | Glass interface, online administrator only |
 
-Replacement changes follow the [migration and completion procedure](agents/ui-replacement.md). The [PRD disposition](PRD.md#workspace-replacement-baseline) distinguishes retained service/data capabilities from offered browser controls. Old URLs resolve into the canonical map above.
+Replacement changes follow the [migration and completion procedure](DEVELOPMENT.md#replacing-an-interface). The [PRD disposition](PRD.md#workspace-replacement-baseline) distinguishes retained service/data capabilities from offered browser controls. Old URLs resolve into the canonical map above.
 
 ## UI Acceptance
 
@@ -74,4 +121,4 @@ Check structure against the approved glass prototype, hierarchy and reading orde
 
 ### Browser Acceptance
 
-Check installed Edge at 1440 px and 390 px: no document overflow, readable long names and Chinese labels, keyboard calendar/disclosure/segments/menus/drawers, reduced motion, unchanged sign-in and register → upload → find → download → edit/judge → history. Record source, environment and evidence. Company two-computer/SMB acceptance is outside #61.
+Check installed Edge at 1440 px and 390 px: no document overflow, readable long names and Chinese labels, keyboard calendar/disclosure/segments/menus/drawers, reduced motion, sign-in and register → upload → find → download → edit/judge → history. Record source, environment and evidence. Company two-computer/SMB acceptance is outside #61.
