@@ -167,12 +167,43 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await page.reload()
   await expect(projectList.getByRole('link')).toHaveText([...initialOrder].reverse())
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const projects = sidebar.getByRole('button', { name: 'Projects', exact: true })
+  const chevron = projects.locator('.project-chevron')
+  await expect(chevron).toHaveCSS('transition-duration', '0.22s')
+  await expect(chevron).toHaveCSS('transition-timing-function', 'cubic-bezier(0.22, 1.32, 0.32, 1)')
+  const collapseSample = await projects.evaluate(async (button) => {
+    const projectGroup = button as HTMLButtonElement
+    const arrow = button.querySelector('.project-chevron')!
+    const angle = () => {
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(arrow).transform)
+      return Math.atan2(matrix.b, matrix.a) * 180 / Math.PI
+    }
+    const start = angle()
+    projectGroup.click()
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    angle() // Flush styles so Chromium creates the transition before it is sampled.
+    const transition = arrow.getAnimations().find((animation) => animation instanceof CSSTransition && animation.transitionProperty === 'transform')!
+    transition.pause()
+    await transition.ready
+    transition.currentTime = 132
+    const overshoot = angle()
+    transition.finish()
+    return { start, overshoot, end: angle() }
+  })
+  expect(collapseSample.start).toBeCloseTo(90)
+  expect(collapseSample.overshoot).toBeLessThan(0)
+  expect(collapseSample.end).toBeCloseTo(0)
+  await expect(projects).toHaveAttribute('aria-expanded', 'false')
+  await projects.press('Enter')
+  await expect(projects).toHaveAttribute('aria-expanded', 'true')
+  await expect(chevron).toHaveCSS('transform', 'matrix(0, 1, -1, 0, 0, 0)')
   await grip(initialOrder[0]!).dragTo(projectList.getByRole('link', { name: initialOrder[1]!, exact: true }))
   await expect(projectList.getByRole('link')).toHaveText(initialOrder)
   await projectList.getByRole('link', { name: 'Aero pilot', exact: true }).hover()
   await expect(projectList.getByRole('link', { name: 'Aero pilot', exact: true })).toHaveCSS('text-decoration-line', 'none')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(page.locator('.navigation-highlight')).toHaveCSS('transition-duration', '0s')
+  await expect(chevron).toHaveCSS('transition-duration', '0s')
 
   const resize = sidebar.getByRole('separator', { name: 'Sidebar width' })
   const edge = (await resize.boundingBox())!
@@ -185,7 +216,6 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await expect(resize).toHaveAttribute('aria-valuenow', '360')
   await sidebar.getByRole('button', { name: 'Collapse sidebar' }).press('Enter')
   await expect(sidebar).toHaveCSS('width', '64px')
-  const projects = sidebar.getByRole('button', { name: 'Projects', exact: true })
   const railCenter = (await sidebar.boundingBox())!
   for (const item of [projects, sidebar.getByRole('link', { name: 'Overview', exact: true }), sidebar.getByRole('button', { name: 'Expand sidebar' })]) {
     const icon = (await item.locator('svg:not(.project-chevron)').boundingBox())!
