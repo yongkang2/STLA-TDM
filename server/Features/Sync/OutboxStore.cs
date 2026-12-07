@@ -20,7 +20,7 @@ public sealed record OutboxOperation(
     long BaseVersion, string Payload, string Status, int Attempts, string? LastErrorCode, long? ReceiptSeq,
     DateTimeOffset CreatedAt);
 
-public sealed record SyncCounts(int Pending, int Blocked, int Conflict);
+public sealed record SyncCounts(int Pending, int Blocked, int Conflict, int RecycledProjectBlocked);
 
 public sealed class OutboxClaim(OutboxOperation operation, SemaphoreSlim gate) : IDisposable
 {
@@ -108,7 +108,7 @@ public sealed class OutboxStore(StateDatabase database, TimeProvider time)
     {
         var gate = GateFor(opId);
         await gate.WaitAsync(cancellationToken);
-        var current = List(null, OutboxStatus.Pending).FirstOrDefault(o => o.OpId == opId);
+        var current = List(null, OutboxStatus.Pending, OutboxStatus.Blocked).FirstOrDefault(o => o.OpId == opId);
         if (current is null)
         {
             gate.Release();
@@ -184,21 +184,28 @@ public sealed class OutboxStore(StateDatabase database, TimeProvider time)
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT status, COUNT(*) FROM outbox WHERE account_id = $account GROUP BY status";
+        command.CommandText = """
+            SELECT status, COUNT(*), SUM(CASE WHEN last_error_code = $recycled THEN 1 ELSE 0 END)
+            FROM outbox WHERE account_id = $account GROUP BY status
+            """;
         command.Parameters.AddWithValue("$account", accountId);
+        command.Parameters.AddWithValue("$recycled", ErrorCodes.ProjectRecycled);
         using var reader = command.ExecuteReader();
-        int pending = 0, blocked = 0, conflict = 0;
+        int pending = 0, blocked = 0, conflict = 0, recycledProjectBlocked = 0;
         while (reader.Read())
         {
             var count = reader.GetInt32(1);
             switch (reader.GetString(0))
             {
                 case OutboxStatus.Pending: pending = count; break;
-                case OutboxStatus.Blocked: blocked = count; break;
+                case OutboxStatus.Blocked:
+                    blocked = count;
+                    recycledProjectBlocked = reader.GetInt32(2);
+                    break;
                 case OutboxStatus.Conflict: conflict = count; break;
             }
         }
-        return new SyncCounts(pending, blocked, conflict);
+        return new SyncCounts(pending, blocked, conflict, recycledProjectBlocked);
     }
 
     public void MarkPublished(string opId, long receiptSeq) =>

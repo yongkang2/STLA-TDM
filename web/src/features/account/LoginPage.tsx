@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type MouseEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { ApiError } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
@@ -34,6 +34,10 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const fields = useRef<Record<FieldName, HTMLInputElement | null>>({ username: null, displayName: null, password: null })
+
+  useLayoutEffect(() => {
+    if (notice?.key === 'auth.registered') fields.current.password?.focus()
+  }, [notice])
 
   if (state.status === 'loading' || state.status === 'error') {
     return <StatusScreen state={state} retry={retry} />
@@ -84,12 +88,16 @@ export function LoginPage() {
         setMode('signIn')
         setPassword('')
         setNotice({ kind: 'info', key: 'auth.registered' })
-        requestAnimationFrame(() => fields.current.password?.focus())
       } else {
         await signIn(username.trim(), password, remember)
       }
     } catch (error) {
-      const key = errorMessageKey(error)
+      const registrationUnconfirmed = registering && (
+        !(error instanceof ApiError) || error.code === 'unavailable' || error.status >= 500
+      )
+      const key = registrationUnconfirmed
+        ? 'auth.registrationInterrupted'
+        : errorMessageKey(error)
       const field = error instanceof ApiError ? error.field : undefined
       if (field === 'username' || field === 'displayName' || field === 'password') fail({ [field]: key })
       else setNotice({ kind: 'error', key })
@@ -110,21 +118,17 @@ export function LoginPage() {
   return (
     <main className="auth-shell" onClick={replay}>
       <BrandScene animate replayKey={replayKey} className="auth-scene" />
-      <div className="auth-content">
+      <div className="auth-content glass-surface">
         <div className="auth-language">
-          <LanguageToggle />
+          <LanguageToggle glass />
         </div>
-        <span className="brand-mark login-brand">
-          <img src={wordmark} alt={t('brand.stellantis')} width={1199} height={848} />
+        <span className="brand-mark login-brand" role="img" aria-label={t('brand.stellantis')}>
+          <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
         </span>
         <h1 ref={heading} tabIndex={-1} id="auth-title">
           {registering ? t('auth.register') : t('auth.signIn')}
         </h1>
-        {notice && (
-          <p className={`auth-notice${notice.kind === 'error' ? ' auth-notice-error' : ''}`} role={notice.kind === 'error' ? 'alert' : 'status'}>
-            {t(notice.key)}
-          </p>
-        )}
+        {notice?.kind === 'info' && <p className="auth-notice" role="status">{t(notice.key)}</p>}
         <form className="auth-form" noValidate aria-labelledby="auth-title" aria-busy={busy} onSubmit={submit}>
           <AuthField
             id="username"
@@ -149,6 +153,7 @@ export function LoginPage() {
             />
           )}
           <AuthField
+            key={mode}
             id="password"
             label={t('auth.password')}
             icon="lock"
@@ -165,13 +170,14 @@ export function LoginPage() {
               {t('auth.remember')}
             </label>
           )}
-          <button className="primary auth-submit" type="submit" disabled={busy}>
+          {notice?.kind === 'error' && <p className="auth-notice auth-notice-error" role="alert">{t(notice.key)}</p>}
+          <button className="glass-button glass-button-primary auth-submit" type="submit" disabled={busy}>
             {registering ? t('auth.register') : t('auth.signIn')}
           </button>
         </form>
         <p className="auth-footer">
           <span>{registering ? t('auth.haveAccount') : t('auth.noAccount')}</span>{' '}
-          <button type="button" className="link-button" onClick={switchMode}>
+          <button type="button" className="glass-button" onClick={switchMode} disabled={busy}>
             {registering ? t('auth.signIn') : t('auth.register')}
           </button>
         </p>

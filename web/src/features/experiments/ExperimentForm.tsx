@@ -13,6 +13,8 @@ interface Props {
   fixedName?: string
   members: MemberView[]
   onClose: () => void
+  onDirtyChange: (dirty: boolean) => void
+  onSavingChange: (saving: boolean) => void
   onSubmit: (fields: ExperimentFields) => Promise<void>
 }
 
@@ -20,16 +22,25 @@ const fieldNames = ['name', 'testDate', 'vin', 'vehicleModel', 'executorId', 'ba
 
 // Registration and edit form, shown inside the record drawer so the ledger stays readable beside it.
 // Only the vehicle identifier and test name are required; nothing else is filled in on the person's behalf.
-export function ExperimentForm({ mode, initial, fixedName, members, onClose, onSubmit }: Props) {
+export function ExperimentForm({ mode, initial, fixedName, members, onClose, onDirtyChange, onSavingChange, onSubmit }: Props) {
   const { t } = useI18n()
   const [form] = Form.useForm<ExperimentFields>()
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string>()
+  const initialValues = {
+    name: fixedName ?? initial?.name ?? '',
+    testDate: initial?.testDate ?? '',
+    vin: initial?.vin ?? '',
+    executorId: initial?.executorId || undefined,
+    batteryConfig: initial?.batteryConfig ?? '',
+    comment: initial?.comment ?? '',
+  }
 
   const submit = async () => {
     const values = await form.validateFields().catch(() => undefined)
     if (!values || busy) return
     setBusy(true)
+    onSavingChange(true)
     setFormError(undefined)
     try {
       await onSubmit({ ...values, name: fixedName ?? values.name, testDate: values.testDate ?? '', vehicleModel: initial?.vehicleModel ?? '', executorId: values.executorId ?? '', dataset: initial?.dataset ?? null, legacyUrl: initial?.legacyUrl ?? null })
@@ -42,6 +53,7 @@ export function ExperimentForm({ mode, initial, fixedName, members, onClose, onS
       }
     } finally {
       setBusy(false)
+      onSavingChange(false)
     }
   }
 
@@ -54,14 +66,9 @@ export function ExperimentForm({ mode, initial, fixedName, members, onClose, onS
       requiredMark
       className="layer-form"
       aria-label={t(mode === 'create' ? 'ledger.form.registerTitle' : 'ledger.form.editTitle')}
-      initialValues={{
-        name: fixedName ?? initial?.name ?? '',
-        testDate: initial?.testDate ?? '',
-        vin: initial?.vin ?? '',
-        executorId: initial?.executorId || undefined,
-        batteryConfig: initial?.batteryConfig ?? '',
-        comment: initial?.comment ?? '',
-      }}
+      initialValues={initialValues}
+      onValuesChange={() => onDirtyChange((Object.keys(initialValues) as (keyof typeof initialValues)[])
+        .some((name) => form.getFieldValue(name) !== initialValues[name]))}
       onFinish={() => void submit()}
     >
       {formError && <Alert type="error" showIcon title={formError} role="alert" style={{ marginBottom: 12 }} />}
@@ -89,7 +96,7 @@ export function ExperimentForm({ mode, initial, fixedName, members, onClose, onS
         <Input.TextArea rows={3} />
       </Form.Item>
       <div className="layer-actions">
-        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <Button disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
         <Button type="primary" htmlType="submit" loading={busy}>{t('ledger.save')}</Button>
       </div>
     </Form>

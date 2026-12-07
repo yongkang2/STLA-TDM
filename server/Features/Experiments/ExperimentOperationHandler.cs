@@ -16,24 +16,25 @@ public sealed class ExperimentOperationHandler(string action, CatalogService cat
 
     public async Task<PublishOutcome> PublishAsync(OutboxOperation operation, string sharedPath, CancellationToken cancellationToken)
     {
-        await catalog.RequireOpenProjectAsync(sharedPath, operation.Scope);
         var replayer = catalog.Project(sharedPath, operation.Scope);
         await replayer.RefreshAsync();
         var roster = await SharedIo.RunAsync(() => rosters.ReadRoster(sharedPath))
             ?? throw new CommitConflictException(ErrorCodes.TeamNotFound, "There is no team on this shared folder.");
         var memberId = operation.MemberId ?? "";
 
-        var digest = await SharedIo.RunAsync(() => replayer.Changes.Write(operation.OpId, operation.Payload));
+        var digest = ChangeStore.Digest(operation.Payload);
         var result = await replayer.AppendAsync(
             operation.OpId, operation.Action, operation.TargetId, digest, memberId,
             receipts =>
             {
+                catalog.RequireOpenProjectAsync(sharedPath, operation.Scope).GetAwaiter().GetResult();
                 replayer.CatchUp(receipts);
                 replayer.Read(state =>
                 {
                     Validate(operation, state, roster, memberId);
                     return true;
                 });
+                replayer.Changes.Write(operation.OpId, operation.Payload);
             });
         return new PublishOutcome.Published(result.Record);
     }
@@ -65,7 +66,7 @@ public sealed class ExperimentOperationHandler(string action, CatalogService cat
             case ExperimentActions.Update:
             {
                 var u = JsonSerializer.Deserialize<UpdateExperiment>(operation.Payload, Json)!;
-                var e = state.Experiments.GetValueOrDefault(u.Id) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
+                var e = state.ActiveRecord(u.Id) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
                 if (e.Version != u.BaseVersion) throw new CommitConflictException(ErrorCodes.VersionConflict, "The test was changed by someone else.");
                 if (e.TestId is not null && u.Fields.Name != e.Name)
                     throw new CommitConflictException(ErrorCodes.FieldInvalid, "A record stays in its original test.");
@@ -75,7 +76,7 @@ public sealed class ExperimentOperationHandler(string action, CatalogService cat
             case ExperimentActions.Validity:
             {
                 var v = JsonSerializer.Deserialize<SetValidity>(operation.Payload, Json)!;
-                var e = state.Experiments.GetValueOrDefault(v.Id) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
+                var e = state.ActiveRecord(v.Id) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
                 if (memberId != e.RegisteredBy)
                 {
                     throw new CommitConflictException(ErrorCodes.Forbidden, "Only the member who submitted the record can judge its validity.");

@@ -1,6 +1,6 @@
 import { theme, type ThemeConfig } from 'antd'
 
-// Values mirror the docs/DESIGN.md YAML; keep the two in sync.
+// Shared theme tokens; see docs/UI.md for visual requirements.
 export const tokens = {
   primary: '#3860C7',
   primaryHover: '#2F52AD',
@@ -43,7 +43,7 @@ export const antdTheme: ThemeConfig = {
   },
 }
 
-// The calendar-first shell uses light content surfaces; sign-in keeps the dark glass theme above.
+// The calendar-first shell uses its own light content surfaces.
 export const lightTokens = {
   primary: '#243882',
   primaryHover: '#1d2d6b',

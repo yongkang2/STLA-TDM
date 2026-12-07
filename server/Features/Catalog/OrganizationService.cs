@@ -25,7 +25,7 @@ public sealed class OrganizationService(CatalogService catalog, WorkspaceStore w
         await catalog.RequireOpenProjectAsync(shared, projectId);
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
-        await CatalogService.PublishAsync(replayer, OrganizationActions.FolderMove, opId, folderId, new MoveFolderPayload(folderId, parentId, baseVersion), actor, s =>
+        await catalog.PublishProjectAsync(shared, projectId, replayer, OrganizationActions.FolderMove, opId, folderId, new MoveFolderPayload(folderId, parentId, baseVersion), actor, s =>
         {
             var folder = CatalogService.RequireNode(s.Folders, folderId, baseVersion);
             s.RequireOpenFolder(folderId);
@@ -48,14 +48,14 @@ public sealed class OrganizationService(CatalogService catalog, WorkspaceStore w
         await catalog.RequireOpenProjectAsync(shared, projectId);
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
-        await CatalogService.PublishAsync(replayer, UploadActions.Move, opId, itemId, new MoveUpload(itemId, folderId), actor, s =>
+        await catalog.PublishProjectAsync(shared, projectId, replayer, UploadActions.Move, opId, itemId, new MoveUpload(itemId, folderId), actor, s =>
         {
             var item = s.Uploads.GetValueOrDefault(itemId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "That upload does not exist.");
             if (item.Withdrawn) throw new CommitConflictException(ErrorCodes.Withdrawn, "This upload was withdrawn.");
             if (item.FolderId is { } source) s.RequireOpenFolder(source);
             if (item.ParentKind == UploadParents.Experiment)
             {
-                var record = s.Experiments.GetValueOrDefault(item.ParentId)
+                var record = s.ActiveRecord(item.ParentId)
                     ?? throw new CommitConflictException(ErrorCodes.NotFound, "The record does not exist.");
                 if (record.CategoryId.Length > 0) s.RequireOpenCategory(record.CategoryId, requireLeaf: false);
             }
@@ -75,7 +75,7 @@ public sealed class OrganizationService(CatalogService catalog, WorkspaceStore w
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
         var names = (await team.ListMembersAsync()).Members.ToDictionary(m => m.MemberId, m => m.DisplayName);
-        var events = replayer.Read(s => s.OrganizationHistory.ToList());
+        var events = replayer.Read(s => s.OrganizationHistory.Where(e => e.RecordId is null || s.ActiveRecord(e.RecordId) is not null).ToList());
         return events.OrderByDescending(e => e.Seq)
             .Select(e => new OrganizationEntry(e.Seq, e.At, e.ActorId, names.GetValueOrDefault(e.ActorId, e.ActorId), e.Kind, e.SubjectId, e.SubjectName, e.From, e.To, e.RecordId))
             .ToList();

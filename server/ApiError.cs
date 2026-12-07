@@ -3,6 +3,7 @@ namespace StlaTdm.Api;
 // Stable error codes: the browser handles each code separately. Keep web/src/api/client.ts in sync when adding one.
 public static class ErrorCodes
 {
+    public const string ProjectRecycled = "project-recycled";
     public const string SharedDisconnected = "shared-disconnected";
     public const string SharedPathInvalid = "shared-path-invalid";
     public const string SharedPermissionDenied = "shared-permission-denied";

@@ -8,12 +8,13 @@ export type CatalogState =
 
 export interface CatalogValue {
   state: CatalogState
-  createProject: (name: string) => Promise<ProjectView>
+  createProject: (name: string, description?: string, opId?: string) => Promise<ProjectView>
   createCategory: (projectId: string, name: string, parentId?: string) => Promise<NodeView>
   createTest: (projectId: string, categoryId: string, name: string) => Promise<TestDefinition>
   createFolder: (projectId: string, name: string, parentId?: string) => Promise<NodeView>
   change: (kind: NodeKind, projectId: string, id: string, change: { name?: string; archived?: boolean }, baseVersion: number) => Promise<void>
   moveFolder: (projectId: string, id: string, parentId: string | null, baseVersion: number) => Promise<void>
+  refresh: () => Promise<void>
   retry: () => void
 }
 

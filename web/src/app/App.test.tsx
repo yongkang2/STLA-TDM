@@ -54,7 +54,7 @@ function mount(
   return api
 }
 
-describe('Prototype A shell', () => {
+describe('Workspace shell', () => {
   it.each(['en-US', 'zh-CN'] as const)(
     'offers one project navigation model and account settings in %s',
     async (locale) => {
@@ -83,7 +83,7 @@ describe('Prototype A shell', () => {
     expect(await within(await screen.findByRole('dialog')).findByText('Z:\\TDM')).toBeTruthy()
     expect(document.querySelector('header')?.textContent).toContain('byd01')
   })
-  it('creates a project while its group is collapsed', async () => {
+  it('creates a described project while its group is collapsed', async () => {
     mount('/overview')
     const user = userEvent.setup()
     await screen.findByRole('link', { name: 'byd01' })
@@ -91,9 +91,11 @@ describe('Prototype A shell', () => {
     await user.click(await sidebar.findByRole('button', { name: 'Projects' }))
     await user.click(sidebar.getByRole('button', { name: 'New project' }))
     const dialog = await screen.findByRole('dialog')
-    await user.type(within(dialog).getByRole('textbox'), 'New workspace')
+    await user.type(within(dialog).getByRole('textbox', { name: /^Name$/ }), 'New workspace')
+    await user.type(within(dialog).getByRole('textbox', { name: 'Project description (optional)' }), 'Winter calibration')
     await user.click(within(dialog).getByRole('button', { name: 'Create' }))
     expect(await screen.findByRole('heading', { name: 'New workspace' })).toBeTruthy()
+    expect(screen.getByText('Winter calibration')).toBeTruthy()
   })
   it.each(['/experiments/p1/c1/t1?test=e1', '/experiments/p1/c1?test=e1', '/resources/p1/records?record=e1'])(
     'resolves old record links at %s into Test records',
@@ -142,8 +144,8 @@ describe('Workspace replacement boundaries', () => {
     const menu = await screen.findByRole('menu')
     expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual(
       locale === 'en-US'
-        ? [...(role === 'admin' ? ['Team approval'] : []), 'Shared drive', 'Sign out']
-        : [...(role === 'admin' ? ['团队审批'] : []), '共享盘', '退出登录'])
+        ? [...(role === 'admin' ? ['Team approval', 'Recycle bin'] : []), 'Shared drive', 'Sign out']
+        : [...(role === 'admin' ? ['团队审批', '回收站'] : []), '共享盘', '退出登录'])
   })
   it.each(['/experiments/p1/import', '/experiments/p1/c1/t1/import', '/experiments/p1/c1/t1'])('resolves the old page %s without reviving its controls', async path => {
     mount(path)

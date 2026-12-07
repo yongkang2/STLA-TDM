@@ -37,7 +37,7 @@ export function SearchPage() {
     if (q === '') return
     const controller = new AbortController()
     searchProject(projectId, q, recordPage, filePage, controller.signal)
-      .then((result) => setLoaded({ key, result }))
+      .then((result) => { if (!controller.signal.aborted) setLoaded({ key, result }) })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) setLoaded((current) => ({ key, failure: t(errorMessageKey(error)), last: current?.result ?? current?.last }))
       })
@@ -89,7 +89,10 @@ export function SearchPage() {
         <>
           {result.stale && <Alert type="warning" showIcon title={t('search.stale')} style={{ margin: '12px 0' }} />}
           {result.records.total === 0 && result.files.total === 0 ? (
-            <p role="status" className="setup-intro">{t('search.none', { q: result.query })}</p>
+            <div>
+              <p role="status" className="setup-intro">{t('search.none', { q: result.query })}</p>
+              <Link to={origin ?? `/experiments/${projectId}`}>{t('search.clearResults')}</Link>
+            </div>
           ) : (
             <>
               {group(t('search.records'), result.records.total, (

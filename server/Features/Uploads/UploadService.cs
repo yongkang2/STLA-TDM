@@ -224,10 +224,18 @@ public sealed class UploadService(
     public async Task<List<UploadItemView>> ListAsync(Account account, string projectId, string parentKind, string parentId)
     {
         var shared = Shared();
+        await catalog.RequireProjectAsync(shared, projectId);
         var names = (await team.ListMembersAsync()).Members.ToDictionary(m => m.MemberId, m => m.DisplayName);
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
-        var published = replayer.Read(s => s.Uploads.Values.Where(u => parentKind == UploadParents.Folder ? TestDataFolder.Location(projectId, u) == parentId : u.ParentKind == parentKind && u.ParentId == parentId).OrderBy(u => u.UploadedAt).ToList());
+        var published = replayer.Read(s =>
+        {
+            if (parentKind == UploadParents.Experiment && s.ActiveRecord(parentId) is null)
+                throw new UploadException(ErrorCodes.NotFound, "The record does not exist.");
+            return s.Uploads.Values.Where(u => s.HasActiveParent(u) && (parentKind == UploadParents.Folder
+                ? TestDataFolder.Location(projectId, u) == parentId
+                : u.ParentKind == parentKind && u.ParentId == parentId)).OrderBy(u => u.UploadedAt).ToList();
+        });
         var waiting = outbox.List(account.Id, OutboxStatus.Pending, OutboxStatus.Blocked)
             .Where(o => o.Scope == projectId && o.Action == UploadActions.Withdraw).Select(o => o.TargetId).ToHashSet();
         var views = published.Select(u => View(u, names) with { WithdrawalPending = !u.Withdrawn && waiting.Contains(u.ItemId) }).ToList();
@@ -243,10 +251,11 @@ public sealed class UploadService(
     public async Task<List<UploadItemView>> ListLibraryAsync(string projectId)
     {
         var shared = Shared();
+        await catalog.RequireProjectAsync(shared, projectId);
         var names = (await team.ListMembersAsync()).Members.ToDictionary(m => m.MemberId, m => m.DisplayName);
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
-        return replayer.Read(s => s.Uploads.Values.Where(u => u.FolderId is not null && !u.Withdrawn).OrderBy(u => u.UploadedAt).Select(u => View(u, names)).ToList());
+        return replayer.Read(s => s.Uploads.Values.Where(u => u.FolderId is not null && !u.Withdrawn && s.HasActiveParent(u)).OrderBy(u => u.UploadedAt).Select(u => View(u, names)).ToList());
     }
 
     // Every published, not withdrawn original of a record (or of one record), with the record it belongs to. The items are
@@ -260,9 +269,9 @@ public sealed class UploadService(
         await replayer.RefreshAsync();
         return replayer.Read(s =>
         {
-            if (recordId is not null && !s.Experiments.ContainsKey(recordId)) throw new UploadException(ErrorCodes.NotFound, "The record does not exist.");
+            if (recordId is not null && s.ActiveRecord(recordId) is null) throw new UploadException(ErrorCodes.NotFound, "The record does not exist.");
             return s.Uploads.Values
-                .Where(u => u.ParentKind == UploadParents.Experiment && !u.Withdrawn && (recordId is null || u.ParentId == recordId) && s.Experiments.ContainsKey(u.ParentId))
+                .Where(u => u.ParentKind == UploadParents.Experiment && !u.Withdrawn && (recordId is null || u.ParentId == recordId) && s.HasActiveParent(u))
                 .OrderBy(u => u.UploadedAt)
                 .Select(u =>
                 {

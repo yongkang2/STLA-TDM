@@ -1,6 +1,6 @@
 # Load Simulation
 
-Use a dedicated test share and isolated client profiles. This harness does not establish company acceptance by itself; follow the [acceptance criteria](../product/acceptance.md#71-shared-drive-performance-and-local-footprint).
+Use a dedicated test share and isolated client profiles. This harness does not establish company acceptance by itself; follow the [acceptance criteria](../ACCEPTANCE.md#71-shared-drive-performance-and-local-footprint).
 
 ## Run and interpret the harness
 

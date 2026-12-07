@@ -43,7 +43,7 @@ public static class SearchEndpoints
             }
             catch (CommitConflictException e)
             {
-                return ApiResults.Error(e.Code == ErrorCodes.NotFound ? 404 : 409, e.Code, e.Message);
+                return ApiResults.Error(e.Code is ErrorCodes.NotFound or ErrorCodes.ProjectRecycled ? 404 : 409, e.Code, e.Message);
             }
             catch (CommitLockBusyException e)
             {

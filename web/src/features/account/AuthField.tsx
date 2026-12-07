@@ -44,8 +44,10 @@ export function AuthField({ id, label, icon, value, onChange, autoComplete, erro
         placeholder=" "
         type={password && !revealed ? 'password' : 'text'}
         autoComplete={autoComplete}
+        autoCorrect="off"
         autoCapitalize="none"
         spellCheck={false}
+        required
         value={value}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
@@ -53,11 +55,23 @@ export function AuthField({ id, label, icon, value, onChange, autoComplete, erro
       />
       <label htmlFor={id}>{label}</label>
       {password && (
-        <button type="button" className="link-button" aria-controls={id} onClick={() => setRevealed((shown) => !shown)}>
-          {revealed ? t('auth.hidePassword') : t('auth.showPassword')}
+        <button
+          type="button"
+          className="glass-button password-toggle"
+          aria-label={t('auth.showPassword')}
+          aria-pressed={revealed}
+          aria-controls={id}
+          title={t(revealed ? 'auth.hidePassword' : 'auth.showPassword')}
+          onClick={() => setRevealed((shown) => !shown)}
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z" />
+            <circle cx="12" cy="12" r="2.5" />
+            {revealed && <path d="m3 3 18 18" />}
+          </svg>
         </button>
       )}
-      <p className="field-error" id={errorId}>
+      <p className="field-error" id={errorId} aria-live="polite">
         {error}
       </p>
     </div>

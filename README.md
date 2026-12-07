@@ -1,0 +1,24 @@
+# STLA-TDM
+
+Windows test data management for calibration teams. Each engineer runs a local browser application; published records and originals live on the approved SMB share.
+
+The current development baseline is the approved [Glass prototype](prototype/glass/index.html) and the working application. Released versions are available in Git history. Start with [development](docs/DEVELOPMENT.md#run-and-release). Double-click [Install STLA-TDM.cmd](Install%20STLA-TDM.cmd) to build, check, install, and start the current source. Run it again after source changes to update the desktop app.
+
+Run relevant local checks with the pinned development tools. [GitHub CI is the authoritative complete automated acceptance gate](docs/DEVELOPMENT.md#engineering-verification) before merging; company deployment and human visual acceptance remain separate.
+
+## Documentation ownership
+
+| Question | Owner |
+| --- | --- |
+| Features, fields, permissions, compatibility and terms | [PRD](docs/PRD.md) |
+| Appearance, navigation, interaction and routes | [UI](docs/UI.md) |
+| Module boundaries and technical contracts | [Architecture](docs/ARCHITECTURE.md#read-by-change) |
+| Setup, contribution, issues, release and replacement procedure | [Development](docs/DEVELOPMENT.md) |
+| Verification procedures, results and environment limits | [Acceptance](docs/ACCEPTANCE.md) |
+| Daily usage | [Workspace guide](docs/guides/workspace.md) |
+
+Read the owner for the task. Source and tests define the implemented behavior; approved product and UI requirements define intended behavior. Resolve disagreements explicitly before editing. Use Git history for retired design and planning records.
+
+## Current status
+
+Glass is implemented in the development branch. Company two-computer SMB, endpoint policy, effective permissions, backup/restore and full load acceptance remain pending. See [verification history](docs/ACCEPTANCE.md#verification-history).

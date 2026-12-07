@@ -1,7 +1,8 @@
 import { ConfigProvider, Drawer, Modal, type DrawerProps, type ModalProps } from 'antd'
 import gsap from 'gsap'
+import { CustomEase } from 'gsap/CustomEase'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { motion, reducedMotion } from './motion.ts'
+import { reducedMotion } from './motion.ts'
 import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
 
 /*
@@ -14,6 +15,10 @@ import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
  */
 
 const noAntdMotion = { token: { motion: false } }
+gsap.registerPlugin(CustomEase)
+const openEase = CustomEase.create('glass-open', '.22,1.32,.32,1')
+const closeEase = CustomEase.create('glass-close', '.2,.74,.18,1')
+const fadeEase = CustomEase.create('glass-fade', '.25,.1,.25,1')
 
 function useLayerMotion(open: boolean, layerClass: string, panelSelector: string, from: gsap.TweenVars) {
   const [mounted, setMounted] = useState(open)
@@ -44,15 +49,15 @@ function useLayerMotion(open: boolean, layerClass: string, panelSelector: string
       gsap.killTweensOf(targets)
       if (open) {
         if (!shown.current) {
-          gsap.set(panel, { ...from })
+          gsap.set(panel, { ...from, opacity: 0 })
           if (mask) gsap.set(mask, { opacity: 0 })
         }
         shown.current = true
-        gsap.to(panel, { x: 0, y: 0, opacity: 1, duration: motion.enter, ease: motion.ease })
-        if (mask) gsap.to(mask, { opacity: 1, duration: motion.enter, ease: motion.ease })
+        gsap.to(panel, { x: 0, y: 0, scale: 1, duration: 0.22, ease: openEase })
+        gsap.to(targets, { opacity: 1, duration: 0.15, ease: fadeEase })
       } else {
-        gsap.to(panel, { ...from, duration: motion.exit, ease: motion.ease })
-        gsap.to(mask ?? panel, { opacity: 0, duration: motion.exit, ease: motion.ease, onComplete: finish })
+        gsap.to(panel, { ...from, duration: 0.22, ease: closeEase, onComplete: finish })
+        gsap.to(targets, { opacity: 0, duration: 0.15, ease: fadeEase })
       }
     })
   }, [open, mounted, layerClass, panelSelector, from])
@@ -60,8 +65,9 @@ function useLayerMotion(open: boolean, layerClass: string, panelSelector: string
   return mounted
 }
 
-const drawerFrom = { x: 12, opacity: 0 }
-const modalFrom = { y: 8, opacity: 0 }
+const rightDrawerFrom = { x: 24 }
+const leftDrawerFrom = { x: -24 }
+const modalFrom = { y: 8, scale: 0.978 }
 
 export interface LayerDrawerProps extends Omit<DrawerProps, 'title' | 'open'> {
   open: boolean
@@ -72,7 +78,7 @@ export interface LayerDrawerProps extends Omit<DrawerProps, 'title' | 'open'> {
 
 export function LayerDrawer({ open, title, context, children, extra, footer, rootClassName, size = 480, ...rest }: LayerDrawerProps) {
   const layerClass = `layer-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const mounted = useLayerMotion(open, layerClass, '.ant-drawer-content-wrapper', drawerFrom)
+  const mounted = useLayerMotion(open, layerClass, '.ant-drawer-content-wrapper', rest.placement === 'left' ? leftDrawerFrom : rightDrawerFrom)
   return (
     <ConfigProvider theme={noAntdMotion}>
       <Drawer

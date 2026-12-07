@@ -43,6 +43,7 @@ public sealed class UploadAccess(
         var located = replayer.Read(s =>
         {
             var item = s.Uploads.GetValueOrDefault(itemId) ?? throw new UploadException(ErrorCodes.NotFound, "That upload does not exist.");
+            if (!s.HasActiveParent(item)) throw new UploadException(ErrorCodes.NotFound, "That upload does not exist.");
             var parent = item.ParentKind == UploadParents.Folder
                 ? Path.Combine(shared, project.DirectoryName, "resources", s.Folders[item.StorageParentId ?? item.ParentId].DirectoryName)
                 : UploadPublishHandler.ExperimentDirectory(shared, project, s, s.Experiments[item.ParentId]);
@@ -165,7 +166,7 @@ public sealed class UploadAccess(
         await catalog.RequireProjectAsync(shared, projectId);
         var replayer = catalog.Project(shared, projectId);
         await replayer.RefreshAsync();
-        var ids = replayer.Read(s => s.Uploads.Keys.ToArray());
+        var ids = replayer.Read(s => s.Uploads.Values.Where(s.HasActiveParent).Select(u => u.ItemId).ToArray());
         var issues = new List<ConsistencyIssue>();
         foreach (var id in ids)
         {

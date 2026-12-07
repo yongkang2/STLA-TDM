@@ -61,7 +61,7 @@ public sealed class OverviewService(CatalogService catalog, TeamService team, Wo
         bool Inside(DateTimeOffset at) => at >= from && at < to;
         string Actor(string id) => names.GetValueOrDefault(id, id);
         var items = new List<ActivityItem>();
-        foreach (var record in state.Experiments.Values)
+        foreach (var record in state.Experiments.Values.Where(e => e.Recycled is null))
         {
             foreach (var h in record.History.Where(h => Inside(h.At) && h.Kind is HistoryKinds.Registered or HistoryKinds.Edited or HistoryKinds.Validity))
             {
@@ -77,7 +77,7 @@ public sealed class OverviewService(CatalogService catalog, TeamService team, Wo
                     h.Changes.Select(c => c.Field).ToList(), null, null, null, null, null));
             }
         }
-        foreach (var upload in state.Uploads.Values.Where(u => Inside(u.UploadedAt)))
+        foreach (var upload in state.Uploads.Values.Where(u => Inside(u.UploadedAt) && state.HasActiveParent(u)))
         {
             var record = upload.ParentKind == UploadParents.Experiment ? state.Experiments.GetValueOrDefault(upload.ParentId) : null;
             var folder = upload.ParentKind == UploadParents.Folder ? state.Folders.GetValueOrDefault(upload.FolderId ?? upload.ParentId) : null;

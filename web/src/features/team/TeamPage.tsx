@@ -1,4 +1,4 @@
-import { Alert, Button, Modal, Select, Table, Tag } from 'antd'
+import { Select, Spin } from 'antd'
 import { useEffect, useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { LayerModal } from '../../app/Layers.tsx'
@@ -21,14 +21,19 @@ const deviceStateText: Record<DeviceView['approvalState'], MessageKey> = {
   revoked: 'team.device.revoked',
 }
 
+type Decision =
+  | { kind: 'approve' | 'reject'; request: JoinRequest }
+  | { kind: 'revoke'; member: MemberView; device: DeviceView }
+
 export function TeamPage() {
   const { t, locale } = useI18n()
   const [requests, setRequests] = useState<JoinRequest[]>([])
   const [members, setMembers] = useState<MemberView[]>([])
   const [loading, setLoading] = useState(true)
-  const [failure, setFailure] = useState<string>()
-  const [approving, setApproving] = useState<JoinRequest>()
-  const [approveOpen, setApproveOpen] = useState(false)
+  const [failure, setFailure] = useState<MessageKey>()
+  const [decision, setDecision] = useState<Decision>()
+  const [decisionOpen, setDecisionOpen] = useState(false)
+  const [decisionError, setDecisionError] = useState<MessageKey>()
   const [bindTo, setBindTo] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
@@ -45,7 +50,7 @@ export function TeamPage() {
         setFailure(undefined)
       })
       .catch((error: unknown) => {
-        if (current) setFailure(t(errorMessageKey(error)))
+        if (current) setFailure(errorMessageKey(error))
       })
       .finally(() => {
         if (current) setLoading(false)
@@ -53,124 +58,133 @@ export function TeamPage() {
     return () => {
       current = false
     }
-  }, [reloadKey, t])
+  }, [reloadKey])
 
-  const act = async (action: () => Promise<void>) => {
+  const reload = () => {
+    setLoading(true)
+    setFailure(undefined)
+    setReloadKey((key) => key + 1)
+  }
+  const openDecision = (next: Decision) => {
+    setDecisionError(undefined)
+    setBindTo(undefined)
+    setDecision(next)
+    setDecisionOpen(true)
+  }
+  const apply = async () => {
+    if (!decision || busy) return
     setBusy(true)
+    setDecisionError(undefined)
     try {
-      await action()
-      setReloadKey((key) => key + 1)
+      if (decision.kind === 'revoke') await revokeDevice(decision.device.deviceId, decision.device.localAccountId)
+      else if (decision.kind === 'approve') await approveRequest(decision.request.key, bindTo)
+      else await rejectRequest(decision.request.key)
+      setDecisionOpen(false)
+      reload()
     } catch (error) {
-      setFailure(t(errorMessageKey(error)))
+      setDecisionError(errorMessageKey(error))
     } finally {
       setBusy(false)
     }
   }
 
-  const confirmReject = (request: JoinRequest) =>
-    Modal.confirm({
-      title: t('team.reject.confirm'),
-      content: `${request.displayName} · ${request.deviceName}`,
-      okText: t('team.reject'),
-      okButtonProps: { danger: true },
-      cancelText: t('common.cancel'),
-      onOk: () => act(() => rejectRequest(request.key)),
-    })
-
-  const confirmRevoke = (member: MemberView, device: DeviceView) =>
-    Modal.confirm({
-      title: t('team.revoke.confirm', { device: device.deviceName }),
-      content: t('team.revoke.body', { name: member.displayName }),
-      okText: t('team.revoke'),
-      okButtonProps: { danger: true },
-      cancelText: t('common.cancel'),
-      onOk: () => act(() => revokeDevice(device.deviceId, device.localAccountId)),
-    })
+  const decisionTitle = decision?.kind === 'approve'
+    ? t('team.approve.title', { name: decision.request.displayName })
+    : decision?.kind === 'reject'
+      ? t('team.reject.confirm')
+      : decision?.kind === 'revoke' ? t('team.revoke.confirm', { device: decision.device.deviceName }) : ''
+  const decisionLabel = decision?.kind === 'revoke' ? 'team.revoke' : decision?.kind === 'reject' ? 'team.reject' : 'team.approve'
 
   return (
-    <section>
-      <h1 tabIndex={-1}>{t('team.title')}</h1>
-      {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginBottom: 16 }} />}
-
-      <h2>{t('team.requests')}</h2>
-      <Table<JoinRequest>
-        rowKey="key"
-        loading={loading}
-        pagination={false}
-        dataSource={requests}
-        locale={{ emptyText: t('team.requests.empty') }}
-        columns={[
-          { title: t('team.col.name'), dataIndex: 'displayName' },
-          { title: t('team.col.device'), dataIndex: 'deviceName' },
-          { title: t('team.col.windowsUser'), dataIndex: 'windowsUser' },
-          { title: t('team.col.requested'), dataIndex: 'requestedAt', render: (value: string) => format(value) },
-          {
-            title: t('team.col.actions'),
-            render: (_: unknown, request) => (
-              <>
-                <Button type="link" onClick={() => { setApproving(request); setBindTo(undefined); setApproveOpen(true) }}>
-                  {t('team.approve')}
-                </Button>
-                <Button type="link" danger onClick={() => confirmReject(request)}>
-                  {t('team.reject')}
-                </Button>
-              </>
-            ),
-          },
-        ]}
-      />
-
-      <h2 style={{ marginTop: 32 }}>{t('team.members')}</h2>
-      <Table<MemberView>
-        rowKey="memberId"
-        loading={loading}
-        pagination={false}
-        dataSource={members}
-        columns={[
-          { title: t('team.col.name'), dataIndex: 'displayName' },
-          { title: t('team.col.role'), dataIndex: 'role', render: (role: MemberView['role']) => t(role === 'admin' ? 'team.role.admin' : 'team.role.member') },
-          {
-            title: t('team.col.devices'),
-            render: (_: unknown, member) =>
-              member.devices.map((device) => (
-                <div key={`${device.deviceId}${device.localAccountId}`} className="device-row">
-                  <span>{device.deviceName}</span>
-                  <Tag color={device.approvalState === 'approved' ? 'green' : 'default'}>{t(deviceStateText[device.approvalState])}</Tag>
-                  {device.approvalState === 'approved' && (
-                    <Button type="link" danger size="small" onClick={() => confirmRevoke(member, device)}>
-                      {t('team.revoke')}
-                    </Button>
-                  )}
+    <section className="team-page">
+      <h1>{t('nav.team')}</h1>
+      {failure && (
+        <div className="team-feedback">
+          <p className="team-error" role="alert">{t(failure)}</p>
+          <button type="button" className="glass-button" onClick={reload}>{t('common.retry')}</button>
+        </div>
+      )}
+      <div className="team-panels" aria-busy={loading}>
+        {loading && <Spin aria-label={t('common.loading')} />}
+        <section className="team-card" aria-labelledby="team-requests-title">
+          <h2 id="team-requests-title">{t('team.requests')}</h2>
+          {!loading && !failure && requests.length === 0 && <p className="team-help" role="status">{t('team.requests.empty')}</p>}
+          <ul className="team-list">
+            {requests.map((request) => (
+              <li key={request.key} className="team-row">
+                <div className="team-row-text">
+                  <strong>{request.displayName}</strong>
+                  <span>{request.deviceName} · {request.windowsUser}</span>
+                  <time dateTime={request.requestedAt}>{format(request.requestedAt)}</time>
                 </div>
-              )),
-          },
-        ]}
-      />
+                <div className="team-row-actions">
+                  <button type="button" className="glass-button" disabled={loading || Boolean(failure)} onClick={() => openDecision({ kind: 'approve', request })}>{t('team.approve')}</button>
+                  <button type="button" className="glass-button team-danger" disabled={loading || Boolean(failure)} onClick={() => openDecision({ kind: 'reject', request })}>{t('team.reject')}</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="team-card" aria-labelledby="team-members-title">
+          <h2 id="team-members-title">{t('team.members')}</h2>
+          <ul className="team-list">
+            {members.map((member) => (
+              <li key={member.memberId} className="team-member">
+                <div className="team-row-text">
+                  <strong>{member.displayName}</strong>
+                  <span>{t(member.role === 'admin' ? 'team.role.admin' : 'team.role.member')}</span>
+                </div>
+                <ul className="team-list team-devices" aria-label={t('team.col.devices')}>
+                  {member.devices.map((device) => (
+                    <li className="team-row" key={device.deviceId + '/' + device.localAccountId}>
+                      <span>{device.deviceName}</span>
+                      <div className="team-row-actions">
+                        <span className="team-device-state" data-state={device.approvalState}>{t(deviceStateText[device.approvalState])}</span>
+                        {device.approvalState === 'approved' && (
+                          <button type="button" className="glass-button team-danger" disabled={loading || Boolean(failure)} onClick={() => openDecision({ kind: 'revoke', member, device })}>{t('team.revoke')}</button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
 
       <LayerModal
-        open={approveOpen}
-        title={approving ? t('team.approve.title', { name: approving.displayName }) : ''}
-        okText={t('team.approve')}
+        open={decisionOpen}
+        rootClassName="team-glass-modal"
+        title={decisionTitle}
+        okText={t(decisionLabel)}
+        okButtonProps={{ danger: decision?.kind === 'revoke' || decision?.kind === 'reject' }}
         cancelText={t('common.cancel')}
         confirmLoading={busy}
-        onCancel={() => setApproveOpen(false)}
-        onOk={() => {
-          if (!approving) return
-          void act(() => approveRequest(approving.key, bindTo)).then(() => setApproveOpen(false))
-        }}
+        onCancel={() => { if (!busy) setDecisionOpen(false) }}
+        onOk={() => void apply()}
       >
-        <label htmlFor="bind-member">{t('team.approve.bind')}</label>
-        <Select
-          id="bind-member"
-          style={{ width: '100%', margin: '8px 0' }}
-          value={bindTo ?? ''}
-          onChange={(value: string) => setBindTo(value || undefined)}
-          options={[
-            { value: '', label: t('team.approve.new') },
-            ...members.filter((m) => m.enabled).map((m) => ({ value: m.memberId, label: m.displayName })),
-          ]}
-        />
-        <p className="setup-intro">{t('team.approve.help')}</p>
+        {decision?.kind === 'approve' && (
+          <>
+            <label htmlFor="bind-member">{t('team.approve.bind')}</label>
+            <Select
+              id="bind-member"
+              className="team-bind"
+              value={bindTo ?? ''}
+              disabled={busy}
+              onChange={(value: string) => setBindTo(value || undefined)}
+              options={[
+                { value: '', label: t('team.approve.new') },
+                ...members.filter((member) => member.enabled).map((member) => ({ value: member.memberId, label: member.displayName })),
+              ]}
+            />
+            <p className="team-help">{t('team.approve.help')}</p>
+          </>
+        )}
+        {decision?.kind === 'reject' && <p>{decision.request.displayName} · {decision.request.deviceName}</p>}
+        {decision?.kind === 'revoke' && <p>{t('team.revoke.body', { name: decision.member.displayName })}</p>}
+        {decisionError && <p className="team-error" role="alert">{t(decisionError)}</p>}
       </LayerModal>
     </section>
   )

@@ -16,6 +16,18 @@ public class CommitLogTests : IDisposable
     public void Dispose() => _temp.Dispose();
 
     [Fact]
+    public async Task Recycle_actions_are_identifiable_to_older_readers_and_replay_with_legacy_receipts()
+    {
+        var log = Log();
+        var first = await Append(log, "op-1");
+        var recycled = await log.AppendAsync("op-2", "experiment.recycle", "target-op-1", "d2", "member-1");
+        var bytes = File.ReadAllBytes(Path.Combine(Scope(), "commits.log"));
+        Assert.Equal("STLC", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
+        Assert.Equal("STL2", System.Text.Encoding.ASCII.GetString(bytes, CommitFormat.EncodedLength(first.Record), 4));
+        Assert.Equal([first.Record, recycled.Record], (await log.ReadAsync()).Records);
+    }
+
+    [Fact]
     public async Task Receipts_are_numbered_without_gaps_and_can_be_read_back()
     {
         var log = Log();

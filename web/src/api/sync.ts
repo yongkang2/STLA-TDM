@@ -4,6 +4,7 @@ export interface SyncStatus {
   pending: number
   blocked: number
   conflict: number
+  recycledProjectBlocked?: number
   lastSuccessAt: string | null
   running: boolean
 }

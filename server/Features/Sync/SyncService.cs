@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using StlaTdm.Api.Features.Identity;
+using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Features.Sync;
 
@@ -37,7 +38,7 @@ public sealed class SyncService(SyncEngine engine, IConfiguration configuration,
     }
 }
 
-public sealed record SyncStatusResponse(int Pending, int Blocked, int Conflict, DateTimeOffset? LastSuccessAt, bool Running);
+public sealed record SyncStatusResponse(int Pending, int Blocked, int Conflict, DateTimeOffset? LastSuccessAt, bool Running, int RecycledProjectBlocked);
 
 public static class SyncEndpoints
 {
@@ -47,14 +48,21 @@ public static class SyncEndpoints
         group.MapGet("/", (HttpContext context, OutboxStore outbox, SyncEngine engine) => Results.Json(Describe(context, outbox, engine)));
         group.MapPost("/retry", async (HttpContext context, OutboxStore outbox, SyncEngine engine, CancellationToken cancellationToken) =>
         {
-            await engine.RunAsync(cancellationToken);
-            return Results.Json(Describe(context, outbox, engine));
+            try
+            {
+                await engine.RunAsync(cancellationToken, retryRecycledProjects: true);
+                return Results.Json(Describe(context, outbox, engine));
+            }
+            catch (SharedFolderException e) when (e.Code == ErrorCodes.UnsupportedFormat)
+            {
+                return ApiResults.Error(409, e.Code, e.Message);
+            }
         });
     }
 
     private static SyncStatusResponse Describe(HttpContext context, OutboxStore outbox, SyncEngine engine)
     {
         var counts = outbox.Counts(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        return new SyncStatusResponse(counts.Pending, counts.Blocked, counts.Conflict, engine.LastSuccessAt(), engine.IsRunning);
+        return new SyncStatusResponse(counts.Pending, counts.Blocked, counts.Conflict, engine.LastSuccessAt(), engine.IsRunning, counts.RecycledProjectBlocked);
     }
 }

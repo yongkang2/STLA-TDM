@@ -100,6 +100,78 @@ public class RecordOriginalsTests : IDisposable
     }
 
     [Fact]
+    public async Task Recycle_receipts_preserve_originals_and_independently_deleted_records_after_a_service_restart()
+    {
+        using var profile = new TempDirectory();
+        string projectPath, recordPath, downloadPath, recordId, projectId;
+        var content = Bytes(1024, 93);
+        var deleteProject = new { opId = Op(), baseVersion = 1, recycled = true };
+        var deletedRecordVersion = 0;
+        using (var first = new ApiFactory(profile))
+        {
+            var admin = new TestBrowser(first);
+            await admin.RegisterAsync("bin-admin");
+            await admin.LoginAsync("bin-admin");
+            (await admin.PutAsync("/api/workspace", new { sharedPath = _share.Path })).EnsureSuccessStatusCode();
+            (await admin.PostAsync("/api/team/create")).EnsureSuccessStatusCode();
+            var created = await admin.PostAsync("/api/projects", new { opId = Op(), name = "Recovery validation" });
+            projectId = (await created.Content.ReadFromJsonAsync<ProjectView>(Json))!.Id;
+            projectPath = $"/api/projects/{projectId}";
+            var registered = await admin.PostAsync(projectPath + "/experiments", new { opId = Op(), fields = new { vin = "REC-1", name = "Recovery capture" } });
+            recordId = (await registered.Content.ReadFromJsonAsync<ExperimentView>(Json))!.Id;
+            recordPath = projectPath + "/experiments/" + recordId;
+            var stage = await admin.PostAsync("/api/uploads", new { projectId, experimentId = recordId, name = "recovery.bin", kind = "file" });
+            var itemId = (await stage.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("itemId").GetString();
+            (await admin.PutContentAsync($"/api/uploads/{itemId}/files", new ByteArrayContent(content))).EnsureSuccessStatusCode();
+            (await admin.PostAsync($"/api/uploads/{itemId}/complete", new { entries = new[] { new { path = "", kind = "file", size = content.Length } } })).EnsureSuccessStatusCode();
+            downloadPath = projectPath + $"/uploads/{itemId}/download";
+            var record = (await (await admin.GetAsync(recordPath)).Content.ReadFromJsonAsync<ExperimentView>(Json))!;
+            var delete = new { opId = Op(), baseVersion = record.Version, recycled = true };
+            deletedRecordVersion = record.Version + 1;
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync(recordPath + "/recycle", delete)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync(recordPath + "/recycle", delete)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(downloadPath)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync(projectPath + "/recycle", deleteProject)).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync(recordPath + "/recycle", delete)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(projectPath + "/search?q=recovery")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync(recordPath + "/recycle", new { opId = Op(), baseVersion = deletedRecordVersion, recycled = false })).StatusCode);
+            var disconnected = _share.Path + "-offline";
+            Directory.Move(_share.Path, disconnected);
+            try
+            {
+                Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(recordPath)).StatusCode);
+                Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(projectPath + "/experiments")).StatusCode);
+            }
+            finally
+            {
+                Directory.Move(disconnected, _share.Path);
+            }
+        }
+
+        using var restarted = new ApiFactory(profile);
+        var again = new TestBrowser(restarted);
+        await again.LoginAsync("bin-admin");
+        var bin = (await (await again.GetAsync("/api/recycle-bin")).Content.ReadFromJsonAsync<RecycleBin>(Json))!;
+        Assert.Equal(projectId, Assert.Single(bin.Projects).Id);
+        Assert.Equal(recordId, Assert.Single(bin.Records).Id);
+        Assert.True(bin.Records[0].ProjectRecycled);
+        Assert.Equal(HttpStatusCode.NoContent, (await again.PostAsync(projectPath + "/recycle", deleteProject)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await again.PostAsync(projectPath + "/recycle", new { opId = Op(), baseVersion = 1, recycled = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await again.PostAsync(projectPath + "/recycle", new { opId = Op(), baseVersion = 2, recycled = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await again.GetAsync(recordPath + "/history")).StatusCode);
+
+        var restoreRecord = new { opId = Op(), baseVersion = deletedRecordVersion, recycled = false };
+        Assert.Equal(HttpStatusCode.NoContent, (await again.PostAsync(recordPath + "/recycle", restoreRecord)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await again.PostAsync(recordPath + "/recycle", restoreRecord)).StatusCode);
+        var history = (await (await again.GetAsync(recordPath + "/history")).Content.ReadFromJsonAsync<List<ExperimentHistoryEntry>>(Json))!;
+        Assert.Equal([HistoryKinds.Registered, HistoryKinds.Uploaded], history.Select(entry => entry.Kind));
+        Assert.Equal(content, await (await again.GetAsync(downloadPath)).Content.ReadAsByteArrayAsync());
+        var published = (await new CommitLog(CommitLog.ProjectDirectory(_share.Path, projectId)).ReadAsync()).Records;
+        Assert.Single(published, record => record.Action == ExperimentActions.Recycle);
+        Assert.Single(published, record => record.Action == ExperimentActions.Restore);
+    }
+
+    [Fact]
     public async Task Test_data_folder_is_idempotent_renameable_and_protects_unplaced_originals_without_moving_bytes()
     {
         var c = await SetupAsync();

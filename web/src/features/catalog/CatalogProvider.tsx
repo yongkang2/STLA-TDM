@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as api from '../../api/catalog.ts'
+import { ApiError } from '../../api/client.ts'
 import { useTeam } from '../team/useTeam.ts'
 import { CatalogContext, type CatalogState, type CatalogValue } from './catalogContext.ts'
 
@@ -38,8 +39,8 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   const value = useMemo<CatalogValue>(
     () => ({
       state,
-      createProject: async (name) => {
-        const project = await api.createProject(name)
+      createProject: async (name, description, opId) => {
+        const project = await api.createProject(name, description, opId)
         await refresh()
         return project
       },
@@ -59,13 +60,20 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         return node
       },
       change: async (kind, projectId, id, change, baseVersion) => {
-        await api.changeNode(kind, projectId, id, change, baseVersion)
+        try {
+          await api.changeNode(kind, projectId, id, change, baseVersion)
+        } catch (error) {
+          if (kind === 'project' && error instanceof ApiError && error.code === 'version-conflict')
+            await refresh().catch(() => undefined)
+          throw error
+        }
         await refresh()
       },
       moveFolder: async (projectId, id, parentId, baseVersion) => {
         await api.moveFolder(projectId, id, parentId, baseVersion)
         await refresh()
       },
+      refresh,
       retry: () => {
         setState({ status: 'loading' })
         setAttempt((n) => n + 1)

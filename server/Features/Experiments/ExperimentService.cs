@@ -51,21 +51,26 @@ public sealed class ExperimentService(
     {
         try
         {
-            var replayer = catalog.Project(Shared(), projectId);
+            var shared = Shared();
+            await catalog.RequireProjectAsync(shared, projectId);
+            var replayer = catalog.Project(shared, projectId);
             await replayer.RefreshAsync();
-            var cursor = index.Cursor(projectId);
-            var applied = replayer.Applied;
-            if (applied > cursor)
+            var changed = replayer.Read(s =>
             {
-                index.Apply(projectId, applied, replayer.Read(s => s.Experiments.Values.Where(e => e.LastSeq > cursor).ToList()));
-                cache.Recount(projectId);
-            }
+                var cursor = index.Cursor(projectId);
+                var applied = replayer.Applied;
+                if (applied <= cursor) return false;
+                index.Apply(projectId, applied, s.Experiments.Values.Where(e => e.LastSeq > cursor));
+                return true;
+            });
+            if (changed) cache.Recount(projectId);
             cache.Touch(projectId);
             cache.Enforce(projectId);
             return true;
         }
-        catch (SharedFolderException)
+        catch (SharedFolderException e) when (e.Code != ErrorCodes.UnsupportedFormat)
         {
+            catalog.RequireNotKnownRecycled(projectId);
             return false;
         }
     }
@@ -383,8 +388,9 @@ public sealed class ExperimentService(
         {
             await catalog.RequireOpenProjectAsync(Shared(), projectId);
         }
-        catch (SharedFolderException)
+        catch (SharedFolderException e) when (e.Code != ErrorCodes.UnsupportedFormat)
         {
+            catalog.RequireNotKnownRecycled(projectId);
         }
     }
 
@@ -399,8 +405,9 @@ public sealed class ExperimentService(
             await replayer.RefreshAsync();
             replayer.Read(s => s.RequireOpenCategory(categoryId));
         }
-        catch (SharedFolderException)
+        catch (SharedFolderException e) when (e.Code != ErrorCodes.UnsupportedFormat)
         {
+            catalog.RequireNotKnownRecycled(projectId);
         }
     }
 

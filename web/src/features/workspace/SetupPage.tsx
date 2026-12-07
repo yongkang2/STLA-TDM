@@ -1,27 +1,36 @@
-import { Alert, Button, Form, Input } from 'antd'
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useRef, useState, type FormEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
+import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { StatusScreen } from '../account/StatusScreen.tsx'
 import { useTeam } from '../team/useTeam.ts'
+import { EntryPanel } from './EntryPanel.tsx'
 import { useWorkspace } from './useWorkspace.ts'
 
 export function SetupPage() {
   const { t } = useI18n()
-  const { state, connect } = useWorkspace()
+  const { state, connect, retry } = useWorkspace()
   const { refresh: refreshTeam } = useTeam()
   const navigate = useNavigate()
+  const { state: destination } = useLocation()
   const current = state.status === 'ready' ? state.workspace.sharedPath : null
-  const [path, setPath] = useState(current ?? '')
+  const [draft, setDraft] = useState<string>()
+  const path = draft ?? current ?? ''
   const [busy, setBusy] = useState(false)
-  const [fieldError, setFieldError] = useState<string>()
-  const [formError, setFormError] = useState<string>()
+  const [fieldError, setFieldError] = useState<MessageKey>()
+  const [formError, setFormError] = useState<MessageKey>()
+  const input = useRef<HTMLInputElement>(null)
 
-  const submit = async () => {
+  if (state.status !== 'ready') return <StatusScreen state={state} retry={retry} />
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
     if (busy) return
     if (!path.trim()) {
-      setFieldError(t('shared.pathRequired'))
+      setFieldError('shared.pathRequired')
+      input.current?.focus()
       return
     }
     setBusy(true)
@@ -30,10 +39,13 @@ export function SetupPage() {
     try {
       await connect(path.trim())
       await refreshTeam()
-      void navigate('/experiments', { replace: true })
+      void navigate('/join', { replace: true, state: destination })
     } catch (error) {
-      const message = t(errorMessageKey(error))
-      if (error instanceof ApiError && error.field === 'sharedPath') setFieldError(message)
+      const message = errorMessageKey(error)
+      if (error instanceof ApiError && error.field === 'sharedPath') {
+        setFieldError(message)
+        input.current?.focus()
+      }
       else setFormError(message)
     } finally {
       setBusy(false)
@@ -41,30 +53,35 @@ export function SetupPage() {
   }
 
   return (
-    <section className="setup">
-      <h1 tabIndex={-1}>{current ? t('shared.changeTitle') : t('shared.setupTitle')}</h1>
+    <EntryPanel title={t(current ? 'shared.changeTitle' : 'shared.setupTitle')}>
       <p className="setup-intro">{t('shared.setupIntro')}</p>
-      {formError && <Alert type="error" showIcon title={formError} role="alert" />}
-      <Form layout="vertical" onFinish={() => void submit()} disabled={busy}>
-        <Form.Item
-          label={t('shared.pathLabel')}
-          validateStatus={fieldError ? 'error' : undefined}
-          help={fieldError ?? t('shared.pathHelp')}
-          htmlFor="shared-path"
-        >
-          <Input
-            id="shared-path"
-            value={path}
-            placeholder={t('shared.pathPlaceholder')}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => setPath(event.target.value)}
-          />
-        </Form.Item>
-        <Button type="primary" htmlType="submit" loading={busy}>
-          {t('shared.connect')}
-        </Button>
-      </Form>
-    </section>
+      <form className="team-path-form" noValidate aria-labelledby="team-entry-title" aria-busy={busy} onSubmit={(event) => void submit(event)}>
+        <label htmlFor="shared-path">{t('shared.pathLabel')}</label>
+        <input
+          ref={input}
+          id="shared-path"
+          value={path}
+          placeholder={t('shared.pathPlaceholder')}
+          autoComplete="off"
+          spellCheck={false}
+          required
+          readOnly={busy}
+          aria-invalid={Boolean(fieldError)}
+          aria-describedby={fieldError ? 'shared-path-error' : 'shared-path-help'}
+          onChange={(event) => {
+            setDraft(event.target.value)
+            setFieldError(undefined)
+          }}
+        />
+        <p id="shared-path-help" className="team-help" hidden={Boolean(fieldError)}>{t('shared.pathHelp')}</p>
+        <p id="shared-path-error" className="team-error" aria-live="polite">{fieldError && t(fieldError)}</p>
+        {formError && <p className="team-error" role="alert">{t(formError)}</p>}
+        <div className="setup-actions">
+          <button className="glass-button glass-button-primary" type="submit" disabled={busy}>
+            {t(busy ? 'shared.state.checking' : 'shared.connect')}
+          </button>
+        </div>
+      </form>
+    </EntryPanel>
   )
 }

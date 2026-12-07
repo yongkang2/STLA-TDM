@@ -66,7 +66,8 @@ describe('Project search', () => {
 
     await user.click(within(records).getByRole('link', { name: /A1 · Cold start/ }))
     const drawer = await screen.findByRole('dialog')
-    expect(await within(drawer).findByText('2026-03-11 · A1')).toBeTruthy()
+    expect(within(drawer).getByText('Cold start', { exact: true })).toBeTruthy()
+    expect(within(drawer).getByText('A1', { exact: true })).toBeTruthy()
     await user.click(within(drawer).getByRole('button', { name: /close/i }))
     expect(await screen.findByRole('region', { name: 'Test records' })).toBeTruthy()
     expect((screen.getByRole('searchbox', { name: 'Search this project' }) as HTMLInputElement).value).toBe('A1')

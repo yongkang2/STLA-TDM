@@ -71,11 +71,20 @@ public sealed partial class RosterStore
         Directory.CreateDirectory(TeamDir(shared));
         using var handle = AcquireLock(Path.Combine(TeamDir(shared), "roster.lock"));
         var current = ReadRoster(shared) ?? throw new SharedFolderException(ErrorCodes.TeamNotFound, "There is no team on this shared folder.");
-        var next = change(current) with { Version = current.Version + 1 };
+        var updated = change(current);
+        if (ReferenceEquals(updated, current)) return current;
+        var next = updated with { Version = current.Version + 1 };
         var temp = Path.Combine(TeamDir(shared), $"roster.{Guid.NewGuid():N}.tmp");
         File.WriteAllText(temp, JsonSerializer.Serialize(next, Json));
         File.Move(temp, RosterPath(shared), overwrite: true);
         return next;
+    }
+
+    public void EnableRecycleFormat(string shared)
+    {
+        if (ReadRoster(shared)?.FormatVersion == Roster.CurrentFormat) return;
+        UpdateRoster(shared, current => current.FormatVersion == Roster.CurrentFormat
+            ? current : current with { FormatVersion = Roster.CurrentFormat });
     }
 
     public void WriteRequest(string shared, JoinRequest request)

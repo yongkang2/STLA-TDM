@@ -1,11 +1,12 @@
 import { Button, Select } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { activityHref, getActivity, type ActivityItem } from '../../api/overview.ts'
+import { activityHref, getActivity, type ActivityItem, type OverviewActivity } from '../../api/overview.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useCatalog } from '../catalog/useCatalog.ts'
 import { NameDialog, type NameDialogSpec } from '../catalog/NameDialog.tsx'
+import { projectCreateDialog } from '../catalog/projectDialog.ts'
 import { Calendar } from './Calendar.tsx'
 import { addDays, dayKey, kinds, monthGrid, sameMonth, startOfMonth, type DaySummary } from './calendarDays.ts'
 
@@ -15,6 +16,9 @@ const kindLabel: Record<ActivityItem['kind'], MessageKey> = {
   edited: 'ledger.history.edited',
   validity: 'ledger.history.validity',
 }
+
+const emptyActivity: ActivityItem[] = []
+const pollIntervalMs = 20_000
 
 export function OverviewPage() {
   const { t, locale } = useI18n()
@@ -26,28 +30,47 @@ export function OverviewPage() {
   const [month, setMonth] = useState(() => startOfMonth(today))
   const [projectId, setProjectId] = useState<string | undefined>()
   const [focusSelected, setFocusSelected] = useState(false)
-  const [items, setItems] = useState<ActivityItem[]>([])
-  const [stale, setStale] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [response, setResponse] = useState<{ key: string; data?: OverviewActivity }>()
   const [attempt, setAttempt] = useState(0)
+  const [expandedActivity, setExpandedActivity] = useState<string>()
 
   const grid = useMemo(() => monthGrid(month), [month])
   const gridStart = grid[0]!.getTime()
   const gridEnd = addDays(grid[41]!, 1).getTime()
+  const catalog = state.status === 'ready' ? state.catalog : undefined
+  const activeProjectId = catalog && !catalog.projects.some((project) => project.id === projectId) ? undefined : projectId
+  const requestKey = `${gridStart}:${gridEnd}:${activeProjectId ?? ''}:${attempt}`
+  const result = response?.key === requestKey ? response : undefined
+  const items = useMemo(() => {
+    const activity = result?.data?.items ?? emptyActivity
+    if (!catalog) return activity
+    const ids = new Set(catalog.projects.map((project) => project.id))
+    return activity.filter((item) => ids.has(item.projectId))
+  }, [catalog, result])
+  const stale = result?.data?.stale
+  const failed = result && !result.data
 
   useEffect(() => {
-    const controller = new AbortController()
-    getActivity(new Date(gridStart), new Date(gridEnd), projectId, controller.signal)
-      .then((result) => {
-        setItems(result.items)
-        setStale(result.stale)
-        setFailed(false)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true)
-      })
-    return () => controller.abort()
-  }, [gridStart, gridEnd, projectId, attempt])
+    let current: AbortController
+    const load = () => {
+      current?.abort()
+      const controller = new AbortController()
+      current = controller
+      void getActivity(new Date(gridStart), new Date(gridEnd), activeProjectId, controller.signal)
+        .then((result) => {
+          if (!controller.signal.aborted) setResponse({ key: requestKey, data: result })
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setResponse({ key: requestKey })
+        })
+    }
+    load()
+    const timer = window.setInterval(load, pollIntervalMs)
+    return () => {
+      current.abort()
+      window.clearInterval(timer)
+    }
+  }, [gridStart, gridEnd, activeProjectId, requestKey])
 
   const days = useMemo(() => {
     const map = new Map<string, DaySummary>()
@@ -66,7 +89,7 @@ export function OverviewPage() {
     .filter((item) => dayKey(new Date(item.at)) === selectedKey)
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   const projects = (state.status === 'ready' ? state.catalog.projects : [])
-    .filter((project) => (!projectId || project.id === projectId))
+    .filter((project) => (!activeProjectId || project.id === activeProjectId))
   const allProjects = state.status === 'ready' ? state.catalog.projects : []
 
   const choose = (date: Date, byKeyboard: boolean) => {
@@ -80,19 +103,23 @@ export function OverviewPage() {
   }
 
   const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' })
-  const monthTitle = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long' }).format(month)
-  const dayTitle = new Intl.DateTimeFormat(locale, { dateStyle: 'full' }).format(selected)
+  const monthTitle = new Intl.DateTimeFormat(locale, { month: 'long' }).format(month)
+  const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(month)
+  const dayTitle = new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric', weekday: 'long' }).format(selected)
+  const expanded = expandedActivity === selectedKey
 
   return (
     <div className="overview">
       <div className="overview-head">
-        <h1>{t('overview.title')}</h1>
+        <div>
+          <time className="overview-eyebrow" dateTime={dayKey(today)}>{dayKey(today).replaceAll('-', ' / ')}</time>
+          <h1>{t('overview.title')}</h1>
+        </div>
         <div className="overview-filter">
           <label htmlFor="overview-project" className="sr-only">{t('catalog.vehicle')}</label>
           <Select
             id="overview-project"
-            value={projectId ?? ''}
-            style={{ minWidth: 200 }}
+            value={activeProjectId ?? ''}
             onChange={(value: string) => setProjectId(value || undefined)}
             options={[{ value: '', label: t('overview.allProjects') }, ...allProjects.map((project) => ({ value: project.id, label: project.name }))]}
           />
@@ -108,7 +135,7 @@ export function OverviewPage() {
       <div className="calendar-card">
         <section className="calendar-pane" role="region" aria-label={t('overview.calendar')}>
           <div className="calendar-bar">
-            <h2>{monthTitle}</h2>
+            <h2 aria-label={monthLabel}>{monthTitle} <small>{month.getFullYear()}</small></h2>
             <div className="calendar-nav">
               <button type="button" className="ghost" onClick={() => choose(new Date(today.getFullYear(), today.getMonth(), today.getDate()), false)}>{t('overview.today')}</button>
               <button type="button" className="ghost icon" aria-label={t('overview.prevMonth')} onClick={() => shift(-1)}>
@@ -126,19 +153,26 @@ export function OverviewPage() {
             ))}
           </ul>
         </section>
-        <section className="activity-pane" role="region" aria-label={t('overview.activity')}>
-          <h2>{t('overview.activity')}</h2><p className="activity-date">{dayTitle}</p>
-          {dayItems.length === 0 ? (
+        <section className="activity-pane" role="region" aria-label={t('overview.activity')} aria-busy={!result}>
+          <div className="activity-heading"><h2>{t('overview.activity')}</h2><span>{t('overview.changeCount', { count: dayItems.length })}</span></div>
+          <p className="activity-date">{dayTitle}</p>
+          {!result ? (
+            <p className="activity-empty" role="status">{t('common.loading')}</p>
+          ) : failed ? null : dayItems.length === 0 ? (
             <p className="activity-empty">{t('overview.emptyDay')}</p>
           ) : (
-            <ul className="activity-list">
+            <ul className="activity-list" data-expanded={expanded || undefined}>
               {dayItems.map((item) => (
                 <li key={item.id}>
                   <Link to={activityHref(item)} className="activity-item">
-                    <i className={`dot dot-${item.kind}`} aria-hidden="true" />
+                    <span className={`activity-tile activity-tile-${item.kind}`} aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
+                        <path d={item.kind === 'uploaded' ? 'M12 16V3 m-5 5 5-5 5 5 M4 15v5h16v-5' : item.kind === 'edited' ? 'm5 15-1 5 5-1 11-11-4-4z M13 7l4 4' : 'm4 12 5 5L20 6'} />
+                      </svg>
+                    </span>
                     <span className="activity-text">
-                      <span className="activity-kind">{t(kindLabel[item.kind])}</span>
                       <span className="activity-detail">{item.uploadName ?? item.recordName ?? item.vin}</span>
+                      <span className="activity-kind">{t(kindLabel[item.kind])}</span>
                       <span className="activity-meta">{item.projectName} · {item.actorName}</span>
                     </span>
                     <time dateTime={item.at}>{time.format(new Date(item.at))}</time>
@@ -147,18 +181,32 @@ export function OverviewPage() {
               ))}
             </ul>
           )}
+          {dayItems.length > 3 && <button type="button" className="overview-more glass-button" aria-expanded={expanded}
+            onClick={() => setExpandedActivity(expanded ? undefined : selectedKey)}>
+            {expanded ? t('overview.showLess') : t('overview.showAll', { count: dayItems.length })}
+          </button>}
         </section>
       </div>
       <section className="project-cards" role="region" aria-label={t('overview.projects')}>
-        <div className="files-actions"><h2>{t('overview.projects')}</h2><Button onClick={() => setDialog({ title: 'catalog.newVehicle', okText: 'catalog.create', submit: async name => { const p = await createProject(name); void navigate(`/experiments/${p.id}`) } })}>{t('catalog.newVehicle')}</Button></div>
+        <div className="files-actions">
+          <h2>{t('overview.projects')} <small>{projects.length}</small></h2>
+          <Button onClick={() => setDialog(projectCreateDialog(createProject, (project) => { void navigate(`/experiments/${project.id}`) }))}>
+            {t('catalog.newVehicle')}
+          </Button>
+        </div>
         <ul>
           {projects.map((project) => (
             <li key={project.id}>
               <Link to={`/experiments/${encodeURIComponent(project.id)}`} className="project-card">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3.5 7.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z" /></svg>
+                <span className="project-card-top" aria-hidden="true">
+                  <span className="project-card-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h5.3l2.5 3H20a2 2 0 0 1 2 2v10a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 19z" /></svg></span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="M5 12h14 m-6-6 6 6-6 6" /></svg>
+                </span>
                 <span className="project-card-text">
                   <span className="project-card-name">{project.name}</span>
-                  <span className="project-card-count">{project.description || t('project.noDescription')}</span><span className="project-card-count">{t('overview.summary', { records: project.recordCount ?? 0, files: project.fileCount ?? 0 })}</span><span className="project-card-count">{project.updatedAt ? t('overview.updated', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(project.updatedAt)) }) : t('overview.noUpdate')}</span>
+                  <span className="project-card-count project-card-description">{project.description || t('project.noDescription')}</span>
+                  <span className="project-card-count">{t('overview.summary', { records: project.recordCount ?? 0, files: project.fileCount ?? 0 })}</span>
+                  <span className="project-card-count">{project.updatedAt ? t('overview.updated', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(project.updatedAt)) }) : t('overview.noUpdate')}</span>
                 </span>
               </Link>
             </li>

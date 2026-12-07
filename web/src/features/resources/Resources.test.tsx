@@ -54,7 +54,7 @@ function mount(
   return api
 }
 
-describe('Prototype A project files', () => {
+describe('Project files', () => {
   it.each(['en-US', 'zh-CN'] as const)(
     'shows the Test data tree, folder actions and file record links in %s',
     async (locale) => {

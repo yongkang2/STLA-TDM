@@ -15,6 +15,7 @@ const errorKeys: Record<ApiErrorCode, MessageKey> = {
   'last-admin': 'error.last-admin',
   'name-invalid': 'error.name-invalid',
   archived: 'error.archived',
+  'project-recycled': 'error.project-recycled',
   'lock-busy': 'error.lock-busy',
   'log-corrupt': 'error.log-corrupt',
   'field-invalid': 'error.field-invalid',

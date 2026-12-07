@@ -53,6 +53,16 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
         return SharedIo.RunAsync(() => ReadBlocking(wait, 0, 1, null), wait + TimeSpan.FromSeconds(7));
     }
 
+    internal Task WithWriteLockAsync(Func<Task> action) =>
+        SharedIo.RunAsync(() =>
+        {
+            RequireShare();
+            Directory.CreateDirectory(scopeDirectory);
+            using var stream = Acquire(InteractiveBudget).Stream;
+            action().GetAwaiter().GetResult();
+            return true;
+        }, InteractiveBudget + InteractiveBudget + TimeSpan.FromSeconds(14));
+
     // Reads the receipts after a position a reader already holds (and, with `length`, only that many bytes), so catching up
     // costs the size of what is new, not of the whole history.
     public Task<CommitLogContents> ReadFromAsync(LogPosition from, long? length = null, TimeSpan? budget = null)

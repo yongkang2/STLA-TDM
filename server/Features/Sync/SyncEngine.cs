@@ -35,12 +35,20 @@ public sealed class SyncEngine(
         }
     }
 
-    public Task<SyncRunResult> RunAsync(CancellationToken cancellationToken = default)
+    public Task<SyncRunResult> RunAsync(CancellationToken cancellationToken = default, bool retryRecycledProjects = false)
     {
         lock (_gate)
         {
-            return _running is { IsCompleted: false } ? _running : _running = RunCoreAsync(cancellationToken);
+            if (_running is { IsCompleted: false } active)
+                return retryRecycledProjects ? RetryAfterAsync(active, cancellationToken) : active;
+            return _running = RunCoreAsync(cancellationToken, retryRecycledProjects);
         }
+    }
+
+    private async Task<SyncRunResult> RetryAfterAsync(Task<SyncRunResult> active, CancellationToken cancellationToken)
+    {
+        await active.WaitAsync(cancellationToken);
+        return await RunAsync(cancellationToken, retryRecycledProjects: true);
     }
 
     public DateTimeOffset? LastSuccessAt()
@@ -52,7 +60,7 @@ public sealed class SyncEngine(
         return command.ExecuteScalar() is string text ? DateTimeOffset.Parse(text) : null;
     }
 
-    private async Task<SyncRunResult> RunCoreAsync(CancellationToken cancellationToken)
+    private async Task<SyncRunResult> RunCoreAsync(CancellationToken cancellationToken, bool retryRecycledProjects)
     {
         int published = 0, conflicts = 0, blocked = 0;
         var offline = false;
@@ -94,14 +102,15 @@ public sealed class SyncEngine(
                 continue;
             }
 
-            foreach (var operation in byAccount.Where(o => o.Status == OutboxStatus.Blocked))
+            foreach (var operation in byAccount.Where(o => o.Status == OutboxStatus.Blocked && o.LastErrorCode != ErrorCodes.ProjectRecycled))
             {
                 outbox.SetStatus(operation.OpId, OutboxStatus.Pending);
             }
 
-            var runnable = outbox.List(byAccount.Key, OutboxStatus.Pending);
+            var runnable = outbox.List(byAccount.Key, OutboxStatus.Pending, OutboxStatus.Blocked);
             foreach (var scope in runnable.GroupBy(o => o.Scope))
             {
+                if (!retryRecycledProjects && scope.Any(o => o.Status == OutboxStatus.Blocked)) continue;
                 foreach (var operation in scope)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -117,12 +126,18 @@ public sealed class SyncEngine(
                     }
                     else if (outcome is PublishOutcome.Conflict conflict)
                     {
+                        if (conflict.Code == ErrorCodes.ProjectRecycled)
+                        {
+                            outbox.SetStatus(claimed.OpId, OutboxStatus.Blocked, conflict.Code);
+                            blocked++;
+                            continue;
+                        }
                         outbox.MarkConflict(claimed.OpId, conflict.Code);
                         conflicts++;
                     }
                     else if (outcome is PublishOutcome.Retry retry)
                     {
-                        outbox.RecordAttempt(claimed.OpId, retry.Code);
+                        outbox.RecordAttempt(claimed.OpId, claimed.Status == OutboxStatus.Blocked ? claimed.LastErrorCode : retry.Code);
                         lockBusy |= retry.LockBusy;
                         offline |= !retry.LockBusy;
                         // Later operations of this scope wait, so they are published in the order they were saved.

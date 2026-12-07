@@ -12,16 +12,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
+      - name: Check documentation links and acceptance IDs
+        run: node scripts/check-docs.mjs
       - name: Front end install, lint, test, and build
         working-directory: web
         run: |
           npm ci
+          ../scripts/check-environment.ps1
           npm run lint
           npm test
           npm run build
@@ -33,7 +36,9 @@ jobs:
       - name: Check the integrated workspace
         working-directory: web
         run: npm run test:browser
-      - uses: actions/upload-artifact@v4
+      - name: Upload browser evidence
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
         if: always()
         with:
           name: workspace-browser-evidence
@@ -50,15 +55,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
       - name: Build the release package and check it
         run: ./scripts/publish.ps1
-      - uses: actions/upload-artifact@v4
+      - name: Upload the checked package
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: stla-tdm-win-x64
           path: |
@@ -69,28 +76,30 @@ jobs:
           retention-days: 14
 
   # A small run of the load simulation (PRD 7.1's mix, scaled down) against the real package and a local folder.
-  # The full run on the company's share is done by hand with the same tool; see docs/README.md.
+  # The full run on the company's share is done by hand with the same tool; see README.md.
   load-smoke:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          global-json-file: global.json
       - name: Build the package
         run: ./scripts/publish.ps1 -SkipSmokeTest
       - name: Run the simulation
         run: |
-          $package = (Get-ChildItem artifacts -Directory | Select-Object -First 1).FullName
+          $package = (Get-ChildItem artifacts -Directory -Filter 'STLA-TDM-*' | Select-Object -First 1).FullName
           dotnet run --project tools/LoadSimulation -c Release -- --package $package --shared "$env:RUNNER_TEMP\share" `
             --clients 6 --queriers 3 --registrars 2 --uploaders 1 --tests 60 --duration 40 --register-interval 6 `
             --upload-mb 8 --upload-files 20 --out artifacts/load --smoke
-      - uses: actions/upload-artifact@v4
+      - name: Upload the simulation report
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
         if: always()
         with:
           name: load-simulation-report

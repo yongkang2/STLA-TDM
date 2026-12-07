@@ -1,7 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { Modal } from 'antd'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../app/App.tsx'
 import { I18nProvider } from '../../i18n/I18nProvider.tsx'
@@ -13,10 +12,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  // Modal.confirm mounts outside the tested tree and keeps closing animations around, so clear it between tests.
-  Modal.destroyAll()
   cleanup()
-  document.body.querySelectorAll('.ant-modal-root, .ant-modal-wrap, .ant-modal-mask').forEach((node) => node.remove())
   localStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -117,11 +113,18 @@ describe('Team administration', () => {
     expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
   })
 
+  it('keeps an offline administrator out of the team management page', async () => {
+    const api = renderAt('/team', { state: 'approved', role: 'admin', offline: true })
+
+    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
+    expect(api.calls.some((call) => call.url === '/api/team/requests')).toBe(false)
+  })
+
   it('approves a request, choosing whether to add a new member', async () => {
     const api = renderAt('/team', { state: 'approved', role: 'admin', requests: [request] })
     const user = userEvent.setup()
 
-    expect(await screen.findByText('PC-EVE')).toBeTruthy()
+    expect(await screen.findByText(/PC-EVE/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: /批\s?准/ }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getAllByText('批准 Eve').length).toBeGreaterThan(0)
@@ -135,7 +138,7 @@ describe('Team administration', () => {
     const api = renderAt('/team', { state: 'approved', role: 'admin', requests: [request] })
     const user = userEvent.setup()
 
-    await screen.findByText('PC-EVE')
+    await screen.findByText(/PC-EVE/)
     await user.click(screen.getByRole('button', { name: /拒\s?绝/ }))
     const dialog = await screen.findByRole('dialog')
     expect(api.calls.some((c) => c.url.endsWith('/reject'))).toBe(false)

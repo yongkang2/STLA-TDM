@@ -10,6 +10,7 @@ const reasons: Record<string, MessageKey> = {
 }
 
 export function syncMessageKey(state: SyncState, error: string | null): MessageKey {
+  if (state === 'blocked' && error === 'project-recycled') return 'ledger.sync.projectRecycled'
   if (state !== 'blocked' && error && reasons[error]) return reasons[error]
   return `ledger.sync.${state}` as MessageKey
 }

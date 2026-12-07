@@ -21,8 +21,6 @@ public static class OrganizationActions
 
 public sealed record MoveFolderPayload(string Id, string? ParentId, int BaseVersion);
 
-public sealed record MoveUploadPayload(string ItemId, string FolderId);
-
 // One published organization change, folded from the receipts. From and To are logical locations as folder names
 // from the project root; for folders the location includes the folder itself, for materials it is the containing folder.
 // A material filed under a test record has empty locations and names that record.

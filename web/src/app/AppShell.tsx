@@ -1,9 +1,11 @@
 import { Alert, ConfigProvider, Dropdown } from 'antd'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router'
+import { errorMessageKey } from '../api/errorMessages.ts'
 import wordmark from '../assets/stellantis-wordmark-light.png'
 import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
 import { useI18n } from '../i18n/useI18n.ts'
+import type { MessageKey } from '../i18n/messages.ts'
 import { useAuth } from '../features/account/useAuth.ts'
 import { CatalogSidebar } from '../features/catalog/CatalogSidebar.tsx'
 import { useCatalog } from '../features/catalog/useCatalog.ts'
@@ -11,7 +13,9 @@ import { useTeam } from '../features/team/useTeam.ts'
 import { SharedStatus } from '../features/workspace/SharedStatus.tsx'
 import { useWorkspace } from '../features/workspace/useWorkspace.ts'
 import { LayerDrawer } from './Layers.tsx'
-import { enterContent } from './motion.ts'
+import { NavigationHighlight } from './NavigationHighlight.tsx'
+import { SidebarResize } from './SidebarResize.tsx'
+import { revealSection } from './motion.ts'
 import { lightAntdTheme } from './theme.ts'
 
 export function AppShell() {
@@ -22,10 +26,19 @@ export function AppShell() {
   const { state: catalog } = useCatalog()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const [navOpen, setNavOpen] = useState(false)
-  const [sharedOpen, setSharedOpen] = useState(false)
-  const [today, setToday] = useState(() => new Date())
+  const projectId = /^\/(?:experiments|resources|search)\/([^/]+)/.exec(pathname)?.[1]
+  const pageKey = projectId ? `project:${projectId}` : pathname
   const page = useRef<HTMLDivElement>(null)
+  const setup = useMatch('/setup')
+  const joining = useMatch('/join')
+  const [navOpen, setNavOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  const [sidebarWidth, setSidebarWidth] = useState(238)
+  const [resizing, setResizing] = useState(false)
+  const [sharedOpen, setSharedOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState<MessageKey>()
+  const [today, setToday] = useState(() => new Date())
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 1023px)').matches)
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1023px)')
@@ -40,29 +53,85 @@ export function AppShell() {
       window.clearInterval(timer)
     }
   }, [])
-  useLayoutEffect(() => enterContent(page.current), [pathname])
+  useLayoutEffect(() => {
+    const animation = revealSection(page.current?.firstElementChild ?? null)
+    return () => animation?.cancel()
+  }, [pageKey])
   useLayoutEffect(() => {
     document.documentElement.classList.add('shell-light')
     return () => document.documentElement.classList.remove('shell-light')
   }, [])
   const approved = team.status === 'ready' && team.team.state === 'approved'
   const admin = approved && team.team.role === 'admin' && !team.team.offline
-  const projectId = /^\/(?:experiments|resources|search)\/([^/]+)/.exec(pathname)?.[1]
+  const canCollapse = !narrow && 'popover' in HTMLElement.prototype
+  const rail = canCollapse && collapsed
+  const toggleSidebar = () => setCollapsed((value) => !value)
+  const displayName = state.status === 'authenticated' ? state.account.displayName : ''
   const project = catalog.status === 'ready' ? catalog.catalog.projects.find((p) => p.id === projectId) : undefined
   const date = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`
+  const sharedStatus = <SharedStatus key="shared-status" open={sharedOpen} onClose={() => setSharedOpen(false)} />
+
+  if (setup || joining) {
+    const leave = async () => {
+      setSigningOut(true)
+      setSignOutError(undefined)
+      try {
+        await signOut()
+      } catch (error) {
+        setSignOutError(errorMessageKey(error))
+      } finally {
+        setSigningOut(false)
+      }
+    }
+    return (
+      <ConfigProvider theme={lightAntdTheme}>
+        <div className="team-entry-shell">
+          <header className="team-entry-header">
+            {signOutError && <p className="team-error" role="alert">{t(signOutError)}</p>}
+            {approved
+              ? <Link className="team-entry-link" to="/overview">{t('nav.overview')}</Link>
+              : <button type="button" className="glass-button" disabled={signingOut} onClick={() => void leave()}>{t('auth.signOut')}</button>}
+            <LanguageToggle glass />
+          </header>
+          <main className="team-entry-main"><Outlet /></main>
+        </div>
+        {sharedStatus}
+      </ConfigProvider>
+    )
+  }
   const navigation = (
     <>
-      <span className="brand-mark" role="img" aria-label={t('brand.stellantis')}>
-        <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
-      </span>
-      <nav aria-label={t('nav.label')} className="primary-nav">
-        <NavLink to="/overview" className="nav-item" onClick={() => setNavOpen(false)}>
-          {t('nav.overview')}
-        </NavLink>
-      </nav>
-      {approved && <CatalogSidebar onNavigate={() => setNavOpen(false)} />}
+      <div className="sidebar-brand">
+        <span className="brand-mark" role="img" aria-label={t('brand.stellantis')} aria-hidden={rail || undefined}>
+          <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
+        </span>
+        {canCollapse && (
+          <button type="button" className="glass-button sidebar-toggle"
+            aria-label={t(rail ? 'nav.expandSidebar' : 'nav.collapseSidebar')}
+            aria-expanded={!rail} aria-controls="sidebar-navigation"
+            onClick={toggleSidebar}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
+              <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M9 5v14" />
+            </svg>
+          </button>
+        )}
+      </div>
+      <div className="workspace-navigation" id="sidebar-navigation">
+        <NavigationHighlight />
+        <nav aria-label={t('nav.label')} className="primary-nav">
+          <NavLink to="/overview" className="nav-item" onClick={() => setNavOpen(false)} aria-label={t('nav.overview')}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
+              <rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 10h16M10 10v10" />
+            </svg>
+            <span className="navigation-label">{t('nav.overview')}</span>
+          </NavLink>
+        </nav>
+        {approved && state.status === 'authenticated' && (
+          <CatalogSidebar key={state.account.id} accountId={state.account.id} currentProject={projectId} rail={rail} onNavigate={() => setNavOpen(false)} />
+        )}
+      </div>
       <div className="account-row">
-        <span>{state.status === 'authenticated' ? state.account.displayName : ''}</span>
         <Dropdown
           trigger={['click']}
           menu={{
@@ -75,6 +144,14 @@ export function AppShell() {
                       onClick: () => {
                         setNavOpen(false)
                         void navigate('/team')
+                      },
+                    },
+                    {
+                      key: 'recycle',
+                      label: t('nav.recycleBin'),
+                      onClick: () => {
+                        setNavOpen(false)
+                        void navigate('/recycle-bin')
                       },
                     },
                   ]
@@ -91,8 +168,9 @@ export function AppShell() {
             ],
           }}
         >
-          <button type="button" className="ghost icon" aria-label={t('account.settings')}>
-            ⚙
+          <button type="button" className="ghost account-trigger" aria-label={t('account.settings')}>
+            <span className="account-avatar" aria-hidden="true">{Array.from(displayName).slice(0, 2).join('').toLocaleUpperCase()}</span>
+            <span className="navigation-label">{displayName}<small>{t(approved && team.team.role === 'admin' ? 'team.role.admin' : 'team.role.member')}</small></span>
           </button>
         </Dropdown>
       </div>
@@ -100,14 +178,16 @@ export function AppShell() {
   )
   return (
     <ConfigProvider theme={lightAntdTheme}>
-      <div className="prototype-workspace">
+      <div className="prototype-workspace" data-rail={rail || undefined} data-resizing={resizing || undefined}
+        style={{ '--workspace-nav-width': `${narrow ? 0 : rail ? 64 : sidebarWidth}px` } as CSSProperties}>
         {!narrow && (
-          <aside id="sidebar" className="sidebar">
+          <aside id="sidebar" className="sidebar glass-surface">
             {navigation}
+            {!rail && <SidebarResize width={sidebarWidth} onResize={setSidebarWidth} onDrag={setResizing} />}
           </aside>
         )}
         <div className="workspace-content">
-          <header className="topbar">
+          <header className="topbar glass-surface">
             {narrow && (
               <button
                 type="button"
@@ -117,13 +197,13 @@ export function AppShell() {
                 aria-controls="sidebar"
                 onClick={() => setNavOpen(true)}
               >
-                ☰
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="M3 5h18v14H3z M9 5v14" /></svg>
               </button>
             )}
             <nav className="toolbar-crumb" aria-label={t('workspace.breadcrumb')}>
               <span>STLA-TDM</span>
               <span aria-hidden="true">/</span>
-              <span>{project?.name ?? t(pathname === '/team' ? 'nav.team' : 'nav.overview')}</span>
+              <span>{project?.name ?? t(pathname === '/team' ? 'nav.team' : pathname === '/recycle-bin' ? 'nav.recycleBin' : 'nav.overview')}</span>
             </nav>
             <div className="header-right">
               <time dateTime={date.replaceAll('.', '-')}>{date}</time>
@@ -131,11 +211,11 @@ export function AppShell() {
             </div>
           </header>
           <main>
-            <div className="page" ref={page}>
+            <div className="page">
               {workspace.status === 'ready' && ['disconnected', 'readOnly'].includes(workspace.workspace.state) && (
                 <Alert role="status" type="warning" showIcon title={t('workspace.unreachable')} />
               )}
-              <Outlet />
+              <div ref={page}><Outlet /></div>
             </div>
           </main>
         </div>
@@ -153,7 +233,7 @@ export function AppShell() {
           </aside>
         </LayerDrawer>
       )}
-      <SharedStatus open={sharedOpen} onClose={() => setSharedOpen(false)} />
+      {sharedStatus}
     </ConfigProvider>
   )
 }

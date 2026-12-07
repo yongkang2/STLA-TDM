@@ -25,6 +25,7 @@ export function ProjectSearchBar({ projectId }: { projectId: string }) {
   const timer = useRef<number>(undefined)
   const composing = useRef(false)
   const submitted = useRef(q)
+  useEffect(() => () => window.clearTimeout(timer.current), [location.key])
 
   // A query that arrives from navigation (back, a shared link) replaces the draft; one this field just submitted does not.
   useEffect(() => {
@@ -32,8 +33,6 @@ export function ProjectSearchBar({ projectId }: { projectId: string }) {
     submitted.current = q
     setDraft(q)
   }, [q])
-
-  useEffect(() => () => window.clearTimeout(timer.current), [])
 
   const submit = (value: string) => {
     window.clearTimeout(timer.current)

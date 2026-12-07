@@ -46,7 +46,7 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
             var folder = state.RequireOpenFolder(p.ParentId);
             return Path.Combine(shared, project.DirectoryName, "resources", folder.DirectoryName);
         }
-        var e = state.Experiments.GetValueOrDefault(p.ParentId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
+        var e = state.ActiveRecord(p.ParentId) ?? throw new CommitConflictException(ErrorCodes.NotFound, "The test does not exist.");
         if (e.CategoryId.Length > 0 && state.Categories[e.CategoryId].Archived) throw new CommitConflictException(ErrorCodes.Archived, "The category is archived.");
         return ExperimentDirectory(shared, project, state, e);
     }
@@ -93,6 +93,7 @@ public sealed class UploadPublishHandler(CatalogService catalog, RosterStore ros
             pending.OpId, UploadActions.Publish, pending.TargetId, digest, memberId,
             receipts =>
             {
+                catalog.RequireOpenProjectAsync(sharedPath, pending.Scope).GetAwaiter().GetResult();
                 replayer.CatchUp(receipts);
                 replayer.Read(s =>
                 {
