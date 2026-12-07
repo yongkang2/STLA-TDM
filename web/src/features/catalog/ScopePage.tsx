@@ -1,6 +1,8 @@
 import { Segmented, Spin } from 'antd'
+import { useLayoutEffect, useRef } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { revealSection } from '../../app/motion.ts'
 import { StatusScreen } from '../account/StatusScreen.tsx'
 import { ExperimentsPanel } from '../experiments/ExperimentsPanel.tsx'
 import { ResourcesPanel } from '../resources/ResourcesPanel.tsx'
@@ -16,12 +18,20 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
   const [query] = useSearchParams()
   const navigate = useNavigate()
   const location = useLocation()
+  const content = useRef<HTMLElement>(null)
   const active =
     section === 'search'
       ? (location.state as { from?: string } | null)?.from?.startsWith('/resources/')
         ? 'resources'
         : 'experiments'
       : section
+  const lastView = useRef({ active, projectId })
+  useLayoutEffect(() => {
+    const previous = lastView.current
+    lastView.current = { active, projectId }
+    const animation = previous.projectId === projectId && previous.active !== active ? revealSection(content.current) : undefined
+    return () => animation?.cancel()
+  }, [active, projectId])
   if (state.status === 'error') return <StatusScreen state={state} retry={retry} />
   if (state.status === 'loading') return <Spin aria-label={t('common.loading')} />
   const project = state.catalog.projects.find((p) => p.id === projectId)
@@ -42,6 +52,8 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
       <ProjectHeading key={'heading-' + project.id} project={project} />
       <div className="project-toolbar">
         <Segmented
+          className="project-segments"
+          data-files={active === 'resources' || undefined}
           aria-label={t('project.workspace')}
           value={active}
           options={[
@@ -52,6 +64,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
         />
       <ProjectSearchBar key={'search-' + project.id} projectId={project.id} />
       </div>
+      <section ref={content} className="project-content">
       {section === 'search' ? (
         <SearchPage key={'results-' + project.id} />
       ) : section === 'resources' ? (
@@ -65,6 +78,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
       ) : (
         <ExperimentsPanel key={project.id} projectId={project.id} canRegister={!project.archived} />
       )}
+      </section>
     </section>
   )
 }

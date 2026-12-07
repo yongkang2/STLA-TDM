@@ -11,7 +11,7 @@ export function EntryPanel({ title, children }: { title: string; children: React
         <span className="brand-mark" role="img" aria-label={t('brand.stellantis')}>
           <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
         </span>
-        <span>{t('shared.workspaceName')}</span>
+        <span className="team-entry-identity"><b>{t('shared.workspaceName')}</b><small>STLA-TDM</small></span>
       </div>
       <div className="team-entry-form">
         <h1 id="team-entry-title" tabIndex={-1}>{title}</h1>

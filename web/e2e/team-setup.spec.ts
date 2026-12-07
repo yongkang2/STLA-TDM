@@ -137,6 +137,7 @@ test('uses two independent profiles to connect, approve, decline, revoke and rec
     await button(admin, 'Settings').click()
     await admin.getByRole('menuitem', { name: 'Shared drive' }).click()
     const drawer = admin.getByRole('dialog', { name: 'Shared drive' })
+    await drawer.getByRole('button', { name: 'Check now' }).click()
     await expect(drawer.getByText('Connected', { exact: true })).toBeVisible()
     await rename(share, moved)
     try {

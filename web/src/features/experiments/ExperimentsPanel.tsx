@@ -49,6 +49,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const [members, setMembers] = useState<MemberView[]>([])
   const [reloadKey, setReloadKey] = useState(0)
   const [opened, setOpened] = useState<Experiment>()
+  const [initialTab, setInitialTab] = useState<'details' | 'files'>('details')
   const [form, setForm] = useState<'create' | Experiment>()
   const [recycle, setRecycle] = useState<RecycleTarget>()
   const [notice, setNotice] = useState<'published' | 'local'>()
@@ -149,11 +150,13 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const canJudge = canRegister && open !== undefined && me?.memberId === open.registeredBy
 
   const syncText = (row: Experiment) => (row.syncState === 'synced' ? undefined : t(syncMessageKey(row.syncState, row.syncError)))
-  const openRecord = (row: Experiment) => {
+  const openRecord = (row: Experiment, tab: 'details' | 'files' = 'details') => {
+    setInitialTab(tab)
     setLinkFailure(undefined)
     setOpened(row)
   }
   const closeDrawer = () => {
+    setInitialTab('details')
     setOpened(undefined)
     setForm(undefined)
     if (linkedId) {
@@ -169,7 +172,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   }
 
   return (
-    <div>
+    <div className="ledger-panel">
       <div className="ledger-toolbar">
         <h2>{t('project.registration')} <span className="search-count" role="status">{t('ledger.count', { count: total })}</span></h2>
         <Select aria-label={t('ledger.col.validity')} style={{ minWidth: 140 }} value={filters.validity} onChange={(validity: Validity | '') => change({ validity })} options={[{ value: '', label: t('ledger.col.validity') }, ...(Object.keys(validityText) as Validity[]).map(v => ({ value: v, label: t(validityText[v]) }))]} />
@@ -229,8 +232,8 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               title: t('ledger.col.validity'),
               dataIndex: 'validity',
               render: (validity: Validity) => (
-                <span className="nowrap">
-                  <span className={`status-dot validity-${validity}`} aria-hidden="true" />{t(validityText[validity])}
+                <span className="ledger-validity" data-validity={validity}>
+                  <span aria-hidden="true">{validity === 'valid' ? '✓' : validity === 'invalid' ? '×' : '◷'}</span>{t(validityText[validity])}
                 </span>
               ),
             },
@@ -238,6 +241,11 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               title: t('ledger.col.files'),
               dataIndex: 'attachmentCount',
               align: 'right',
+              render: (count: number, row) => (
+                <button type="button" className="ledger-attachment" aria-label={`${t('ledger.col.files')}: ${count ?? 0}`} onClick={() => openRecord(row, 'files')}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="m8 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9 M6 15l8-8" /></svg>{count ?? 0}
+                </button>
+              ),
             },
             {
               title: t('ledger.field.comment'), dataIndex: 'comment', width: 210,
@@ -249,6 +257,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
 
       <ExperimentDrawer
         experiment={editing ?? open}
+        initialTab={initialTab}
         testName={open?.name ?? test?.name ?? t('project.registration')}
         fixedName={editing ? (editing.testId ? editing.name : undefined) : test?.name}
         form={editing ? 'edit' : form === 'create' ? 'create' : undefined}

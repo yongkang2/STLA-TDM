@@ -199,6 +199,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
             .map((n) => (
               <li key={n.id}>
                 <Link to={`/resources/${projectId}/${n.id}`} onClick={() => setUploadOpen(false)}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="M3 7V5h6l2 3h10v11H3z" /></svg>
                   <span>{displayName(n)}</span>
                 </Link>
               </li>

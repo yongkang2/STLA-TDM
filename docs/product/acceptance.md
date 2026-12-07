@@ -16,6 +16,8 @@ The same runner extends AC02 using two services with distinct disposable profile
 
 For the glass Overview check, seed two projects, a record and a regular upload. Verify the calendar and project filter, then follow the activity links to the record or folder and a project card to Test records. Resize, collapse and reopen the desktop sidebar. Reorder projects by drag and keyboard, reload, and verify the sidebar order while project cards retain catalog order. Check focus on closing the Projects popover and the narrow drawer. Review screenshots at 1440 and 390 CSS px and verify reduced-motion behavior.
 
+At 390 CSS px, verify that a day with more than three changes offers a control to expand and collapse its activity list. Open a record from the ledger to check its Details, Files and Record history tabs. Open the attachment count to go directly to Files, then verify that the original can be downloaded. With motion enabled, check the independent sidebar, selection and drawer transitions against the glass prototype.
+
 For the glass project check, create a described project as a member and an undescribed one from the sidebar, then restart and verify both Overview cards and project headers. Retry a create whose response was interrupted and verify one project. Confirm that the creating member cannot rename the project in the UI or API. As an administrator, open Rename, submit a second rename against the same version via the API, then submit the open dialog. The dialog explains the conflict and retains the proposed name. Reopen it to confirm the current name and perform a fresh rename with the same project ID and description.
 
 | ID | Scenario | Procedure and pass criteria |

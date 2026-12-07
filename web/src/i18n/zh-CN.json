@@ -1,4 +1,7 @@
 {
+  "overview.changeCount": "{count} 条",
+  "overview.showAll": "查看全部 {count} 条",
+  "overview.showLess": "收起",
   "nav.recycleBin": "回收站",
   "recycle.move": "移入回收站",
   "recycle.confirmProject": "将此项目移入回收站？",

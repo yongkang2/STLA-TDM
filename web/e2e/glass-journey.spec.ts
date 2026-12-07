@@ -54,6 +54,7 @@ test('finishes the glass journey and restores originals and an isolated offline 
     await admin.getByRole('menuitem', { name: 'Team approval' }).click()
     await button(admin, 'Approve').click()
     await admin.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click()
+    await expect(admin.getByRole('dialog')).toBeHidden()
     await button(member, 'Check again').click()
     await expect(member).toHaveURL(/\/overview$/)
 
@@ -106,6 +107,7 @@ test('finishes the glass journey and restores originals and an isolated offline 
     await details.getByRole('tab', { name: 'Details', exact: true }).click()
 
     const payload = Buffer.from('Glass journey original bytes')
+    await details.getByRole('tab', { name: /^Files ·/ }).click()
     await details.locator('input[type=file]:not([webkitdirectory])').setInputFiles({ name: 'journey-original.txt', mimeType: 'text/plain', buffer: payload })
     const original = details.getByRole('listitem').filter({ hasText: 'journey-original.txt' })
     await expect(original.getByRole('button', { name: 'Download', exact: true })).toBeVisible()
@@ -121,6 +123,7 @@ test('finishes the glass journey and restores originals and an isolated offline 
       opId: operation(), fields: { vin: 'JOURNEY-2', name: 'Retained record' },
     })).json()
     await member.goto(path + '?test=' + stillActive.id)
+    await details.getByRole('tab', { name: /^Files ·/ }).click()
     await details.locator('input[type=file]:not([webkitdirectory])').setInputFiles({ name: 'retained-original.txt', mimeType: 'text/plain', buffer: payload })
     await expect(details.getByRole('listitem').filter({ hasText: 'retained-original.txt' }).getByRole('button', { name: 'Download', exact: true })).toBeVisible()
     const [retainedAttachment] = await (await member.request.get(api + '/experiments/' + stillActive.id + '/uploads')).json()
@@ -283,7 +286,7 @@ test('finishes the glass journey and restores originals and an isolated offline 
     await admin.goto(path + '?test=' + record.id)
     await admin.getByRole('tab', { name: 'Record history' }).click()
     await expect(admin.getByRole('list', { name: 'Record history' }).getByText('Edited before upload', { exact: true })).toBeVisible()
-    await admin.getByRole('tab', { name: 'Details', exact: true }).click()
+    await admin.getByRole('tab', { name: /^Files ·/ }).click()
     const downloading = admin.waitForEvent('download')
     await admin.getByRole('listitem').filter({ hasText: 'journey-original.txt' }).getByRole('button', { name: 'Download', exact: true }).click()
     const download = await downloading

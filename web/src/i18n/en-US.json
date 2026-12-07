@@ -1,4 +1,7 @@
 {
+  "overview.changeCount": "{count} changes",
+  "overview.showAll": "Show all {count}",
+  "overview.showLess": "Show less",
   "nav.recycleBin": "Recycle bin",
   "recycle.move": "Move to recycle bin",
   "recycle.confirmProject": "Move this project to the recycle bin?",

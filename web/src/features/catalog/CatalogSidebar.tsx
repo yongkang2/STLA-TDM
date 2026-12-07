@@ -2,7 +2,7 @@ import { Tag } from 'antd'
 import gsap from 'gsap'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { motion, reducedMotion } from '../../app/motion.ts'
+import { reducedMotion } from '../../app/motion.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { NameDialog, type NameDialogSpec } from './NameDialog.tsx'
 import { projectCreateDialog } from './projectDialog.ts'
@@ -51,7 +51,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
       const top = before.get(row.dataset.projectId!)
       if (top === undefined) continue
       const offset = top - row.getBoundingClientRect().top
-      if (offset) gsap.fromTo(row, { y: offset }, { y: 0, duration: motion.enter, ease: motion.ease, clearProps: 'transform' })
+      if (offset) gsap.fromTo(row, { y: offset }, { y: 0, duration: 0.15, ease: 'ease-out', clearProps: 'transform' })
     }
   }, [order])
 
@@ -126,8 +126,10 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
           </button>
           {!rail && newButton}
         </div>
+        <div className="project-accordion" data-closed={!rail && !groupOpen || undefined}>
         <div ref={list} id={listId} className={rail ? 'project-list project-flyout glass-surface' : 'project-list'}
-          popover={rail ? 'auto' : undefined} hidden={!rail && !groupOpen}
+          popover={rail ? 'auto' : undefined} inert={!rail && !groupOpen}
+          aria-hidden={!rail && !groupOpen || undefined}
           role="region" aria-label={t('nav.projectList')} tabIndex={0}>
           {rail && <div className="project-flyout-heading"><strong>{t('nav.projects')}</strong>{newButton}</div>}
           {projects.map((project, index) => (
@@ -153,6 +155,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
               <Link to={'/experiments/' + encodeURIComponent(project.id)} className="project-link"
                 aria-current={project.id === currentProject ? 'page' : undefined}
                 onClick={() => { closeFlyout(); onNavigate() }}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="M3 7V5h6l2 3h10v11H3z" /></svg>
                 <span>{project.name}</span>
                 {project.archived && <Tag>{t('catalog.archivedTag')}</Tag>}
               </Link>
@@ -184,6 +187,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
               )}
             </div>
           ))}
+        </div>
         </div>
         <span className="sr-only" role="status">{announcement && t('nav.projectMoved', announcement)}</span>
       </div>

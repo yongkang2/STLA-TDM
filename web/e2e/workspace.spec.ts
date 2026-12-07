@@ -225,7 +225,10 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await page.goto('/overview')
   await page.getByRole('button', { name: 'Switch language: 中文' }).click()
   await expect(page.getByRole('heading', { name: '概览' })).toBeVisible()
-  await expect(page.getByRole('region', { name: '当日操作' }).getByRole('link', { name: /^Cold start/ })).toBeVisible()
+  const dailyChanges = page.getByRole('region', { name: '当日操作' })
+  await expect(dailyChanges.getByRole('button', { name: /^查看全部/ })).toBeVisible()
+  await dailyChanges.getByRole('button', { name: /^查看全部/ }).click()
+  await expect(dailyChanges.getByRole('link', { name: /^Cold start/ })).toBeVisible()
   await capture(page, testInfo.outputPath('overview-populated-zh-390.png'))
   await page.getByRole('button', { name: '显示侧栏' }).press('Enter')
   const navigation = page.getByRole('dialog', { name: '试验与资源' })
@@ -268,6 +271,7 @@ async function checkProject(page: Page) {
 async function capture(page: Page, path: string, fullPage = true) {
   // The browser calendar is fixed; retain real service audit times in the evidence.
   await page.evaluate(() => document.fonts.ready)
+  if (fullPage) await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({ path, fullPage, animations: 'disabled' })
   expect(await page.locator('html').evaluate(element => element.scrollWidth <= window.innerWidth)).toBe(true)
 }
