@@ -1,6 +1,6 @@
 import { theme, type ThemeConfig } from 'antd'
 
-// Values mirror the docs/DESIGN.md YAML; keep the two in sync.
+// Shared theme tokens; see docs/UI.md for visual requirements.
 export const tokens = {
   primary: '#3860C7',
   primaryHover: '#2F52AD',

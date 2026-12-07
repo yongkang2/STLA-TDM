@@ -54,7 +54,7 @@ function mount(
   return api
 }
 
-describe('Prototype A shell', () => {
+describe('Workspace shell', () => {
   it.each(['en-US', 'zh-CN'] as const)(
     'offers one project navigation model and account settings in %s',
     async (locale) => {
