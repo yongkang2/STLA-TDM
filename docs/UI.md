@@ -4,15 +4,17 @@
 
 The [glass prototype](../prototype/glass/index.html) is the visual reference for the current development interface, from sign-in and registration through team setup, project work and administration. Open the file locally and use the prototype navigator to select a screen. The navigator, sample data and layout comparison switch are demonstration controls.
 
+The approved refinements here govern account fields, the Projects header, sidebar label transitions, and the signed-in avatar. They supersede those details in the prototype. Existing routes, account and project actions, permissions, and stored data follow the same contracts.
+
 | Surface | Treatment | Reading order |
 | --- | --- | --- |
-| Account panel, toolbar and sidebar | Translucent blue-gray fill, narrow directional highlight and soft shadow. Keep the panel edge visible against the lightest background. | Preserve the account form layout, wordmark and background orbit. Keep labels and the password visibility control legible. |
+| Account panel, toolbar and sidebar | Translucent blue-gray fill, narrow directional highlight and soft shadow. Keep the panel edge visible against the lightest background. | Put persistent labels above the rounded, outlined account fields. Keep the leading icon, value and password visibility control in separate inline spaces. The wordmark and background orbit frame the form. |
 | Menu, confirmation and detail drawer | Carry the same edge lighting into the overlay. Give text and editable fields a denser backing. | Show the item or decision first, supporting context next and actions together. |
 | Calendar, project cards and tables | Use light, mostly opaque surfaces, fine dividers and restrained shadows. | In activity rows lead with the record name. Follow with the action, project and actor; align times separately. In project cards lead with the name and description, then counts and last update. |
 
 Give navigation items, folders and activity rows rounded hover and selection backgrounds. Center each icon in its collapsed hit area. A record's validity uses a localized label, icon and semantic color. A separate pending-sync label belongs to the affected record. Honor reduced transparency with solid surfaces and maintain visible boundaries and focus in forced colors.
 
-The desktop glass sidebar starts at 238 CSS px, resizes from 200 to 360 px and collapses to a 64 px rail. Reproduce the approved prototype's separate sidebar, selection and reorder transitions, including their timing and easing. Do not replace them with one shared animation if that changes the result. Below 1024 CSS px the navigation uses a left drawer. The account pages use the light glass palette and retain the established form layout.
+The desktop glass sidebar starts at 238 CSS px, resizes from 200 to 360 px and collapses to a 64 px rail. Keep the prototype's separate sidebar width, selection and reorder transitions. Below 1024 CSS px the navigation uses a left drawer. The account pages use the light glass palette.
 
 ## Theme implementation
 
@@ -44,7 +46,7 @@ Record details/forms use LayerDrawer, short name/destination decisions LayerModa
 
 ### Motion
 
-Match the approved prototype's transitions and reduced-motion behavior. The implementation may use CSS or GSAP, but the choice must preserve each interaction's visible result. Avoid looping business-page decoration. Sign-in retains its existing entrance and replay behavior.
+Match the approved prototype's transitions and reduced-motion behavior where this specification leaves them in effect. Keep sign-in entrance and replay behavior.
 
 ## Verification
 
@@ -52,11 +54,11 @@ Compare the development interface with the approved glass prototype at 1440 and 
 
 ## Interaction contract
 
-The PRD owns business rules. Use the approved Glass prototype for visual and transition decisions.
+The PRD owns business rules. Apply the refinements below and use the approved Glass prototype for the remaining visual and transition decisions.
 
 ## Glass redesign interaction rules
 
-- Move one selection highlight between sidebar items or tabs. Keep the labels still. When the sidebar collapses, fade its labels, align the icons and expand the content in the same transition. The collapsed Projects icon opens its submenu directly. Preserve keyboard access and an accessible name for every icon-only action.
+- Move one selection highlight between sidebar items or tabs. Keep the labels still. Fade sidebar labels early during collapse and reveal them after the panel starts to widen during expansion. Align the icons and move the content in the same transition. The collapsed Projects icon opens its submenu directly. Preserve keyboard access and an accessible name for every icon-only action.
 - Expand project groups with a rotating chevron. Edge dragging resizes the desktop sidebar; when a project is reordered, adjacent rows move aside and settle into the new order.
 - Pressed buttons compress slightly and settle on release. Menus open near their trigger and record drawers enter from the side. Keep the brief spring response on controls and the quiet reveal on reading content as shown in the prototype. Rapid input must settle on the last selection. With reduced motion, show the final state immediately.
 - For an empty ledger, offer New record to an authorized editor. For an empty search or filter result, offer the matching clear action. Track pending synchronization on each affected record independently of its validity judgment.
@@ -71,9 +73,9 @@ Overview is the signed-in landing page. A full month calendar and selected day's
 
 ### Navigation Hierarchy
 
-The sidebar has the Stellantis wordmark, Overview and a collapsible Projects disclosure with folder icon, chevron, independent New project action and scrolling list. Archived projects remain listed. The bottom account row settings menu offers Team approval and Recycle bin to online administrators, Shared folder and Sign out. Shared folder reuses the path, check, change and sync-status dialog. The toolbar shows `STLA-TDM / Overview` or the project name, local date `YYYY.MM.DD` and language toggle. Unavailable shared storage shows a page-top banner.
+The sidebar has the Stellantis wordmark, Overview and a collapsible Projects group. Its title button shows a folder and a chevron beside the title. The trailing plus opens New project. In the scrolling list and rail flyout, project names use one line with an ellipsis at the available width. Truncated names show the full value on hover or keyboard focus. The folder, archive tag and reorder grip keep their places. The account row shows the name and localized role beside a fixed person avatar for members and a person with a shield for administrators. The account menu offers Team approval and Recycle bin to online administrators, Shared folder and Sign out. Shared folder reuses the path, check, change and sync-status dialog. The toolbar shows `STLA-TDM / Overview` or the project name, local date `YYYY.MM.DD` and language toggle. Unavailable shared storage shows a page-top banner.
 
-On screens narrower than 1024 CSS px, a toolbar button opens navigation in a left drawer, with a named dialog, focus containment, Escape/backdrop dismissal and focus restoration. Selecting a project closes the drawer.
+On screens narrower than 1024 CSS px, a toolbar button opens navigation in a left drawer, with a named dialog, focus containment, Escape/backdrop dismissal and focus restoration. Escape dismisses an open project-name tooltip first. Selecting a project closes the drawer.
 
 ### Area Responsibilities
 

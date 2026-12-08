@@ -250,6 +250,54 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     return marker && active ? Math.abs(marker.y - active.y) : 99
   }).toBeLessThan(2)
 
+  const longName = '低温冷却标定数据复核 Calibration'
+  await call('POST', '/api/projects', { opId: operation(), name: longName })
+  await page.goto('/overview')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const longLink = sidebar.getByRole('link', { name: longName, exact: true })
+  const name = longLink.locator('.project-name')
+  const clipped = () => name.evaluate((label) => label.scrollWidth > label.clientWidth)
+  const fullName = page.getByRole('tooltip').filter({ hasText: longName })
+  await resize.press('Home')
+  await expect(name).toHaveCSS('white-space', 'nowrap')
+  await expect(name).toHaveCSS('text-overflow', 'ellipsis')
+  await expect.poll(clipped).toBe(true)
+  await longLink.hover()
+  await expect(fullName).toBeVisible()
+  await capture(page, testInfo.outputPath('sidebar-truncated-1440.png'))
+  await resize.press('End')
+  await expect.poll(clipped).toBe(false)
+  await longLink.focus()
+  await expect(fullName).toBeHidden()
+  await sidebar.getByRole('button', { name: 'Collapse sidebar' }).press('Enter')
+  await projects.press('Enter')
+  await longLink.focus()
+  await expect(fullName).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(longLink).toBeHidden()
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const labelOpacity = await sidebar.evaluate(async (element) => {
+    const button = element.querySelector<HTMLButtonElement>('.sidebar-toggle')!
+    const label = element.querySelector('.nav-item .navigation-label')!
+    button.click()
+    await new Promise(requestAnimationFrame)
+    void getComputedStyle(label).opacity
+    const fade = label.getAnimations().find((animation) => animation instanceof CSSTransition && animation.transitionProperty === 'opacity')!
+    fade.pause()
+    await fade.ready
+    fade.currentTime = 40
+    const beforeReveal = Number(getComputedStyle(label).opacity)
+    fade.currentTime = 125
+    const duringReveal = Number(getComputedStyle(label).opacity)
+    fade.finish()
+    return { beforeReveal, duringReveal }
+  })
+  expect(labelOpacity.beforeReveal).toBe(0)
+  expect(labelOpacity.duringReveal).toBeGreaterThan(0)
+  expect(labelOpacity.duringReveal).toBeLessThan(1)
+  await expect(sidebar).toHaveCSS('width', '360px')
+
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/overview')
@@ -263,7 +311,12 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await page.getByRole('button', { name: '显示侧栏' }).press('Enter')
   const navigation = page.getByRole('dialog', { name: '试验与资源' })
   await expect(navigation.getByRole('link', { name: 'Aero pilot', exact: true })).toBeVisible()
+  await navigation.getByRole('link', { name: longName, exact: true }).hover()
+  await expect(fullName).toBeVisible()
   await capture(page, testInfo.outputPath('overview-navigation-zh-390.png'), false)
+  await page.keyboard.press('Escape')
+  await expect(fullName).toBeHidden()
+  await expect(navigation).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: '显示侧栏' })).toBeFocused()
 })

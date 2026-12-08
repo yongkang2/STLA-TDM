@@ -606,40 +606,39 @@ h2 {
   text-align: left;
 }
 
-.login-field {
+.login-field label {
+  display: block;
+  margin-bottom: var(--space-xxs);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.login-field-control {
   position: relative;
-  padding-top: var(--space-md);
 }
 
 .login-field input {
   display: block;
   width: 100%;
   min-height: 2.5rem;
-  padding: 0.4rem 0 0.4rem 1.75rem;
+  padding: 0.4rem 0.75rem 0.4rem 2.125rem;
   font: inherit;
   color: var(--text);
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
+  background: #f7fbff80;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
 }
 
 .login-field input:hover {
-  border-bottom-color: var(--text);
+  border-color: var(--muted);
 }
 
 .login-field input:focus {
-  border-bottom-color: var(--link);
-  box-shadow: 0 2px 0 var(--focus);
-}
-
-.login-field input:focus-visible {
-  outline: 2px solid transparent;
-  outline-offset: -2px;
+  border-color: var(--link);
 }
 
 .login-field input[aria-invalid='true'] {
-  border-bottom-color: var(--danger);
+  border-color: var(--danger);
 }
 
 .login-field input:-webkit-autofill {
@@ -648,38 +647,18 @@ h2 {
   box-shadow: 0 0 0 100px #edf4fb inset;
 }
 
-.login-field input:-webkit-autofill:focus {
-  box-shadow: 0 0 0 100px #edf4fb inset, 0 2px 0 var(--focus);
-}
-
-.login-field > svg {
+.login-field-control > svg {
   position: absolute;
-  left: 0;
-  top: 1.75rem;
+  inset-inline-start: 0.75rem;
+  inset-block: 0;
+  margin-block: auto;
   width: 1rem;
   height: 1rem;
   color: var(--muted);
   pointer-events: none;
 }
 
-.login-field label {
-  position: absolute;
-  left: 1.75rem;
-  top: 1.625rem;
-  color: var(--muted);
-  pointer-events: none;
-  transition: transform var(--feedback-duration) ease-out, color var(--feedback-duration) ease-out;
-  transform-origin: left bottom;
-}
-
-.login-field input:focus ~ label,
-.login-field input:not(:placeholder-shown) ~ label,
-.login-field input:-webkit-autofill ~ label {
-  transform: translate(-1.75rem, -1.5rem) scale(0.857);
-}
-
-.login-field input:focus ~ label,
-.login-field:focus-within > svg {
+.login-field-control:focus-within > svg {
   color: var(--link);
 }
 
@@ -691,12 +670,13 @@ h2 {
   display: none;
 }
 
-.login-password .password-toggle {
+.login-password button.password-toggle {
   position: absolute;
-  right: 0;
-  top: var(--space-md);
-  width: 2.5rem;
-  height: 2.5rem;
+  inset-inline-end: 0.25rem;
+  inset-block: 0;
+  margin-block: auto;
+  width: 2rem;
+  height: 2rem;
   padding: 0;
   display: grid;
   place-items: center;
@@ -1503,7 +1483,8 @@ html.shell-light .ant-dropdown .ant-dropdown-menu {
 button.account-trigger { border-radius: 10px; }
 .account-trigger .navigation-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-trigger small { display: block; color: var(--muted); }
-.account-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: #d6e3f2; color: #244681; font-weight: 650; }
+.account-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: #d6e3f2; color: #244681; }
+.account-avatar svg { width: 20px; height: 20px; }
 .workspace-content {
   margin-inline-start: var(--workspace-nav-space);
   flex: 1;
@@ -1653,11 +1634,6 @@ button.project-actions { display: grid; place-items: center; width: 36px; height
   padding: 0 6px 0 10px;
 }
 
-.sidebar-brand .brand-mark,
-.navigation-label {
-  transition: opacity 130ms ease-out;
-}
-
 .navigation-drawer .sidebar-brand .brand-mark {
   margin: 0;
 }
@@ -1700,10 +1676,18 @@ button.project-actions { display: grid; place-items: center; width: 36px; height
   flex: none;
 }
 
+.workspace-navigation .project-group-toggle { min-width: 0; overflow: hidden; }
+
+.project-group-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  white-space: nowrap;
+}
+
 .workspace-navigation .project-chevron {
   width: 0.875rem;
   height: 0.875rem;
-  margin-inline-start: auto;
   transition: transform 220ms cubic-bezier(.22, 1.32, .32, 1);
 }
 
@@ -1743,7 +1727,6 @@ button.project-actions { display: grid; place-items: center; width: 36px; height
 
 .workspace-navigation .project-link {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
@@ -1755,9 +1738,14 @@ button.project-actions { display: grid; place-items: center; width: 36px; height
 
 .workspace-navigation .project-link svg { flex: none; width: 16px; height: 16px; }
 
-.workspace-navigation .project-link span:first-child {
-  overflow-wrap: anywhere;
+.project-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
+
+.project-link > .ant-tag { flex: none; margin-inline-end: 0; }
 
 .workspace-navigation a:hover,
 .workspace-navigation a:focus-visible,
@@ -1798,33 +1786,29 @@ button.project-grip {
   text-overflow: ellipsis;
 }
 
-.prototype-workspace[data-rail] .sidebar {
-  padding-inline: 10px;
-}
+.sidebar .brand-mark { flex-shrink: 1; }
+.sidebar .sidebar-toggle { margin-inline-start: auto; }
+.sidebar .navigation-label { min-width: 0; overflow: hidden; white-space: nowrap; }
+.sidebar .nav-item { overflow: hidden; }
 
-.prototype-workspace[data-rail] :is(.sidebar-toggle, .account-trigger) { justify-content: center; padding-inline: 0; }
+.prototype-workspace[data-rail] .sidebar :is(.sidebar-brand, .account-trigger) { padding-inline: 7px; }
+.prototype-workspace[data-rail] .workspace-navigation :is(.nav-item, .project-group-toggle) { padding-inline: 14px; }
 
-.prototype-workspace[data-rail] .sidebar-brand,
-.prototype-workspace[data-rail] .account-row,
-.prototype-workspace[data-rail] :is(.nav-item, .project-group-toggle) {
-  justify-content: center;
-  padding-inline: 0;
-  gap: 0;
-}
-
-.prototype-workspace[data-rail] .sidebar :is(.navigation-label, .brand-mark) {
-  position: absolute;
+.prototype-workspace[data-rail] .sidebar :is(.navigation-label, .brand-mark, .project-accordion) {
   opacity: 0;
   pointer-events: none;
 }
 
 .workspace-navigation .project-flyout {
   position: fixed;
+  display: flex;
+  flex-direction: column;
   inset: clamp(12px, var(--flyout-top, 112px), calc(100dvh - 180px)) auto auto 84px;
   margin: 0;
   width: 16rem;
   max-height: min(22rem, calc(100dvh - var(--flyout-top, 112px) - 16px));
   padding: var(--space-xs);
+  overflow: visible;
   border-radius: 12px;
   background-color: #eaf1f8;
   color: var(--text);
@@ -1840,6 +1824,8 @@ button.project-grip {
   justify-content: space-between;
   padding: 0 var(--space-xs);
 }
+
+.project-flyout-rows { min-height: 0; overflow-y: auto; }
 
 .workspace-navigation .project-flyout [aria-current='page'] {
   background: #d3e2f3;
@@ -1883,7 +1869,13 @@ button.project-grip {
   .prototype-workspace:not([data-resizing]) .sidebar { transition: width 220ms cubic-bezier(.22,.72,.2,1); }
   .prototype-workspace:not([data-resizing]) .workspace-content { transition: margin-inline-start 220ms cubic-bezier(.22,.72,.2,1); }
   .prototype-workspace:not([data-resizing]) .topbar { transition: inset-inline-start 220ms cubic-bezier(.22,.72,.2,1); }
+  .sidebar :is(.sidebar-brand, .account-trigger, .nav-item, .project-group-toggle) {
+    transition: padding-inline-start 220ms cubic-bezier(.22,.72,.2,1), padding-inline-end 220ms cubic-bezier(.22,.72,.2,1), background-color var(--feedback-duration) ease-out, color var(--feedback-duration) ease-out;
+  }
   .project-accordion { transition: grid-template-rows 220ms cubic-bezier(.22,.72,.2,1); }
+  .sidebar :is(.navigation-label, .brand-mark) { transition: opacity 120ms ease-out 75ms; }
+  .sidebar .project-accordion { transition: grid-template-rows 220ms cubic-bezier(.22,.72,.2,1), opacity 120ms ease-out 75ms; }
+  .prototype-workspace[data-rail] .sidebar :is(.navigation-label, .brand-mark, .project-accordion) { transition-delay: 0ms; }
   .project-segments::before { transition: transform 220ms cubic-bezier(.22,1.32,.32,1); }
   .overview .project-card { transition: transform 280ms cubic-bezier(.22,1.32,.32,1), box-shadow 220ms var(--workspace-settle); }
   .overview .project-card:hover { transform: translateY(-2px); box-shadow: 0 7px 19px #31496817; }

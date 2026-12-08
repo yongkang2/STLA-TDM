@@ -125,7 +125,7 @@ The browser buckets items by its own local date. The web feature lives in `web/s
 
 ### Account screens
 
-`/login` hosts sign-in and registration. Both modes use `AuthField` for labeled inputs, field feedback and the keyboard-operated password visibility button. `web/src/app/glass.css` owns the shared glass surface and button treatments, including the opaque and reduced-motion variants. The light account palette and form layout are scoped to the account page. Language changes update the existing fields in place, and switching between sign-in and registration clears the password and resets its visibility.
+`/login` hosts sign-in and registration. Both modes use `AuthField` for persistent labels above inputs, field feedback and the keyboard-operated password visibility button. `web/src/app/glass.css` owns the shared glass surface and button treatments, including the opaque and reduced-motion variants. The light account palette and form layout are scoped to the account page. Language changes update the existing fields in place, and switching between sign-in and registration clears the password and resets its visibility.
 
 An interrupted registration can leave an account saved even when the browser receives no confirmation. The form retains input and prompts the user to try signing in with the same credentials or retry registration. The existing account service handles both actions and still rejects duplicate usernames. Remembered sessions and protected destinations use the existing session and routing contracts.
 
@@ -157,5 +157,5 @@ The UI renders each code through the `error.<code>` message keys, and the server
 - Never stack overlays for one task. Forms and confirmations that need space for error and retry feedback replace the drawer content and return to it. Use `Popconfirm` next to the action for a short confirmation without that feedback.
 - A drawer gives its context (for example the test) through `context` and names the record or form in `title`. A route-level page shows its parent in the breadcrumb and returns there when done.
 - An overlay stays mounted while it animates out. Drive it with a separate open flag, or keep the last shown data in state, so its content does not disappear mid-exit.
-- Match the approved prototype's animated properties, direction, timing, easing and reduced-motion behavior for each control. Use CSS or GSAP as appropriate; do not force a shared easing or duration where it changes the prototype. The sidebar may animate width where the prototype does. Do not add looping or decorative motion.
+- Match each control's animated properties, direction, timing, easing and reduced-motion behavior in the UI contract and its reference prototype. Use CSS or GSAP as appropriate, preserving each control's easing and duration. The desktop sidebar animates width and fades labels in after it starts to widen. Do not add looping or decorative motion.
 - Keep spacing on the 4 px scale from the `--space-*` tokens, and use the text roles (`--text`, `--muted`) instead of opacity for secondary text.

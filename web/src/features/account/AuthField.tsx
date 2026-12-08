@@ -28,7 +28,6 @@ interface AuthFieldProps {
   inputRef?: Ref<HTMLInputElement>
 }
 
-// Underline input whose label floats up when the field is focused or filled.
 export function AuthField({ id, label, icon, value, onChange, autoComplete, error, password, inputRef }: AuthFieldProps) {
   const { t } = useI18n()
   const [revealed, setRevealed] = useState(false)
@@ -36,41 +35,42 @@ export function AuthField({ id, label, icon, value, onChange, autoComplete, erro
 
   return (
     <div className={`login-field${password ? ' login-password' : ''}`}>
-      {icons[icon]}
-      <input
-        ref={inputRef}
-        id={id}
-        name={id}
-        placeholder=" "
-        type={password && !revealed ? 'password' : 'text'}
-        autoComplete={autoComplete}
-        autoCorrect="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        required
-        value={value}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? errorId : undefined}
-        onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value)}
-      />
       <label htmlFor={id}>{label}</label>
-      {password && (
-        <button
-          type="button"
-          className="glass-button password-toggle"
-          aria-label={t('auth.showPassword')}
-          aria-pressed={revealed}
-          aria-controls={id}
-          title={t(revealed ? 'auth.hidePassword' : 'auth.showPassword')}
-          onClick={() => setRevealed((shown) => !shown)}
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z" />
-            <circle cx="12" cy="12" r="2.5" />
-            {revealed && <path d="m3 3 18 18" />}
-          </svg>
-        </button>
-      )}
+      <div className="login-field-control">
+        {icons[icon]}
+        <input
+          ref={inputRef}
+          id={id}
+          name={id}
+          type={password && !revealed ? 'password' : 'text'}
+          autoComplete={autoComplete}
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+          value={value}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value)}
+        />
+        {password && (
+          <button
+            type="button"
+            className="glass-button password-toggle"
+            aria-label={t('auth.showPassword')}
+            aria-pressed={revealed}
+            aria-controls={id}
+            title={t(revealed ? 'auth.hidePassword' : 'auth.showPassword')}
+            onClick={() => setRevealed((shown) => !shown)}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z" />
+              <circle cx="12" cy="12" r="2.5" />
+              {revealed && <path d="m3 3 18 18" />}
+            </svg>
+          </button>
+        )}
+      </div>
       <p className="field-error" id={errorId} aria-live="polite">
         {error}
       </p>
