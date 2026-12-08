@@ -343,7 +343,6 @@
   "nav.overview": "概览",
   "nav.projects": "项目",
   "nav.projectList": "项目列表",
-  "nav.moveProject": "调整 {name} 的顺序",
   "nav.projectMoved": "{name} 已移至第 {position} 位，共 {total} 个项目",
   "overview.title": "概览",
   "overview.calendar": "活动日历",

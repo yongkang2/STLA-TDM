@@ -93,7 +93,6 @@ export function AppShell() {
             {approved
               ? <Link className="team-entry-link" to="/overview">{t('nav.overview')}</Link>
               : <button type="button" className="glass-button" disabled={signingOut} onClick={() => void leave()}>{t('auth.signOut')}</button>}
-            <LanguageToggle glass />
           </header>
           <main className="team-entry-main"><Outlet /></main>
         </div>

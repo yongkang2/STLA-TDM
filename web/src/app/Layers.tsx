@@ -3,7 +3,6 @@ import gsap from 'gsap'
 import { CustomEase } from 'gsap/CustomEase'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { reducedMotion } from './motion.ts'
-import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
 
 /*
  * Overlay layers, chosen by how much the content holds and whether the page must stay readable beside it:
@@ -92,7 +91,7 @@ export function LayerDrawer({ open, title, context, children, extra, footer, roo
             <span className="layer-heading">{title}</span>
           </span>
         }
-        extra={<div className="layer-header-actions">{extra}<LanguageToggle /></div>}
+        extra={extra}
         footer={footer}
       >
         {children}

@@ -343,7 +343,6 @@
   "nav.overview": "Overview",
   "nav.projects": "Projects",
   "nav.projectList": "Project list",
-  "nav.moveProject": "Reorder {name}",
   "nav.projectMoved": "{name}, position {position} of {total}",
   "overview.title": "Overview",
   "overview.calendar": "Activity calendar",

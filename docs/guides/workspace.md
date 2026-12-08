@@ -2,7 +2,7 @@
 
 Sign in using the existing local account and approved device. Overview opens with a month calendar, daily activity and project cards. Filter by project or open a card. Create projects from the sidebar or beside the cards. The account settings menu opens Team approval and Recycle bin (online administrators), Shared folder and Sign out.
 
-On desktop, drag the sidebar's right edge or focus it and use Left and Right to resize. Collapse the sidebar to an icon rail and use its Projects button to open the project list. Drag a project's grip or focus it and use Up and Down to change the order. The browser remembers your order for the signed-in local account. On narrow screens, open navigation from the toolbar and press Escape or select a destination to close it.
+On desktop, drag the sidebar's right edge or focus it and use Left and Right to resize. Collapse the sidebar to an icon rail and use its Projects button to open the project list. Drag a project row or focus its link and use Alt+Up or Alt+Down to change the order. The browser remembers your order for the signed-in local account. On narrow screens, open navigation from the toolbar and press Escape or select a destination to close it.
 
 When creating a project, you can add a description. Overview and the project header show the saved text. Online administrators can rename an active project from Project actions in its header. If another administrator changed the project while you were editing, close the dialog and check the current name before trying again.
 

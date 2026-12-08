@@ -4,7 +4,7 @@
 
 The [glass prototype](../prototype/glass/index.html) is the visual reference for the current development interface, from sign-in and registration through team setup, project work and administration. Open the file locally and use the prototype navigator to select a screen. The navigator, sample data and layout comparison switch are demonstration controls.
 
-The approved refinements here govern account fields, the Projects header, sidebar label transitions, and the signed-in avatar. They supersede those details in the prototype. Existing routes, account and project actions, permissions, and stored data follow the same contracts.
+The approved refinements here govern account fields, the Projects header, sidebar label transitions, and the signed-in avatar, focus and hover treatments, drawer corners, and the language switch. They supersede those details in the prototype. Existing routes, account and project actions, permissions, and stored data follow the same contracts.
 
 | Surface | Treatment | Reading order |
 | --- | --- | --- |
@@ -38,11 +38,11 @@ Below 1024 px use the left navigation drawer, 16 px page margins and wrapping pr
 
 ### Language Toggle
 
-Show the target language, EN or 中文, with the existing accessible name and preference behavior. Preserve forms when switched.
+Show a globe and the target language, EN or 中文, in the signed-in workspace toolbar. Account, team entry and drawer views follow the active language. Preserve workspace state when switched.
 
 ### Overlay Levels
 
-Record details/forms use LayerDrawer, short name/destination decisions LayerModal. Workspace overlays use light surfaces, a subtle border and the existing level-specific scrim/shadow. The [interaction contract](#components-and-feedback) owns focus, dismissal and flow.
+The exposed drawer edges share the rounded shape of the drawer surface and its shadow. Record details/forms use LayerDrawer, short name/destination decisions LayerModal. Workspace overlays use light surfaces, a subtle border and the existing level-specific scrim/shadow. The [interaction contract](#components-and-feedback) owns focus, dismissal and flow.
 
 ### Motion
 
@@ -73,7 +73,7 @@ Overview is the signed-in landing page. A full month calendar and selected day's
 
 ### Navigation Hierarchy
 
-The sidebar has the Stellantis wordmark, Overview and a collapsible Projects group. Its title button shows a folder and a chevron beside the title. The trailing plus opens New project. In the scrolling list and rail flyout, project names use one line with an ellipsis at the available width. Truncated names show the full value on hover or keyboard focus. The folder, archive tag and reorder grip keep their places. The account row shows the name and localized role beside a fixed person avatar for members and a person with a shield for administrators. The account menu offers Team approval and Recycle bin to online administrators, Shared folder and Sign out. Shared folder reuses the path, check, change and sync-status dialog. The toolbar shows `STLA-TDM / Overview` or the project name, local date `YYYY.MM.DD` and language toggle. Unavailable shared storage shows a page-top banner.
+The sidebar has the Stellantis wordmark, Overview and a collapsible Projects group. Its title button shows a folder and a chevron beside the title. The title and the trailing New project button share one rounded hover surface with separate click areas. In the scrolling list and rail flyout, project names use one line with an ellipsis at the available width. Truncated names show the full value on hover or keyboard focus. Drag the project row to reorder it, or focus its link and press Alt+Up or Alt+Down. The folder icon and archive tag retain their space. The account row shows the name and localized role beside a fixed person avatar for members and a person with a shield for administrators. The account menu offers Team approval and Recycle bin to online administrators, Shared folder and Sign out. Shared folder reuses the path, check, change and sync-status dialog. The toolbar shows `STLA-TDM / Overview` or the project name, local date `YYYY.MM.DD` and language toggle. Unavailable shared storage shows a page-top banner.
 
 On screens narrower than 1024 CSS px, a toolbar button opens navigation in a left drawer, with a named dialog, focus containment, Escape/backdrop dismissal and focus restoration. Escape dismisses an open project-name tooltip first. Selecting a project closes the drawer.
 

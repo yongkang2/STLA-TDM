@@ -1,7 +1,7 @@
 import { Tag, Tooltip } from 'antd'
 import gsap from 'gsap'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, type LinkProps } from 'react-router'
 import type { ProjectView } from '../../api/catalog.ts'
 import { reducedMotion } from '../../app/motion.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
@@ -18,11 +18,11 @@ function readOrder(key: string): string[] {
   }
 }
 
-function ProjectLink({ project, current, onNavigate }: {
+function ProjectLink({ project, current, onNavigate, ...interaction }: {
   project: ProjectView
   current: boolean
   onNavigate: () => void
-}) {
+} & Pick<LinkProps, 'draggable' | 'onDragStart' | 'onDragEnd' | 'onKeyDown' | 'aria-keyshortcuts'>) {
   const { t } = useI18n()
   const name = useRef<HTMLSpanElement>(null)
   const [truncated, setTruncated] = useState(false)
@@ -40,7 +40,7 @@ function ProjectLink({ project, current, onNavigate }: {
     <Tooltip title={truncated ? project.name : undefined} trigger={['hover', 'focus']} placement="topLeft" mouseEnterDelay={0.35}
       getPopupContainer={(trigger) => trigger.closest<HTMLElement>('.project-flyout') ?? document.body}
       styles={{ root: { maxWidth: 'min(250px, calc(100vw - 3rem))' }, container: { overflowWrap: 'anywhere' } }}>
-      <Link to={'/experiments/' + encodeURIComponent(project.id)} className="project-link"
+      <Link {...interaction} to={'/experiments/' + encodeURIComponent(project.id)} className="project-link"
         aria-current={current ? 'page' : undefined} onClick={onNavigate}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="M3 7V5h6l2 3h10v11H3z" /></svg>
         <span className="project-name" ref={name}>{project.name}</span>
@@ -73,7 +73,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
   const visibleList = rail ? flyout : list
   const dragProject = useRef<string>(null)
   const previousTop = useRef<Map<string, number>>(null)
-  const movedControl = useRef<HTMLButtonElement | null>(null)
+  const movedControl = useRef<HTMLAnchorElement | null>(null)
 
   useLayoutEffect(() => {
     if (movedControl.current) {
@@ -156,41 +156,31 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
         setDropTarget(undefined)
       }}
     >
-      <ProjectLink project={project} current={project.id === currentProject}
-        onNavigate={() => { closeFlyout(); onNavigate() }} />
-      {projects.length > 1 && (
-        <button type="button" className="glass-button project-grip" draggable
-          title={t('nav.moveProject', { name: project.name })}
-          aria-label={t('nav.moveProject', { name: project.name })}
-          aria-keyshortcuts="ArrowUp ArrowDown"
-          onDragStart={(event) => {
-            dragProject.current = project.id
-            event.dataTransfer.setData('text/plain', project.id)
-            event.dataTransfer.effectAllowed = 'move'
-          }}
-          onDragEnd={() => { dragProject.current = null; setDropTarget(undefined) }}
-          onKeyDown={(event) => {
-            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-            event.preventDefault()
-            const target = index + (event.key === 'ArrowUp' ? -1 : 1)
-            if (target < 0 || target >= projects.length) return
-            movedControl.current = event.currentTarget
-            move(project.id, target)
-          }}>
-          <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
-            <circle cx="6" cy="4" r="1" /><circle cx="10" cy="4" r="1" />
-            <circle cx="6" cy="8" r="1" /><circle cx="10" cy="8" r="1" />
-            <circle cx="6" cy="12" r="1" /><circle cx="10" cy="12" r="1" />
-          </svg>
-        </button>
-      )}
+      <ProjectLink project={project} current={project.id === currentProject} draggable={projects.length > 1}
+        onNavigate={() => { closeFlyout(); onNavigate() }}
+        aria-keyshortcuts={projects.length > 1 ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+        onDragStart={(event) => {
+          dragProject.current = project.id
+          event.dataTransfer.setData('text/plain', project.id)
+          event.dataTransfer.effectAllowed = 'move'
+        }}
+        onDragEnd={() => { dragProject.current = null; setDropTarget(undefined) }}
+        onKeyDown={(event) => {
+          if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
+          event.preventDefault()
+          const target = index + (event.key === 'ArrowUp' ? -1 : 1)
+          if (target < 0 || target >= projects.length) return
+          movedControl.current = event.currentTarget
+          move(project.id, target)
+        }} />
     </div>
   ))
 
   return (
     <div className="catalog-sidebar">
       <div className="project-group">
-        <div className="project-group-head">
+        <div className="project-group-head" data-nav-active={(rail || !groupOpen) && projects.some((project) => project.id === currentProject) || undefined}>
           <button
             type="button"
             className="project-group-toggle"
@@ -198,7 +188,6 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
             aria-expanded={rail ? undefined : groupOpen}
             aria-controls={rail ? flyoutId : listId}
             popoverTarget={rail ? flyoutId : undefined}
-            data-nav-active={(rail || !groupOpen) && projects.some((project) => project.id === currentProject) || undefined}
             onClick={(event) => {
               if (rail) flyout.current?.style.setProperty('--flyout-top', event.currentTarget.getBoundingClientRect().top + 'px')
               else setGroupOpen((open) => !open)

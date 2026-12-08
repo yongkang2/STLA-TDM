@@ -6,6 +6,16 @@ const password = 'Glass-team-local-2026'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const sharedFolder = (page: Page) => page.getByRole('textbox', { name: 'Shared folder', exact: true })
 
+async function setAccountLanguage(page: Page, locale: 'zh-CN' | 'en-US') {
+  const session = await (await page.request.get('/api/session')).json()
+  const response = await page.request.put('/api/account/locale', {
+    headers: { Origin: new URL(page.url()).origin, 'X-CSRF-TOKEN': session.csrfToken },
+    data: { locale },
+  })
+  await expect(response).toBeOK()
+  await page.reload()
+}
+
 async function registerAndSignIn(page: Page, username: string, name: string) {
   await page.goto('/login')
   await button(page, 'Register').click()
@@ -51,12 +61,15 @@ test('uses two independent profiles to connect, approve, decline, revoke and rec
     const statuses = await Promise.all([admin, applicant].map(async (page) => (await page.request.get('/api/team')).json()))
     expect(statuses[0].deviceId).not.toBe(statuses[1].deviceId)
     await applicant.goto('/setup')
-    await sharedFolder(applicant).fill(share)
-    await applicant.getByRole('button', { name: 'Switch language: 中文' }).click()
+    await expect(applicant.getByRole('button', { name: /Switch language/ })).toHaveCount(0)
+    await setAccountLanguage(applicant, 'zh-CN')
+    await applicant.getByRole('textbox', { name: '共享目录', exact: true }).fill(share)
     await expect(applicant.getByRole('textbox', { name: '共享目录', exact: true })).toHaveValue(share)
     expect(await applicant.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
     await applicant.screenshot({ path: testInfo.outputPath('setup-zh-390.png') })
-    await applicant.getByRole('button', { name: '切换语言：English' }).click()
+    await expect(applicant.getByRole('button', { name: /切换语言/ })).toHaveCount(0)
+    await setAccountLanguage(applicant, 'en-US')
+    await sharedFolder(applicant).fill(share)
     await button(applicant, 'Connect').click()
     await expect(applicant.getByRole('heading', { name: 'Join the team' })).toBeVisible()
     const moved = share + '-offline'
