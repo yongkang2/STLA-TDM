@@ -180,10 +180,26 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
     setPickerFolder(undefined)
     void navigate(`/resources/${projectId}${id ? `/${id}` : ''}`)
   }
+  const openNewFolder = (forUpload = false) => setDialog({
+    title: 'resources.newFolder',
+    okText: 'catalog.create',
+    note: forUpload ? 'resources.createUploadFolderNote' : undefined,
+    submit: async (name: string) => {
+      const folder = await createFolder(projectId, name, selectedId)
+      go(folder.id)
+    },
+  })
   const writableFolders = folders.filter((folder) => !categoryTrail(folders, folder.id).some((part) => part.archived))
+  const summaryLoading = !selectedId && (loading || (canHideDataFolder && !dataVisibilityKnown))
+  const needsFirstFolder = !selectedId && !summaryLoading && !items.length && !folderTree.length
+  const canStartFolderOnDrop = writable && needsFirstFolder && !dialog
   const chooseUploadFolder = () => {
     if (current) {
       setPickerFolder((previous) => previous === current.id ? undefined : current.id)
+      return
+    }
+    if (needsFirstFolder) {
+      openNewFolder(true)
       return
     }
     setMoving({
@@ -207,10 +223,12 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
     event.preventDefault()
     resetDrag()
     if (canDrop) activeUpload.current?.drop(event.dataTransfer)
+    else if (canStartFolderOnDrop) openNewFolder(true)
   }
   const dropHint = canDrop && current
     ? t('resources.releaseToUpload', { path: [project?.name, label(current.id)].filter(Boolean).join(' / ') })
-    : t(!selectedId && writable ? 'resources.selectFolderToDrop' : 'resources.uploadUnavailable')
+    : t(canStartFolderOnDrop ? 'resources.releaseToCreateFolder'
+      : !selectedId && writable ? 'resources.selectFolderToDrop' : 'resources.uploadUnavailable')
 
   const download = async (item: UploadItem) => {
     try {
@@ -245,14 +263,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
           <div>
             <Button type="text" className="glass-button folder-tool" aria-label={t('resources.newFolder')}
               title={t('resources.newFolder')} disabled={!canWriteHere}
-              onClick={() => setDialog({
-                title: 'resources.newFolder',
-                okText: 'catalog.create',
-                submit: async (name: string) => {
-                  const folder = await createFolder(projectId, name, selectedId)
-                  go(folder.id)
-                },
-              })}>
+              onClick={() => openNewFolder()}>
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3.5 6.5h5l2 2h10v10h-17zM12 11v5m-2.5-2.5h5" />
               </svg>
@@ -303,7 +314,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
         onDragOver={(event) => {
           if (!hasFiles(event)) return
           event.preventDefault()
-          event.dataTransfer.dropEffect = canDrop ? 'copy' : 'none'
+          event.dataTransfer.dropEffect = canDrop || canStartFolderOnDrop ? 'copy' : 'none'
         }}
         onDragLeave={() => { if (--dragDepth.current <= 0) resetDrag() }}
         onDrop={acceptDrop}>
@@ -322,7 +333,9 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
               </span>
             ))}
           </nav>
-          <Button type="primary" disabled={!canWriteHere || (!current && !writableFolders.length)} onClick={chooseUploadFolder}>
+          <Button type="primary"
+            disabled={!canWriteHere || summaryLoading || (!current && !needsFirstFolder && !writableFolders.length)}
+            onClick={chooseUploadFolder}>
             {t('uploads.addFiles')}
           </Button>
         </div>

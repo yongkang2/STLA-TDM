@@ -339,6 +339,8 @@
   "resources.selectFolderToDrop": "请先从左侧选择文件夹，再拖入文件。",
   "resources.uploadUnavailable": "此文件夹当前无法上传。",
   "resources.newFolder": "新建文件夹",
+  "resources.createUploadFolderNote": "请先新建存放位置，再在新文件夹里添加或拖入文件和文件夹。",
+  "resources.releaseToCreateFolder": "松开后，先新建用于存放的文件夹。",
   "resources.folders": "项目文件夹",
   "resources.folderToggle": "文件夹",
   "uploads.progress": "上传进度：{name}",
