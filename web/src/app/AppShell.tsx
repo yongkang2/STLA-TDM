@@ -40,6 +40,15 @@ export function AppShell() {
   const [signOutError, setSignOutError] = useState<MessageKey>()
   const [today, setToday] = useState(() => new Date())
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 1023px)').matches)
+  const toolbar = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const bar = toolbar.current
+    if (!bar) return
+    const update = () => bar.toggleAttribute('data-scrolled', window.scrollY > 12)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [setup, joining])
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1023px)')
     const change = () => {
@@ -200,7 +209,7 @@ export function AppShell() {
           </aside>
         )}
         <div className="workspace-content">
-          <header className="topbar glass-surface">
+          <header ref={toolbar} className="topbar glass-surface">
             {narrow && (
               <button
                 type="button"

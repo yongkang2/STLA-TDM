@@ -89,8 +89,23 @@ test('finishes the glass journey and restores originals and an isolated offline 
       await expect(folderPanel).toBeVisible()
       if (await folderPanel.getAttribute('aria-expanded') === 'false') await folderPanel.click()
     }
+    const listPath = '**/api/projects/' + projectId + '/resource-folders/*/uploads'
+    let finishRead!: () => void
+    const heldRead = new Promise<void>((resolve) => { finishRead = resolve })
+    await admin.route(listPath, async (route) => {
+      await heldRead
+      await route.abort('failed')
+    }, { times: 1 })
     await admin.goto('/resources/' + projectId)
+    const listRegion = admin.getByRole('region', { name: 'Files', exact: true })
+    await expect(listRegion.getByText('Loading', { exact: true })).toBeVisible()
+    const loadingHeight = (await listRegion.boundingBox())!.height
+    finishRead()
+    await expect(listRegion.getByRole('alert')).toBeVisible()
+    expect((await listRegion.boundingBox())!.height).toBeCloseTo(loadingHeight, 0)
+    await listRegion.getByRole('button', { name: 'Retry', exact: true }).click()
     await expect(admin.getByText('No project files yet.')).toBeVisible()
+    expect((await listRegion.boundingBox())!.height).toBeCloseTo(loadingHeight, 0)
     await expect(fileTree.getByRole('button', { name: 'All project files' })).toHaveAttribute('aria-current', 'location')
     await expect(fileTree.getByRole('treeitem')).toHaveCount(0)
     const newFolder = admin.getByRole('dialog', { name: 'New folder' })
@@ -105,7 +120,7 @@ test('finishes the glass journey and restores originals and an isolated offline 
       return transfer
     })
     await filePane.dispatchEvent('dragenter', { dataTransfer: firstDrop })
-    await expect(filePane.getByRole('status')).toHaveText('Release to create a destination folder first.')
+    await expect(filePane.getByRole('status').filter({ hasText: 'Release to create a destination folder first.' })).toBeVisible()
     await filePane.dispatchEvent('drop', { dataTransfer: firstDrop })
     await newFolder.getByRole('textbox', { name: 'Name', exact: true }).fill('First captures')
     await newFolder.getByRole('button', { name: 'Create', exact: true }).click()

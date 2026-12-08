@@ -6,13 +6,17 @@
   --glass-edge: inset 0 0 0 1px #506f8c19;
   --glass-lift: 0 3px 7px -4px #253f5b35, 0 19px 34px -14px #29415f45, 0 35px 65px -32px #3b536a2e;
   --glass-filter: blur(6px) saturate(110%);
+  --glass-tint: #e6f0faa6;
+  --glass-dense-tint: #f1f6faed;
+  --glass-solid: #eef3f8;
+  --glass-scrim: rgb(34 54 75 / 19%);
 }
 
 .glass-surface {
   background:
     var(--glass-glint),
     var(--glass-wash),
-    #e6f0faa6;
+    var(--glass-tint);
   box-shadow: var(--glass-edge), var(--glass-lift);
 }
 
@@ -24,9 +28,13 @@
 
 @media (prefers-reduced-transparency: reduce) {
   .glass-surface {
-    background: #eef3f8;
+    background: var(--glass-solid);
     backdrop-filter: none;
   }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .glass-surface { background: var(--glass-solid); }
 }
 
 button.glass-button {

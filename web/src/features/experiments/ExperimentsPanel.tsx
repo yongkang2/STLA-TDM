@@ -196,14 +196,13 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         <Table<Experiment>
           scroll={{ x: 1130 }}
           rowKey="id"
-          loading={loading}
           dataSource={items}
           pagination={{ current: page, pageSize, total, showSizeChanger: false, hideOnSinglePage: true, onChange: setPage }}
           locale={{ emptyText: (
             <div className="ledger-empty">
-              <p>{t(active ? 'ledger.noMatch' : test ? 'ledger.noRecords' : 'ledger.noEntries')}</p>
-              {active ? <Button onClick={() => change({ validity: '' })}>{t('ledger.clearFilter')}</Button>
-                : canRegister && <Button onClick={openRegistration}>{t('ledger.addFirst')}</Button>}
+              <p role="status">{t(loading ? 'common.loading' : active ? 'ledger.noMatch' : test ? 'ledger.noRecords' : 'ledger.noEntries')}</p>
+              {!loading && (active ? <Button onClick={() => change({ validity: '' })}>{t('ledger.clearFilter')}</Button>
+                : canRegister && <Button onClick={openRegistration}>{t('ledger.addFirst')}</Button>)}
             </div>
           ) }}
           columns={[

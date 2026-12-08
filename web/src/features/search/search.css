@@ -9,6 +9,7 @@
 .search-group {
   margin-top: 24px;
 }
+.search-results { min-block-size: 8rem; }
 
 .search-count {
   font-size: 0.875rem;

@@ -7,7 +7,7 @@ import { reducedMotion } from './motion.ts'
 /*
  * Overlay layers, chosen by how much the content holds and whether the page must stay readable beside it:
  *   - LayerDrawer (level 1): details, record forms and result lists that are read against the page; a light scrim keeps the ledger visible.
- *   - LayerModal (level 2): short decisions that block until answered; a darker scrim and the most opaque surface.
+ *   - LayerModal (level 2): short decisions that block until answered; the most opaque surface.
  *   - Long multi-step work gets its own route instead of an overlay.
  * Ant Design keeps focus, Escape and the scrim; GSAP drives the entrance and exit so a quick close-and-reopen continues from where it is.
  * The layer stays mounted while it animates out, so callers keep rendering the last content until it is gone.

@@ -39,7 +39,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const folders = project?.folders ?? []
   const [ensured, setEnsured] = useState<string>()
   const [failure, setFailure] = useState<string>()
-  const [inventory, setInventory] = useState<{ folder: string | undefined; items: UploadItem[] }>()
+  const [inventory, setInventory] = useState<{ folder: string | undefined; items: UploadItem[]; error?: string }>()
   const [dataVisibility, setDataVisibility] = useState<{ id: string; visible: boolean }>()
   const [revision, setRevision] = useState(0)
   const [pickerFolder, setPickerFolder] = useState<string>()
@@ -72,6 +72,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const canDrop = canWriteHere && current !== undefined
   const loading = !inventory || inventory.folder !== selectedId
   const items = loading ? emptyItems : inventory.items
+  const readError = loading ? undefined : inventory.error
   const published = items.filter((item) => item.state === 'published')
   useEffect(() => {
     if (legacyOriginals && dataId) void navigate(`/resources/${projectId}/${dataId}`, { replace: true })
@@ -123,8 +124,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
       })
       .catch((error) => {
         if (!controller.signal.aborted) {
-          setFailure(t(errorMessageKey(error)))
-          setInventory({ folder: selectedId, items: [] })
+          setInventory({ folder: selectedId, items: [], error: t(errorMessageKey(error)) })
         }
       })
     return () => controller.abort()
@@ -191,7 +191,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   })
   const writableFolders = folders.filter((folder) => !categoryTrail(folders, folder.id).some((part) => part.archived))
   const summaryLoading = !selectedId && (loading || (canHideDataFolder && !dataVisibilityKnown))
-  const needsFirstFolder = !selectedId && !summaryLoading && !items.length && !folderTree.length
+  const needsFirstFolder = !selectedId && !summaryLoading && !readError && !items.length && !folderTree.length
   const canStartFolderOnDrop = writable && needsFirstFolder && !dialog
   const chooseUploadFolder = () => {
     if (current) {
@@ -254,7 +254,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
         </svg>
         {t('resources.folderToggle')}
       </Button>
-      <nav ref={folderPanel} id={folderPanelId} className="files-tree" aria-label={t('resources.folders')}
+      <nav ref={folderPanel} id={folderPanelId} className="files-tree glass-surface" aria-label={t('resources.folders')}
         data-open={foldersOpen || undefined} onKeyDown={(event) => {
           if (event.key === 'Escape' && foldersOpen) closeFolders()
         }}>
@@ -361,13 +361,21 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
           </div>
         ))}
         <div key={selectedId ?? 'summary'} role="region" aria-label={t('resources.files')} tabIndex={0}
-          className="project-file-table" data-loaded={!loading || undefined}>
-          {!loading && published.length === 0 ? <p className="project-file-empty">
-            {t(selectedId ? 'resources.emptyFolder' : 'resources.emptyProjectFiles')}
-          </p> : (
+          className="project-file-table" aria-busy={loading} data-loaded={published.length > 0 || undefined}>
+          {published.length === 0 ? (
+            <div className="project-file-empty">
+              {readError ? (
+                <>
+                  <span role="alert">{readError}</span>
+                  <Button size="small" onClick={() => { setInventory(undefined); setRevision((n) => n + 1) }}>
+                    {t('common.retry')}
+                  </Button>
+                </>
+              ) : <span role="status">{t(loading ? 'common.loading' : selectedId ? 'resources.emptyFolder' : 'resources.emptyProjectFiles')}</span>}
+            </div>
+          ) : (
           <Table<UploadItem>
             rowKey="itemId"
-            loading={loading}
             dataSource={published}
             scroll={{ x: selectedId ? 640 : 760 }}
             pagination={{ hideOnSinglePage: true, pageSize: 25 }}

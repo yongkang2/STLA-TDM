@@ -52,9 +52,13 @@ Show a globe and the target language, EN or 中文, in the signed-in workspace t
 
 The exposed drawer edges share the rounded shape of the drawer surface and its shadow. Record details/forms use LayerDrawer, short name/destination decisions LayerModal. Workspace overlays use light surfaces, a subtle border and the existing level-specific scrim/shadow. The [interaction contract](#components-and-feedback) owns focus, dismissal and flow.
 
+The approved toolbar material is variant A, a continuous blue-gray frosted surface with 6 px backdrop blur, 110% saturation, a quiet edge highlight and a soft shadow. Reuse that material for navigation and floating controls. Keep tables, calendars and forms on solid or denser surfaces. Light drawers and confirmations use the same 19% blue-gray scrim, with the confirmation panel more opaque. Reduced transparency uses solid surfaces, and forced colors use system borders and foregrounds.
+
 ### Motion
 
 Match the approved prototype's transitions and reduced-motion behavior where this specification leaves them in effect. Keep sign-in entrance and replay behavior.
+
+Follow the [Apple HIG motion guidance](https://developer.apple.com/design/human-interface-guidelines/motion). Brief feedback follows the action and remains interruptible. Drawers move from their anchor, and populated file results fade in place. The toolbar gains a denser tint when content scrolls beneath it while the controls stay in place. With reduced motion, show the final state immediately. These durations and visual effects are choices for this web application.
 
 ## Verification
 
@@ -97,6 +101,8 @@ All project files is a separate summary entry above the tree. Hide the untouched
 
 
 ## Navigation and Data Lists
+
+Project file reads use the same compact region for pending, empty and failed results. A failed read offers Retry there. File rows take their natural height when available. Keep feedback in the file region and retain the surrounding navigation and toolbar.
 
 Old category/test record links resolve to the project ledger and optional record drawer; category data is not shown. Old record-originals links with a record resolve to that drawer, otherwise to Test data. Removed import links resolve to the project ledger. Server endpoints and historical receipts remain available independently of UI navigation.
 

@@ -95,11 +95,13 @@ button {
   gap: var(--space-md);
   padding: var(--space-xs) var(--space-xl);
   border-bottom: 1px solid var(--divider);
-  background: rgba(8, 14, 40, 0.38);
-  backdrop-filter: var(--blur);
   position: sticky;
   top: 0;
   z-index: 5;
+}
+.topbar:not(.glass-surface) {
+  background: rgba(8, 14, 40, 0.38);
+  backdrop-filter: var(--blur);
 }
 
 button.ghost,
@@ -762,9 +764,11 @@ h2 {
   flex-direction: column;
   gap: var(--space-md);
   padding: var(--space-lg) var(--space-md);
+  border-right: 1px solid var(--divider);
+}
+.sidebar:not(.glass-surface) {
   background: rgba(8, 14, 40, 0.3);
   backdrop-filter: var(--blur);
-  border-right: 1px solid var(--divider);
 }
 
 .primary-nav {
@@ -876,8 +880,8 @@ button.nav-toggle {
   }
 }
 
-/* Light calendar-first shell. The class is set on <html> by AppShell so portaled overlays follow it; sign-in stays dark. */
-html.shell-light {
+/* AppShell applies the light palette to the document so portaled overlays inherit it. */
+html.shell-light, .light-recovery {
   color-scheme: light;
   --navy: #f4f5f8;
   --link: #244681;
@@ -892,10 +896,10 @@ html.shell-light {
   --focus: #527ebf;
   --danger: #b3261e;
   --brand: #244681;
-  --layer-1: #f1f6faed;
-  --layer-1-scrim: rgba(34, 54, 75, 0.19);
-  --layer-2: #f5f8fbe8;
-  --layer-2-scrim: rgba(34, 54, 75, 0.19);
+  --layer-1: var(--glass-dense-tint);
+  --layer-1-scrim: var(--glass-scrim);
+  --layer-2: #f5f8fbfa;
+  --layer-2-scrim: var(--glass-scrim);
   --layer-edge: #dce4ed;
   --layer-shadow: 0 20px 60px rgba(28, 52, 80, 0.2);
 }
@@ -1267,6 +1271,8 @@ html.shell-light .status-checking {
   margin: 0 auto;
   padding: var(--space-xl) var(--space-lg);
 }
+.light-recovery { min-block-size: 100dvh; background: var(--glass-solid); color: var(--text); }
+.ledger-empty { min-block-size: 82px; display: grid; justify-items: center; align-content: center; }
 
 .recovery h2 {
   margin: var(--space-md) 0 var(--space-xs);
@@ -1466,8 +1472,6 @@ html.shell-light .ant-dropdown .ant-dropdown-menu {
   display: flex;
   flex-direction: column;
   border-radius: 21px;
-  background-color: #e0ebf47a;
-  backdrop-filter: var(--glass-workspace-filter, blur(6px) saturate(110%));
 }
 .prototype-workspace .primary-nav { flex: none; }
 .catalog-sidebar { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -1495,8 +1499,9 @@ button.account-trigger { border-radius: 10px; }
   gap: 12px;
   border: 0;
   border-radius: var(--space-md);
-  background: var(--glass-glint), var(--glass-wash), #e6f0faa6;
-  backdrop-filter: var(--glass-filter);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .prototype-workspace .topbar[data-scrolled] { background-color: #edf4fbdc; }
 }
 .toolbar-crumb { display: flex; gap: 16px; min-width: 0; font-size: 13px; color: var(--muted); }
 .toolbar-crumb span:last-child { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1591,7 +1596,7 @@ button.project-actions { display: grid; place-items: center; width: 36px; height
 .ledger-toolbar, .files-actions { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
 .ledger-toolbar h2, .files-actions h2 { flex: 1; margin: 0; font-size: 16px; }
 .project-files { display: grid; grid-template-columns: 200px minmax(0, 1fr); background: #fcfdff; border: 1px solid #dee6ee; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 7px #2c45620a, 0 9px 25px -19px #30486648; }
-.files-tree { padding: 20px 12px; border-right: 1px solid var(--divider); background: #fafbfe; min-width: 0; }
+.files-tree { padding: 20px 12px; border-right: 1px solid var(--divider); min-width: 0; }
 .files-content { padding: 24px; min-width: 0; }
 .resource-path { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .navigation-drawer { display: flex; flex-direction: column; min-height: 100%; }
@@ -1859,7 +1864,7 @@ button.project-add {
   padding: var(--space-xs);
   overflow: visible;
   border-radius: 12px;
-  background-color: #eaf1f8;
+  --glass-tint: var(--glass-dense-tint);
   color: var(--text);
 }
 
@@ -1915,9 +1920,12 @@ button.project-add {
 .overview .project-cards .files-actions h2 { flex: 1; }
 
 @media (prefers-reduced-motion: no-preference) {
+  .prototype-workspace .topbar { transition: background-color 140ms ease-out; }
   .prototype-workspace:not([data-resizing]) .sidebar { transition: width 220ms cubic-bezier(.22,.72,.2,1); }
   .prototype-workspace:not([data-resizing]) .workspace-content { transition: margin-inline-start 220ms cubic-bezier(.22,.72,.2,1); }
-  .prototype-workspace:not([data-resizing]) .topbar { transition: inset-inline-start 220ms cubic-bezier(.22,.72,.2,1); }
+  .prototype-workspace:not([data-resizing]) .topbar {
+    transition: inset-inline-start 220ms cubic-bezier(.22,.72,.2,1), background-color 140ms ease-out;
+  }
   .sidebar :is(.sidebar-brand, .account-trigger, .nav-item, .project-group-toggle) {
     transition: padding-inline-start 220ms cubic-bezier(.22,.72,.2,1), padding-inline-end 220ms cubic-bezier(.22,.72,.2,1), background-color var(--feedback-duration) ease-out, color var(--feedback-duration) ease-out;
   }
@@ -1938,22 +1946,20 @@ button.project-add {
   to { opacity: 1; transform: none; }
 }
 
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .prototype-workspace { --glass-workspace-filter: none; }
-}
-
 @media (prefers-reduced-transparency: reduce) {
   .prototype-workspace .topbar,
+  .prototype-workspace .topbar[data-scrolled],
   .layer-drawer .ant-drawer-section,
   .layer-modal .ant-modal-container,
   html.shell-light .ant-dropdown .ant-dropdown-menu {
-    background: #eef3f8;
+    background: var(--glass-solid);
     backdrop-filter: none;
   }
 }
 
 @media (forced-colors: active) {
   .prototype-workspace .topbar,
+  .prototype-workspace .topbar[data-scrolled],
   .layer-drawer .ant-drawer-section,
   .layer-modal .ant-modal-container,
   html.shell-light .ant-dropdown .ant-dropdown-menu {
