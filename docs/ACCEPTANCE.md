@@ -18,7 +18,9 @@ For the glass Overview check, seed two projects, a record and a regular upload. 
 
 At 390 CSS px, verify that a day with more than three changes offers a control to expand and collapse its activity list. Open a record from the ledger to check its Details, Files and Record history tabs. Open the attachment count to go directly to Files, then verify that the original can be downloaded. With motion enabled, check the independent sidebar, selection and drawer transitions against the glass prototype.
 
-For the glass project check, create a described project as a member and an undescribed one from the sidebar, then restart and verify both Overview cards and project headers. Retry a create whose response was interrupted and verify one project. Confirm that the creating member cannot rename the project in the UI or API. As an administrator, open Rename, submit a second rename against the same version via the API, then submit the open dialog. The dialog explains the conflict and retains the proposed name. Reopen it to confirm the current name and perform a fresh rename with the same project ID and description.
+For the glass project check, create a described project with an icon as a member and a default project from the sidebar. Verify the project icons on the sidebar, Overview cards and headers after reopening. Retry a create whose response was interrupted and verify one project. Confirm the creating member lacks project editing permission. As an administrator, open Edit project and publish a competing change through the API before saving the dialog. Verify the conflict leaves the form values intact. Reopen it, update the name, description and icon, and verify the edits from another service using the same project ID and shared directory.
+
+In Project files, verify that the left tree toolbar owns folder creation and rename. From All project files, drop files and check the destination prompt. Choose Add files, select an actual folder, and close the picker. Drop multiple files into the right pane, verify the displayed path and wait for publication. In All project files, check the folder column for the new items. Repeat the file list and directory navigation at 390 CSS px.
 
 | ID | Scenario | Procedure and pass criteria |
 | --- | --- | --- |
@@ -97,6 +99,10 @@ This table records what already exists in the 1.0.1 source and what still needs 
 For implementation acceptance, run `npm run test:browser` from the web application directory using the linked workspace regression guide. Keep the expected outcomes above with the test evidence. Include a two-profile check where an offline draft survives project deletion, then publishes once after restoration and retry.
 
 ## Verification history
+
+### Project details and file workspace (2026-12-08)
+
+Local Windows verification passed 278 API tests, 120 frontend tests, all eight Chromium scenarios, the production build, lint and documentation checks. Chromium exercised the version conflict and retained form values, explicit upload destination and multi-file drop through publication. Edge confirmed the project icon, twelve icon choices, files at the saved destination and a 390 CSS px page without horizontal document overflow. The checks used disposable Windows profiles and a simulated share. Company SMB and deployment acceptance remain pending.
 
 ### Glass focus, project rows and language entry (2026-12-08)
 

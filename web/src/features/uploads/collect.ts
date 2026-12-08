@@ -68,15 +68,23 @@ async function walk(directory: FileSystemDirectoryEntry, prefix: string, into: P
 
 export async function jobsFromDrop(transfer: DataTransfer, comment: string | null): Promise<PendingJob[]> {
   // The item list is emptied once the event handler returns, so every entry is taken before the first await.
-  const entries = Array.from(transfer.items, (item) => item.webkitGetAsEntry?.() ?? null).filter((e): e is FileSystemEntry => e !== null)
+  const entries = Array.from(transfer.items)
+    .filter((item) => item.kind === 'file')
+    .map((item) => {
+      const entry = item.webkitGetAsEntry?.()
+      return entry ? { entry } : { file: item.getAsFile() }
+    })
+  if (entries.length === 0) return jobsFromFiles(Array.from(transfer.files), comment)
   const jobs: PendingJob[] = []
-  for (const entry of entries) {
-    if (entry.isDirectory) {
+  for (const { entry, file } of entries) {
+    if (entry?.isDirectory) {
       const inner: PendingEntry[] = []
       await walk(entry as FileSystemDirectoryEntry, '', inner)
       jobs.push({ key: nextKey(), name: entry.name, kind: 'directory', comment, entries: inner })
-    } else {
+    } else if (entry?.isFile) {
       jobs.push(...jobsFromFiles([await readFile(entry as FileSystemFileEntry)], comment))
+    } else if (file) {
+      jobs.push(...jobsFromFiles([file], comment))
     }
   }
   return jobs

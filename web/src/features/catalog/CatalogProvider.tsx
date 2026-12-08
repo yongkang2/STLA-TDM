@@ -39,8 +39,8 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   const value = useMemo<CatalogValue>(
     () => ({
       state,
-      createProject: async (name, description, opId) => {
-        const project = await api.createProject(name, description, opId)
+      createProject: async (name, details, opId) => {
+        const project = await api.createProject(name, details, opId)
         await refresh()
         return project
       },
@@ -59,9 +59,9 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         await refresh()
         return node
       },
-      change: async (kind, projectId, id, change, baseVersion) => {
+      change: async (kind, projectId, id, change, baseVersion, opId) => {
         try {
-          await api.changeNode(kind, projectId, id, change, baseVersion)
+          await api.changeNode(kind, projectId, id, change, baseVersion, opId)
         } catch (error) {
           if (kind === 'project' && error instanceof ApiError && error.code === 'version-conflict')
             await refresh().catch(() => undefined)

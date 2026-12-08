@@ -1,30 +1,38 @@
 import { Alert, Form, Input } from 'antd'
 import { useId, useRef, useState, type ComponentRef } from 'react'
+import type { ProjectDetails } from '../../api/catalog.ts'
 import { ApiError } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { LayerModal } from '../../app/Layers.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { ProjectIcon } from './ProjectIcon.tsx'
+import { projectIconId, projectIconIds } from './projectIcons.ts'
 
-export interface NameDialogSpec {
+interface NameDialogBase {
   title: MessageKey
   okText: MessageKey
   initial?: string
   note?: MessageKey
   nameHelp?: MessageKey
-  projectDescription?: boolean
   conflictMessage?: MessageKey
-  submit: (name: string, description?: string) => Promise<void>
 }
 
-// Catalog naming dialog, with a description field on project creation.
+export type NameDialogSpec = NameDialogBase & (
+  | { project?: undefined; submit: (name: string) => Promise<void> }
+  | { project: Partial<ProjectDetails>; submit: (name: string, details: ProjectDetails) => Promise<void> }
+)
+
+// Catalog naming dialog. Projects use the same form for creation and editing.
 export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onClose: () => void }) {
   const { t } = useI18n()
   const nameId = useId()
   const descriptionId = useId()
+  const iconGroup = useId()
   const nameInput = useRef<ComponentRef<typeof Input>>(null)
   const [name, setName] = useState(spec?.initial ?? '')
-  const [description, setDescription] = useState('')
+  const [description, setDescription] = useState(spec?.project?.description ?? '')
+  const [icon, setIcon] = useState(projectIconId(spec?.project?.icon))
   const [busy, setBusy] = useState(false)
   const [fieldError, setFieldError] = useState<MessageKey>()
   const [formError, setFormError] = useState<MessageKey>()
@@ -33,7 +41,8 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
   if (spec && spec !== view) {
     setView(spec)
     setName(spec.initial ?? '')
-    setDescription('')
+    setDescription(spec.project?.description ?? '')
+    setIcon(projectIconId(spec.project?.icon))
     setFieldError(undefined)
     setFormError(undefined)
   }
@@ -49,7 +58,8 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
     setFieldError(undefined)
     setFormError(undefined)
     try {
-      await spec.submit(name.trim(), spec.projectDescription ? description.trim() || undefined : undefined)
+      if (spec.project) await spec.submit(name.trim(), { description: description.trim() || null, icon })
+      else await spec.submit(name.trim())
       onClose()
     } catch (error) {
       if (error instanceof ApiError && (error.field === 'name' || error.code === 'name-conflict')) {
@@ -88,11 +98,30 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
           <Input ref={nameInput} id={nameId} value={name} aria-invalid={Boolean(fieldError)} aria-describedby={nameId + '-help'}
             readOnly={busy} autoComplete="off" spellCheck={false} onChange={(event) => { setName(event.target.value); setFieldError(undefined) }} />
         </Form.Item>
-        {view?.projectDescription && (
-          <Form.Item label={t('project.descriptionOptional')} htmlFor={descriptionId}>
-            <Input.TextArea id={descriptionId} rows={3} value={description} readOnly={busy}
-              onChange={(event) => setDescription(event.target.value)} />
-          </Form.Item>
+        {view?.project && (
+          <>
+            <Form.Item label={t('project.descriptionOptional')} htmlFor={descriptionId}>
+              <Input.TextArea id={descriptionId} rows={3} value={description} readOnly={busy}
+                onChange={(event) => setDescription(event.target.value)} />
+            </Form.Item>
+            <fieldset className="project-icon-picker" disabled={busy}>
+              <legend>{t('project.icon')}</legend>
+              <div className="project-icon-grid">
+                {projectIconIds.map((id) => (
+                  <label key={id}>
+                    <input type="radio" name={iconGroup} value={id} checked={id === icon} onChange={() => setIcon(id)} />
+                    <ProjectIcon icon={id} />
+                    <span>{t(`project.icons.${id}`)}</span>
+                    {id === icon && (
+                      <svg className="project-icon-check" aria-hidden="true" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.65">
+                        <path d="m2.5 6 2.2 2.2 4.6-4.6" />
+                      </svg>
+                    )}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </>
         )}
       </Form>
       {view?.note && <p className="setup-intro">{t(view.note)}</p>}

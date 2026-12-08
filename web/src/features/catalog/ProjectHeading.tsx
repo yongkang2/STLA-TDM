@@ -6,7 +6,9 @@ import type { RecycleTarget } from '../../api/recycle.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useTeam } from '../team/useTeam.ts'
 import { NameDialog, type NameDialogSpec } from './NameDialog.tsx'
+import { ProjectIcon } from './ProjectIcon.tsx'
 import { RecycleDialog } from './RecycleDialog.tsx'
+import { projectEditDialog } from './projectDialog.ts'
 import { useCatalog } from './useCatalog.ts'
 
 export function ProjectHeading({ project }: { project: ProjectView }) {
@@ -19,25 +21,19 @@ export function ProjectHeading({ project }: { project: ProjectView }) {
   const canManage = state.status === 'ready' &&
     state.team.state === 'approved' && state.team.role === 'admin' && !state.team.offline
 
-  const rename = () => setDialog({
-    title: 'project.renameTitle',
-    okText: 'catalog.renameTitle',
-    initial: project.name,
-    nameHelp: 'project.renameHelp',
-    conflictMessage: 'project.renameConflict',
-    submit: (name) => change('project', project.id, project.id, { name }, project.version),
-  })
-
   return (
     <>
       <div className="project-heading">
-        <div>
-          <h1>{project.name}</h1>
-          <p className="project-description">{project.description || t('project.noDescription')}</p>
+        <div className="project-identity">
+          <span className="project-identity-icon"><ProjectIcon icon={project.icon} /></span>
+          <div>
+            <h1>{project.name}</h1>
+            <p className="project-description">{project.description || t('project.noDescription')}</p>
+          </div>
         </div>
         {canManage && (
           <Dropdown trigger={['click']} menu={{ items: [
-            ...(project.archived ? [] : [{ key: 'rename', label: t('catalog.renameTitle'), onClick: rename }]),
+            ...(project.archived ? [] : [{ key: 'edit', label: t('project.edit'), onClick: () => setDialog(projectEditDialog(project, change)) }]),
             { key: 'recycle', danger: true, label: t('recycle.move'), onClick: () => setRecycle({ projectId: project.id, name: project.name, version: project.version }) },
           ] }}>
             <button type="button" className="glass-button project-actions" aria-label={t('project.actions')} aria-haspopup="menu">

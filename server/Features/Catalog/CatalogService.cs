@@ -77,7 +77,8 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
                     FileCount: s.Uploads.Values.Count(u => !u.Withdrawn && s.HasActiveParent(u)),
                     UpdatedAt: s.Experiments.Values.Where(e => e.Recycled is null).Select(e => (DateTimeOffset?)e.UpdatedAt)
                         .Concat(s.Uploads.Values.Where(s.HasActiveParent).Select(u => (DateTimeOffset?)u.UploadedAt)).Max(),
-                    TestDataFolderId: TestDataFolder.Id(id))));
+                    TestDataFolderId: TestDataFolder.Id(id),
+                    Icon: node.Icon)));
             }
             var view = new CatalogView(projects.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList(), false);
             SaveCache(view);
@@ -95,7 +96,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         }
     }
 
-    public async Task<ProjectView> CreateProjectAsync(string opId, string name, string actor, string? description = null)
+    public async Task<ProjectView> CreateProjectAsync(string opId, string name, string actor, string? description = null, string? icon = null)
     {
         var shared = Shared();
         var catalog = await RefreshVisibilityAsync(shared);
@@ -106,7 +107,7 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
             return (await GetAsync()).Projects.First(p => p.Id == id);
         }
         var dir = catalog.Read(s => UniqueDirectory(s.Projects.Values.Select(p => p.DirectoryName), name, id));
-        var payload = new CreatePayload(id, null, name, dir, description);
+        var payload = new CreatePayload(id, null, name, dir, description, icon);
         await PublishAsync(catalog, CatalogActions.ProjectCreate, opId, id, payload, actor, s =>
         {
             RequireUniqueName(s.Projects.Values, name, null, null);
@@ -143,15 +144,18 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         }
     }
 
-    public async Task ChangeProjectAsync(string opId, string id, string? name, bool? archived, int baseVersion, string actor)
+    public async Task ChangeProjectAsync(string opId, string id, string? name, bool? archived, int baseVersion, string actor,
+        ProjectDetails? details = null)
     {
         var shared = Shared();
         var catalog = await RefreshVisibilityAsync(shared);
-        var action = archived is not null && name is null ? CatalogActions.ProjectArchive : CatalogActions.ProjectRename;
-        await PublishAsync(catalog, action, opId, id, new ChangePayload(id, name, archived, baseVersion), actor, s =>
+        var action = archived is not null && name is null && details is null ? CatalogActions.ProjectArchive : CatalogActions.ProjectRename;
+        await PublishAsync(catalog, action, opId, id, new ChangePayload(id, name, archived, baseVersion, details), actor, s =>
         {
             var node = RequireNode(s.Projects, id, baseVersion);
             RequireActive(node);
+            if (details is not null && node.Archived)
+                throw new CommitConflictException(ErrorCodes.Archived, "The project is archived.");
             if (name is not null) RequireUniqueName(s.Projects.Values, name, node.Id, null);
         }, null);
     }

@@ -6,6 +6,14 @@ The [glass prototype](../prototype/glass/index.html) is the visual reference for
 
 The approved refinements here govern account fields, the Projects header, sidebar label transitions, and the signed-in avatar, focus and hover treatments, drawer corners, and the language switch. They supersede those details in the prototype. Existing routes, account and project actions, permissions, and stored data follow the same contracts.
 
+The approved project editing and file-pane decisions supersede the project Rename dialog, right-pane folder controls and cards, and implicit Test data upload destination on the Glass baseline at `ede8587`. The [PRD](PRD.md#2-core-features) owns permissions and the storage and publication contracts.
+
+| Capability / disposition | UI entry and links | Data and API | Evidence |
+| --- | --- | --- | --- |
+| Create and edit project / replace Rename | New project and Edit project share three fields. Project paths retain their IDs. | Versioned catalog mutation adds icon and description editing. Older name requests and receipts remain readable. | Create, edit, permission and version checks |
+| Folder management / relocate | Left tree toolbar. Folder and record links retain their IDs. | Use existing folder operations and access checks. | Top-level and child creation, rename, narrow layout |
+| File list and add / replace and extend | Right pane shows files with a browse summary and explicit upload destination. Drag feedback appears in the active folder. | Use existing upload, retry, move and download operations. | File drop, summary destination, record link and retry |
+
 | Surface | Treatment | Reading order |
 | --- | --- | --- |
 | Account panel, toolbar and sidebar | Translucent blue-gray fill, narrow directional highlight and soft shadow. Keep the panel edge visible against the lightest background. | Put persistent labels above the rounded, outlined account fields. Keep the leading icon, value and password visibility control in separate inline spaces. The wordmark and background orbit frame the form. |
@@ -79,11 +87,11 @@ On screens narrower than 1024 CSS px, a toolbar button opens navigation in a lef
 
 ### Area Responsibilities
 
-The project page shows its name and description. One segmented switch chooses Test records or Project files; project search is on the same row. Search waits 300 ms, submits immediately on Enter, pauses for IME composition and aborts superseded requests. Grouped Test records and Project files replace the active view in the same page; Clear search or Escape returns to the originating view. Existing query links resolve here.
+The project page shows its icon, name and description. Use the same icon in the project list, Overview cards and page header. New project and Edit project use one name and description form with a four-column grid of twelve single-select icons. One segmented switch chooses Test records or Project files; project search is on the same row. Search waits 300 ms, submits immediately on Enter, pauses for IME composition and aborts superseded requests. Grouped Test records and Project files replace the active view in the same page; Clear search or Escape returns to the originating view. Existing query links resolve here.
 
 Test records exposes the section title, count, validity filter and New record. Columns are vehicle identifier, test name, date, engineer, battery configuration, validity (text and color), attachment count and shortened Comment. The service pages results; a single page has no pager. Horizontal scrolling is confined to a named focusable table region with the identifier column fixed. Closing a drawer preserves the ledger page/filter/scroll context.
 
-Project files shows a folder tree with All project files, breadcrumb and Rename for the current folder, its subfolders, New folder and Upload files, and a table of name, size, uploader and time. Record originals link back to their record. File menus offer Move to… and Download. Test data is a normal root folder with a deterministic identity, localized default label and rename support; it cannot be moved or archived. Archived projects disable registration, edits, judgments, folder creation/rename, uploads and file moves; reads and downloads remain available.
+Project files pairs the left folder tree and its New folder and Rename folder controls with a right-hand breadcrumb, Add files and a file table. The All project files summary includes a folder column. Select a destination when adding files from the summary. A writable folder's file pane highlights the destination only during a file drag and starts the existing upload on release. Record originals link back to their record. File menus offer Move to… and Download. Test data is a normal root folder with a deterministic identity, localized default label and rename support; it cannot be moved or archived. Archived projects disable registration, edits, judgments, folder creation/rename, uploads and file moves; reads and downloads remain available.
 
 
 ## Navigation and Data Lists

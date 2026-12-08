@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { Catalog, NodeKind, NodeView, ProjectView, TestDefinition } from '../../api/catalog.ts'
+import type { Catalog, CatalogChange, NodeKind, NodeView, ProjectDetails, ProjectView, TestDefinition } from '../../api/catalog.ts'
 
 export type CatalogState =
   | { status: 'loading' }
@@ -8,11 +8,11 @@ export type CatalogState =
 
 export interface CatalogValue {
   state: CatalogState
-  createProject: (name: string, description?: string, opId?: string) => Promise<ProjectView>
+  createProject: (name: string, details: ProjectDetails, opId?: string) => Promise<ProjectView>
   createCategory: (projectId: string, name: string, parentId?: string) => Promise<NodeView>
   createTest: (projectId: string, categoryId: string, name: string) => Promise<TestDefinition>
   createFolder: (projectId: string, name: string, parentId?: string) => Promise<NodeView>
-  change: (kind: NodeKind, projectId: string, id: string, change: { name?: string; archived?: boolean }, baseVersion: number) => Promise<void>
+  change: (kind: NodeKind, projectId: string, id: string, change: CatalogChange, baseVersion: number, opId?: string) => Promise<void>
   moveFolder: (projectId: string, id: string, parentId: string | null, baseVersion: number) => Promise<void>
   refresh: () => Promise<void>
   retry: () => void

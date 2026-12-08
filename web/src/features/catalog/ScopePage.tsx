@@ -69,6 +69,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
         <SearchPage key={'results-' + project.id} />
       ) : section === 'resources' ? (
         <ResourcesPanel
+          key={project.id}
           projectId={project.id}
           folderId={itemId === 'records' ? undefined : itemId}
           legacyOriginals={itemId === 'records'}

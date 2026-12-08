@@ -6,7 +6,8 @@ using StlaTdm.Api.Storage.SharedFolder;
 namespace StlaTdm.Api.Features.Catalog;
 
 public sealed record NameRequest(string? OpId, string? Name, string? ParentId);
-public sealed record CreateProjectRequest(string? OpId, string? Name, string? Description);
+public sealed record CreateProjectRequest(string? OpId, string? Name, string? Description, string? Icon = null);
+public sealed record ChangeProjectRequest(string? OpId, string? Name, bool? Archived, int BaseVersion, ProjectDetails? Details = null);
 
 public sealed record ChangeRequest(string? OpId, string? Name, bool? Archived, int BaseVersion);
 public sealed record RecycleRequest(string OpId, int BaseVersion, bool Recycled);
@@ -17,6 +18,16 @@ public sealed record MoveMaterialRequest(string? OpId, string? FolderId);
 
 public static class CatalogEndpoints
 {
+    private static readonly HashSet<string> ProjectIcons =
+        ["folder", "vehicle", "powertrain", "durability", "calibration", "bench", "cold", "heat", "battery", "energy", "emissions", "analysis"];
+
+    private static IResult? InvalidIcon(string? icon) => icon is not null && !ProjectIcons.Contains(icon)
+        ? ApiResults.Error(400, ErrorCodes.FieldInvalid, "Choose a supported project icon.", "icon")
+        : null;
+
+    private static string? CleanDescription(string? description) =>
+        string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+
     public static void MapCatalog(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/catalog", (HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
@@ -45,14 +56,17 @@ public static class CatalogEndpoints
             Guard(c, a, t, false, async me =>
             {
                 if (Invalid(r.Name) is { } bad) return bad;
-                var description = string.IsNullOrWhiteSpace(r.Description) ? null : r.Description.Trim();
-                return Results.Json(await s.CreateProjectAsync(Op(r.OpId), r.Name!.Trim(), me.MemberId!, description), statusCode: 201);
+                if (InvalidIcon(r.Icon) is { } invalidIcon) return invalidIcon;
+                return Results.Json(await s.CreateProjectAsync(Op(r.OpId), r.Name!.Trim(), me.MemberId!, CleanDescription(r.Description), r.Icon),
+                    statusCode: 201);
             }));
-        app.MapPatch("/api/projects/{id}", (string id, ChangeRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
+        app.MapPatch("/api/projects/{id}", (string id, ChangeProjectRequest r, HttpContext c, AccountStore a, TeamService t, CatalogService s) =>
             Guard(c, a, t, true, async me =>
             {
                 if (r.Name is not null && Invalid(r.Name) is { } bad) return bad;
-                await s.ChangeProjectAsync(Op(r.OpId), id, r.Name?.Trim(), r.Archived, r.BaseVersion, me.MemberId!);
+                if (InvalidIcon(r.Details?.Icon) is { } invalidIcon) return invalidIcon;
+                var details = r.Details is { } input ? input with { Description = CleanDescription(input.Description) } : null;
+                await s.ChangeProjectAsync(Op(r.OpId), id, r.Name?.Trim(), r.Archived, r.BaseVersion, me.MemberId!, details);
                 return Results.NoContent();
             }));
 

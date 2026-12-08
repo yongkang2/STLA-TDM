@@ -6,6 +6,7 @@ import type { ProjectView } from '../../api/catalog.ts'
 import { reducedMotion } from '../../app/motion.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { NameDialog, type NameDialogSpec } from './NameDialog.tsx'
+import { ProjectIcon } from './ProjectIcon.tsx'
 import { projectCreateDialog } from './projectDialog.ts'
 import { useCatalog } from './useCatalog.ts'
 
@@ -42,7 +43,7 @@ function ProjectLink({ project, current, onNavigate, ...interaction }: {
       styles={{ root: { maxWidth: 'min(250px, calc(100vw - 3rem))' }, container: { overflowWrap: 'anywhere' } }}>
       <Link {...interaction} to={'/experiments/' + encodeURIComponent(project.id)} className="project-link"
         aria-current={current ? 'page' : undefined} onClick={onNavigate}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="M3 7V5h6l2 3h10v11H3z" /></svg>
+        <ProjectIcon icon={project.icon} />
         <span className="project-name" ref={name}>{project.name}</span>
         {project.archived && <Tag>{t('catalog.archivedTag')}</Tag>}
       </Link>
