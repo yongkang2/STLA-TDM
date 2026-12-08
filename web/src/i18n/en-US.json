@@ -340,6 +340,7 @@
   "resources.uploadUnavailable": "Uploads are unavailable in this folder.",
   "resources.newFolder": "New folder",
   "resources.folders": "Project folders",
+  "resources.folderToggle": "Folders",
   "uploads.progress": "Upload progress: {name}",
   "resources.renameFolder": "Rename folder",
   "resources.move": "Move",

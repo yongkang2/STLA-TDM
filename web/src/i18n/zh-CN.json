@@ -340,6 +340,7 @@
   "resources.uploadUnavailable": "此文件夹当前无法上传。",
   "resources.newFolder": "新建文件夹",
   "resources.folders": "项目文件夹",
+  "resources.folderToggle": "文件夹",
   "uploads.progress": "上传进度：{name}",
   "resources.renameFolder": "重命名文件夹",
   "resources.move": "移动",

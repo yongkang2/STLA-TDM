@@ -48,7 +48,11 @@ test('shares project metadata and rejects edits from members and stale administr
     await member.getByRole('button', { name: 'New project', exact: true }).click()
     const create = member.getByRole('dialog', { name: 'New project', exact: true })
     await expect(create.getByRole('radio')).toHaveCount(12)
+    await expect(create.getByRole('group', { name: 'Project icon' })).toHaveText('Project icon')
     await member.screenshot({ path: testInfo.outputPath('project-icon-picker-en-390.png') })
+    const coldIcon = create.getByRole('radio', { name: 'Cold test', exact: true })
+    await coldIcon.focus()
+    await expect(member.getByRole('tooltip', { name: 'Cold test' })).toBeVisible()
     // Deliver the create request to the real service, then simulate losing its result.
     await member.route('**/api/projects', async (route) => {
       expect((await route.fetch()).status()).toBe(201)
