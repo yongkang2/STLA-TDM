@@ -339,6 +339,7 @@
   "resources.selectFolderToDrop": "Choose a folder in the sidebar before dropping files.",
   "resources.uploadUnavailable": "Uploads are unavailable in this folder.",
   "resources.newFolder": "New folder",
+  "resources.folderReadFailed": "Could not load files from: {folders}",
   "resources.createUploadFolderNote": "Create a folder first, then add or drop files and folders into it.",
   "resources.releaseToCreateFolder": "Release to create a destination folder first.",
   "resources.folders": "Project folders",

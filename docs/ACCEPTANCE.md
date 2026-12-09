@@ -89,6 +89,12 @@ This table records what already exists in the 1.0.1 source and what still needs 
 
 ## Integrated local acceptance
 
+### Multi-project workload
+
+Use isolated client profiles and a disposable share. Prepare a normal set of 12 projects with 30 registrations and approximately 90 upload items per project. Prepare a larger set of 24 projects with 50 registrations and approximately 250 upload items per project. Record actual project, registration, upload-item and file counts and total bytes. Include nested directories, many small files and representative large originals.
+
+With the same data, measure cold Overview and first project open, project switching, record pagination and filtering, file summary and search. Record browser-visible p50 and p95, request counts and response bytes together with server p50 and p95, errors and lock waits. While multiple clients register, query and upload, verify correct project associations, retry without duplicates, download hashes and cross-client visibility. Interrupt one folder read and verify other folders' files remain accessible. Record the cache state, client hardware, build, share type and run duration with the results. Company SMB acceptance uses the existing thresholds in section 7.1.
+
 
 
 1. Open the application with an empty test profile and a simulated shared folder. Register the first account, create a team, then register a second account and approve its join request from the administrator session. Verify that the approved account reaches Overview.

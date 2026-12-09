@@ -38,9 +38,9 @@ Use the prototype's Segoe UI font stack with Microsoft YaHei UI/standard system 
 
 ## Layout
 
-Desktop sidebar: 238 px, fixed full height, wordmark above navigation and account row anchored below the scrolling project list. Toolbar: 68 px with breadcrumb, date and language. Page: 32 px vertical and 40 px horizontal padding. Calendar/activity lead Overview; project cards follow. Projects show a title/description, segmented switch with search, then the active view. Project files has a 200 px tree alongside folder content.
+Desktop sidebar: 238 px, fixed full height, wordmark above navigation and account row anchored below the scrolling project list. Toolbar: 51 px with breadcrumb, date and language. The workspace gap adapts to the viewport. Calendar/activity lead Overview; project cards follow. Projects show a title/description, segmented switch with search, then the active view. Project files has a 200 px tree alongside folder content.
 
-Below 1024 px use the left navigation drawer, 16 px page margins and wrapping project controls. The file tree stacks above contents. Constrain horizontal scrolling to table regions; drawers fit the viewport. Match the 390 px prototype hierarchy without document overflow.
+Below 1024 px use the left navigation drawer and wrapping project controls. At 680 px and below, open the file tree from the Folders button. Constrain horizontal scrolling to table regions; drawers fit the viewport. Match the 390 px prototype hierarchy without document overflow.
 
 ## Components
 
@@ -52,13 +52,22 @@ Show a globe and the target language, EN or 中文, in the signed-in workspace t
 
 The exposed drawer edges share the rounded shape of the drawer surface and its shadow. Record details/forms use LayerDrawer, short name/destination decisions LayerModal. Workspace overlays use light surfaces, a subtle border and the existing level-specific scrim/shadow. The [interaction contract](#components-and-feedback) owns focus, dismissal and flow.
 
-The approved toolbar material is variant A, a continuous blue-gray frosted surface with 6 px backdrop blur, 110% saturation, a quiet edge highlight and a soft shadow. Reuse that material for navigation and floating controls. Keep tables, calendars and forms on solid or denser surfaces. Light drawers and confirmations use the same 19% blue-gray scrim, with the confirmation panel more opaque. Reduced transparency uses solid surfaces, and forced colors use system borders and foregrounds.
+The approved toolbar material is variant A, a continuous blue-gray frosted surface with 6 px backdrop blur, 110% saturation, a quiet edge highlight and a soft shadow. The local comparison is captured on `prototype/toolbar-glass` at `781657a`, in `prototype/glass/toolbar-prototype.html`. Reuse that material for navigation and floating controls. Keep tables, calendars and forms on solid or denser surfaces. Light drawers and confirmations use the same 19% blue-gray scrim, with the confirmation panel more opaque. Reduced transparency uses solid surfaces, and forced colors use system borders and foregrounds.
+
+The shared material values live in `web/src/app/glass.css`. The header is a single 51 px surface with a 16 px radius. At rest its background uses `--glass-glint`, `--glass-wash` and `--glass-tint`, and its edge and shadow use `--glass-edge` and `--glass-lift`. These repository values make the accepted style reproducible independently of the local comparison branch.
 
 ### Motion
 
 Match the approved prototype's transitions and reduced-motion behavior where this specification leaves them in effect. Keep sign-in entrance and replay behavior.
 
 Follow the [Apple HIG motion guidance](https://developer.apple.com/design/human-interface-guidelines/motion). Brief feedback follows the action and remains interruptible. Drawers move from their anchor, and populated file results fade in place. The toolbar gains a denser tint when content scrolls beneath it while the controls stay in place. With reduced motion, show the final state immediately. These durations and visual effects are choices for this web application.
+
+| Interaction | Existing implementation | Observable acceptance |
+| --- | --- | --- |
+| Drawer and short modal | `LayerDrawer` and `LayerModal` in `web/src/app/Layers.tsx`. Panel movement is 220 ms and mask/foreground fade is 150 ms. | Drawers enter from their opening edge. Rapid close and reopen settles on the final request. Escape closes the eligible layer and focus returns to its trigger. |
+| Sidebar and project order | Sidebar width settles over 220 ms. Sibling rows settle over 150 ms. | Labels do not jump, the active marker reaches the selected row, and both pointer dragging and Alt+arrow ordering work. |
+| Content and file results | Section reveal is 170 ms. Populated file results fade over 160 ms. | The current route and context remain correct during rapid switching. Loading and empty file states retain their compact region. |
+| Reduced motion | CSS and `reducedMotion()` select the final state. | Controls remain usable with no positional transition or fade. |
 
 ## Verification
 
@@ -102,7 +111,7 @@ All project files is a separate summary entry above the tree. Hide the untouched
 
 ## Navigation and Data Lists
 
-Project file reads use the same compact region for pending, empty and failed results. A failed read offers Retry there. File rows take their natural height when available. Keep feedback in the file region and retain the surrounding navigation and toolbar.
+Project file reads use the same compact region for pending, empty and failed results. A failed read identifies the affected folders and offers Retry. Successfully read files remain accessible in the summary. File rows take their natural height when available. Keep feedback in the file region and retain the surrounding navigation and toolbar.
 
 Old category/test record links resolve to the project ledger and optional record drawer; category data is not shown. Old record-originals links with a record resolve to that drawer, otherwise to Test data. Removed import links resolve to the project ledger. Server endpoints and historical receipts remain available independently of UI navigation.
 

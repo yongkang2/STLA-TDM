@@ -39,9 +39,11 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const folders = project?.folders ?? []
   const [ensured, setEnsured] = useState<string>()
   const [failure, setFailure] = useState<string>()
-  const [inventory, setInventory] = useState<{ folder: string | undefined; items: UploadItem[]; error?: string }>()
+  const [inventory, setInventory] = useState<{ folder: string | undefined; items: UploadItem[]; failed?: string[]; retrying?: boolean }>()
   const [dataVisibility, setDataVisibility] = useState<{ id: string; visible: boolean }>()
   const [revision, setRevision] = useState(0)
+  const cachedFolders = useRef(new Map<string, UploadItem[]>())
+  const retryFolders = useRef<Set<string> | null>(null)
   const [pickerFolder, setPickerFolder] = useState<string>()
   const [queuedFolders, setQueuedFolders] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
@@ -72,7 +74,17 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const canDrop = canWriteHere && current !== undefined
   const loading = !inventory || inventory.folder !== selectedId
   const items = loading ? emptyItems : inventory.items
-  const readError = loading ? undefined : inventory.error
+  const displayName = (node: NodeView) => {
+    const defaultName = defaultDataName.exec(node.name)
+    return node.id === dataId && defaultName ? t('files.testData') + (defaultName[1] ?? '') : node.name
+  }
+  const failedFolders = loading ? undefined : inventory.failed
+  const readError = failedFolders?.length ? t('resources.folderReadFailed', {
+    folders: failedFolders.map((id) => {
+      const folder = folders.find((item) => item.id === id)
+      return folder ? displayName(folder) : id
+    }).join(', '),
+  }) : undefined
   const published = items.filter((item) => item.state === 'published')
   useEffect(() => {
     if (legacyOriginals && dataId) void navigate(`/resources/${projectId}/${dataId}`, { replace: true })
@@ -98,7 +110,16 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
     const controller = new AbortController()
     const folderIds = signature.split('|').filter(Boolean)
     const ids = selectedId ? [selectedId] : folderIds
-    const readFolder = (id: string) => listUploads(projectId, { kind: 'folder', id }, controller.signal)
+    const retryOnly = retryFolders.current
+    retryFolders.current = null
+    const readFolder = (id: string) => {
+      const cached = cachedFolders.current.get(id)
+      if (retryOnly && !retryOnly.has(id) && cached) return Promise.resolve(cached)
+      return listUploads(projectId, { kind: 'folder', id }, controller.signal).then((list) => {
+        if (!controller.signal.aborted) cachedFolders.current.set(id, list)
+        return list
+      })
+    }
     const dataRead = dataId && folderIds.includes(dataId) ? readFolder(dataId) : undefined
     if (dataId && dataRead) {
       void dataRead.then(
@@ -110,22 +131,18 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
         },
       )
     }
-    Promise.all(ids.map((id) => id === dataId && dataRead ? dataRead : readFolder(id)))
-      .then((lists) => {
-        if (!controller.signal.aborted)
-          setInventory({ folder: selectedId, items: [
-            ...new Map(
-              lists
-                .flatMap((list, index) => list.map((i) => ({ ...i, folderId: i.folderId ?? ids[index] })))
-                .filter((i) => !i.withdrawn)
-                .map((i) => [i.itemId, i]),
-            ).values(),
-          ] })
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
-          setInventory({ folder: selectedId, items: [], error: t(errorMessageKey(error)) })
-        }
+    Promise.allSettled(ids.map((id) => id === dataId && dataRead ? dataRead : readFolder(id)))
+      .then((results) => {
+        if (controller.signal.aborted) return
+        const failed = results.flatMap((result, index) => result.status === 'rejected' ? [ids[index]!] : [])
+        const items = results.flatMap((result, index) => result.status === 'fulfilled'
+          ? result.value.map((item) => ({ ...item, folderId: item.folderId ?? ids[index] }))
+          : [])
+        setInventory({
+          folder: selectedId,
+          items: [...new Map(items.filter((item) => !item.withdrawn).map((item) => [item.itemId, item])).values()],
+          failed,
+        })
       })
     return () => controller.abort()
   }, [projectId, selectedId, dataId, signature, revision, t])
@@ -140,11 +157,12 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [foldersOpen, dialog])
   const recoveryFolders = [...new Set(items.filter((i) => i.state === 'staging' || i.state === 'failed').map((i) => i.folderId!))]
-  const uploadFolders = [...new Set([...recoveryFolders, ...queuedFolders, ...(current ? [current.id] : [])])]
-  const displayName = (node: NodeView) => {
-    const defaultName = defaultDataName.exec(node.name)
-    return node.id === dataId && defaultName ? t('files.testData') + (defaultName[1] ?? '') : node.name
+  const retryRead = () => {
+    retryFolders.current = new Set(failedFolders)
+    setInventory((previous) => previous ? { ...previous, retrying: true } : previous)
+    setRevision((n) => n + 1)
   }
+  const uploadFolders = [...new Set([...recoveryFolders, ...queuedFolders, ...(current ? [current.id] : [])])]
   const label = (id: string) =>
     categoryTrail(folders, id)
       .map(displayName)
@@ -361,13 +379,17 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
           </div>
         ))}
         <div key={selectedId ?? 'summary'} role="region" aria-label={t('resources.files')} tabIndex={0}
-          className="project-file-table" aria-busy={loading} data-loaded={published.length > 0 || undefined}>
+          className="project-file-table" aria-busy={loading || inventory?.retrying || false} data-loaded={published.length > 0 || undefined}>
+          {readError && published.length > 0 && (
+            <Alert role="alert" type="warning" title={readError}
+              action={<Button size="small" loading={inventory?.retrying} onClick={retryRead}>{t('common.retry')}</Button>} />
+          )}
           {published.length === 0 ? (
             <div className="project-file-empty">
               {readError ? (
                 <>
                   <span role="alert">{readError}</span>
-                  <Button size="small" onClick={() => { setInventory(undefined); setRevision((n) => n + 1) }}>
+                  <Button size="small" loading={inventory?.retrying} onClick={retryRead}>
                     {t('common.retry')}
                   </Button>
                 </>

@@ -89,6 +89,12 @@ For visual acceptance use the approved Glass prototype and existing browser capt
 
 For local synthetic data, run the demo script with -Scenario Empty or -Scenario Standard (default); add -FromSource for a source build, otherwise it uses the installed executable. The root is unique by default; stop the printed process before deleting only that synthetic root. Use the [load harness](guides/load-simulation.md) for stress scenarios. Never point tests at business profiles or company shares.
 
+For a multi-project local data set, choose `-Scenario MultiProject` or `-Scenario MultiProjectLarge` with a free port and a new root. These seed 12 projects with 30 registrations and 90 published files each, or 24 projects with 50 registrations and 250 published files each. Each registration receives an original. The generated `manifest.json` records completed projects, item counts and bytes. This local fixture provides small synthetic files and one 1 MiB file; representative large originals, nested directories and simultaneous client activity require separate load runs. The script prints the service PID and disposable root for cleanup.
+
+With the synthetic service running, use `node scripts/measure-multi-project.cjs http://127.0.0.1:PORT ROOT` to verify counts and download hashes and record sequential Edge timings in `ROOT/measure-report.json`. This browser sample complements the concurrent load harness.
+
+For a cross-client check, start the same source service with a second, new profile on another loopback port. Run `node scripts/measure-multi-client.cjs PRIMARY_URL PEER_URL ROOT`. It registers and approves a synthetic peer, checks a registration and its retry while an 8 MiB upload is in progress, and verifies the downloaded bytes. It also injects a folder read failure and checks that other files stay visible and retry targets the failed folder. It adds a registration, an upload and an empty folder to the first project. Run the read-only benchmark before this check or regenerate the fixture to restore the original counts.
+
 ## Run from source
 
 For a separate developer preview, run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-source.ps1` from the repository root. It rebuilds the web app when needed, runs the server at `http://localhost:5181`, and uses the separate `%LOCALAPPDATA%\STLA-TDM-Source` profile. Close the PowerShell window to stop it. Use `-NoBrowser` to skip opening a browser. This preview requires the .NET 10 SDK and Node.js 24.

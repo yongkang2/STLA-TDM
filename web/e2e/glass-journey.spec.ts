@@ -205,6 +205,24 @@ test('finishes the glass journey and restores originals and an isolated offline 
     await expect(folderPath.locator('[aria-current]')).toHaveText(folderName)
     await expect(folder).toHaveAttribute('aria-selected', 'true')
     await expect(fileTree.getByRole('treeitem', { name: 'Test data', exact: true })).toBeVisible()
+    const emptyFolderId = new URL(admin.url()).pathname.split('/').at(-1)!
+    const failedFolderPath = '**/resource-folders/' + emptyFolderId + '/uploads'
+    await admin.route(failedFolderPath, route => route.abort('failed'), { times: 1 })
+    await admin.goto('/resources/' + projectId)
+    await expect(admin.getByRole('region', { name: 'Files', exact: true }).getByRole('alert')).toContainText(folderName)
+    await expect(admin.getByRole('rowheader', { name: /journey-original.txt/ })).toBeVisible()
+    const retryReads: string[] = []
+    const recordRetry = (request: import('@playwright/test').Request) => {
+      if (request.url().includes('/resource-folders/') && request.url().endsWith('/uploads'))
+        retryReads.push(request.url())
+    }
+    admin.on('request', recordRetry)
+    await admin.getByRole('region', { name: 'Files', exact: true }).getByRole('button', { name: 'Retry', exact: true }).click()
+    await expect(admin.getByRole('region', { name: 'Files', exact: true }).getByRole('alert')).toHaveCount(0)
+    admin.off('request', recordRetry)
+    expect(retryReads).toHaveLength(1)
+    expect(retryReads[0]).toContain('/resource-folders/' + emptyFolderId + '/uploads')
+    await admin.goto('/resources/' + projectId + '/' + emptyFolderId)
     for (const width of [1440, 390]) {
       await admin.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
       if (width === 390) await expect(fileTree).toBeHidden()
