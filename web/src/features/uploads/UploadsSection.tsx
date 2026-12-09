@@ -1,5 +1,5 @@
 import { Alert, Button, Checkbox, Input, Progress } from 'antd'
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type Ref } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { apiFetch, newOperationId } from '../../api/client.ts'
 import {
@@ -36,15 +36,25 @@ interface Props {
   isAdmin: boolean
   onMove?: (item: UploadItem) => void
   onChanged: () => void
+  dropRef?: Ref<UploadDropTarget>
+  onQueued?: () => void
+  listedItems?: UploadItem[]
+}
+
+export interface UploadDropTarget {
+  drop: (transfer: DataTransfer) => void
 }
 
 const folderPickerAttributes = { webkitdirectory: '', directory: '' } as Record<string, string>
 
 // Files and folders of one test or resource folder: pick or drop them, watch each item upload, retry the ones that failed.
-export function UploadsSection({ projectId, scope, title, canUpload, memberId, hideItems = false, showPicker = true, onMove, onChanged }: Props) {
+export function UploadsSection({ projectId, scope, title, canUpload, memberId, hideItems = false, showPicker = true,
+  onMove, onChanged, dropRef, onQueued, listedItems }: Props) {
   const { t } = useI18n()
   const target = useMemo<UploadScope>(() => ({ kind: scope.kind, id: scope.id }), [scope.kind, scope.id])
-  const [items, setItems] = useState<UploadItem[]>([])
+  const [loadedItems, setLoadedItems] = useState<UploadItem[]>([])
+  const items = listedItems ?? loadedItems
+  const loadsItems = listedItems === undefined
   const [rows, setRows] = useState<Row[]>([])
   const [comment, setComment] = useState('')
   const [failure, setFailure] = useState<string>()
@@ -85,13 +95,14 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
   const chain = useRef<Promise<void>>(Promise.resolve())
 
   const refresh = useCallback(() => {
+    if (!loadsItems) return
     listUploads(projectId, target)
       .then((list) => {
-        setItems(list)
+        setLoadedItems(list)
         setFailure(undefined)
       })
       .catch((error: unknown) => setFailure(t(errorMessageKey(error))))
-  }, [projectId, target, t])
+  }, [loadsItems, projectId, target, t])
 
   useEffect(refresh, [refresh])
 
@@ -126,6 +137,7 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
 
   const start = (jobs: PendingJob[], itemId?: string) => {
     if (jobs.length === 0) return
+    onQueued?.()
     setNotice(undefined)
     const added = jobs.map<Row>((job) => ({ job, itemId: itemId ?? newOperationId(), sent: new Set(), sentBytes: 0, status: 'queued' }))
     setRows((current) => [...current.filter((r) => itemId === undefined || r.itemId !== itemId), ...added])
@@ -146,10 +158,21 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
     else setNotice(t('uploads.reselectMismatch', { name: item.rootName }))
     event.target.value = ''
   }
+  const drop = (transfer: DataTransfer) => {
+    if (!canUpload) return
+    onQueued?.()
+    void jobsFromDrop(transfer, showPicker ? note : null).then(start).catch((error: unknown) => setNotice(t(errorMessageKey(error))))
+  }
+  useImperativeHandle(dropRef, () => ({ drop }))
+
   const dropped = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
-    void jobsFromDrop(event.dataTransfer, note).then(start).catch((error: unknown) => setNotice(t(errorMessageKey(error))))
+    event.stopPropagation()
+    drop(event.dataTransfer)
   }
+
+  if (hideItems && (!canUpload || !showPicker) && rows.length === 0 && shownItems.length === 0 && !failure && !notice)
+    return null
 
   return (
     <section className="uploads" aria-label={title ?? t('uploads.title')}>
@@ -157,7 +180,8 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
       {(failure ?? notice) && <Alert type="error" showIcon title={failure ?? notice} role="alert" style={{ marginBottom: 12 }} />}
 
       {canUpload && showPicker && (
-        <div className="upload-drop" onDragOver={(event) => event.preventDefault()} onDrop={dropped}>
+        <div className="upload-drop" onDragOver={dropRef ? undefined : (event) => event.preventDefault()}
+          onDrop={dropRef ? undefined : dropped}>
           <div className="setup-actions">
             <Button onClick={() => filePicker.current?.click()}>{t('uploads.addFiles')}</Button>
             <Button onClick={() => folderPicker.current?.click()}>{t('uploads.addFolder')}</Button>

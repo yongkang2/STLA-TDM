@@ -5,7 +5,7 @@ param(
     [string]$Root = (Join-Path $env:TEMP ('stla-tdm-demo-' + [guid]::NewGuid().ToString('N'))),
     [string]$Exe = (Join-Path $env:LOCALAPPDATA 'Programs\STLA-TDM\STLA-TDM.exe'),
     [switch]$FromSource,
-    [ValidateSet('Empty','Standard')][string]$Scenario = 'Standard'
+    [ValidateSet('Empty','Standard','MultiProject','MultiProjectLarge')][string]$Scenario = 'Standard'
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -49,11 +49,13 @@ if ($Scenario -eq 'Empty') {
     return
 }
 $web = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$script:demoCsrf = (Invoke-RestMethod "$base/api/session" -WebSession $web).csrfToken
 function Call($method, $path, $body) {
-    $csrf = (Invoke-RestMethod "$base/api/session" -WebSession $web).csrfToken
-    $params = @{ Method = $method; Uri = "$base$path"; WebSession = $web; Headers = @{ 'X-CSRF-TOKEN' = $csrf } }
+    $params = @{ Method = $method; Uri = "$base$path"; WebSession = $web; Headers = @{ 'X-CSRF-TOKEN' = $script:demoCsrf } }
     if ($null -ne $body) { $params.Body = ($body | ConvertTo-Json -Depth 6); $params.ContentType = 'application/json' }
-    Invoke-RestMethod @params
+    $result = Invoke-RestMethod @params
+    if ($path -eq '/api/session/login') { $script:demoCsrf = (Invoke-RestMethod "$base/api/session" -WebSession $web).csrfToken }
+    return $result
 }
 function Op { [guid]::NewGuid().ToString('N') }
 
@@ -64,12 +66,42 @@ Call PUT '/api/workspace' @{ sharedPath = $share } | Out-Null
 Call POST '/api/team/create' $null | Out-Null
 $member = (Call GET '/api/team' $null).memberId
 
-$project = Call POST '/api/projects' @{ opId = Op; name = 'Demo project' }
-$category = Call POST "/api/projects/$($project.id)/categories" @{ opId = Op; name = 'Winter' }
-$rows = 1..5 | ForEach-Object {
-    @{ row = $_ + 1; validity = 'pending'; fields = @{ name = "Demo test $_"; testDate = (Get-Date '2026-01-01').AddDays($_).ToString('yyyy-MM-dd'); vin = ('LVSDEMO{0:D10}' -f $_); vehicleModel = 'Demo Car'; executorId = $member } }
+$projectCount = switch ($Scenario) { 'MultiProject' { 12 } 'MultiProjectLarge' { 24 } default { 1 } }
+$recordCount = switch ($Scenario) { 'MultiProject' { 30 } 'MultiProjectLarge' { 50 } default { 5 } }
+$uploadCount = switch ($Scenario) { 'MultiProject' { 90 } 'MultiProjectLarge' { 250 } default { 0 } }
+$manifest = [System.Collections.Generic.List[object]]::new()
+$totalBytes = 0L
+for ($projectNumber = 1; $projectNumber -le $projectCount; $projectNumber++) {
+    $projectName = if ($projectCount -eq 1) { 'Demo project' } else { 'Acceptance project {0:D2}' -f $projectNumber }
+    $project = Call POST '/api/projects' @{ opId = Op; name = $projectName }
+    $category = Call POST "/api/projects/$($project.id)/categories" @{ opId = Op; name = 'Winter' }
+    $rows = 1..$recordCount | ForEach-Object {
+        $vin = if ($Scenario -eq 'Standard') { 'LVSDEMO{0:D10}' -f $_ } else { 'LVS{0:D3}{1:D9}' -f $projectNumber, $_ }
+        @{ row = $_ + 1; validity = 'pending'; fields = @{ name = "Demo test $_"; testDate = (Get-Date '2026-01-01').AddDays($_).ToString('yyyy-MM-dd'); vin = $vin; vehicleModel = 'Demo Car'; executorId = $member } }
+    }
+    Call POST "/api/projects/$($project.id)/experiments/import" @{ batchId = Op; categoryId = $category.id; rows = $rows } | Out-Null
+    $records = if ($uploadCount) { @((Call GET "/api/projects/$($project.id)/experiments?pageSize=100" $null).items) } else { @() }
+    if ($uploadCount -and $records.Count -ne $recordCount) { throw "Seeded records for $projectName are not all visible." }
+    for ($uploadNumber = 1; $uploadNumber -le $uploadCount; $uploadNumber++) {
+        $name = 'capture-{0:D3}.txt' -f $uploadNumber
+        $bytes = [Text.Encoding]::UTF8.GetBytes("Synthetic project $projectNumber upload $uploadNumber`n")
+        if ($projectNumber -eq 1 -and $uploadNumber -eq 1) {
+            $bytes = [byte[]]::new(1048576)
+            [Random]::new(42).NextBytes($bytes)
+        }
+        $target = @{ itemId = Op; projectId = $project.id; name = $name; kind = 'file' }
+        if ($uploadNumber -le $recordCount) { $target.experimentId = $records[$uploadNumber - 1].id }
+        else { $target.folderId = $project.testDataFolderId }
+        $item = Call POST '/api/uploads' $target
+        Invoke-RestMethod -Method Put -Uri "$base/api/uploads/$($item.itemId)/files" -WebSession $web -Headers @{ 'X-CSRF-TOKEN' = $script:demoCsrf } -ContentType 'application/octet-stream' -Body $bytes | Out-Null
+        Call POST "/api/uploads/$($item.itemId)/complete" @{ entries = @(@{ path = ''; kind = 'file'; size = $bytes.Length }) } | Out-Null
+        $totalBytes += $bytes.Length
+    }
+    $manifest.Add(@{ projectId = $project.id; name = $projectName; registrations = $recordCount; uploadItems = $uploadCount; recordOriginals = [Math]::Min($recordCount, $uploadCount) })
+    @{ projects = $manifest.ToArray(); fileCount = $projectNumber * $uploadCount; totalBytes = $totalBytes } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $Root 'manifest.json') -Encoding utf8
+    Write-Host "Seeded $projectNumber of $projectCount projects"
 }
-Call POST "/api/projects/$($project.id)/experiments/import" @{ batchId = Op; categoryId = $category.id; rows = $rows } | Out-Null
 
 Write-Host "Open $base  (user: demo_admin or demo_user, password: $password)"
 Write-Host "Simulated share: $share"

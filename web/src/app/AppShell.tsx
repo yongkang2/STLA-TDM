@@ -40,6 +40,15 @@ export function AppShell() {
   const [signOutError, setSignOutError] = useState<MessageKey>()
   const [today, setToday] = useState(() => new Date())
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 1023px)').matches)
+  const toolbar = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const bar = toolbar.current
+    if (!bar) return
+    const update = () => bar.toggleAttribute('data-scrolled', window.scrollY > 12)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [setup, joining])
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1023px)')
     const change = () => {
@@ -62,11 +71,13 @@ export function AppShell() {
     return () => document.documentElement.classList.remove('shell-light')
   }, [])
   const approved = team.status === 'ready' && team.team.state === 'approved'
-  const admin = approved && team.team.role === 'admin' && !team.team.offline
+  const administrator = approved && team.team.role === 'admin'
+  const admin = administrator && !team.team.offline
   const canCollapse = !narrow && 'popover' in HTMLElement.prototype
   const rail = canCollapse && collapsed
   const toggleSidebar = () => setCollapsed((value) => !value)
   const displayName = state.status === 'authenticated' ? state.account.displayName : ''
+  const role = t(administrator ? 'team.role.admin' : 'team.role.member')
   const project = catalog.status === 'ready' ? catalog.catalog.projects.find((p) => p.id === projectId) : undefined
   const date = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`
   const sharedStatus = <SharedStatus key="shared-status" open={sharedOpen} onClose={() => setSharedOpen(false)} />
@@ -91,7 +102,6 @@ export function AppShell() {
             {approved
               ? <Link className="team-entry-link" to="/overview">{t('nav.overview')}</Link>
               : <button type="button" className="glass-button" disabled={signingOut} onClick={() => void leave()}>{t('auth.signOut')}</button>}
-            <LanguageToggle glass />
           </header>
           <main className="team-entry-main"><Outlet /></main>
         </div>
@@ -168,9 +178,21 @@ export function AppShell() {
             ],
           }}
         >
-          <button type="button" className="ghost account-trigger" aria-label={t('account.settings')}>
-            <span className="account-avatar" aria-hidden="true">{Array.from(displayName).slice(0, 2).join('').toLocaleUpperCase()}</span>
-            <span className="navigation-label">{displayName}<small>{t(approved && team.team.role === 'admin' ? 'team.role.admin' : 'team.role.member')}</small></span>
+          <button type="button" className="ghost account-trigger" aria-label={t('account.settings')}
+            aria-description={[displayName, role].filter(Boolean).join(', ')}>
+            <span className="account-avatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+                {administrator ? (
+                  <>
+                    <circle cx="9" cy="7" r="3.25" />
+                    <path d="M2.5 19v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 2 .42M17 12l4 1.65v2.7c0 3-2 4.83-4 5.65-2-.82-4-2.65-4-5.65v-2.7L17 12Z" />
+                  </>
+                ) : (
+                  <><circle cx="12" cy="7.5" r="3.5" /><path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2" /></>
+                )}
+              </svg>
+            </span>
+            <span className="navigation-label">{displayName}<small>{role}</small></span>
           </button>
         </Dropdown>
       </div>
@@ -187,7 +209,7 @@ export function AppShell() {
           </aside>
         )}
         <div className="workspace-content">
-          <header className="topbar glass-surface">
+          <header ref={toolbar} className="topbar glass-surface">
             {narrow && (
               <button
                 type="button"

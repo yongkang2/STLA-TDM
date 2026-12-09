@@ -5,7 +5,6 @@ import { errorMessageKey } from '../../api/errorMessages.ts'
 import { register } from '../../api/session.ts'
 import wordmark from '../../assets/stellantis-wordmark-light.png'
 import { BrandScene } from '../../app/BrandScene.tsx'
-import { LanguageToggle } from '../../i18n/LanguageToggle.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { AuthField } from './AuthField.tsx'
@@ -119,9 +118,6 @@ export function LoginPage() {
     <main className="auth-shell" onClick={replay}>
       <BrandScene animate replayKey={replayKey} className="auth-scene" />
       <div className="auth-content glass-surface">
-        <div className="auth-language">
-          <LanguageToggle glass />
-        </div>
         <span className="brand-mark login-brand" role="img" aria-label={t('brand.stellantis')}>
           <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
         </span>

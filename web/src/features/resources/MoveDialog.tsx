@@ -13,6 +13,8 @@ export interface MoveOption {
 
 export interface MoveSpec {
   title: string
+  confirmLabel?: string
+  note?: string
   options: MoveOption[]
   submit: (destination: string | null) => Promise<void>
 }
@@ -49,7 +51,7 @@ export function MoveDialog({ spec, onClose }: { spec: MoveSpec | null; onClose: 
     <LayerModal
       open={spec !== null}
       title={view?.title ?? ''}
-      okText={t('resources.move')}
+      okText={view?.confirmLabel ?? t('resources.move')}
       okButtonProps={{ disabled: !choice }}
       cancelText={t('common.cancel')}
       confirmLoading={busy}
@@ -58,7 +60,7 @@ export function MoveDialog({ spec, onClose }: { spec: MoveSpec | null; onClose: 
       destroyOnHidden
     >
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginBottom: 12 }} />}
-      <p className="setup-intro">{t('resources.moveNote')}</p>
+      {view?.note && <p className="setup-intro">{view.note}</p>}
       <div role="radiogroup" aria-label={t('resources.destination')} className="move-options">
         {view?.options.map((option, index) => (
           <div key={option.id ?? 'root'}>

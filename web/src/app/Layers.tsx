@@ -3,12 +3,11 @@ import gsap from 'gsap'
 import { CustomEase } from 'gsap/CustomEase'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { reducedMotion } from './motion.ts'
-import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
 
 /*
  * Overlay layers, chosen by how much the content holds and whether the page must stay readable beside it:
  *   - LayerDrawer (level 1): details, record forms and result lists that are read against the page; a light scrim keeps the ledger visible.
- *   - LayerModal (level 2): short decisions that block until answered; a darker scrim and the most opaque surface.
+ *   - LayerModal (level 2): short decisions that block until answered; the most opaque surface.
  *   - Long multi-step work gets its own route instead of an overlay.
  * Ant Design keeps focus, Escape and the scrim; GSAP drives the entrance and exit so a quick close-and-reopen continues from where it is.
  * The layer stays mounted while it animates out, so callers keep rendering the last content until it is gone.
@@ -92,7 +91,7 @@ export function LayerDrawer({ open, title, context, children, extra, footer, roo
             <span className="layer-heading">{title}</span>
           </span>
         }
-        extra={<div className="layer-header-actions">{extra}<LanguageToggle /></div>}
+        extra={extra}
         footer={footer}
       >
         {children}

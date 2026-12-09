@@ -6,6 +6,7 @@ import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useCatalog } from '../catalog/useCatalog.ts'
 import { NameDialog, type NameDialogSpec } from '../catalog/NameDialog.tsx'
+import { ProjectIcon } from '../catalog/ProjectIcon.tsx'
 import { projectCreateDialog } from '../catalog/projectDialog.ts'
 import { Calendar } from './Calendar.tsx'
 import { addDays, dayKey, kinds, monthGrid, sameMonth, startOfMonth, type DaySummary } from './calendarDays.ts'
@@ -199,7 +200,7 @@ export function OverviewPage() {
             <li key={project.id}>
               <Link to={`/experiments/${encodeURIComponent(project.id)}`} className="project-card">
                 <span className="project-card-top" aria-hidden="true">
-                  <span className="project-card-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h5.3l2.5 3H20a2 2 0 0 1 2 2v10a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 19z" /></svg></span>
+                  <span className="project-card-icon"><ProjectIcon icon={project.icon} /></span>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="M5 12h14 m-6-6 6 6-6 6" /></svg>
                 </span>
                 <span className="project-card-text">

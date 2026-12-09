@@ -23,6 +23,7 @@ export interface ProjectView {
   archived: boolean
   version: number
   description?: string
+  icon?: string | null
   recordCount?: number
   fileCount?: number
   updatedAt?: string | null
@@ -30,6 +31,17 @@ export interface ProjectView {
   categories: NodeView[]
   folders: NodeView[]
   tests?: TestDefinition[]
+}
+
+export interface ProjectDetails {
+  description: string | null
+  icon: string
+}
+
+export interface CatalogChange {
+  name?: string
+  archived?: boolean
+  details?: ProjectDetails
 }
 
 export interface Catalog {
@@ -41,8 +53,8 @@ export type NodeKind = 'project' | 'category' | 'folder'
 
 export const getCatalog = (signal?: AbortSignal) => apiFetch<Catalog>('/api/catalog', { signal })
 
-export const createProject = (name: string, description?: string, opId = newOperationId()) =>
-  postJson<ProjectView>('/api/projects', { opId, name, description })
+export const createProject = (name: string, details: ProjectDetails, opId = newOperationId()) =>
+  postJson<ProjectView>('/api/projects', { opId, name, ...details })
 
 export const createCategory = (projectId: string, name: string, parentId?: string) =>
   postJson<NodeView>(`/api/projects/${projectId}/categories`, { opId: newOperationId(), name, parentId })
@@ -59,8 +71,9 @@ export function changeNode(
   kind: NodeKind,
   projectId: string,
   id: string,
-  change: { name?: string; archived?: boolean },
+  change: CatalogChange,
   baseVersion: number,
+  opId = newOperationId(),
 ): Promise<void> {
   const url =
     kind === 'project'
@@ -69,7 +82,7 @@ export function changeNode(
   return apiFetch<void>(url, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ opId: newOperationId(), baseVersion, ...change }),
+    body: JSON.stringify({ opId, baseVersion, ...change }),
   })
 }
 

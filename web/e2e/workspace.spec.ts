@@ -35,8 +35,13 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
     await checkNavigation(page, project.id, width)
+    await expect(page.locator('.topbar')).toHaveCSS('min-height', '51px')
+    await expect(page.locator('.topbar')).toHaveCSS('border-top-left-radius', '16px')
+    await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', 'blur(6px) saturate(1.1)')
     await capture(page, testInfo.outputPath('overview-' + width + '.png'))
   }
+  await page.setViewportSize({ width: 320, height: 844 })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 
   const record = await (await call('POST', '/api/projects/' + project.id + '/experiments', {
     opId: operation(), fields: { vin: 'A1', name: 'Cold start', testDate: '2026-12-02' },
@@ -67,6 +72,10 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     const drawer = page.getByRole('dialog')
     await expect(drawer).toHaveAccessibleName(/^Test records /)
     await expect(drawer.getByRole('textbox', { name: /Vehicle identifier$/ })).toBeVisible()
+    await expect(drawer.getByRole('button', { name: /Switch language/ })).toHaveCount(0)
+    await expect(drawer).toHaveCSS('border-top-left-radius', '18px')
+    await expect(page.locator('.layer-drawer .ant-drawer-content-wrapper')).toHaveCSS('box-shadow', 'none')
+    await expect(page.locator('.layer-drawer .ant-drawer-mask')).toHaveCSS('background-color', 'rgba(34, 54, 75, 0.19)')
     await capture(page, testInfo.outputPath('record-drawer-' + width + '.png'))
     await drawer.getByRole('button', { name: /close/i }).click()
     await expect(drawer).toBeHidden()
@@ -160,9 +169,9 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   const projectList = sidebar.getByRole('region', { name: 'Project list' })
   const initialOrder = await projectList.getByRole('link').allTextContents()
   expect(initialOrder).toHaveLength(2)
-  const grip = (name: string) => projectList.getByRole('button', { name: 'Reorder ' + name, exact: true })
-  await grip(initialOrder[0]!).press('ArrowDown')
-  await expect(grip(initialOrder[0]!)).toBeFocused()
+  const row = (name: string) => projectList.getByRole('link', { name, exact: true })
+  await row(initialOrder[0]!).press('Alt+ArrowDown')
+  await expect(row(initialOrder[0]!)).toBeFocused()
   await expect(projectList.getByRole('link')).toHaveText([...initialOrder].reverse())
   await page.reload()
   await expect(projectList.getByRole('link')).toHaveText([...initialOrder].reverse())
@@ -197,7 +206,7 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await projects.press('Enter')
   await expect(projects).toHaveAttribute('aria-expanded', 'true')
   await expect(chevron).toHaveCSS('transform', 'matrix(0, 1, -1, 0, 0, 0)')
-  await grip(initialOrder[0]!).dragTo(projectList.getByRole('link', { name: initialOrder[1]!, exact: true }))
+  await row(initialOrder[0]!).dragTo(projectList.getByRole('link', { name: initialOrder[1]!, exact: true }))
   await expect(projectList.getByRole('link')).toHaveText(initialOrder)
   await projectList.getByRole('link', { name: 'Aero pilot', exact: true }).hover()
   await expect(projectList.getByRole('link', { name: 'Aero pilot', exact: true })).toHaveCSS('text-decoration-line', 'none')
@@ -250,6 +259,54 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     return marker && active ? Math.abs(marker.y - active.y) : 99
   }).toBeLessThan(2)
 
+  const longName = '低温冷却标定数据复核 Calibration'
+  await call('POST', '/api/projects', { opId: operation(), name: longName })
+  await page.goto('/overview')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const longLink = sidebar.getByRole('link', { name: longName, exact: true })
+  const name = longLink.locator('.project-name')
+  const clipped = () => name.evaluate((label) => label.scrollWidth > label.clientWidth)
+  const fullName = page.getByRole('tooltip').filter({ hasText: longName })
+  await resize.press('Home')
+  await expect(name).toHaveCSS('white-space', 'nowrap')
+  await expect(name).toHaveCSS('text-overflow', 'ellipsis')
+  await expect.poll(clipped).toBe(true)
+  await longLink.hover()
+  await expect(fullName).toBeVisible()
+  await capture(page, testInfo.outputPath('sidebar-truncated-1440.png'))
+  await resize.press('End')
+  await expect.poll(clipped).toBe(false)
+  await longLink.focus()
+  await expect(fullName).toBeHidden()
+  await sidebar.getByRole('button', { name: 'Collapse sidebar' }).press('Enter')
+  await projects.press('Enter')
+  await longLink.focus()
+  await expect(fullName).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(longLink).toBeHidden()
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const labelOpacity = await sidebar.evaluate(async (element) => {
+    const button = element.querySelector<HTMLButtonElement>('.sidebar-toggle')!
+    const label = element.querySelector('.nav-item .navigation-label')!
+    button.click()
+    await new Promise(requestAnimationFrame)
+    void getComputedStyle(label).opacity
+    const fade = label.getAnimations().find((animation) => animation instanceof CSSTransition && animation.transitionProperty === 'opacity')!
+    fade.pause()
+    await fade.ready
+    fade.currentTime = 40
+    const beforeReveal = Number(getComputedStyle(label).opacity)
+    fade.currentTime = 125
+    const duringReveal = Number(getComputedStyle(label).opacity)
+    fade.finish()
+    return { beforeReveal, duringReveal }
+  })
+  expect(labelOpacity.beforeReveal).toBe(0)
+  expect(labelOpacity.duringReveal).toBeGreaterThan(0)
+  expect(labelOpacity.duringReveal).toBeLessThan(1)
+  await expect(sidebar).toHaveCSS('width', '360px')
+
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/overview')
@@ -263,9 +320,65 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await page.getByRole('button', { name: '显示侧栏' }).press('Enter')
   const navigation = page.getByRole('dialog', { name: '试验与资源' })
   await expect(navigation.getByRole('link', { name: 'Aero pilot', exact: true })).toBeVisible()
+  await navigation.getByRole('link', { name: longName, exact: true }).hover()
+  await expect(fullName).toBeVisible()
   await capture(page, testInfo.outputPath('overview-navigation-zh-390.png'), false)
   await page.keyboard.press('Escape')
+  await expect(fullName).toBeHidden()
+  await expect(navigation).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: '显示侧栏' })).toBeFocused()
+
+  await page.getByRole('button', { name: '切换语言：English' }).click()
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  const targetFolder = await (await call('POST', '/api/projects/' + project.id + '/resource-folders', {
+    opId: operation(), name: 'Endurance logs',
+  })).json()
+  await page.goto('/resources/' + project.id)
+  const files = page.getByRole('region', { name: 'Project files', exact: true })
+  const addFiles = files.locator('.resource-heading').getByRole('button', { name: 'Add files', exact: true })
+  const tree = page.getByRole('navigation', { name: 'Project folders', exact: true })
+  await expect(tree.getByRole('button', { name: 'New folder', exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 681, height: 900 })
+  await expect(tree).toBeVisible()
+  await page.setViewportSize({ width: 680, height: 900 })
+  await expect(tree).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Folders', exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await expect(files.getByRole('button', { name: 'New folder', exact: true })).toHaveCount(0)
+  await expect(files.getByRole('columnheader', { name: 'Folder', exact: true })).toBeVisible()
+
+  const transfer = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer()
+    transfer.items.add(new File(['engine log'], 'endurance-1.txt'))
+    transfer.items.add(new File(['temperature log'], 'endurance-2.txt'))
+    return transfer
+  })
+  await files.dispatchEvent('dragenter', { dataTransfer: transfer })
+  await expect(files.getByRole('status', { name: '' }).filter({ hasText: 'Choose a folder in the sidebar before dropping files.' })).toBeVisible()
+  await files.dispatchEvent('drop', { dataTransfer: transfer })
+  await expect(files.getByRole('rowheader', { name: 'endurance-1.txt', exact: true })).toHaveCount(0)
+  await addFiles.click()
+  const destination = page.getByRole('dialog', { name: 'Choose an upload folder', exact: true })
+  await expect(destination.getByRole('button', { name: 'Choose folder' })).toBeDisabled()
+  await destination.getByRole('radio', { name: 'Endurance logs', exact: true }).check()
+  await destination.getByRole('button', { name: 'Choose folder' }).click()
+  await expect(page).toHaveURL(new RegExp('/resources/' + project.id + '/' + targetFolder.id + '$'))
+  await expect(files.getByRole('button', { name: 'Add folder', exact: true })).toBeVisible()
+  await expect(tree.getByRole('button', { name: 'Rename folder', exact: true })).toBeVisible()
+  await addFiles.click()
+  await files.dispatchEvent('dragenter', { dataTransfer: transfer })
+  await expect(files).toHaveAttribute('data-file-drop', 'ready')
+  await expect(files.getByText('Release to upload to Workspace check / Endurance logs')).toBeVisible()
+  await capture(page, testInfo.outputPath('project-file-drop-en-1440.png'))
+  await files.dispatchEvent('drop', { dataTransfer: transfer })
+  for (const name of ['endurance-1.txt', 'endurance-2.txt'])
+    await expect(files.getByRole('rowheader', { name, exact: true })).toBeVisible()
+  await page.goto('/resources/' + project.id)
+  const droppedFile = files.getByRole('row', { name: /endurance-1.txt/ })
+  await expect(droppedFile.getByRole('link', { name: 'Endurance logs', exact: true })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await capture(page, testInfo.outputPath('project-file-summary-en-390.png'))
 })
 
 async function begin(request: APIRequestContext, base: string, csrf: string, projectId: string, scope: { folderId?: string; experimentId?: string }, name: string) {

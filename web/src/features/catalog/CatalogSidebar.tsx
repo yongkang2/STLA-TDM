@@ -1,10 +1,12 @@
-import { Tag } from 'antd'
+import { Tag, Tooltip } from 'antd'
 import gsap from 'gsap'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, type LinkProps } from 'react-router'
+import type { ProjectView } from '../../api/catalog.ts'
 import { reducedMotion } from '../../app/motion.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { NameDialog, type NameDialogSpec } from './NameDialog.tsx'
+import { ProjectIcon } from './ProjectIcon.tsx'
 import { projectCreateDialog } from './projectDialog.ts'
 import { useCatalog } from './useCatalog.ts'
 
@@ -15,6 +17,38 @@ function readOrder(key: string): string[] {
   } catch {
     return []
   }
+}
+
+function ProjectLink({ project, current, onNavigate, ...interaction }: {
+  project: ProjectView
+  current: boolean
+  onNavigate: () => void
+} & Pick<LinkProps, 'draggable' | 'onDragStart' | 'onDragEnd' | 'onKeyDown' | 'aria-keyshortcuts'>) {
+  const { t } = useI18n()
+  const name = useRef<HTMLSpanElement>(null)
+  const [truncated, setTruncated] = useState(false)
+
+  useLayoutEffect(() => {
+    const label = name.current!
+    const measure = () => setTruncated(label.scrollWidth > label.clientWidth)
+    const observer = new ResizeObserver(measure)
+    observer.observe(label)
+    measure()
+    return () => observer.disconnect()
+  }, [project.name])
+
+  return (
+    <Tooltip title={truncated ? project.name : undefined} trigger={['hover', 'focus']} placement="topLeft" mouseEnterDelay={0.35}
+      getPopupContainer={(trigger) => trigger.closest<HTMLElement>('.project-flyout') ?? document.body}
+      styles={{ root: { maxWidth: 'min(250px, calc(100vw - 3rem))' }, container: { overflowWrap: 'anywhere' } }}>
+      <Link {...interaction} to={'/experiments/' + encodeURIComponent(project.id)} className="project-link"
+        aria-current={current ? 'page' : undefined} onClick={onNavigate}>
+        <ProjectIcon icon={project.icon} />
+        <span className="project-name" ref={name}>{project.name}</span>
+        {project.archived && <Tag>{t('catalog.archivedTag')}</Tag>}
+      </Link>
+    </Tooltip>
+  )
 }
 
 export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: {
@@ -29,14 +63,18 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
   const storageKey = 'stla-tdm.sidebar-order.' + accountId
   const [order, setOrder] = useState(() => readOrder(storageKey))
   const [groupOpen, setGroupOpen] = useState(true)
+  const [flyoutOpen, setFlyoutOpen] = useState(false)
   const [dialog, setDialog] = useState<NameDialogSpec | null>(null)
   const [dropTarget, setDropTarget] = useState<string>()
   const [announcement, setAnnouncement] = useState<{ name: string; position: number; total: number }>()
   const listId = useId()
+  const flyoutId = useId()
   const list = useRef<HTMLDivElement>(null)
+  const flyout = useRef<HTMLDivElement>(null)
+  const visibleList = rail ? flyout : list
   const dragProject = useRef<string>(null)
   const previousTop = useRef<Map<string, number>>(null)
-  const movedControl = useRef<HTMLButtonElement | null>(null)
+  const movedControl = useRef<HTMLAnchorElement | null>(null)
 
   useLayoutEffect(() => {
     if (movedControl.current) {
@@ -47,13 +85,13 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
     const before = previousTop.current
     previousTop.current = null
     if (!before || reducedMotion()) return
-    for (const row of list.current?.querySelectorAll<HTMLElement>('[data-project-id]') ?? []) {
+    for (const row of visibleList.current?.querySelectorAll<HTMLElement>('[data-project-id]') ?? []) {
       const top = before.get(row.dataset.projectId!)
       if (top === undefined) continue
       const offset = top - row.getBoundingClientRect().top
       if (offset) gsap.fromTo(row, { y: offset }, { y: 0, duration: 0.15, ease: 'ease-out', clearProps: 'transform' })
     }
-  }, [order])
+  }, [order, visibleList])
 
   if (state.status !== 'ready') return null
   const ranks = new Map(order.map((id, index) => [id, index]))
@@ -64,7 +102,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
     if (from === -1 || from === destination || destination < 0 || destination >= projects.length) return
     if (!reducedMotion()) {
       const positions = new Map<string, number>()
-      for (const row of list.current?.querySelectorAll<HTMLElement>('[data-project-id]') ?? []) {
+      for (const row of visibleList.current?.querySelectorAll<HTMLElement>('[data-project-id]') ?? []) {
         positions.set(row.dataset.projectId!, row.getBoundingClientRect().top)
         gsap.killTweensOf(row)
         gsap.set(row, { clearProps: 'transform' })
@@ -85,7 +123,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
   }
 
   const closeFlyout = () => {
-    if (rail && list.current?.matches(':popover-open')) list.current.hidePopover()
+    if (flyout.current?.matches(':popover-open')) flyout.current.hidePopover()
   }
   const startProject = () => {
     closeFlyout()
@@ -99,96 +137,89 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
     <button type="button" className="glass-button project-add" aria-label={t('catalog.newVehicle')} onClick={startProject}>+</button>
   )
 
+  const rows = projects.map((project, index) => (
+    <div key={project.id} className="project-navigation-row" data-project-id={project.id}
+      data-drop-target={dropTarget === project.id || undefined}
+      onDragOver={(event) => {
+        if (!dragProject.current || dragProject.current === project.id) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'move'
+        setDropTarget(project.id)
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(undefined)
+      }}
+      onDrop={(event) => {
+        if (!dragProject.current) return
+        event.preventDefault()
+        move(dragProject.current, index)
+        dragProject.current = null
+        setDropTarget(undefined)
+      }}
+    >
+      <ProjectLink project={project} current={project.id === currentProject} draggable={projects.length > 1}
+        onNavigate={() => { closeFlyout(); onNavigate() }}
+        aria-keyshortcuts={projects.length > 1 ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
+        onDragStart={(event) => {
+          dragProject.current = project.id
+          event.dataTransfer.setData('text/plain', project.id)
+          event.dataTransfer.effectAllowed = 'move'
+        }}
+        onDragEnd={() => { dragProject.current = null; setDropTarget(undefined) }}
+        onKeyDown={(event) => {
+          if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
+          event.preventDefault()
+          const target = index + (event.key === 'ArrowUp' ? -1 : 1)
+          if (target < 0 || target >= projects.length) return
+          movedControl.current = event.currentTarget
+          move(project.id, target)
+        }} />
+    </div>
+  ))
+
   return (
     <div className="catalog-sidebar">
       <div className="project-group">
-        <div className="project-group-head">
+        <div className="project-group-head" data-nav-active={(rail || !groupOpen) && projects.some((project) => project.id === currentProject) || undefined}>
           <button
             type="button"
             className="project-group-toggle"
             aria-label={t('nav.projects')}
             aria-expanded={rail ? undefined : groupOpen}
-            aria-controls={listId}
-            popoverTarget={rail ? listId : undefined}
-            data-nav-active={(rail || !groupOpen) && projects.some((project) => project.id === currentProject) || undefined}
+            aria-controls={rail ? flyoutId : listId}
+            popoverTarget={rail ? flyoutId : undefined}
             onClick={(event) => {
-              if (rail) list.current?.style.setProperty('--flyout-top', event.currentTarget.getBoundingClientRect().top + 'px')
+              if (rail) flyout.current?.style.setProperty('--flyout-top', event.currentTarget.getBoundingClientRect().top + 'px')
               else setGroupOpen((open) => !open)
             }}
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <path d="M3 7h6l2 2h10v11H3z" />
             </svg>
-            <span className="navigation-label">{t('nav.projects')}</span>
-            <svg aria-hidden="true" className="project-chevron navigation-label" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <path d="m9 6 6 6-6 6" />
-            </svg>
+            <span className="navigation-label project-group-label">
+              {t('nav.projects')}
+              <svg aria-hidden="true" className="project-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </span>
           </button>
           {!rail && newButton}
         </div>
-        <div className="project-accordion" data-closed={!rail && !groupOpen || undefined}>
-        <div ref={list} id={listId} className={rail ? 'project-list project-flyout glass-surface' : 'project-list'}
-          popover={rail ? 'auto' : undefined} inert={!rail && !groupOpen}
-          aria-hidden={!rail && !groupOpen || undefined}
-          role="region" aria-label={t('nav.projectList')} tabIndex={0}>
-          {rail && <div className="project-flyout-heading"><strong>{t('nav.projects')}</strong>{newButton}</div>}
-          {projects.map((project, index) => (
-            <div key={project.id} className="project-navigation-row" data-project-id={project.id}
-              data-drop-target={dropTarget === project.id || undefined}
-              onDragOver={(event) => {
-                if (!dragProject.current || dragProject.current === project.id) return
-                event.preventDefault()
-                event.dataTransfer.dropEffect = 'move'
-                setDropTarget(project.id)
-              }}
-              onDragLeave={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(undefined)
-              }}
-              onDrop={(event) => {
-                if (!dragProject.current) return
-                event.preventDefault()
-                move(dragProject.current, index)
-                dragProject.current = null
-                setDropTarget(undefined)
-              }}
-            >
-              <Link to={'/experiments/' + encodeURIComponent(project.id)} className="project-link"
-                aria-current={project.id === currentProject ? 'page' : undefined}
-                onClick={() => { closeFlyout(); onNavigate() }}>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="M3 7V5h6l2 3h10v11H3z" /></svg>
-                <span>{project.name}</span>
-                {project.archived && <Tag>{t('catalog.archivedTag')}</Tag>}
-              </Link>
-              {projects.length > 1 && (
-                <button type="button" className="glass-button project-grip" draggable
-                  title={t('nav.moveProject', { name: project.name })}
-                  aria-label={t('nav.moveProject', { name: project.name })}
-                  aria-keyshortcuts="ArrowUp ArrowDown"
-                  onDragStart={(event) => {
-                    dragProject.current = project.id
-                    event.dataTransfer.setData('text/plain', project.id)
-                    event.dataTransfer.effectAllowed = 'move'
-                  }}
-                  onDragEnd={() => { dragProject.current = null; setDropTarget(undefined) }}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-                    event.preventDefault()
-                    const target = index + (event.key === 'ArrowUp' ? -1 : 1)
-                    if (target < 0 || target >= projects.length) return
-                    movedControl.current = event.currentTarget
-                    move(project.id, target)
-                  }}>
-                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
-                    <circle cx="6" cy="4" r="1" /><circle cx="10" cy="4" r="1" />
-                    <circle cx="6" cy="8" r="1" /><circle cx="10" cy="8" r="1" />
-                    <circle cx="6" cy="12" r="1" /><circle cx="10" cy="12" r="1" />
-                  </svg>
-                </button>
-              )}
-            </div>
-          ))}
+        <div className="project-accordion" data-closed={rail || !groupOpen || undefined}>
+          <div ref={list} id={listId} className="project-list" inert={rail || !groupOpen}
+            aria-hidden={rail || !groupOpen || undefined} role="region" aria-label={t('nav.projectList')} tabIndex={0}>
+            {rows}
+          </div>
         </div>
-        </div>
+        {rail && (
+          <div ref={flyout} id={flyoutId} className="project-list project-flyout glass-surface"
+            popover="auto" onToggle={(event) => setFlyoutOpen(event.newState === 'open')}
+            role="region" aria-label={t('nav.projectList')} tabIndex={0}>
+            <div className="project-flyout-heading"><strong>{t('nav.projects')}</strong>{newButton}</div>
+            <div className="project-flyout-rows">{flyoutOpen && rows}</div>
+          </div>
+        )}
         <span className="sr-only" role="status">{announcement && t('nav.projectMoved', announcement)}</span>
       </div>
       <NameDialog spec={dialog} onClose={() => setDialog(null)} />

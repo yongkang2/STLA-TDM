@@ -51,6 +51,7 @@ export interface FakeProject {
   categories: FakeNode[]
   folders: FakeNode[]
   description?: string
+  icon?: string | null
   recordCount?: number
   fileCount?: number
   updatedAt?: string | null
@@ -492,7 +493,8 @@ export function installFakeApi(
       if (!projectId) {
         if (projects.some((p) => p.name.toLowerCase() === name.toLowerCase())) return error(409, 'name-conflict')
         const description = typeof body?.description === 'string' ? body.description.trim() : ''
-        const created: FakeProject = { id: `p${nextId++}`, name, description, directoryName: name, archived: false, version: 1, categories: [], folders: [] }
+        const icon = typeof body?.icon === 'string' ? body.icon : null
+        const created: FakeProject = { id: `p${nextId++}`, name, description, icon, directoryName: name, archived: false, version: 1, categories: [], folders: [] }
         projects.push(created)
         return Response.json(created, { status: 201 })
       }
@@ -525,6 +527,11 @@ export function installFakeApi(
         target.name = body.name.trim()
       }
       if (typeof body?.archived === 'boolean') target.archived = body.archived
+      if (!kind && project && body?.details && typeof body.details === 'object') {
+        const details = body.details as Record<string, unknown>
+        project.description = typeof details.description === 'string' ? details.description.trim() : ''
+        project.icon = typeof details.icon === 'string' ? details.icon : null
+      }
       target.version++
       return new Response(null, { status: 204 })
     }

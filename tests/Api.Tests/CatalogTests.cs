@@ -99,6 +99,37 @@ public class CatalogTests : IDisposable
     }
 
     [Fact]
+    public async Task Project_edits_publish_metadata_atomically_and_legacy_renames_keep_it()
+    {
+        var (admin, engineer) = await TeamAsync();
+        var created = await engineer.Browser.PostAsync("/api/projects", new { opId = NewOp(), name = "Winter", description = "Initial", icon = "cold" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var first = (await created.Content.ReadFromJsonAsync<ProjectView>(Json))!;
+        var url = $"/api/projects/{first.Id}";
+        Assert.Equal("cold", first.Icon);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await Change(admin, url, new { opId = NewOp(), details = new { icon = "custom" }, baseVersion = 1 })).StatusCode);
+
+        var edit = new { opId = NewOp(), name = "Winter calibration", details = new { description = "  Revised  ", icon = "calibration" }, baseVersion = 1 };
+        Assert.Equal(HttpStatusCode.Forbidden, (await Change(engineer, url, edit)).StatusCode);
+        (await Change(admin, url, edit)).EnsureSuccessStatusCode();
+        (await Change(admin, url, edit)).EnsureSuccessStatusCode();
+        var updated = Assert.Single((await CatalogAsync(engineer)).Projects);
+        Assert.Equal(("Winter calibration", "Revised", "calibration", "Winter", 2),
+            (updated.Name, updated.Description, updated.Icon, updated.DirectoryName, updated.Version));
+
+        var stale = await Change(admin, url, new { opId = NewOp(), details = new { description = "Stale", icon = "heat" }, baseVersion = 1 });
+        Assert.Equal("version-conflict", await CodeAsync(stale));
+        (await Change(admin, url, new { opId = NewOp(), name = "Legacy rename", baseVersion = 2 })).EnsureSuccessStatusCode();
+        var legacy = Assert.Single((await CatalogAsync(engineer)).Projects);
+        Assert.Equal(("Legacy rename", "Revised", "calibration"), (legacy.Name, legacy.Description, legacy.Icon));
+
+        (await Change(admin, url, new { opId = NewOp(), details = new { description = "", icon = "folder" }, baseVersion = 3 })).EnsureSuccessStatusCode();
+        var cleared = Assert.Single((await CatalogAsync(engineer)).Projects);
+        Assert.Equal(("", "folder", first.Id, first.DirectoryName), (cleared.Description, cleared.Icon, cleared.Id, cleared.DirectoryName));
+    }
+
+    [Fact]
     public async Task Two_vehicles_keep_separate_trees_with_Chinese_and_spaced_names_on_disk()
     {
         var (admin, _) = await TeamAsync();

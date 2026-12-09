@@ -30,7 +30,9 @@ public sealed class Node
     public required string Name { get; set; }
     public required string DirectoryName { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Description { get; init; }
+    public string? Description { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Icon { get; set; }
     public bool Archived { get; set; }
     public int Version { get; set; } = 1;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -41,7 +43,7 @@ public sealed class Node
 [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
 public sealed class CatalogState
 {
-    public const int SnapshotFormat = 3;
+    public const int SnapshotFormat = 4;
 
     public Dictionary<string, Node> Projects { get; } = [];
 }
@@ -158,9 +160,14 @@ public sealed record TestDefinition(string Id, string CategoryId, string Name,
 }
 
 public sealed record CreatePayload(string Id, string? ParentId, string Name, string DirectoryName,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Description = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Description = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Icon = null);
 
-public sealed record ChangePayload(string Id, string? Name, bool? Archived, int BaseVersion);
+public sealed record ProjectDetails(string? Description, string? Icon);
+
+// Omitted details leave existing metadata alone. A supplied details object may clear the description.
+public sealed record ChangePayload(string Id, string? Name, bool? Archived, int BaseVersion,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ProjectDetails? Details = null);
 
 public sealed record RecycleMarker(DateTimeOffset At, string Actor);
 
@@ -175,7 +182,8 @@ public sealed record NodeView(string Id, string? ParentId, string Name, string D
 
 public sealed record ProjectView(
     string Id, string Name, string DirectoryName, bool Archived, int Version, List<NodeView> Categories, List<NodeView> Folders, List<TestDefinition>? Tests = null,
-    string Description = "", int RecordCount = 0, int FileCount = 0, DateTimeOffset? UpdatedAt = null, string? TestDataFolderId = null);
+    string Description = "", int RecordCount = 0, int FileCount = 0, DateTimeOffset? UpdatedAt = null, string? TestDataFolderId = null,
+    string? Icon = null);
 
 public sealed record CatalogView(List<ProjectView> Projects, bool Stale);
 
@@ -252,7 +260,7 @@ public static class CatalogReducers
         return nodes[payload.Id] = new Node
         {
             Id = payload.Id, ParentId = payload.ParentId, Name = payload.Name, DirectoryName = payload.DirectoryName,
-            Description = payload.Description,
+            Description = payload.Description, Icon = payload.Icon,
         };
     }
 
@@ -265,6 +273,11 @@ public static class CatalogReducers
         }
         if (payload.Name is not null) node.Name = payload.Name;
         if (payload.Archived is not null) node.Archived = payload.Archived.Value;
+        if (payload.Details is { } details)
+        {
+            node.Description = details.Description;
+            node.Icon = details.Icon;
+        }
         node.Version++;
     }
 

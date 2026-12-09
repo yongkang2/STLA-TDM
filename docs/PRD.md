@@ -27,10 +27,10 @@ STLA-TDM lets a calibration team register, find, organize and retrieve test reco
 | --- | --- | --- |
 | Accounts and devices | Preserve sign-in, registration, remember login, approval and revocation. | AC01, AC02 |
 | Overview | Full month calendar, keyboard day navigation, daily activity, project filter and project cards with description, counts and last update. | AC03, AC07, AC17 |
-| Projects | Approved members can create projects with an optional description from the sidebar or Overview. The description appears on the project page and Overview card. Administrators can rename a project with a version check. Archived projects remain listed. Project pages offer Test records, Project files and one unified search. | AC03 |
+| Projects | Approved members can create projects from the sidebar or Overview with a required name, optional description and project icon. Online administrators can edit all three fields together on an active project with one version check. Existing projects default to the folder icon. Archived projects remain listed. Project pages offer Test records, Project files and one unified search. | AC03 |
 | Test records | Only vehicle identifier and test name required; save without files, supplement later. Expose validity filter and server paging. | AC04, AC07 |
 | Editing and validity | Any approved member edits basic information; only the submitter judges validity. Record history shows operator, time and before/after values. | AC05, AC12, AC13 |
-| Project files | Browse nested folders; create/rename folders, upload, move files and download. Originals link to their record. | AC08, AC11 |
+| Project files | Browse nested folders and manage them in the left pane. The right pane shows the selected folder's files or the project-wide file summary. Add files or drop onto a writable folder's file pane to upload. The summary requires a destination for Add files and prompts for a folder on drop. Move, download, retry and record links use the existing IDs and operations. | AC08, AC11 |
 | Test data folder | One deterministic root folder per project. Unplaced record originals appear here without storage migration. Rename permitted; move, archive and nesting of this folder refused. | AC08, AC13 |
 | Project search | Search vehicle identifier, test name and file name; show grouped results in the page. | AC07 |
 | Offline work | Preserve local drafts, recovery, retry identities, sync and lock handling. | AC10 |
@@ -194,7 +194,7 @@ When domain-modeling resolves a term, update `docs/PRD.md#glossary`. Keep implem
 | Global Test Ledger / Project Resources | Open a project, then Test records / Project files |
 | Category tree, New category/subcategory/test, test-scoped ledger | One project ledger; legacy record links resolve into its drawer |
 | Favorites and recent projects | Scrolling Projects list and Overview cards |
-| Legacy archive and show-archived controls | Archived projects remain readable; online administrators may rename, recycle and restore through the current UI |
+| Legacy archive and show-archived controls | Archived projects remain readable. Online administrators can edit active projects and use the recycle and restore controls. |
 | Shell search, ledger text/advanced date/executor/model filters, file-area search | One project search for vehicle, test or file name; ledger keeps validity filtering |
 | Excel import and export | None |
 | Vehicle model, Dataset and historical-link fields in record forms/details | None; existing values remain stored and are preserved when editing |

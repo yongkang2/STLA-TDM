@@ -2,15 +2,15 @@
 
 Sign in using the existing local account and approved device. Overview opens with a month calendar, daily activity and project cards. Filter by project or open a card. Create projects from the sidebar or beside the cards. The account settings menu opens Team approval and Recycle bin (online administrators), Shared folder and Sign out.
 
-On desktop, drag the sidebar's right edge or focus it and use Left and Right to resize. Collapse the sidebar to an icon rail and use its Projects button to open the project list. Drag a project's grip or focus it and use Up and Down to change the order. The browser remembers your order for the signed-in local account. On narrow screens, open navigation from the toolbar and press Escape or select a destination to close it.
+On desktop, drag the sidebar's right edge or focus it and use Left and Right to resize. Collapse the sidebar to an icon rail and use its Projects button to open the project list. Drag a project row or focus its link and use Alt+Up or Alt+Down to change the order. The browser remembers your order for the signed-in local account. On narrow screens, open navigation from the toolbar and press Escape or select a destination to close it.
 
-When creating a project, you can add a description. Overview and the project header show the saved text. Online administrators can rename an active project from Project actions in its header. If another administrator changed the project while you were editing, close the dialog and check the current name before trying again.
+When creating a project, add an optional description and choose an icon. The project list, Overview cards and project header use the selected icon. Online administrators can update the name, description and icon from Edit project in the Project actions menu. If another administrator changed the project while you were editing, reopen the dialog to review the current values before saving again.
 
 Inside a project, switch between Test records and Project files. Search the project for vehicle identifier, test name or file name; clear or Escape returns to the active view.
 
 Choose New record, enter vehicle identifier and test name, and save. Other fields and files are optional. The record drawer provides details, edit, submitter-owned validity, uploads and a History tab. Saved-on-this-computer feedback means colleagues cannot see the change until publication.
 
-Project files provides a tree, current-folder breadcrumb and Rename, subfolders and a file table. Choose a folder to upload, create nested folders, or move/download a file from its menu. A record original links back to its registration. Unplaced originals appear in Test data, even after that folder is renamed. Archived projects remain listed and downloadable with writes disabled.
+In Project files, use the left toolbar to create or rename folders. On narrow screens, open it with Folders. Creating a folder opens it immediately. The right pane shows the chosen folder's path and files. Choose Add files or drag from Windows Explorer into the right pane to upload to that folder. In a fresh project, Add files or a drop opens New folder. Create a folder, then add or drop your items into it. Once folders exist, use Add files from the summary to choose a destination. Move or download a published item from its row menu. Record originals link back to their registration. Unplaced originals appear in Test data even after that folder is renamed. Archived projects remain readable and downloadable.
 
 See [1.0.0 release notes](../PRD.md#retired-ui-and-retained-contracts) for removed UI and replacements. Company two-computer/SMB acceptance remains separate from local verification.
 

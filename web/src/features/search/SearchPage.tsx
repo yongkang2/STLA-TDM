@@ -1,4 +1,4 @@
-import { Alert, Button, Pagination, Spin } from 'antd'
+import { Alert, Button, Pagination } from 'antd'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { errorMessageKey } from '../../api/errorMessages.ts'
@@ -84,7 +84,7 @@ export function SearchPage() {
           style={{ margin: '12px 0' }}
         />
       )}
-      {loading && !result && <Spin size="small" aria-label={t('common.loading')} />}
+      {loading && !result && <p role="status" className="setup-intro">{t('common.loading')}</p>}
       {result && (
         <>
           {result.stale && <Alert type="warning" showIcon title={t('search.stale')} style={{ margin: '12px 0' }} />}
