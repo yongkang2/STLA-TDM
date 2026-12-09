@@ -46,6 +46,25 @@ function Test-Preview([string]$url) {
     } catch { return $false }
 }
 
+function Get-PreviewUrl {
+    if (-not (Test-Path -LiteralPath $urlFile)) { return }
+    $value = Get-Content -LiteralPath $urlFile -Raw -ErrorAction SilentlyContinue
+    if (-not $value) { return }
+    $url = $value.Trim()
+    if ($url -match '^http://127\.0\.0\.1:\d+$') { return $url }
+}
+
+function Stop-PreviewWorker($current) {
+    try { $signal = [Threading.EventWaitHandle]::OpenExisting($current.EventName) }
+    catch [Threading.WaitHandleCannotBeOpenedException] { $signal = $null }
+    if ($signal) {
+        try { $null = $signal.Set() } finally { $signal.Dispose() }
+    }
+    if (-not $current.Process.WaitForExit(30000) -or $current.Process.ExitCode -ne 0) {
+        throw "Could not confirm that the preview stopped. See $logs."
+    }
+}
+
 function Get-BackendPort {
     foreach ($port in @(5183, 0)) {
         $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $port)
@@ -59,14 +78,14 @@ function Get-BackendPort {
     }
 }
 
-function Assert-ProfileAvailable {
+function Assert-ProfileAvailable([string]$message = 'Another STLA-TDM instance is using this profile. Finish transfers and stop that instance before opening this preview.') {
     $lockFile = Join-Path $profile 'instance.lock'
     if (-not (Test-Path -LiteralPath $lockFile)) { return }
     try {
         $lock = [IO.File]::Open($lockFile, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
         $lock.Dispose()
     } catch [IO.IOException] {
-        throw 'Another STLA-TDM instance is using this profile. Finish transfers and stop that instance before opening this preview. For the previous source launcher, press Enter in its console.'
+        throw $message
     }
 }
 
@@ -150,6 +169,11 @@ if ($Worker) {
     return
 }
 
+trap {
+    Write-Host $_.Exception.Message -ForegroundColor Yellow
+    exit 1
+}
+
 $mutex = [Threading.Mutex]::new($false, "Local\STLA-TDM-source-$key")
 try {
     try { $locked = $mutex.WaitOne([TimeSpan]::FromMinutes(2)) }
@@ -158,17 +182,31 @@ try {
     $current = Get-PreviewWorker
     if ($Stop) {
         if ($current) {
-            try { $signal = [Threading.EventWaitHandle]::OpenExisting($current.EventName) }
-            catch [Threading.WaitHandleCannotBeOpenedException] { $signal = $null }
-            if ($signal) {
-                try { $null = $signal.Set() } finally { $signal.Dispose() }
-            }
-            if (-not $current.Process.WaitForExit(30000) -or $current.Process.ExitCode -ne 0) {
-                throw "Could not confirm that the preview stopped. See $logs."
-            }
+            Stop-PreviewWorker $current
             Write-Host 'Development preview stopped.'
         } else { Write-Host 'Development preview is already stopped.' }
         return
+    }
+
+    if ($current) {
+        $existingUrl = Get-PreviewUrl
+        if ($existingUrl -and -not (Test-Preview $existingUrl)) {
+            Write-Host 'Waiting for the development API to return after a rebuild.'
+            $retryDeadline = [DateTime]::UtcNow.AddSeconds(20)
+            while (-not $current.Process.HasExited -and [DateTime]::UtcNow -lt $retryDeadline) {
+                Start-Sleep -Milliseconds 500
+                if (Test-Preview $existingUrl) { break }
+            }
+            if ($current.Process.HasExited) {
+                $current = $null
+            } elseif (-not (Test-Preview $existingUrl)) {
+                # An API still holding the profile may have active requests. Recover only after it releases the profile.
+                Assert-ProfileAvailable "The preview is unreachable and its data is still in use. If this is your running preview, finish transfers, then run Stop.cmd and open it again. Logs: $logs."
+                Write-Host 'Restarting the disconnected development preview.'
+                Stop-PreviewWorker $current
+                $current = $null
+            }
+        }
     }
 
     if (-not $current) {
@@ -214,13 +252,11 @@ try {
 $deadline = [DateTime]::UtcNow.AddMinutes(10)
 do {
     if ($process.HasExited) { throw "Development preview exited. See $logs." }
-    if (Test-Path -LiteralPath $urlFile) {
-        $url = ([string](Get-Content -LiteralPath $urlFile -Raw -ErrorAction SilentlyContinue)).Trim()
-        if ($url -and (Test-Preview $url) -and -not $process.HasExited) {
-            Write-Host "Development preview: $url"
-            if (-not $NoBrowser) { Start-Process $url }
-            return
-        }
+    $url = Get-PreviewUrl
+    if ($url -and (Test-Preview $url) -and -not $process.HasExited) {
+        Write-Host "Development preview: $url"
+        if (-not $NoBrowser) { Start-Process $url }
+        return
     }
     Start-Sleep -Milliseconds 250
 } while ([DateTime]::UtcNow -lt $deadline)
