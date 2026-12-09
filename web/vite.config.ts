@@ -2,13 +2,17 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'development-preview-title',
+    apply: 'serve',
+    transformIndexHtml: (html) => html.replace('<title>STLA-TDM</title>', '<title>Development Preview - STLA-TDM</title>'),
+  }],
   build: {
     outDir: '../server/wwwroot',
     emptyOutDir: true,
   },
   server: {
-    proxy: { '/api': 'http://127.0.0.1:5180' },
+    proxy: { '/api': process.env.STLA_TDM_DEV_API || 'http://127.0.0.1:5180' },
   },
   test: {
     include: ['src/**/*.test.{ts,tsx}'],

@@ -2,7 +2,7 @@
 
 Windows test data management for calibration teams. Each engineer runs a local browser application; published records and originals live on the approved SMB share.
 
-The current development baseline is the approved [Glass prototype](prototype/glass/index.html) and the working application. Released versions are available in Git history. Start with [development](docs/DEVELOPMENT.md#run-and-release). Double-click [Install STLA-TDM.cmd](Install%20STLA-TDM.cmd) to build, check, install, and start the current source. Run it again after source changes to update the desktop app.
+The current development baseline is the approved [Glass prototype](prototype/glass/index.html) and the working application. Released versions are available in Git history. Double-click [Start.cmd](Start.cmd) to open the current source using the existing local profile. Double-click [Create-Desktop-Shortcut.cmd](Create-Desktop-Shortcut.cmd) once to add a development shortcut. See [development](docs/DEVELOPMENT.md#run-from-source) for preview and stop instructions.
 
 Run relevant local checks with the pinned development tools. [GitHub CI is the authoritative complete automated acceptance gate](docs/DEVELOPMENT.md#engineering-verification) before merging; company deployment and human visual acceptance remain separate.
 

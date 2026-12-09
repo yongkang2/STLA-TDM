@@ -1,5 +1,9 @@
 @echo off
-rem Double-click to build the current source, update the desktop app, and start it.
+if exist "%~dp0Start.cmd" (
+    call "%~dp0Start.cmd" %*
+    exit /b
+)
+rem Install the executable from the release package.
 set "INSTALLER=%~dp0install-desktop.ps1"
 if not exist "%INSTALLER%" set "INSTALLER=%~dp0scripts\install-desktop.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "%INSTALLER%"
