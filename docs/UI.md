@@ -2,6 +2,8 @@
 
 ## Approved Design Direction
 
+The team management page uses the approved expandable roster (variant A) from the team management comparison. It replaces the two stacked approval panels with Members & devices and Join requests tabs on `/team`. The first tab is the default. Device actions remain under their member. The `/join` entry panel adds an editable application name and read-only device details before submission. Existing account-menu placement, other routes, local sign-in and shared-folder selection are carried forward. The team API extends role selection and roster editing while preserving member IDs and published record attribution. See AC02 for verification.
+
 The [glass prototype](../prototype/glass/index.html) is the visual reference for the current development interface, from sign-in and registration through team setup, project work and administration. Open the file locally and use the prototype navigator to select a screen. The navigator, sample data and layout comparison switch are demonstration controls.
 
 The approved refinements here govern account fields, the Projects header, sidebar label transitions, and the signed-in avatar, focus and hover treatments, drawer corners, and the language switch. They supersede those details in the prototype. Existing routes, account and project actions, permissions, and stored data follow the same contracts.

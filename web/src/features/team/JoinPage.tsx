@@ -17,6 +17,8 @@ const copy: Record<Exclude<TeamStateName, 'approved' | 'noWorkspace'>, { title: 
   pending: { title: 'team.pending.title', body: 'team.pending.body' },
   rejected: { title: 'team.rejected.title', body: 'team.rejected.body' },
   revoked: { title: 'team.revoked.title', body: 'team.revoked.body' },
+  disabled: { title: 'team.disabled.title', body: 'team.disabled.body' },
+  removed: { title: 'team.removed.title', body: 'team.removed.body' },
   unreachable: { title: 'team.unreachable.title', body: 'team.unreachable.body' },
 }
 
@@ -29,12 +31,15 @@ export function JoinPage() {
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<MessageKey>()
   const [creating, setCreating] = useState(false)
+  const [applicationName, setApplicationName] = useState<string>()
 
   if (state.status !== 'ready') return <StatusScreen state={state} retry={retry} />
   const { team } = state
   if (team.state === 'approved') return <Navigate to={(destination as { from?: string } | null)?.from ?? '/overview'} replace />
   if (team.state === 'noWorkspace') return <Navigate to="/setup" replace state={destination} />
   const confirming = creating && team.state === 'noTeam'
+  const canApply = team.state === 'unrequested' || team.state === 'rejected' || team.state === 'revoked'
+  const name = applicationName ?? team.application?.displayName ?? ''
 
   const run = async (action: () => Promise<void>) => {
     if (busy) return
@@ -71,18 +76,34 @@ export function JoinPage() {
       {workspace.status === 'ready' && <p className="team-entry-path">{workspace.workspace.sharedPath}</p>}
       <p className="team-entry-notice" role="status">{t(text.body, { time: requestedAt })}</p>
       {failure && !confirming && <p className="team-error" role="alert">{t(failure)}</p>}
+      {canApply && (
+        <form id="team-application" className="team-application" onSubmit={(event) => {
+          event.preventDefault()
+          if (name.trim()) void run(() => join(name.trim()))
+        }}>
+          <label className="team-field">
+            {t('team.application.name')}
+            <input value={name} onChange={(event) => setApplicationName(event.target.value)} maxLength={64} required disabled={busy} />
+          </label>
+          <p className="team-help">{t('team.application.help')}</p>
+          {team.application && <dl className="team-application-device">
+            <div><dt>{t('team.device.name')}</dt><dd>{team.application.deviceName}</dd></div>
+            <div><dt>{t('team.device.user')}</dt><dd>{team.application.windowsUser}</dd></div>
+          </dl>}
+        </form>
+      )}
       <div className="setup-actions" aria-busy={busy}>
         {team.state === 'noTeam' && (
           <button type="button" className="glass-button glass-button-primary" disabled={busy} onClick={() => { setFailure(undefined); setCreating(true) }}>
             {t('team.create')}
           </button>
         )}
-        {(team.state === 'unrequested' || team.state === 'rejected' || team.state === 'revoked') && (
-          <button type="button" className="glass-button glass-button-primary" disabled={busy} onClick={() => void run(join)}>
+        {canApply && (
+          <button type="submit" form="team-application" className="glass-button glass-button-primary" disabled={busy || !name.trim()}>
             {team.state === 'unrequested' ? t('team.request.send') : t('team.request.again')}
           </button>
         )}
-        {(team.state === 'noTeam' || team.state === 'pending' || team.state === 'unreachable') && (
+        {(team.state === 'noTeam' || team.state === 'pending' || team.state === 'disabled' || team.state === 'unreachable') && (
           <button type="button" className="glass-button" onClick={() => void run(recheck)} disabled={busy}>
             {t(busy && !confirming ? 'shared.state.checking' : 'team.checkAgain')}
           </button>

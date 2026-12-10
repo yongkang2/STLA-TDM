@@ -550,6 +550,7 @@ export function installFakeApi(
         role: state === 'approved' ? team.role : null,
         offline: state === 'approved' && team.offline,
         requestedAt: state === 'pending' ? '2026-11-26T08:30:00Z' : null,
+        application: { displayName: 'Ada', deviceName: 'PC-ADA', windowsUser: 'ada' },
       })
     }
     if (url === '/api/team') return status()
