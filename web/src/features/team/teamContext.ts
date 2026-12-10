@@ -10,7 +10,7 @@ export interface TeamValue {
   state: TeamState
   refresh: () => Promise<void>
   create: () => Promise<void>
-  join: () => Promise<void>
+  join: (displayName: string) => Promise<void>
   retry: () => void
 }
 

@@ -195,7 +195,8 @@ public class SyncTests : IDisposable
         await engineer.JoinAsync();
         await admin.ApproveAsync(Assert.Single(await admin.RequestsAsync()));
         Assert.Equal(TeamStates.Approved, await engineer.StateAsync());
-        var op = Op(engineer, opId: "eve-1");
+        var originalMemberId = (await engineer.StatusAsync()).MemberId;
+        var op = Op(engineer, opId: "eve-1") with { MemberId = originalMemberId };
         Outbox(engineer).Enqueue(new Draft("d1", engineer.AccountId, op.TargetId, "registration", "{}"), op);
         await admin.RevokeAsync(engineer);
 
@@ -208,6 +209,14 @@ public class SyncTests : IDisposable
 
         await engineer.JoinAsync();
         await admin.ApproveAsync(Assert.Single(await admin.RequestsAsync()));
+        Assert.NotEqual(originalMemberId, (await engineer.StatusAsync()).MemberId);
+        var reassigned = await Engine(engineer).RunAsync();
+        Assert.Equal(0, reassigned.Published);
+        Assert.Equal(1, Outbox(engineer).DraftCount(engineer.AccountId));
+
+        await admin.RevokeAsync(engineer);
+        await engineer.JoinAsync();
+        await admin.ApproveAsync(Assert.Single(await admin.RequestsAsync()), originalMemberId);
         var resumed = await Engine(engineer).RunAsync();
 
         Assert.Equal(1, resumed.Published);

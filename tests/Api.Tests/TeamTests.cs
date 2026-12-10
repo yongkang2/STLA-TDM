@@ -82,6 +82,66 @@ public class TeamTests : IDisposable
     private static async Task<string?> CodeAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<ApiErrorBody>())?.Code;
 
+    [Fact]
+    public async Task Application_names_are_local_to_the_request_and_new_members_can_be_administrators()
+    {
+        var admin = await NewComputerAsync("Founder");
+        (await admin.CreateTeamAsync()).EnsureSuccessStatusCode();
+        var peer = await NewComputerAsync("Local Name");
+        Assert.Equal("Local Name", (await peer.StatusAsync()).Application!.DisplayName);
+        var invalid = await peer.Browser.PostAsync("/api/team/join", new { displayName = " " });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        (await peer.Browser.PostAsync("/api/team/join", new { displayName = "  Roster Name  " })).EnsureSuccessStatusCode();
+        Assert.Equal("Local Name", (await peer.Browser.RefreshSessionAsync()).Account!.DisplayName);
+        var request = Assert.Single(await admin.RequestsAsync());
+        Assert.Equal("Roster Name", request.DisplayName);
+        (await admin.Browser.PostAsync($"/api/team/requests/{request.Key}/approve", new { role = Roles.Admin })).EnsureSuccessStatusCode();
+        var approved = await peer.StatusAsync();
+        Assert.Equal(Roles.Admin, approved.Role);
+        Assert.Equal("Roster Name", approved.DisplayName);
+    }
+
+    [Fact]
+    public async Task Member_edits_preserve_identity_and_removal_blocks_all_known_bindings()
+    {
+        var (admin, engineer) = await TeamWithPendingEngineerAsync();
+        (await admin.ApproveAsync(Assert.Single(await admin.RequestsAsync()))).EnsureSuccessStatusCode();
+        var id = (await engineer.StatusAsync()).MemberId;
+        var second = await NewComputerAsync("Another local name");
+        (await second.JoinAsync()).EnsureSuccessStatusCode();
+        (await admin.ApproveAsync(Assert.Single(await admin.RequestsAsync()), id)).EnsureSuccessStatusCode();
+        Assert.Equal("Engineer Eve", (await second.StatusAsync()).DisplayName);
+        var route = $"/api/team/members/{id}";
+        object Update(bool enabled, string role = Roles.Member) => new { displayName = "Eve Taylor", nickname = "Evie", role, enabled };
+        Assert.Equal(HttpStatusCode.Forbidden, (await engineer.Browser.PostAsync(route, Update(false))).StatusCode);
+        (await admin.Browser.PostAsync(route, Update(false))).EnsureSuccessStatusCode();
+        foreach (var computer in new[] { engineer, second })
+        {
+            Assert.Equal(TeamStates.Disabled, await computer.StateAsync());
+            Assert.Equal(HttpStatusCode.Forbidden, (await computer.JoinAsync()).StatusCode);
+        }
+        (await admin.Browser.PostAsync(route, Update(true))).EnsureSuccessStatusCode();
+        Assert.Equal(id, (await second.StatusAsync()).MemberId);
+        Assert.Equal("Eve Taylor", (await engineer.StatusAsync()).DisplayName);
+        var founderId = (await admin.StatusAsync()).MemberId;
+        Assert.Equal(ErrorCodes.LastAdmin, await CodeAsync(await admin.Browser.PostAsync($"/api/team/members/{founderId}", Update(true))));
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.Browser.PostAsync($"/api/team/members/{founderId}/remove", new { reason = "Departure", confirmed = true })).StatusCode);
+        (await admin.Browser.PostAsync(route + "/remove", new { reason = "Departure", confirmed = true })).EnsureSuccessStatusCode();
+        foreach (var computer in new[] { engineer, second })
+        {
+            Assert.Equal(TeamStates.Removed, await computer.StateAsync());
+            Assert.Equal(HttpStatusCode.Forbidden, (await computer.JoinAsync()).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.Browser.PostAsync(route, Update(true))).StatusCode);
+        var roster = admin.Services.GetRequiredService<RosterStore>().ReadRoster(_share.Path)!;
+        var removed = Assert.Single(roster.Members, member => member.MemberId == id);
+        Assert.Equal("Eve Taylor", removed.DisplayName);
+        Assert.Equal("Evie", removed.Nickname);
+        Assert.Equal("Departure", removed.RemovalReason);
+        Assert.Equal(founderId, removed.RemovedBy);
+        Assert.Equal(2, roster.Devices.Count(device => device.MemberId == id && device.ApprovalState == DeviceStates.Revoked));
+    }
+
     public void Dispose()
     {
         foreach (var computer in _computers)

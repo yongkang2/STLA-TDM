@@ -117,6 +117,13 @@ public sealed class SyncEngine(
                     using var claim = await outbox.ClaimAsync(operation.OpId, cancellationToken);
                     if (claim is null) continue;
                     var claimed = claim.Operation;
+                    if (claimed.MemberId is not null && claimed.MemberId != status.MemberId)
+                    {
+                        // An old draft keeps its original attribution if this account is approved as a different member.
+                        outbox.SetStatus(claimed.OpId, OutboxStatus.Blocked, ErrorCodes.DeviceNotApproved);
+                        blocked++;
+                        continue;
+                    }
                     var outcome = await PublishOneAsync(claimed, config.SharedPath, cancellationToken);
                     if (outcome is PublishOutcome.Published published1)
                     {

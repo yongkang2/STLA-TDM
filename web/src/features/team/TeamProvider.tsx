@@ -32,8 +32,8 @@ export function TeamProvider({ children }: { children: ReactNode }) {
   const create = useCallback(async () => {
     setState({ status: 'ready', team: await createTeam() })
   }, [])
-  const join = useCallback(async () => {
-    setState({ status: 'ready', team: await joinTeam() })
+  const join = useCallback(async (displayName: string) => {
+    setState({ status: 'ready', team: await joinTeam(displayName) })
   }, [])
   const retry = useCallback(() => {
     setState({ status: 'loading' })

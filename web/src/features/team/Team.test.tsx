@@ -56,11 +56,16 @@ describe('Joining the team', () => {
   })
 
   it('sends a request from an unrequested computer and then waits', async () => {
-    renderAt('/experiments', { state: 'unrequested' })
+    const api = renderAt('/experiments', { state: 'unrequested' })
     const user = userEvent.setup()
 
     expect(await screen.findByRole('heading', { name: '加入团队' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: '发送申请' }))
+    const name = screen.getByRole('textbox', { name: '申请姓名' })
+    expect(name).toHaveProperty('value', 'Ada')
+    await user.clear(name)
+    await user.type(name, 'Ada Chen')
+    await user.click(screen.getByRole('button', { name: '提交申请' }))
+    expect(api.calls.find((call) => call.url === '/api/team/join')?.body).toEqual({ displayName: 'Ada Chen' })
 
     expect(await screen.findByRole('heading', { name: '等待批准' })).toBeTruthy()
   })
@@ -124,10 +129,13 @@ describe('Team administration', () => {
     const api = renderAt('/team', { state: 'approved', role: 'admin', requests: [request] })
     const user = userEvent.setup()
 
+    await user.click(await screen.findByRole('tab', { name: /加入申请/ }))
     expect(await screen.findByText(/PC-EVE/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: /批\s?准/ }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getAllByText('批准 Eve').length).toBeGreaterThan(0)
+    expect(within(dialog).getByRole('button', { name: /批\s?准/ })).toHaveProperty('disabled', true)
+    await user.click(within(dialog).getByRole('radio', { name: '新建成员' }))
     await user.click(within(dialog).getByRole('button', { name: /批\s?准/ }))
 
     expect(await screen.findByText('没有待处理的申请')).toBeTruthy()
@@ -138,6 +146,7 @@ describe('Team administration', () => {
     const api = renderAt('/team', { state: 'approved', role: 'admin', requests: [request] })
     const user = userEvent.setup()
 
+    await user.click(await screen.findByRole('tab', { name: /加入申请/ }))
     await screen.findByText(/PC-EVE/)
     await user.click(screen.getByRole('button', { name: /拒\s?绝/ }))
     const dialog = await screen.findByRole('dialog')
@@ -151,7 +160,8 @@ describe('Team administration', () => {
     renderAt('/team', { state: 'approved', role: 'admin' })
     const user = userEvent.setup()
 
-    expect(await screen.findByText('PC-ADA')).toBeTruthy()
+    await user.click(await screen.findByRole('button', { name: 'Ada' }))
+    expect(screen.getByText('PC-ADA').closest('[hidden]')).toBeNull()
     await user.click(screen.getByRole('button', { name: /撤\s?销/ }))
 
     const dialog = await screen.findByRole('dialog')

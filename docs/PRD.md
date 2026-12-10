@@ -23,6 +23,14 @@ STLA-TDM lets a calibration team register, find, organize and retrieve test reco
 
 ## 2. Core Features
 
+### Team membership
+
+The team creator is an administrator. Applicants review an editable application name, defaulted from their local account, and the detected computer and Windows username. The application name is separate from the local account name. Administrators decline a request or explicitly select Create new member or Bind existing member. New members use the application name and default to the regular-member role. Administrators can choose the administrator role when creating a member. Binding retains the selected member's ID, roster name and role.
+
+Online administrators can edit member names, nicknames, roles and enabled status, and revoke an individual device. A role change, disable or revoke must leave an enabled administrator with an approved device binding. Re-enabling retains the member's ID and restores access through still-approved devices. A revoked device can reapply. Known bindings of disabled or removed members cannot reapply. A different, unrecognized Windows profile or local account still requires the administrator to identify the applicant during approval.
+
+Administrators can remove regular members with a reason and explicit confirmation. Removal hides the member from the active roster, revokes all their bindings, and retains their identity and experiment records. Existing experiments keep member IDs and display the current roster name. Nicknames are used in member management. Offline clients learn about access changes on reconnect and retain their local drafts. A queued change attributed to a known member can publish only under the same member ID.
+
 | Feature | Requirement | Acceptance |
 | --- | --- | --- |
 | Accounts and devices | Preserve sign-in, registration, remember login, approval and revocation. | AC01, AC02 |
