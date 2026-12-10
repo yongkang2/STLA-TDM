@@ -12,7 +12,13 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
-    proxy: { '/api': process.env.STLA_TDM_DEV_API || 'http://127.0.0.1:5180' },
+    proxy: {
+      '/api': {
+        target: process.env.STLA_TDM_DEV_API || 'http://127.0.0.1:5180',
+        // The API validates the browser's Origin against the original Host.
+        changeOrigin: false,
+      },
+    },
   },
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
