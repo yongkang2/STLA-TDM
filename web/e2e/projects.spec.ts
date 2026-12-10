@@ -52,7 +52,8 @@ test('shares project metadata and rejects edits from members and stale administr
     await member.screenshot({ path: testInfo.outputPath('project-icon-picker-en-390.png') })
     const coldIcon = create.getByRole('radio', { name: 'Cold test', exact: true })
     await coldIcon.focus()
-    await expect(member.getByRole('tooltip', { name: 'Cold test' })).toBeVisible()
+    await expect(coldIcon).toBeFocused()
+    await expect(member.getByRole('tooltip', { name: 'Cold test' })).toHaveCount(0)
     // Deliver the create request to the real service, then simulate losing its result.
     await member.route('**/api/projects', async (route) => {
       expect((await route.fetch()).status()).toBe(201)
@@ -92,6 +93,8 @@ test('shares project metadata and rejects edits from members and stale administr
     await expect(edit.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Glacier')
     await expect(edit.getByRole('textbox', { name: 'Name', exact: true })).toHaveAccessibleDescription('The shared folder keeps its current name.')
     await expect(edit.getByRole('radio', { name: 'Cold test', exact: true })).toBeChecked()
+    await edit.getByRole('radio', { name: 'Cold test', exact: true }).focus()
+    await expect(admin.getByRole('tooltip', { name: 'Cold test' })).toBeVisible()
     await edit.getByRole('radio', { name: 'Energy', exact: true }).check()
     await edit.getByRole('textbox', { name: 'Project description (optional)' }).fill('Proposed stale description')
     await edit.getByRole('textbox', { name: 'Name', exact: true }).fill('Proposed stale name')

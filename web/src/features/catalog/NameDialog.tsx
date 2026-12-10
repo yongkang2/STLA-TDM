@@ -108,7 +108,7 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
               <legend>{t('project.icon')}</legend>
               <div className="project-icon-grid">
                 {projectIconIds.map((id) => (
-                  <Tooltip key={id} title={t(`project.icons.${id}`)} trigger={['hover', 'focus']}>
+                  <Tooltip key={id} title={view.title === 'project.edit' ? t(`project.icons.${id}`) : undefined} trigger={['hover', 'focus']}>
                     <label>
                       <input type="radio" name={iconGroup} value={id} checked={id === icon}
                         aria-label={t(`project.icons.${id}`)} onChange={() => setIcon(id)} />

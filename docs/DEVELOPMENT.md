@@ -97,7 +97,15 @@ For a cross-client check, start the same source service with a second, new profi
 
 ## Run from source
 
-For a separate developer preview, run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-source.ps1` from the repository root. It rebuilds the web app when needed, runs the server at `http://localhost:5181`, and uses the separate `%LOCALAPPDATA%\STLA-TDM-Source` profile. Close the PowerShell window to stop it. Use `-NoBrowser` to skip opening a browser. This preview requires the .NET 10 SDK and Node.js 24.
+Double-click `Create-Desktop-Shortcut.cmd` once to create the STLA-TDM development shortcut (STLA-TDM 开发版). The shortcut runs this checkout's `Start.cmd`. You can also double-click `Start.cmd` in the repository. After the frontend and API start, the launcher opens the browser and closes its console. Opening it again reuses the running preview. Closing the browser leaves the preview running. After finishing active work and transfers, double-click `Stop.cmd` to stop the frontend and backend and see the result.
+
+If a previously working preview is unreachable, opening it again gives the API time to finish rebuilding. If the API has exited and released the profile, the launcher restarts the preview. A process still using the profile requires an explicit stop after active work finishes.
+
+Save frontend edits to see them through Vite. `dotnet watch` applies backend edits and rebuilds or restarts when necessary. The preview uses the repository's .NET SDK and Node.js versions. It installs frontend dependencies on first use, after a lockfile change or when the expected tools are missing. Startup and update logs are in `artifacts/source-preview-logs`.
+
+The browser normally opens `http://127.0.0.1:5184`. If another program occupies 5184, Vite selects the next free port. A different browser address has its own browser-local state. The API prefers 5183 and can use any available loopback port. The preview uses `%LOCALAPPDATA%\STLA-TDM` and its configured shared folder. If the installed app is using that profile, finish transfers and save work before confirming the switch. When switching from an earlier source preview, press Enter in its console to stop it. The repository's older `Install STLA-TDM.cmd` entry also opens the development preview. The preview keeps its .NET build files under `artifacts/source-preview-build` for reuse.
+
+For isolated local acceptance, run `Start.cmd -ProfileDir C:\path\to\disposable-profile`. Optionally add `-NoBrowser` to print the URL without opening it. Stop it with `Stop.cmd -ProfileDir C:\path\to\disposable-profile`. Use a separate simulated share when exercising data flows.
 
 For a manual start, run the following commands from the repository root, then open `http://127.0.0.1:5180`. For front-end development, run `npm run dev` in the `web` folder; it forwards `/api` to that local service. The manual start creates `profile.json`, `instance.lock`, and `data\` (`state.sqlite`, `keys`, `cache`, `backups`, `logs`) under `%LOCALAPPDATA%\STLA-TDM`. Starting a second instance with the same profile exits with code 2. To bind a custom data directory, set `STLA_TDM_DATA_DIR` to a local absolute path. UNC paths, mapped drives, and locations inside the program directory are rejected. If the path differs from the bound directory, the service refuses to start and leaves both directories unchanged.
 
@@ -109,7 +117,7 @@ dotnet test StlaTdm.slnx
 
 ### Build and update the desktop app
 
-Double-click `Install STLA-TDM.cmd` in the repository root. A tray icon shows while it builds and smoke-checks the current source (a few minutes; the .NET 10 SDK and Node.js 24 must be installed), and a message box reports the result. It copies the executable to `%LOCALAPPDATA%\Programs\STLA-TDM\STLA-TDM.exe`, points the **STLA-TDM** desktop shortcut at it, and starts the updated app. Run the same command file again after changing the source. If that installed copy is running, the installer asks before closing it; other copies are left alone. The build log is `%TEMP%\STLA-TDM-install.log` and `.log.err`.
+For a packaged desktop build, run `scripts\install-desktop.ps1` from the repository. It builds and smoke-checks the source before updating the installed executable and desktop shortcut. The build log is `%TEMP%\STLA-TDM-install.log` and `.log.err`. The command file in a release ZIP installs its packaged executable.
 
 ## Get the Windows application
 
