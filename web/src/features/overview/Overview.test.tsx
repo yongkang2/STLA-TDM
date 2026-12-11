@@ -139,6 +139,32 @@ describe('Overview', () => {
     expect(await screen.findByRole('heading', { name: 'November 2026' })).toBeTruthy()
   })
 
+  it('summarises the month, keeps day cells free of tooltips, and moves by Home, End, PageUp and PageDown (VD-101, VD-102, VD-104)', async () => {
+    renderAt('/')
+    const user = userEvent.setup()
+    const today = await dayButton('2026-12-02, 4 changes')
+
+    expect(await screen.findByText('5 changes this month: Registered 2 · Uploaded 2 · Validity changed 1')).toBeTruthy()
+    expect(today.hasAttribute('title')).toBe(false)
+    expect(document.querySelectorAll('.calendar-day[title], .calendar-day [title]')).toHaveLength(0)
+    const tabStops = document.querySelectorAll('.calendar-day[tabindex="0"]')
+    expect(tabStops).toHaveLength(1)
+    expect(tabStops[0]).toBe(today)
+
+    today.focus()
+    await user.keyboard('{End}')
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('2026-12-31, 0 changes')
+    await user.keyboard('{Home}')
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('2026-12-01, 0 changes')
+    await user.keyboard('{PageUp}')
+    expect(await screen.findByRole('heading', { name: 'November 2026' })).toBeTruthy()
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('2026-11-01, 0 changes')
+    expect(await screen.findByText('1 changes this month: Edited 1')).toBeTruthy()
+    await user.keyboard('{PageDown}{PageDown}')
+    expect(await screen.findByRole('heading', { name: 'January 2027' })).toBeTruthy()
+    expect(await screen.findByText('No changes this month')).toBeTruthy()
+  })
+
   it('says so when the activity cannot be read, and retries', async () => {
     const api = renderAt('/')
     const user = userEvent.setup()

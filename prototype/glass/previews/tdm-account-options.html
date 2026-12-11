@@ -1,0 +1,69 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 账户对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+.stage{padding:30px 24px;margin-right:350px;display:grid;place-items:start center}
+.tabs{margin-bottom:14px;display:flex;gap:8px}
+.tabs button{font:inherit;border:1px solid #c5d3e3;background:#fff;border-radius:999px;padding:4px 16px;cursor:pointer}
+.tabs button.on{background:#243882;color:#fff;border-color:#243882}
+.pane{width:420px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #ffffffa0;border-radius:22px;padding:26px;box-shadow:0 8px 28px #24388222}
+.mark{width:40px;height:40px;border-radius:11px;background:#243882;color:#fff;display:grid;place-items:center;font-weight:700;margin-bottom:12px}
+h2{margin:0 0 4px;font-size:20px;letter-spacing:-.03em}
+.intro{display:none;margin:0 0 14px;color:#40546d;font-size:13px}
+body[data-q1=b] .intro{display:block}
+.steps{display:none;margin:0 0 16px;gap:6px;font-size:12px;color:#40546d;align-items:center}
+body[data-q2=b] .steps{display:flex}
+.steps span{display:inline-flex;gap:5px;align-items:center;padding:2px 9px;border-radius:999px;border:1px solid #c5d3e3;background:#ffffffa0}
+.steps span.cur{background:#243882;color:#fff;border-color:#243882}
+.steps span.done{color:#2f7d4f;border-color:#b8dcc6}
+.steps em{opacity:.5;font-style:normal}
+label{display:block;font-weight:600;font-size:13px;margin:12px 0 4px}
+input{width:100%;font:inherit;padding:8px 11px;border:1px solid #c5d3e3;border-radius:10px;background:#fcfdff;outline:none}
+input:focus{border-color:#243882;box-shadow:0 0 0 3px #24388226}
+.btn{font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:10px;padding:7px 16px;cursor:pointer}
+.btn.pri{background:#243882;color:#fff;width:100%;margin-top:16px}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13px;color:#40546d}
+.lnk{color:#243882;font-weight:650;cursor:pointer;background:none;border:0;font:inherit}
+.kv{display:none;margin:12px 0;padding:10px 12px;border-radius:12px;background:#ffffffa8;font-size:13px}
+body[data-q3=b] .kv{display:block}
+.kv div{display:flex;justify-content:space-between;padding:2px 0}.kv span:first-child{color:#40546d}
+.p3b{display:none}body[data-q3=b] .p3b{display:flex}
+.pane[hidden]{display:none}
+.panel{position:fixed;right:14px;top:14px;width:330px;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-q1="a" data-q2="a" data-q3="a">
+<div class="stage"><div>
+<div class="tabs"><button class="on" data-p="login">登录页</button><button data-p="pending">等待批准页</button></div>
+
+<section class="pane" id="login"><div class="mark">S</div><h2>登录 STLA-TDM</h2>
+ <p class="intro">账号只保存在这台电脑，用来保护本机草稿。团队数据需要管理员批准这台电脑后才能使用。</p>
+ <div class="steps"><span class="cur">1 登录这台电脑</span><em>›</em><span>2 管理员批准</span><em>›</em><span>3 开始使用</span></div>
+ <label for="u">账号</label><input id="u" autocomplete="username">
+ <label for="p">密码</label><input id="p" type="password" autocomplete="current-password">
+ <div class="row"><label style="margin:0;font-weight:400"><input type="checkbox" style="width:auto;accent-color:#243882"> 记住登录</label><button class="lnk">还没有账号？注册</button></div>
+ <button class="btn pri">登录</button></section>
+
+<section class="pane" id="pending" hidden><div class="mark">S</div><h2>等待批准</h2>
+ <p style="margin:0 0 12px;color:#40546d;font-size:13px">你的申请已于 2026-12-10 16:40 发出。管理员批准这台电脑后，你才能使用团队数据。</p>
+ <div class="steps"><span class="done">✓ 1 登录这台电脑</span><em>›</em><span class="cur">2 管理员批准</span><em>›</em><span>3 开始使用</span></div>
+ <div class="kv"><div><span>申请的电脑</span><span>TDM-PC-0231</span></div><div><span>Windows 用户名</span><span>zhangwei</span></div><div><span>申请名称</span><span>张伟</span></div><div><span>状态</span><span>● 等待管理员处理</span></div></div>
+ <div class="p3b" style="gap:8px;margin-top:14px"><button class="btn" style="flex:1">撤回申请</button><button class="btn" style="flex:1">退出登录</button></div>
+ <p class="p3b" style="margin:10px 0 0;font-size:12px;color:#40546d">管理员在团队页批准后，此页会自动进入工作区；无需刷新。</p>
+</section>
+</div></div>
+<div class="panel"><h3>账户对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">A1 登录页一句说明（为什么要账号）</b><button data-k="q1" data-v="a" class="on">A 不写（现状）</button><button data-k="q1" data-v="b">B 写一句</button></div>
+<div class="g"><b class="l">A2 三步进度条（登录 → 批准 → 使用）</b><button data-k="q2" data-v="a" class="on">A 不显示</button><button data-k="q2" data-v="b">B 登录页和等待页都显示</button></div>
+<div class="g"><b class="l">A3 等待批准页（切到「等待批准页」看）</b><button data-k="q3" data-v="a" class="on">A 现状：一段文字</button><button data-k="q3" data-v="b">B 显示申请信息＋撤回申请＋自动进入说明</button></div>
+</div>
+<script>
+const B=document.body;
+document.querySelectorAll('.panel button').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.getElementById('login').hidden=b.dataset.p!=='login';document.getElementById('pending').hidden=b.dataset.p!=='pending'});
+</script></body></html>

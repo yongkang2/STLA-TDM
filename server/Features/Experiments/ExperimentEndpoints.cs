@@ -21,14 +21,26 @@ public static class ExperimentEndpoints
         var group = app.MapGroup("/api/projects/{projectId}/experiments");
 
         group.MapGet("/", (string projectId, string? categoryId, string? q, string? from, string? to, string? validity, string? executorId,
-            string? model, int? page, int? pageSize, string? testId, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            string? model, int? page, int? pageSize, string? testId, string? sort, string? dir, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
             Run(c, a, t, async (account, _) =>
             {
                 var list = await s.ListAsync(account, projectId,
-                    new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId), Blank(model), page ?? 1, pageSize ?? 25),
+                    new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId),                     Blank(model), page ?? 1, pageSize ?? 25,
+                                            Sort: sort is not null && ExperimentQuery.SortKeys.Contains(sort) ? sort : null, Descending: dir == "desc"),
                     onTiming: (refresh, sqlite) => c.Response.Headers["Server-Timing"] =
                         FormattableString.Invariant($"refresh;dur={refresh:F3}, sqlite;dur={sqlite:F3}"), testId: Blank(testId));
                 return Results.Json(list);
+            }));
+
+        // VD-126: use the same authorized project read as the ledger, including local pending records.
+        group.MapGet("/battery-options", (string projectId, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            Run(c, a, t, async (account, _) =>
+            {
+                var list = await s.ListAsync(account, projectId,
+                    new ExperimentQuery(null, null, null, null, null, null, null, 1, 25), export: true);
+                return Results.Json(list.Items.OrderByDescending(e => e.UpdatedAt)
+                    .Select(e => e.BatteryConfig).Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Distinct(StringComparer.Ordinal).Take(5));
             }));
 
         group.MapGet("/export", (string projectId, string? categoryId, string? q, string? from, string? to, string? validity,

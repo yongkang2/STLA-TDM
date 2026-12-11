@@ -1,10 +1,13 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { ApiError } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { register } from '../../api/session.ts'
 import wordmark from '../../assets/stellantis-wordmark-light.png'
 import { BrandScene } from '../../app/BrandScene.tsx'
+import { FormSummary } from '../../app/FormSummary.tsx'
+import { reducedMotion, shake, signInHandoff, signInFadeMs } from '../../app/motion.ts'
+import { StatusIcon } from '../../app/StatusAlert.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { AuthField } from './AuthField.tsx'
@@ -14,6 +17,7 @@ import { useAuth } from './useAuth.ts'
 type Mode = 'signIn' | 'register'
 type FieldName = 'username' | 'displayName' | 'password'
 type FieldErrors = Partial<Record<FieldName, MessageKey>>
+const fieldLabels: Record<FieldName, MessageKey> = { username: 'auth.username', displayName: 'auth.displayName', password: 'auth.password' }
 type Notice = { kind: 'info' | 'error'; key: MessageKey }
 
 const minPasswordLength = 8
@@ -29,9 +33,22 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(false)
   const [errors, setErrors] = useState<FieldErrors>({})
+  const [summary, setSummary] = useState<FieldName[]>([])
   const [notice, setNotice] = useState<Notice>()
   const [busy, setBusy] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
+  const authed = state.status === 'authenticated'
+  const alreadyAuthed = useRef(authed)
+  const [gone, setGone] = useState(false)
+  useEffect(() => {
+    if (!authed || alreadyAuthed.current) return
+    if (reducedMotion()) {
+      setGone(true)
+      return
+    }
+    const timer = window.setTimeout(() => setGone(true), signInFadeMs)
+    return () => window.clearTimeout(timer)
+  }, [authed])
   const fields = useRef<Record<FieldName, HTMLInputElement | null>>({ username: null, displayName: null, password: null })
 
   useLayoutEffect(() => {
@@ -41,7 +58,7 @@ export function LoginPage() {
   if (state.status === 'loading' || state.status === 'error') {
     return <StatusScreen state={state} retry={retry} />
   }
-  if (state.status === 'authenticated') {
+  if (authed && (gone || alreadyAuthed.current)) {
     const from = (location.state as { from?: string } | null)?.from
     return <Navigate to={from ?? '/overview'} replace />
   }
@@ -51,6 +68,7 @@ export function LoginPage() {
   const switchMode = () => {
     setMode(registering ? 'signIn' : 'register')
     setErrors({})
+    setSummary([])
     setNotice(undefined)
     setPassword('')
     requestAnimationFrame(() => heading.current?.focus())
@@ -61,25 +79,45 @@ export function LoginPage() {
     setNotice(message)
     const first = (['username', 'displayName', 'password'] as const).find((name) => found[name])
     if (first) fields.current[first]?.focus()
+    for (const name of ['username', 'displayName', 'password'] as const) {
+      if (found[name]) shake(fields.current[name]?.closest('.login-field-control') ?? null)
+    }
   }
 
+  const check = (name: FieldName, value: string): MessageKey | undefined => {
+    if (name === 'username') return value.trim() ? undefined : 'auth.usernameRequired'
+    if (name === 'displayName') return value.trim() ? undefined : 'error.display-name-invalid'
+    if (!value) return 'auth.passwordRequired'
+    return registering && value.length < minPasswordLength ? 'error.password-too-short' : undefined
+  }
   const validate = (): FieldErrors => {
     const found: FieldErrors = {}
-    if (!username.trim()) found.username = 'auth.usernameRequired'
-    if (registering && !displayName.trim()) found.displayName = 'error.display-name-invalid'
-    if (!password) found.password = 'auth.passwordRequired'
-    else if (registering && password.length < minPasswordLength) found.password = 'error.password-too-short'
+    const values = { username, displayName, password }
+    for (const name of registering ? (['username', 'displayName', 'password'] as const) : (['username', 'password'] as const)) {
+      const key = check(name, values[name])
+      if (key) found[name] = key
+    }
     return found
   }
+  // A field is checked when the user leaves it; once it shows an error, typing re-checks it and clears it as soon as it is valid.
+  const setField = (name: FieldName, value: string, set: (value: string) => void) => {
+    set(value)
+    if (errors[name]) setErrors((previous) => ({ ...previous, [name]: check(name, value) }))
+  }
+  const leaveField = (name: FieldName, value: string) => setErrors((previous) => ({ ...previous, [name]: check(name, value) }))
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (busy) return
     const found = validate()
-    if (Object.keys(found).length > 0) return fail(found)
+    if (Object.keys(found).length > 0) {
+      setSummary(Object.keys(found) as FieldName[])
+      return fail(found)
+    }
 
     setBusy(true)
     setErrors({})
+    setSummary([])
     setNotice(undefined)
     try {
       if (registering) {
@@ -88,6 +126,7 @@ export function LoginPage() {
         setPassword('')
         setNotice({ kind: 'info', key: 'auth.registered' })
       } else {
+        signInHandoff.pending = true
         await signIn(username.trim(), password, remember)
       }
     } catch (error) {
@@ -100,6 +139,7 @@ export function LoginPage() {
       const field = error instanceof ApiError ? error.field : undefined
       if (field === 'username' || field === 'displayName' || field === 'password') fail({ [field]: key })
       else setNotice({ kind: 'error', key })
+      signInHandoff.pending = false
     } finally {
       setBusy(false)
     }
@@ -115,7 +155,7 @@ export function LoginPage() {
   const message = (name: FieldName) => (errors[name] ? t(errors[name]) : undefined)
 
   return (
-    <main className="auth-shell" onClick={replay}>
+    <main className="auth-shell" data-leaving={authed || undefined} onClick={replay}>
       <BrandScene animate replayKey={replayKey} className="auth-scene" />
       <div className="auth-content glass-surface">
         <span className="brand-mark login-brand" role="img" aria-label={t('brand.stellantis')}>
@@ -124,15 +164,17 @@ export function LoginPage() {
         <h1 ref={heading} tabIndex={-1} id="auth-title">
           {registering ? t('auth.register') : t('auth.signIn')}
         </h1>
-        {notice?.kind === 'info' && <p className="auth-notice" role="status">{t(notice.key)}</p>}
+        {notice?.kind === 'info' && <p className="auth-notice" role="status"><StatusIcon type="success" />{t(notice.key)}</p>}
         <form className="auth-form" noValidate aria-labelledby="auth-title" aria-busy={busy} onSubmit={submit}>
+          <FormSummary labels={summary.filter((name) => errors[name]).map((name) => t(fieldLabels[name]))} />
           <AuthField
             id="username"
             label={t('auth.username')}
             icon="user"
             autoComplete="username"
             value={username}
-            onChange={setUsername}
+            onChange={(value) => setField('username', value, setUsername)}
+            onBlur={() => leaveField('username', username)}
             error={message('username')}
             inputRef={bind('username')}
           />
@@ -143,7 +185,8 @@ export function LoginPage() {
               icon="user"
               autoComplete="name"
               value={displayName}
-              onChange={setDisplayName}
+              onChange={(value) => setField('displayName', value, setDisplayName)}
+              onBlur={() => leaveField('displayName', displayName)}
               error={message('displayName')}
               inputRef={bind('displayName')}
             />
@@ -156,7 +199,8 @@ export function LoginPage() {
             password
             autoComplete={registering ? 'new-password' : 'current-password'}
             value={password}
-            onChange={setPassword}
+            onChange={(value) => setField('password', value, setPassword)}
+            onBlur={() => leaveField('password', password)}
             error={message('password')}
             inputRef={bind('password')}
           />
@@ -166,9 +210,11 @@ export function LoginPage() {
               {t('auth.remember')}
             </label>
           )}
-          {notice?.kind === 'error' && <p className="auth-notice auth-notice-error" role="alert">{t(notice.key)}</p>}
-          <button className="glass-button glass-button-primary auth-submit" type="submit" disabled={busy}>
-            {registering ? t('auth.register') : t('auth.signIn')}
+          {notice?.kind === 'error' && <p className="auth-notice auth-notice-error" role="alert"><StatusIcon type="error" />{t(notice.key)}</p>}
+          <button className="glass-button glass-button-primary auth-submit submit-button" type="submit" aria-disabled={busy || undefined} data-phase={authed ? 'done' : busy ? 'busy' : 'idle'}>
+            <span className="submit-label" data-for="idle" aria-hidden={busy || authed}>{registering ? t('auth.register') : t('auth.signIn')}</span>
+            <span className="submit-label" data-for="busy" aria-hidden={!busy || authed}>{t('auth.signingIn')}</span>
+            <span className="submit-label" data-for="done" aria-hidden={!authed}>{t('auth.signedIn')}</span>
           </button>
         </form>
         <p className="auth-footer">

@@ -1,4 +1,5 @@
-import { Alert, Button } from 'antd'
+import { Button } from 'antd'
+import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useId, useState } from 'react'
 import { ApiError, newOperationId } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'

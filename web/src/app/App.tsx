@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { lazy, Suspense, type ReactNode } from 'react'
-import { Spin } from 'antd'
+import { LoadingSkeleton } from './LoadingSkeleton.tsx'
 import { AuthProvider } from '../features/account/AuthProvider.tsx'
 import { LoginPage } from '../features/account/LoginPage.tsx'
 import { RequireAuth } from '../features/account/RequireAuth.tsx'
@@ -12,7 +12,6 @@ import { TeamProvider } from '../features/team/TeamProvider.tsx'
 import { SetupPage } from '../features/workspace/SetupPage.tsx'
 import { WorkspaceProvider } from '../features/workspace/WorkspaceProvider.tsx'
 import { NotFoundPage } from './NotFoundPage.tsx'
-import { useI18n } from '../i18n/useI18n.ts'
 
 const RecycleBinPage = lazy(() => import('../features/catalog/RecycleBinPage.tsx').then((module) => ({ default: module.RecycleBinPage })))
 const ScopePage = lazy(() => import('../features/catalog/ScopePage.tsx').then((module) => ({ default: module.ScopePage })))
@@ -21,15 +20,13 @@ const TeamPage = lazy(() => import('../features/team/TeamPage.tsx').then((module
 const AppShell = lazy(() => import('./AppShell.tsx').then((module) => ({ default: module.AppShell })))
 
 function PageLoading({ children }: { children: ReactNode }) {
-  const { t } = useI18n()
-  return <Suspense fallback={<Spin aria-label={t('common.loading')} />}>{children}</Suspense>
+  return <Suspense fallback={<LoadingSkeleton />}>{children}</Suspense>
 }
 
 export function App() {
-  const { t } = useI18n()
   return (
     <AuthProvider>
-      <Suspense fallback={<Spin aria-label={t('common.loading')} />}>
+      <Suspense fallback={<LoadingSkeleton />}>
       <Routes>
         <Route path="login" element={<LoginPage />} />
         <Route

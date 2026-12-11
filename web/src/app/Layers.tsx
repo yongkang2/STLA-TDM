@@ -18,8 +18,13 @@ gsap.registerPlugin(CustomEase)
 const openEase = CustomEase.create('glass-open', '.22,1.32,.32,1')
 const closeEase = CustomEase.create('glass-close', '.2,.74,.18,1')
 const fadeEase = CustomEase.create('glass-fade', '.25,.1,.25,1')
+const drawerOpenEase = CustomEase.create('glass-drawer-open', '.22,.9,.3,1')
 
-function useLayerMotion(open: boolean, layerClass: string, panelSelector: string, from: gsap.TweenVars) {
+interface LayerTiming { open: number, close: number, fade: number, openEase: gsap.EaseString | gsap.EaseFunction }
+const modalTiming: LayerTiming = { open: 0.22, close: 0.22, fade: 0.15, openEase }
+const drawerTiming: LayerTiming = { open: 0.3, close: 0.22, fade: 0.2, openEase: drawerOpenEase }
+
+function useLayerMotion(open: boolean, layerClass: string, panelSelector: string, from: gsap.TweenVars, timing: LayerTiming = modalTiming) {
   const [mounted, setMounted] = useState(open)
   const shown = useRef(false)
   const scope = useRef<gsap.Context | null>(null)
@@ -52,20 +57,20 @@ function useLayerMotion(open: boolean, layerClass: string, panelSelector: string
           if (mask) gsap.set(mask, { opacity: 0 })
         }
         shown.current = true
-        gsap.to(panel, { x: 0, y: 0, scale: 1, duration: 0.22, ease: openEase })
-        gsap.to(targets, { opacity: 1, duration: 0.15, ease: fadeEase })
+        gsap.to(panel, { x: 0, y: 0, xPercent: 0, scale: 1, duration: timing.open, ease: timing.openEase })
+        gsap.to(targets, { opacity: 1, duration: timing.fade, ease: fadeEase })
       } else {
-        gsap.to(panel, { ...from, duration: 0.22, ease: closeEase, onComplete: finish })
-        gsap.to(targets, { opacity: 0, duration: 0.15, ease: fadeEase })
+        gsap.to(panel, { ...from, duration: timing.close, ease: closeEase, onComplete: finish })
+        gsap.to(targets, { opacity: 0, duration: timing.fade, ease: fadeEase })
       }
     })
-  }, [open, mounted, layerClass, panelSelector, from])
+  }, [open, mounted, layerClass, panelSelector, from, timing])
 
   return mounted
 }
 
-const rightDrawerFrom = { x: 24 }
-const leftDrawerFrom = { x: -24 }
+const rightDrawerFrom = { xPercent: 40, scale: 0.985, transformOrigin: '100% 50%' }
+const leftDrawerFrom = { xPercent: -40, scale: 0.985, transformOrigin: '0% 50%' }
 const modalFrom = { y: 8, scale: 0.978 }
 
 export interface LayerDrawerProps extends Omit<DrawerProps, 'title' | 'open'> {
@@ -77,7 +82,7 @@ export interface LayerDrawerProps extends Omit<DrawerProps, 'title' | 'open'> {
 
 export function LayerDrawer({ open, title, context, children, extra, footer, rootClassName, size = 480, ...rest }: LayerDrawerProps) {
   const layerClass = `layer-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const mounted = useLayerMotion(open, layerClass, '.ant-drawer-content-wrapper', rest.placement === 'left' ? leftDrawerFrom : rightDrawerFrom)
+  const mounted = useLayerMotion(open, layerClass, '.ant-drawer-content-wrapper', rest.placement === 'left' ? leftDrawerFrom : rightDrawerFrom, drawerTiming)
   return (
     <ConfigProvider theme={noAntdMotion}>
       <Drawer

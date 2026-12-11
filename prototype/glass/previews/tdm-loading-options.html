@@ -1,0 +1,80 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 加载对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+main{max-width:740px;padding:18px 24px 60px;margin-right:350px}
+h1{margin:0 0 12px;font:600 24px/1.3 inherit;letter-spacing:-.04em}
+.card{background:#fcfdff;border:1px solid #dee6ee;border-radius:16px;padding:16px 18px;margin-bottom:16px}
+.card h3{margin:0 0 8px;font-size:15px}
+.note{font-size:12px;color:#40546d;margin:0 0 10px}
+.btn{font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:9px;padding:5px 14px;cursor:pointer}
+.btn.pri{background:#243882;color:#fff}
+.prog{height:8px;border-radius:4px;background:#e1e8f2;overflow:hidden;margin:8px 0 4px}
+.prog i{display:block;height:100%;width:0;background:#243882;border-radius:4px}
+.meta{display:none;font-size:12.5px;color:#40546d}
+body[data-l1=b] .meta{display:block}
+.up{border:1px solid #e1e8f0;border-radius:12px;padding:10px 14px}
+.up .n{font-weight:650}
+/* L2 启动屏 */
+.boot{height:190px;border-radius:14px;background:#e6f0fa8c;backdrop-filter:blur(10px);border:1px solid #ffffffa0;display:grid;place-items:center;text-align:center}
+.mark{width:44px;height:44px;border-radius:12px;background:#243882;margin:0 auto 10px;display:grid;place-items:center;color:#fff;font-weight:700}
+.spin{width:22px;height:22px;border:2.5px solid #d6dff0;border-top-color:#243882;border-radius:50%;animation:s .8s linear infinite;display:inline-block}
+@keyframes s{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.line{color:#40546d;font-size:13px;min-height:22px}
+/* L3 旧数据先显示 */
+.list div{padding:7px 0;border-bottom:1px solid #e8eef4;display:flex;justify-content:space-between}
+.upd{display:none;font-size:12px;color:#40546d;margin-left:8px}
+.upd.on{display:inline}
+.blank{display:none;color:#40546d}
+.panel{position:fixed;right:14px;top:14px;width:330px;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-l1="a" data-l2="a" data-l3="a">
+<main>
+<h1>加载对照</h1>
+
+<div class="card"><h3>L1 大文件上传（约 100 MB）</h3>
+<p class="note">点「开始上传」看 6 秒的过程。这期间页面其他地方仍可点击。</p>
+<button class="btn pri" id="u">开始上传</button>
+<div class="up" style="margin-top:10px"><div class="n">cold_start_log.7z</div><div class="prog"><i id="bar"></i></div><div class="meta" id="meta">—</div><div style="font-size:12.5px;color:#40546d" id="ustat">等待开始</div></div>
+</div>
+
+<div class="card"><h3>L2 打开应用时的等待屏</h3>
+<p class="note">点「重新打开」看 4 秒过程（连接共享盘、读取团队账本、准备工作区）。</p>
+<button class="btn" id="b">重新打开</button>
+<div class="boot" style="margin-top:10px"><div><div id="bm"></div><div class="line" id="bl" role="status">点上方按钮开始</div></div></div>
+</div>
+
+<div class="card"><h3>L3 切回已看过的页面</h3>
+<p class="note">点「切换到试验登记」：本机已有上次的数据。A 清空后等新数据；B 先显示上次的列表，右上角小字写「正在更新…」，更新完成后原地替换。</p>
+<button class="btn" id="s">切换到试验登记</button><span class="upd" id="upd" role="status">正在更新…</span>
+<div class="list" id="lst" style="margin-top:8px"><div><span>A-0417 · 低温冷启动能耗</span><span>有效</span></div><div><span>A-0418 · WLTC 高速段</span><span>待同步</span></div></div><div class="blank" id="blk">正在加载…</div>
+</div>
+</main>
+<div class="panel"><h3>加载对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">L1 上传的进度信息</b><button data-k="l1" data-v="a" class="on">A 只有进度条</button><button data-k="l1" data-v="b">B 加「已传 / 总量 · 剩余约」</button></div>
+<div class="g"><b class="l">L2 打开应用的等待屏</b><button data-k="l2" data-v="a" class="on">A 只有转圈</button><button data-k="l2" data-v="b">B 标志＋逐步说明在做什么</button></div>
+<div class="g"><b class="l">L3 切回已看过的页面</b><button data-k="l3" data-v="a" class="on">A 清空再加载</button><button data-k="l3" data-v="b">B 先显示旧数据再更新</button></div>
+</div>
+<script>
+const B=document.body,$=i=>document.getElementById(i);
+document.querySelectorAll('.panel button').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
+let ut;$('u').onclick=()=>{clearInterval(ut);let p=0;$('ustat').textContent='上传中';ut=setInterval(()=>{p+=1.6+Math.random()*1.2;if(p>=100){p=100;clearInterval(ut);$('ustat').textContent='✓ 已核对共享盘上的副本'}
+ $('bar').style.width=p+'%';const mb=(98.1*p/100).toFixed(1),left=Math.max(0,Math.ceil((100-p)/100*6));$('meta').textContent=`已传 ${mb} / 98.1 MB · 剩余约 ${left} 秒`},100)};
+let bt=[];$('b').onclick=()=>{bt.forEach(clearTimeout);const m=B.dataset.l2;
+ $('bm').innerHTML=m==='a'?'<span class="spin" role="status" aria-label="正在加载"></span>':'<div class="mark">S</div>';
+ const steps=m==='a'?['']:['正在连接共享盘…','正在读取团队账本…','正在准备工作区…','✓ 就绪'];
+ $('bl').textContent=steps[0];steps.slice(1).forEach((s,i)=>bt.push(setTimeout(()=>$('bl').textContent=s,(i+1)*1100)));
+ bt.push(setTimeout(()=>{$('bm').innerHTML='';$('bl').textContent='已打开（示例）'},4200))};
+let st;$('s').onclick=()=>{clearTimeout(st);const m=B.dataset.l3;
+ if(m==='a'){$('lst').style.display='none';$('blk').style.display='block';$('upd').classList.remove('on')}
+ else{$('lst').style.display='block';$('blk').style.display='none';$('upd').classList.add('on')}
+ st=setTimeout(()=>{$('lst').style.display='block';$('blk').style.display='none';$('upd').classList.remove('on');
+  $('lst').innerHTML='<div><span>A-0417 · 低温冷启动能耗</span><span>有效</span></div><div><span>A-0418 · WLTC 高速段</span><span>有效</span></div><div><span>A-0420 · 新增记录</span><span>有效</span></div>'},1800)};
+</script></body></html>

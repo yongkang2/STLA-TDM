@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STLA-TDM B2 动效实况预览 / B2 live motion</title>
+<style>
+  :root { --focus: #1d3c8f; font: 14px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif; color: #1c2940; background: #eef2f8; }
+  body { margin: 0; padding: 24px; display: grid; gap: 16px; max-width: 980px; margin-inline: auto; }
+  h1 { font-size: 20px; margin: 0; } h2 { font-size: 15px; margin: 0 0 4px; } p.n { margin: 0 0 10px; font-size: 13px; color: #4a5a76; }
+  section { background: #fff; border-radius: 12px; padding: 16px; box-shadow: 0 1px 3px rgb(28 41 64 / .12); }
+  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #b9c4d8; background: #fff; color: #1c2940; cursor: pointer; }
+  button.primary { background: #243882; color: #fff; border-color: #243882; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; animation: focus-ring-in 100ms ease-out; }
+  @keyframes focus-ring-in { from { outline-color: transparent; } }
+  /* VD-022 */
+  .saved-mark { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #1c5a55; margin-left: 10px; animation: saved-mark-fade 1400ms linear both; }
+  .saved-mark svg { width: 14px; height: 14px; }
+  @keyframes saved-mark-fade { 0% { opacity: 0; } 10% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+  /* VD-025 */
+  .submit-button { display: inline-grid; }
+  .submit-label { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; visibility: hidden; }
+  .submit-button[data-phase=idle] .submit-label[data-for=idle], .submit-button[data-phase=busy] .submit-label[data-for=busy], .submit-button[data-phase=done] .submit-label[data-for=done] { visibility: visible; }
+  .submit-button[data-phase=busy] { opacity: .55; cursor: progress; }
+  .submit-label svg, .copy-label svg { width: 14px; height: 14px; }
+  /* VD-033 */
+  .copy-button { display: inline-grid; }
+  .copy-label { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: opacity 140ms linear; }
+  .copy-label[data-for=copied], .copy-button[data-copied] .copy-label[data-for=idle] { opacity: 0; }
+  .copy-button[data-copied] .copy-label[data-for=copied] { opacity: 1; }
+  /* VD-024 */
+  .rows { position: relative; border: 1px solid #d5dcea; border-radius: 8px; }
+  .row { display: flex; justify-content: space-between; align-items: center; height: 40px; padding: 0 12px; background: #fff; border-bottom: 1px solid #e6ebf4; box-sizing: border-box; }
+  .row:last-child { border-bottom: 0; }
+  .ghost { position: absolute; left: 0; right: 0; pointer-events: none; }
+  .toast-region { position: fixed; top: 16px; right: 16px; z-index: 9; display: grid; gap: 8px; pointer-events: none; }
+  .toast { margin: 0; padding: 10px 14px; background: #1c2940; color: #fff; font-size: 13px; border-radius: 8px; box-shadow: 0 6px 20px rgb(28 41 64 / .28); animation: toast-in 180ms ease-out both; }
+  .toast[data-leaving] { opacity: 0; transition: opacity 150ms linear; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  /* VD-027 */
+  .menu-host { position: relative; display: inline-block; }
+  .menu { position: absolute; top: calc(100% + 4px); left: 0; min-width: 160px; background: #fff; border-radius: 8px; box-shadow: 0 6px 20px rgb(28 41 64 / .2); padding: 4px; transform-origin: top; display: none; }
+  .menu.up { top: auto; bottom: calc(100% + 4px); transform-origin: bottom; }
+  .menu div { padding: 6px 10px; border-radius: 6px; } .menu div:hover { background: #eef2f8; }
+  .menu.in { display: block; animation: menu-in 120ms ease-out both; }
+  .menu.out { display: block; animation: menu-out 80ms linear both; }
+  @keyframes menu-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes menu-out { from { opacity: 1; } to { opacity: 0; } }
+  /* VD-028 */
+  .skeleton-bars { display: grid; gap: 8px; } .skeleton-bars i { display: block; height: 14px; background: #dfe4ee; border-radius: 4px; animation: skeleton-breathe 1600ms ease-in-out infinite; }
+  .skeleton-bars i:nth-child(2) { width: 70%; } .skeleton-bars i:nth-child(3) { width: 45%; }
+  @keyframes skeleton-breathe { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
+  /* VD-029 */
+  .bar { height: 8px; background: #e3e8f2; border-radius: 4px; overflow: hidden; } .bar i { display: block; height: 100%; width: 0; background: #243882; transition: width 400ms linear; } .bar.done i { background: #1c5a55; }
+  /* VD-031 */
+  .sw { width: 40px; height: 22px; border-radius: 11px; background: #b9c4d8; border: 0; position: relative; padding: 0; transition: background-color 140ms; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 140ms; }
+  .sw[aria-checked=true] { background: #243882; } .sw[aria-checked=true]::after { transform: translateX(18px); }
+  .cb { display: inline-flex; align-items: center; gap: 8px; margin-left: 20px; } .cb input { appearance: none; width: 18px; height: 18px; border: 1px solid #b9c4d8; border-radius: 4px; background: #fff; transition: background-color 140ms, border-color 140ms; }
+  .cb input:checked { background: #243882; border-color: #243882; }
+  /* VD-034 */
+  .proj { display: grid; gap: 4px; max-width: 260px; } .proj div { padding: 8px 12px; background: #fff; border: 1px solid #d5dcea; border-radius: 8px; cursor: grab; transition: transform 120ms ease-out, box-shadow 120ms ease-out; }
+  .proj div[data-lifted] { transform: scale(1.02); box-shadow: 0 6px 16px rgb(28 41 64 / .18); }
+  input[type=text] { font: inherit; padding: 6px 10px; border: 1px solid #b9c4d8; border-radius: 8px; }
+  .err { color: #a62b2b; font-size: 13px; display: none; } .err.on { display: block; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<h1>B2 动效实况预览 <small style="font-weight:400;font-size:13px">(与应用共用的数值;系统开启“减少动态效果”时全部静止)</small></h1>
+
+<section><h2>VD-022 保存标记 · VD-025 提交按钮</h2><p class="n">宽度不变,不出现转圈;保存后只淡出“✓ 已保存”,不闪行。</p>
+  <button class="primary submit-button" id="sb" data-phase="idle"><span class="submit-label" data-for="idle">保存</span><span class="submit-label" data-for="busy">保存中</span><span class="submit-label" data-for="done">✓ 已保存</span></button><span id="mark" role="status"></span></section>
+
+<section><h2>VD-033 复制按钮</h2><p class="n">文字交叉淡入为 ✓,约 1.2 秒后还原。</p>
+  <button class="copy-button" id="cb"><span class="copy-label" data-for="idle">复制记录链接</span><span class="copy-label" data-for="copied">✓ 已复制</span></button></section>
+
+<section><h2>VD-023 / VD-024 / VD-036 列表行</h2><p class="n">删除:行淡出,其余行滑动补位,右上角提示(无撤销)。筛选:行淡入淡出。</p>
+  <p><button id="del">删除第一行</button> <button id="add">新增一行</button> <button id="flt">筛选(去掉偶数行)</button> <button id="rst">重置</button></p>
+  <div class="rows" id="rows"></div></section>
+
+<section><h2>VD-026 / VD-083 校验抖动</h2><p class="n">横向 ±4px,0.24 秒,仅一次。</p>
+  <input type="text" id="inp" placeholder="必填项"> <button id="sh">提交空值</button><div class="err" id="err">必填项不能为空。</div></section>
+
+<section><h2>VD-027 菜单</h2><p class="n">下拉 120ms 淡入 + 轻微缩放,关闭 80ms。</p>
+  <span class="menu-host"><button id="m1">向下展开</button><div class="menu" id="menu1"><div>选项一</div><div>选项二</div><div>选项三</div></div></span>
+  <span class="menu-host" style="margin-left:120px"><button id="m2">向上展开</button><div class="menu up" id="menu2"><div>选项一</div><div>选项二</div></div></span></section>
+
+<section><h2>VD-028 骨架屏 · VD-029 进度条 · VD-031 开关/复选框</h2>
+  <div class="skeleton-bars"><i></i><i></i><i></i></div><p></p>
+  <div class="bar" id="bar"><i></i></div><p><button id="go">模拟上传</button> <span class="n">线性填充;仅在真正完成时变绿。</span></p>
+  <button class="sw" id="sw" role="switch" aria-checked="false" aria-label="开关"></button><label class="cb"><input type="checkbox">复选框</label></section>
+
+<section><h2>VD-032 数字滚动 · VD-034 拖拽抬起</h2>
+  <p>记录数:<b id="num" style="font-size:20px">12</b> <button id="n1">+7</button> <button id="n2">-5</button></p>
+  <div class="proj" id="proj"><div draggable="true">项目 A</div><div draggable="true">项目 B</div><div draggable="true">项目 C</div></div>
+  <p class="n">拖拽项目:被拖行立刻放大 2% 并出现柔和阴影,落下后 120ms 回落。</p></section>
+
+<section><h2>VD-035 焦点环</h2><p class="n">按 Tab:3px 焦点环在 100ms 内出现。</p><button>按钮一</button> <button>按钮二</button> <button>按钮三</button></section>
+
+<div class="toast-region" id="toasts"></div>
+<script>
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+const $ = (s) => document.querySelector(s)
+const check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
+// VD-022 / VD-025
+$('#sb').onclick = () => { const b = $('#sb'); if (b.dataset.phase === 'busy') return; b.dataset.phase = 'busy'
+  setTimeout(() => { b.dataset.phase = 'done'; setTimeout(() => b.dataset.phase = 'idle', 1000); $('#mark').innerHTML = `<span class="saved-mark">${check}已保存</span>`; setTimeout(() => $('#mark').innerHTML = '', 1400) }, 900) }
+$('#cb').onclick = () => { $('#cb').dataset.copied = ''; clearTimeout($('#cb').t); $('#cb').t = setTimeout(() => delete $('#cb').dataset.copied, 1200) }
+// toast
+function toast(text) { const p = document.createElement('p'); p.className = 'toast'; p.textContent = text; $('#toasts').append(p)
+  setTimeout(() => p.dataset.leaving = '', 4000); setTimeout(() => p.remove(), 4150) }
+// list motion (FLIP)
+let items = []; let next = 1
+const rowsEl = $('#rows')
+function reset() { items = [1,2,3,4,5].map((n) => 'Alpha-' + n); next = 6; render('filter', true) }
+function render(mode, first) {
+  const before = new Map([...rowsEl.querySelectorAll('.row:not(.ghost)')].map((r) => [r.dataset.k, { top: r.offsetTop, node: r.cloneNode(true) }]))
+  rowsEl.innerHTML = items.map((k) => `<div class="row" data-k="${k}"><span>${k}</span><span>VIN-${k}</span></div>`).join('')
+  if (first || reduce) return
+  const fade = mode === 'delete' ? 160 : 150, delay = mode === 'delete' ? 120 : 60
+  const removed = [...before].filter(([k]) => !items.includes(k))
+  rowsEl.querySelectorAll('.row').forEach((r) => { const o = before.get(r.dataset.k)
+    if (!o) { r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 60, easing: 'ease-out', fill: 'backwards' }); return }
+    const dy = o.top - r.offsetTop; if (Math.abs(dy) > 1) r.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 200, delay: removed.length ? delay : 0, easing: 'cubic-bezier(.2,.78,.28,1)', fill: 'backwards' }) })
+  removed.forEach(([k, o]) => { const g = o.node; g.classList.add('ghost'); g.style.top = o.top + 'px'; g.style.height = '40px'; rowsEl.append(g)
+    g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, easing: 'ease-out', fill: 'forwards' }).finished.then(() => g.remove()) })
+}
+$('#del').onclick = () => { if (!items.length) return; const n = items.shift(); render('delete'); toast(`已将 ${n} 移入回收站。`) }
+$('#add').onclick = () => { items.splice(2, 0, 'Alpha-' + next++); render('filter') }
+$('#flt').onclick = () => { items = items.filter((_, i) => i % 2 === 0); render('filter') }
+$('#rst').onclick = reset; reset()
+// shake
+$('#sh').onclick = () => { $('#err').classList.add('on'); if (!reduce) $('#inp').animate([{ translate: '0' }, { translate: '-4px' }, { translate: '4px' }, { translate: '0' }], { duration: 240, easing: 'ease-in-out' }); setTimeout(() => $('#err').classList.remove('on'), 2500) }
+// menus
+function menu(btn, el) { btn.onclick = () => { if (el.classList.contains('in')) { el.classList.replace('in', 'out'); setTimeout(() => el.classList.remove('out'), 80) } else { el.classList.remove('out'); el.classList.add('in') } } }
+menu($('#m1'), $('#menu1')); menu($('#m2'), $('#menu2'))
+// progress
+$('#go').onclick = () => { const b = $('#bar'); b.classList.remove('done'); const i = b.firstElementChild; i.style.transition = 'none'; i.style.width = '0'; i.offsetWidth; i.style.transition = ''
+  let p = 0; const t = setInterval(() => { p += 20; i.style.width = p + '%'; if (p >= 100) { clearInterval(t); setTimeout(() => b.classList.add('done'), 420) } }, 500) }
+$('#sw').onclick = () => $('#sw').setAttribute('aria-checked', $('#sw').getAttribute('aria-checked') !== 'true')
+// rolling number
+let shown = 12; let rafId
+function roll(to) { cancelAnimationFrame(rafId); const from = shown, t0 = performance.now(); const step = (now) => { const k = Math.min(1, (now - t0) / 400); shown = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); $('#num').textContent = shown; if (k < 1) rafId = requestAnimationFrame(step) }; reduce ? ($('#num').textContent = shown = to) : (rafId = requestAnimationFrame(step)) }
+$('#n1').onclick = () => roll(shown + 7); $('#n2').onclick = () => roll(Math.max(0, shown - 5))
+// drag lift
+$('#proj').querySelectorAll('div').forEach((d) => { d.addEventListener('dragstart', () => d.setAttribute('data-lifted', '')); d.addEventListener('dragend', () => d.removeAttribute('data-lifted')) })
+</script>
+</body>
+</html>

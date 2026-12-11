@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Claims;
 using StlaTdm.Api.Storage;
 using StlaTdm.Api.Storage.SharedFolder;
@@ -13,6 +14,8 @@ public sealed record WorkspaceResponse(
     string? Detail,
     DateTimeOffset? CheckedAt,
     DateTimeOffset? LastConnectedAt);
+
+public sealed record ComputerResponse(string ComputerName, string WindowsUser, string DataPath, string Version);
 
 public static class WorkspaceEndpoints
 {
@@ -42,6 +45,15 @@ public static class WorkspaceEndpoints
         });
         group.MapPost("/check", CheckNow);
         group.MapPut("/", Configure);
+
+        var computer = app.MapGroup("/api/computer");
+        computer.MapGet("/", (StorageContext storage) =>
+            Results.Json(new ComputerResponse(Environment.MachineName, Environment.UserName, storage.Paths.DataDir, AppInfo.Version)));
+        computer.MapPost("/open-data", (StorageContext storage) =>
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{storage.Paths.DataDir}\"") { UseShellExecute = true });
+            return Results.NoContent();
+        });
     }
 
     internal static WorkspaceResponse Describe(WorkspaceStore store, SharedFolderMonitor monitor)

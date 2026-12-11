@@ -1,0 +1,66 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 图表与内容对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+.stage{padding:20px 24px;margin-right:350px;max-width:820px}
+.card{background:#fcfdff;border:1px solid #dee6ee;border-radius:16px;padding:18px 22px;margin-bottom:12px;position:relative}
+h2{margin:0;font-size:26px;letter-spacing:-.05em;font-weight:650}h2 small{font-size:13px;font-weight:500;color:#40546d;letter-spacing:0}
+.sum{display:none;margin:4px 0 8px;font-size:13px;color:#40546d}body[data-c2=b] .sum{display:block}
+.wd,.grid{display:grid;grid-template-columns:repeat(7,1fr)}.wd span{font-size:12px;color:#40546d;text-align:center;margin:8px 0 4px}
+.day{height:44px;margin:1px 2px;border:0;border-radius:9px;background:none;font:inherit;font-size:13px;display:grid;align-content:center;justify-items:center;gap:2px;cursor:pointer;color:#1c2940;position:relative}
+.day:hover{background:#eef3f9}.day:focus-visible{outline:2px solid #243882;outline-offset:1px}.day.sel{background:#243882;color:#fff}.day.out{color:#a3aaba}
+.dots{display:flex;gap:3px;min-height:8px;align-items:center}
+.k{display:inline-block;width:6px;height:6px;border-radius:50%}
+.k.registered{background:#243882}.k.uploaded{background:#1f7a4d}.k.edited{background:#b7791f}.k.validity{background:#8a3fb0}
+.day.sel .k{box-shadow:0 0 0 1px #fff}
+body[data-c1=b] .k{width:8px;height:8px}
+body[data-c1=b] .k.uploaded{border-radius:2px}
+body[data-c1=b] .k.edited{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+body[data-c1=b] .k.validity{border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.leg{display:flex;gap:16px;margin-top:10px;font-size:12px;color:#40546d;flex-wrap:wrap}.leg i{margin-right:5px;vertical-align:0}
+.tip{display:none;position:fixed;z-index:5;background:#1c2940;color:#fff;font-size:12px;padding:4px 9px;border-radius:6px;pointer-events:none;white-space:nowrap}
+.cp{display:none;font:inherit;font-size:12px;border:0;background:none;color:#243882;cursor:pointer;margin-left:6px}body[data-c4=b] .cp{display:inline}
+.id{user-select:text}
+.toast{display:none;position:fixed;left:30%;bottom:20px;background:#e6f0fa;border:1px solid #c5d3e3;border-left:3px solid #243882;border-radius:10px;padding:8px 14px}.toast.on{display:block}
+.panel{position:fixed;right:14px;top:14px;width:330px;max-height:calc(100vh - 28px);overflow:auto;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-c1="a" data-c2="a" data-c3="a" data-c4="a">
+<div class="stage">
+ <div class="card"><h2>12 月 <small>2026</small></h2>
+  <div class="sum" id="sum">本月 38 项变更：登记 12 · 上传 20 · 编辑 5 · 有效性 1</div>
+  <div class="wd"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+  <div class="grid" id="grid" role="grid" aria-label="活动日历"></div>
+  <ul class="leg" style="list-style:none;padding:0"><li><i class="k registered"></i>登记</li><li><i class="k uploaded"></i>上传</li><li><i class="k edited"></i>编辑</li><li><i class="k validity"></i>有效性变更</li></ul>
+  <p style="font-size:12px;color:#40546d;margin:10px 0 0">选中日期：<span class="id" id="sel">12 月 4 日</span> · 记录 <span class="id">A-0417</span><button class="cp" onclick="cp()">复制</button></p>
+ </div>
+</div>
+<div class="tip" id="tip"></div><div class="toast" id="toast">已复制 A-0417</div>
+<div class="panel"><h3>图表与内容对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">C1 四类活动的区分</b><button data-k="c1" data-v="a" class="on">A 只靠颜色（现状）</button><button data-k="c1" data-v="b">B 颜色加形状（圆/方/三角/菱形）</button></div>
+<div class="g"><b class="l">C2 月份摘要</b><button data-k="c2" data-v="a" class="on">A 不加</button><button data-k="c2" data-v="b">B 标题下加一句本月合计</button></div>
+<div class="g"><b class="l">C3 悬停与聚焦提示（试着悬停日期）</b><button data-k="c3" data-v="a" class="on">A 仅读屏文字</button><button data-k="c3" data-v="b">B 悬停/聚焦显示当天明细</button></div>
+<div class="g"><b class="l">C4 可复制的编号</b><button data-k="c4" data-v="a" class="on">A 只能手动选中</button><button data-k="c4" data-v="b">B 记录编号、路径旁加「复制」</button></div>
+<p style="margin:6px 0 0;color:#40546d">键盘：日历格内用方向键移动、PageUp/PageDown 换月（预览里可试，已默认选定，不是选项）。</p></div>
+<script>
+const B=document.body,$=i=>document.getElementById(i);
+const data={2:['registered'],4:['registered','uploaded'],7:['uploaded','edited'],9:['registered'],11:['uploaded','validity'],14:['registered','uploaded','edited'],16:['edited'],18:['registered'],21:['uploaded'],23:['registered','edited'],25:['uploaded'],28:['registered','uploaded']};
+const names={registered:'登记',uploaded:'上传',edited:'编辑',validity:'有效性变更'};
+const g=$('grid');let cells=[],cur=4;
+for(let i=0;i<42;i++){const d=i-1;const out=d<1||d>31;const dd=out?(d<1?30+d:d-31):d;const b=document.createElement('button');b.className='day'+(out?' out':'');b.tabIndex=-1;b.role='gridcell';
+ const ks=out?[]:(data[dd]||[]);b.innerHTML='<span>'+dd+'</span><span class="dots">'+ks.map(k=>'<i class="k '+k+'"></i>').join('')+'</span>';b.dataset.d=dd;b.dataset.out=out?1:0;b.dataset.ks=ks.join(',');
+ b.setAttribute('aria-label','12 月 '+dd+' 日，'+ks.length+' 类变更');
+ b.onclick=()=>pick(i);b.onmouseenter=e=>tip(b);b.onmouseleave=()=>$('tip').style.display='none';b.onfocus=()=>tip(b);b.onblur=()=>$('tip').style.display='none';
+ b.onkeydown=e=>{const m={ArrowRight:1,ArrowLeft:-1,ArrowDown:7,ArrowUp:-7}[e.key];if(m!==undefined){e.preventDefault();const n=Math.max(0,Math.min(41,i+m));pick(n);cells[n].focus()}};
+ g.appendChild(b);cells.push(b)}
+function tip(b){if(B.dataset.c3!=='b'||b.dataset.out==='1')return;const ks=b.dataset.ks?b.dataset.ks.split(','):[];const r=b.getBoundingClientRect();const t=$('tip');t.textContent='12 月 '+b.dataset.d+' 日 · '+(ks.length?ks.map(k=>names[k]).join('、'):'没有变更');t.style.display='block';t.style.left=r.left+'px';t.style.top=(r.top-30)+'px'}
+function pick(i){cells.forEach((c,j)=>{c.classList.toggle('sel',j===i);c.tabIndex=j===i?0:-1});$('sel').textContent='12 月 '+cells[i].dataset.d+' 日'}
+pick(5);
+function cp(){const t=$('toast');t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800)}
+document.querySelectorAll('.panel button[data-k]').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button[data-k]').forEach(x=>x.classList.toggle('on',x===b))});
+</script></body></html>

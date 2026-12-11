@@ -1,5 +1,9 @@
-import { Alert, Button, Form, Input, Select } from 'antd'
-import { useState } from 'react'
+import { AutoComplete, Button, Form, Input, Select } from 'antd'
+import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
+import { useRef, useState } from 'react'
+import { FormSummary } from '../../app/FormSummary.tsx'
+import { shakeInvalid } from '../../app/motion.ts'
+import { SubmitButton } from '../../app/SubmitButton.tsx'
 import { ApiError } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import type { Experiment, ExperimentFields } from '../../api/experiments.ts'
@@ -12,6 +16,8 @@ interface Props {
   /** Set when the record belongs to a named test, whose name then cannot be changed here. */
   fixedName?: string
   members: MemberView[]
+  memberId?: string
+  batteryOptions?: string[]
   onClose: () => void
   onDirtyChange: (dirty: boolean) => void
   onSavingChange: (saving: boolean) => void
@@ -21,24 +27,42 @@ interface Props {
 const fieldNames = ['name', 'testDate', 'vin', 'vehicleModel', 'executorId', 'batteryConfig', 'comment', 'dataset', 'legacyUrl'] as const
 
 // Registration and edit form, shown inside the record drawer so the ledger stays readable beside it.
-// Only the vehicle identifier and test name are required; nothing else is filled in on the person's behalf.
-export function ExperimentForm({ mode, initial, fixedName, members, onClose, onDirtyChange, onSavingChange, onSubmit }: Props) {
+// VD-126/127: project suggestions remain optional; defaults apply only to new registrations.
+export function ExperimentForm({ mode, initial, fixedName, members, memberId, batteryOptions = [], onClose, onDirtyChange, onSavingChange, onSubmit }: Props) {
   const { t } = useI18n()
   const [form] = Form.useForm<ExperimentFields>()
   const [busy, setBusy] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
   const [formError, setFormError] = useState<string>()
+  const [summary, setSummary] = useState<string[]>([])
+  const [changed, setChanged] = useState(false)
+  const [batteryOpen, setBatteryOpen] = useState(false)
+  const [today] = useState(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  })
   const initialValues = {
     name: fixedName ?? initial?.name ?? '',
-    testDate: initial?.testDate ?? '',
+    testDate: initial?.testDate ?? (mode === 'create' ? today : ''),
     vin: initial?.vin ?? '',
-    executorId: initial?.executorId || undefined,
+    executorId: initial?.executorId || (mode === 'create' ? memberId : undefined),
     batteryConfig: initial?.batteryConfig ?? '',
     comment: initial?.comment ?? '',
   }
 
   const submit = async () => {
-    const values = await form.validateFields().catch(() => undefined)
-    if (!values || busy) return
+    const values = await form.validateFields().catch((failure: { errorFields?: { name: (string | number)[] }[] }) => {
+      const names = (failure.errorFields ?? []).map((field) => String(field.name[0]))
+      setSummary(names)
+      if (names.length > 0) form.focusField(names[0] as keyof ExperimentFields)
+      return undefined
+    })
+    if (!values) {
+      shakeInvalid(root.current)
+      return
+    }
+    setSummary([])
+    if (busy) return
     setBusy(true)
     onSavingChange(true)
     setFormError(undefined)
@@ -48,6 +72,7 @@ export function ExperimentForm({ mode, initial, fixedName, members, onClose, onD
       const message = t(errorMessageKey(error))
       if (error instanceof ApiError && (fieldNames as readonly string[]).includes(error.field ?? '')) {
         form.setFields([{ name: error.field as keyof ExperimentFields, errors: [message] }])
+        shakeInvalid(root.current)
       } else {
         setFormError(message)
       }
@@ -57,9 +82,11 @@ export function ExperimentForm({ mode, initial, fixedName, members, onClose, onD
     }
   }
 
+  const labels: Record<string, string> = { vin: t('ledger.col.vehicle'), name: t('ledger.col.name') }
   const required = [{ required: true, whitespace: true, message: t('ledger.required') }]
 
   return (
+    <div ref={root}>
     <Form
       form={form}
       layout="vertical"
@@ -67,10 +94,18 @@ export function ExperimentForm({ mode, initial, fixedName, members, onClose, onD
       className="layer-form"
       aria-label={t(mode === 'create' ? 'ledger.form.registerTitle' : 'ledger.form.editTitle')}
       initialValues={initialValues}
-      onValuesChange={() => onDirtyChange((Object.keys(initialValues) as (keyof typeof initialValues)[])
-        .some((name) => form.getFieldValue(name) !== initialValues[name]))}
+      validateTrigger="onBlur"
+      onValuesChange={(changed) => {
+        // A field that already shows an error re-checks as the person types, so the message clears when the value is valid.
+        for (const name of Object.keys(changed)) if (form.getFieldError(name as keyof ExperimentFields).length > 0) void form.validateFields([name as keyof ExperimentFields]).catch(() => undefined).finally(() => setSummary((names) => names.filter((n) => form.getFieldError(n as keyof ExperimentFields).length > 0)))
+        const isDirty = (Object.keys(initialValues) as (keyof typeof initialValues)[])
+          .some((name) => form.getFieldValue(name) !== initialValues[name])
+        onDirtyChange(isDirty)
+        setChanged(isDirty)
+      }}
       onFinish={() => void submit()}
     >
+      {summary.length > 0 && <FormSummary labels={summary.map((name) => labels[name] ?? name)} />}
       {formError && <Alert type="error" showIcon title={formError} role="alert" style={{ marginBottom: 12 }} />}
       {mode === 'create' && <p className="setup-intro">{t('ledger.form.hint')}</p>}
       <Form.Item name="vin" label={t('ledger.col.vehicle')} rules={required}>
@@ -86,19 +121,29 @@ export function ExperimentForm({ mode, initial, fixedName, members, onClose, onD
           <Input type="date" />
         </Form.Item>
         <Form.Item name="executorId" label={t('ledger.col.executor')}>
-          <Select allowClear options={members.filter((m) => m.enabled).map((m) => ({ value: m.memberId, label: m.displayName }))} />
+          <Select allowClear showSearch optionFilterProp="label" options={members.filter((m) => m.enabled).map((m) => ({ value: m.memberId, label: m.displayName }))} />
         </Form.Item>
       </div>
       <Form.Item name="batteryConfig" label={t('ledger.field.battery')}>
-        <Input autoComplete="off" />
+        <AutoComplete open={batteryOpen} onFocus={() => setBatteryOpen(true)} onBlur={() => setBatteryOpen(false)} onOpenChange={setBatteryOpen} onSelect={() => setBatteryOpen(false)} options={batteryOptions.map((value) => ({ value }))} filterOption={(input, option) => (option?.value ?? '').toLocaleLowerCase().includes(input.toLocaleLowerCase())} />
       </Form.Item>
       <Form.Item name="comment" label={t('ledger.field.comment')}>
         <Input.TextArea rows={3} />
       </Form.Item>
       <div className="layer-actions">
+        {mode === 'edit' && changed && (
+          <Button className="revert-changes" type="link" disabled={busy} onClick={() => {
+            form.resetFields()
+            setSummary([])
+            setFormError(undefined)
+            setChanged(false)
+            onDirtyChange(false)
+          }}>{t('ledger.form.revert')}</Button>
+        )}
         <Button disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
-        <Button type="primary" htmlType="submit" loading={busy}>{t('ledger.save')}</Button>
+        <SubmitButton type="primary" htmlType="submit" phase={busy ? 'busy' : 'idle'} label={t('ledger.save')} busyLabel={t('common.saving')} doneLabel={t('common.saved')} />
       </div>
     </Form>
+    </div>
   )
 }

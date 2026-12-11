@@ -1,0 +1,89 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 反馈对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+main{max-width:780px;padding:18px 24px 60px}
+h1{margin:0 0 12px;font:600 24px/1.3 inherit;letter-spacing:-.04em}
+.card{background:#fcfdff;border:1px solid #dee6ee;border-radius:16px;padding:16px 18px;margin-bottom:16px}
+.card h3{margin:0 0 10px;font-size:15px}
+.note{font-size:12px;color:#40546d;margin:0 0 10px}
+.btn{font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:9px;padding:5px 14px;cursor:pointer}
+.btn.pri{background:#243882;color:#fff}
+.btn[aria-disabled=true]{background:#e3e8f0;border-color:#c9d1df;color:#6b7a90;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* F1 提示条 */
+.al{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:12px;margin-top:10px;font-size:13.5px}
+.al svg{flex:none;width:18px;height:18px;margin-top:2px}
+.al .act{margin-left:auto;color:#243882;font-weight:650;cursor:pointer;white-space:nowrap}
+.al.err{--c:#b3261e;--bg:#fdecea}.al.warn{--c:#8a5a00;--bg:#fff4dc}.al.ok{--c:#2f7d4f;--bg:#e8f5ec}.al.info{--c:#243882;--bg:#e8edfa}
+/* A 现状：整块彩底 */
+body[data-f1=a] .al{background:var(--bg);border:1px solid color-mix(in srgb,var(--c) 30%,transparent)}
+body[data-f1=a] .al svg{color:var(--c)}
+/* B 玻璃 + 左侧细色条，文字用主色 */
+body[data-f1=b] .al{background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #ffffffa0;border-left:3px solid var(--c);color:#1c2940}
+body[data-f1=b] .al svg{color:var(--c)}
+/* C 极简：只有图标与文字，无底 */
+body[data-f1=c] .al{background:none;border:0;padding:6px 2px;border-top:1px solid #e1e8f0;border-radius:0}
+body[data-f1=c] .al svg{color:var(--c)}
+.t{font-weight:650}
+/* F2 加载 */
+.load{min-height:130px;border:1px solid #e1e8f0;border-radius:12px;padding:14px;margin-top:8px;position:relative}
+.spin{width:22px;height:22px;border:2.5px solid #d6dff0;border-top-color:#243882;border-radius:50%;animation:s .8s linear infinite;display:inline-block;vertical-align:middle}
+@keyframes s{to{transform:rotate(360deg)}}
+.sk{height:14px;border-radius:7px;background:linear-gradient(90deg,#e6ecf4,#f3f6fa,#e6ecf4);background-size:200% 100%;margin:10px 0;animation:sh 1.4s ease-in-out infinite}
+@keyframes sh{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.spin,.sk{animation:none}}
+.rows{display:none}.rows div{padding:6px 0;border-bottom:1px solid #e8eef4}
+/* F5 不可用说明 */
+.why{display:none;font-size:12px;color:#40546d;margin-top:4px}
+body[data-f5=b] .why{display:block}
+.tip{display:none;position:absolute;top:-34px;left:0;background:#1c2940;color:#fff;font-size:12px;padding:4px 9px;border-radius:7px;white-space:nowrap}
+.wrapb{position:relative;display:inline-block}
+body[data-f5=a] .wrapb:hover .tip,body[data-f5=a] .wrapb:focus-within .tip{display:block}
+.panel{position:fixed;right:14px;bottom:14px;width:330px;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-f1="a" data-f2="a" data-f5="a">
+<main>
+<h1>反馈对照</h1>
+
+<div class="card"><h3>F1 页内提示条（四种：错误、警告、成功、提示）</h3>
+<p class="note">提示都贴在相关内容附近；右下角切换样式。文字和图标始终同时存在，颜色不是唯一信号。</p>
+<div class="al err" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.1"/></svg><div><span class="t">无法连接共享盘。</span> 检查网络或 VPN 后重试，修改已保留在这台电脑。</div><span class="act">重试</span></div>
+<div class="al warn" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 3 19h18L12 4Z"/><path d="M12 10v4.5M12 17v.1"/></svg><div><span class="t">此数据可能不是最新。</span> 共享盘重新连接后会自动更新。</div></div>
+<div class="al ok" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/></svg><div><span class="t">已恢复 A-0417。</span> 它已回到试验登记列表。</div><span class="act">查看</span></div>
+<div class="al info" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg><div><span class="t">此项目已归档。</span> 只能查看，不能修改。</div></div>
+</div>
+
+<div class="card"><h3>F2 加载中</h3>
+<p class="note">点「加载示例」，看 2 秒的加载过程。B 在前 300 ms 不显示任何东西，避免快速加载时闪一下。</p>
+<div class="row"><button class="btn pri" id="go">加载示例</button></div>
+<div class="load" id="load"><div id="ph" style="color:#40546d">内容区域</div><div id="ind"></div><div class="rows" id="rows"><div>A-0417 · 低温冷启动能耗</div><div>A-0418 · WLTC 高速段</div><div>A-0419 · 空调负荷影响</div></div></div>
+</div>
+
+<div class="card"><h3>F5 不能执行时说明原因</h3>
+<p class="note">当前账号对该项目是只读。看「添加文件」按钮：A 悬停或键盘聚焦时才出现原因；B 原因一直写在按钮下方。</p>
+<div class="wrapb"><span class="tip" role="tooltip">只读权限，不能添加文件</span><button class="btn pri" aria-disabled="true" aria-describedby="w">添加文件</button></div>
+<p class="why" id="w">只读权限，不能添加文件。请联系项目管理员。</p>
+</div>
+</main>
+<div class="panel"><h3>反馈对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">F1 提示条样式</b><button data-k="f1" data-v="a" class="on">A 整块彩底</button><button data-k="f1" data-v="b">B 玻璃＋色条</button><button data-k="f1" data-v="c">C 无底线条</button></div>
+<div class="g"><b class="l">F2 加载中</b><button data-k="f2" data-v="a" class="on">A 转圈</button><button data-k="f2" data-v="b">B 骨架，300 ms 后才出现</button><button data-k="f2" data-v="c">C 转圈＋文字，300 ms 后</button></div>
+<div class="g"><b class="l">F5 不能执行的原因</b><button data-k="f5" data-v="a" class="on">A 悬停 / 聚焦提示</button><button data-k="f5" data-v="b">B 常驻文字</button></div>
+</div>
+<script>
+const B=document.body;let timer;
+document.querySelectorAll('.panel button').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
+const ind=document.getElementById('ind'),rows=document.getElementById('rows'),ph=document.getElementById('ph');
+document.getElementById('go').onclick=()=>{clearTimeout(timer);rows.style.display='none';ind.innerHTML='';ph.style.display='none';
+ const m=B.dataset.f2,mk=()=>{ind.innerHTML=m==='a'?'<span class="spin" role="status" aria-label="正在加载"></span>':m==='b'?'<div class="sk"></div><div class="sk" style="width:80%"></div><div class="sk" style="width:60%"></div>':'<span class="spin"></span> <span role="status" style="margin-left:8px;color:#40546d">正在加载试验记录…</span>'};
+ if(m==='a')mk();else timer=setTimeout(mk,300);
+ setTimeout(()=>{ind.innerHTML='';rows.style.display='block'},2000)};
+document.querySelector('[aria-disabled]').addEventListener('click',e=>e.preventDefault());
+</script></body></html>

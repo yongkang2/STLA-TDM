@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 删除记录：三种做法对比（离线预览，示例数据）</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;font:14px/1.5 "Encode Sans","Microsoft YaHei",sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+h1{font-size:16px;margin:0 0 4px}p.s{margin:0 0 16px;color:#40546d}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.card{border-radius:16px;padding:14px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #ffffffa0;display:flex;flex-direction:column;gap:10px}
+.card h2{font-size:14px;margin:0}.card p{margin:0;color:#40546d;font-size:12.5px}
+.stage{height:210px;border-radius:12px;background:#f7fafd;border:1px solid #d3deea;position:relative;overflow:hidden}
+.item{position:absolute;left:12px;right:12px;height:32px;border-radius:7px;background:#fff;border:1px solid #d3deea;display:flex;align-items:center;padding:0 10px;font-size:12.5px}
+.item button{margin-left:auto}
+button{font:inherit;border:1px solid #c5d3e3;background:#fff;border-radius:9px;padding:3px 12px;cursor:pointer;color:#1c2940}
+button.play{color:#243882;font-weight:600;align-self:flex-start}
+button.danger{background:#b3261e;border-color:#b3261e;color:#fff}
+.dlg{position:absolute;left:50%;top:50%;width:230px;margin:-48px 0 0 -115px;padding:12px;border-radius:12px;background:#f1f6faed;border:1px solid #fff;box-shadow:0 8px 22px #24388233;opacity:0;pointer-events:none}
+.dlg div.b{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.toast{position:absolute;right:10px;top:8px;background:#1c2940;color:#fff;padding:6px 12px;border-radius:10px;font-size:12px;opacity:0;display:flex;gap:10px}
+.toast u{color:#9fb6ff;cursor:pointer}
+.state{font-size:12px;color:#40546d}
+</style></head><body>
+<h1>删除一条记录时：三种做法（点「▶ 播放」看完整过程）</h1>
+<p class="s">三种做法都先弹确认框（删除只是移入回收站，管理员可还原）。区别在确认之后：</p>
+<main id="m"></main>
+<script>
+const $=(s,r=document)=>r.querySelector(s);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const A=(el,k,o)=>el.animate(k,{fill:'forwards',easing:'cubic-bezier(.2,.78,.28,1)',...o});
+const rowsHtml=`<div class="item" data-r1 style="top:10px">记录 A-0415</div>
+<div class="item" data-d style="top:48px">记录 A-0416（要删除）<button>…</button></div>
+<div class="item" data-r3 style="top:86px">记录 A-0417</div>
+<div class="item" data-r4 style="top:124px">记录 A-0418</div>
+<div class="dlg" data-dlg><b>删除这条记录？</b><div style="font-size:12px;color:#40546d">它会移入回收站。</div><div class="b"><button>取消</button><button class="danger">删除</button></div></div>`;
+const opts=[
+ {t:'A　只有行淡出、空位合拢（无提示条）',d:'与「删除保留确认框，不加撤销提示条」一致。想找回就去回收站。',toast:0,
+  run:async(s)=>{await dlg(s);const d=$('[data-d]',s);A(d,[{opacity:1},{opacity:0}],{duration:160});[$('[data-r3]',s),$('[data-r4]',s)].forEach(e=>A(e,[{transform:'none'},{transform:'translateY(-38px)'}],{duration:200,delay:120}));await wait(1600)}},
+ {t:'B　行淡出 + 右上角「已删除 · 撤销」提示条',d:'删除后可立刻撤销（等于从回收站还原）。需要改掉「不加撤销提示条」那几条决定。',toast:1,
+  run:async(s)=>{await dlg(s);const d=$('[data-d]',s),t=$('[data-t]',s);A(d,[{opacity:1},{opacity:0}],{duration:160});[$('[data-r3]',s),$('[data-r4]',s)].forEach(e=>A(e,[{transform:'none'},{transform:'translateY(-38px)'}],{duration:200,delay:120}));A(t,[{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:180});await wait(2600)}},
+ {t:'C　行淡出 + 右上角「已删除」提示条（无撤销）',d:'只告知结果，没有撤销按钮。',toast:2,
+  run:async(s)=>{await dlg(s);const d=$('[data-d]',s),t=$('[data-t]',s);A(d,[{opacity:1},{opacity:0}],{duration:160});[$('[data-r3]',s),$('[data-r4]',s)].forEach(e=>A(e,[{transform:'none'},{transform:'translateY(-38px)'}],{duration:200,delay:120}));A(t,[{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:180});await wait(2000)}}];
+async function dlg(s){const g=$('[data-dlg]',s);A(g,[{opacity:0},{opacity:1}],{duration:150});await wait(900);A(g,[{opacity:1},{opacity:0}],{duration:100});await wait(150)}
+for(const o of opts){const el=document.createElement('section');el.className='card';
+ const toast=o.toast?`<div class="toast" data-t>已删除${o.toast==1?' <u>撤销</u>':''}</div>`:'';
+ el.innerHTML=`<h2>${o.t}</h2><p>${o.d}</p><div class="stage">${rowsHtml}${toast}</div><button class="play">▶ 播放</button>`;
+ const st=$('.stage',el);let busy=0;
+ $('.play',el).onclick=async()=>{if(busy)return;busy=1;st.querySelectorAll('*').forEach(e=>e.getAnimations&&e.getAnimations().forEach(a=>a.cancel()));await o.run(st);st.querySelectorAll('*').forEach(e=>e.getAnimations&&e.getAnimations().forEach(a=>a.cancel()));busy=0};
+ $('#m').appendChild(el)}
+</script></body></html>

@@ -6,9 +6,14 @@ using StlaTdm.Api.Storage.Sqlite;
 namespace StlaTdm.Api.Features.Experiments;
 
 public sealed record ExperimentQuery(
-    string? CategoryId, string? Text, string? From, string? To, string? Validity, string? ExecutorId, string? Model, int Page, int PageSize, string? TestName = null)
+    string? CategoryId, string? Text, string? From, string? To, string? Validity, string? ExecutorId, string? Model,     int Page, int PageSize, string? TestName = null,
+        string? Sort = null, bool Descending = false)
 {
     public const int MaxPageSize = 100;
+
+        // Column keys the ledger can sort by; anything else keeps the default newest-first order.
+        public static readonly IReadOnlySet<string> SortKeys = new HashSet<string>
+            { "vehicle", "name", "date", "executor", "battery", "validity", "files", "comment" };
 
     public ExperimentQuery Normalized() => this with
     {
@@ -99,9 +104,11 @@ public sealed class ExperimentIndex(StateDatabase database)
         transaction.Commit();
     }
 
-    public (List<Experiment> Rows, int Total) Query(string projectId, ExperimentQuery q, IReadOnlyCollection<string>? categories, int skip, int take)
+    public (List<Experiment> Rows, int Total) Query(string projectId, ExperimentQuery q,     IReadOnlyCollection<string>? categories, int skip, int take, IReadOnlyDictionary<string, string>? memberNames = null)
     {
         using var connection = database.OpenConnection();
+            if (memberNames is not null)
+                connection.CreateFunction<string, string>("member_name", id => memberNames.TryGetValue(id, out var name) ? name : id, isDeterministic: true);
         var where = new StringBuilder("project_id = $p");
         using var count = connection.CreateCommand();
         using var select = connection.CreateCommand();
@@ -143,7 +150,7 @@ public sealed class ExperimentIndex(StateDatabase database)
         select.CommandText = $"""
             SELECT id, category_id, name, test_date, vin, vehicle_model, executor_id, registered_by, created_at, updated_at, validity,
                    battery_config, comment, dataset, legacy_url, version, directory_name, attachment_count
-            FROM experiment_index WHERE {where} ORDER BY test_date DESC, id LIMIT $take OFFSET $skip
+            FROM experiment_index WHERE {where} ORDER BY {OrderBy(q, memberNames is not null)} LIMIT $take OFFSET $skip
             """;
         foreach (var (name, value) in parameters)
         {
@@ -161,6 +168,24 @@ public sealed class ExperimentIndex(StateDatabase database)
             rows.Add(Read(reader));
         }
         return (rows, total);
+    }
+
+    // Only fixed column expressions are ever interpolated; the key is looked up, never concatenated.
+    private static string OrderBy(ExperimentQuery q, bool canSortByName)
+    {
+        var column = q.Sort switch
+        {
+            "vehicle" => "vin COLLATE NOCASE",
+            "name" => "name COLLATE NOCASE",
+            "date" => "test_date",
+            "executor" => canSortByName ? "member_name(executor_id) COLLATE NOCASE" : "executor_id",
+            "battery" => "COALESCE(battery_config, '') COLLATE NOCASE",
+            "validity" => "validity",
+            "files" => "attachment_count",
+            "comment" => "COALESCE(comment, '') COLLATE NOCASE",
+            _ => null,
+        };
+        return column is null ? "test_date DESC, id" : $"{column} {(q.Descending ? "DESC" : "ASC")}, test_date DESC, id";
     }
 
     public Experiment? Find(string projectId, string id)

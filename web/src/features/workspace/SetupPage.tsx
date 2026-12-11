@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
+import { FormSummary } from '../../app/FormSummary.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { StatusScreen } from '../account/StatusScreen.tsx'
@@ -21,6 +22,7 @@ export function SetupPage() {
   const [busy, setBusy] = useState(false)
   const [fieldError, setFieldError] = useState<MessageKey>()
   const [formError, setFormError] = useState<MessageKey>()
+  const [summary, setSummary] = useState(false)
   const input = useRef<HTMLInputElement>(null)
 
   if (state.status !== 'ready') return <StatusScreen state={state} retry={retry} />
@@ -30,10 +32,12 @@ export function SetupPage() {
     if (busy) return
     if (!path.trim()) {
       setFieldError('shared.pathRequired')
+      setSummary(true)
       input.current?.focus()
       return
     }
     setBusy(true)
+    setSummary(false)
     setFieldError(undefined)
     setFormError(undefined)
     try {
@@ -56,6 +60,7 @@ export function SetupPage() {
     <EntryPanel title={t(current ? 'shared.changeTitle' : 'shared.setupTitle')}>
       <p className="setup-intro">{t('shared.setupIntro')}</p>
       <form className="team-path-form" noValidate aria-labelledby="team-entry-title" aria-busy={busy} onSubmit={(event) => void submit(event)}>
+        {summary && fieldError === 'shared.pathRequired' && <FormSummary labels={[t('shared.pathLabel')]} />}
         <label htmlFor="shared-path">{t('shared.pathLabel')}</label>
         <input
           ref={input}
@@ -72,6 +77,7 @@ export function SetupPage() {
             setDraft(event.target.value)
             setFieldError(undefined)
           }}
+          onBlur={() => { if (!path.trim()) setFieldError('shared.pathRequired') }}
         />
         <p id="shared-path-help" className="team-help" hidden={Boolean(fieldError)}>{t('shared.pathHelp')}</p>
         <p id="shared-path-error" className="team-error" aria-live="polite">{fieldError && t(fieldError)}</p>

@@ -1,8 +1,10 @@
-import { Segmented, Spin } from 'antd'
-import { useLayoutEffect, useRef } from 'react'
+import { Segmented } from 'antd'
+import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { revealSection } from '../../app/motion.ts'
+import { rememberView } from '../../app/preferences.ts'
 import { StatusScreen } from '../account/StatusScreen.tsx'
 import { ExperimentsPanel } from '../experiments/ExperimentsPanel.tsx'
 import { ResourcesPanel } from '../resources/ResourcesPanel.tsx'
@@ -19,6 +21,10 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
   const navigate = useNavigate()
   const location = useLocation()
   const content = useRef<HTMLElement>(null)
+  const [searching, setSearching] = useState(false)
+  useLayoutEffect(() => {
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0
+  }, [section])
   const active =
     section === 'search'
       ? (location.state as { from?: string } | null)?.from?.startsWith('/resources/')
@@ -32,8 +38,11 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
     const animation = previous.projectId === projectId && previous.active !== active ? revealSection(content.current) : undefined
     return () => animation?.cancel()
   }, [active, projectId])
+  useLayoutEffect(() => {
+    if (projectId && section !== 'search') rememberView(projectId, section)
+  }, [projectId, section])
   if (state.status === 'error') return <StatusScreen state={state} retry={retry} />
-  if (state.status === 'loading') return <Spin aria-label={t('common.loading')} />
+  if (state.status === 'loading') return <LoadingSkeleton />
   const project = state.catalog.projects.find((p) => p.id === projectId)
   if (!projectId && state.catalog.projects[0])
     return <Navigate to={`/${section}/${state.catalog.projects[0].id}`} replace />
@@ -62,11 +71,11 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
           ]}
           onChange={(value) => void navigate(`/${value}/${project.id}`)}
         />
-      <ProjectSearchBar key={'search-' + project.id} projectId={project.id} />
+      <ProjectSearchBar key={'search-' + project.id} projectId={project.id} searching={section === 'search' && searching} />
       </div>
       <section ref={content} className="project-content">
       {section === 'search' ? (
-        <SearchPage key={'results-' + project.id} />
+        <SearchPage key={'results-' + project.id} onLoadingChange={setSearching} />
       ) : section === 'resources' ? (
         <ResourcesPanel
           key={project.id}

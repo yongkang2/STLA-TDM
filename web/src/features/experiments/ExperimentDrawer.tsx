@@ -1,10 +1,15 @@
-import { Alert, Button, Radio, Tabs } from 'antd'
+import { Button, Radio, Tabs } from 'antd'
+import { CopyButton } from '../../app/CopyButton.tsx'
+import { CopyValueButton } from '../../app/CopyValueButton.tsx'
+import { useLeaveGuard } from '../../app/notify.ts'
+import { SavedMark } from '../../app/SavedMark.tsx'
+import { SubmitButton } from '../../app/SubmitButton.tsx'
+import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import type { Experiment, ExperimentFields, Validity } from '../../api/experiments.ts'
 import type { MemberView } from '../../api/team.ts'
 import { LayerDrawer } from '../../app/Layers.tsx'
-import { revealSection } from '../../app/motion.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { UploadsSection } from '../uploads/UploadsSection.tsx'
 import { ExperimentForm } from './ExperimentForm.tsx'
@@ -22,6 +27,7 @@ interface Props {
   form: 'create' | 'edit' | undefined
   initialTab?: 'details' | 'files'
   members: MemberView[]
+  batteryOptions?: string[]
   onCancelForm: () => void
   onSubmitForm: (fields: ExperimentFields) => Promise<void>
   readOnly?: boolean
@@ -39,26 +45,21 @@ interface Props {
 
 const noValue = '-'
 
-export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedName, form: liveForm, initialTab = 'details', members, onCancelForm, onSubmitForm, readOnly = false, canEdit, canJudge, memberId, isAdmin, onRecycle, recycleConfirmation, onClose, onEdit, onJudge, onUploaded }: Props) {
+export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedName, form: liveForm, initialTab = 'details', members, batteryOptions, onCancelForm, onSubmitForm, readOnly = false, canEdit, canJudge, memberId, isAdmin, onRecycle, recycleConfirmation, onClose, onEdit, onJudge, onUploaded }: Props) {
   const { t, locale } = useI18n()
   const [choice, setChoice] = useState<Validity>()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string>()
-  const [copied, setCopied] = useState(false)
+  const [savedToken, setSavedToken] = useState(0)
   const [uploadsVersion, setUploadsVersion] = useState(0)
   const [dirty, setDirty] = useState(false)
+  useLeaveGuard(dirty)
   const [saving, setSaving] = useState(false)
   const [confirmClose, setConfirmClose] = useState<'form' | 'drawer'>()
   const [tab, setTab] = useState<string>(initialTab)
-  const tabRegion = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     setTab(initialTab)
   }, [initialTab, liveExperiment?.id])
-  useLayoutEffect(() => {
-    const panel = tabRegion.current?.querySelector('.ant-tabs-tabpane-active')
-    const animation = revealSection(panel ?? null)
-    return () => animation?.cancel()
-  }, [tab])
   const continueButton = useRef<HTMLButtonElement>(null)
   const previousFocus = useRef<HTMLElement | null>(null)
   const recycleButton = useRef<HTMLButtonElement>(null)
@@ -81,15 +82,10 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
   if (open && (shown.experiment !== liveExperiment || shown.form !== liveForm)) setShown({ experiment: liveExperiment, form: liveForm })
   const { experiment, form } = open ? { experiment: liveExperiment, form: liveForm } : shown
 
-  const copyLink = async (test: Experiment) => {
-    try {
-      const url = new URL(`/experiments/${test.projectId}`, window.location.origin)
-      url.searchParams.set('test', test.id)
-      await navigator.clipboard.writeText(url.href)
-      setCopied(true)
-    } catch {
-      setFailure(t('ledger.copyLinkFailed'))
-    }
+  const linkText = (test: Experiment) => {
+    const url = new URL(`/experiments/${test.projectId}`, window.location.origin)
+    url.searchParams.set('test', test.id)
+    return url.href
   }
 
   const format = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
@@ -102,7 +98,6 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
     if (target === 'form') onCancelForm()
     else {
       setChoice(undefined)
-      setCopied(false)
       setFailure(undefined)
       onClose()
     }
@@ -123,6 +118,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
     try {
       await onJudge(choice)
       setChoice(undefined)
+      setSavedToken((n) => n + 1)
     } catch (error) {
       setFailure(t(errorMessageKey(error)))
     } finally {
@@ -141,9 +137,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
       size={form ? 560 : 480}
       title={form ? t(form === 'create' ? 'ledger.form.registerTitle' : 'ledger.form.editTitle') : experiment?.name}
       extra={!recycleOpen && !form && experiment && published && (
-        <Button size="small" onClick={() => void copyLink(experiment)}>
-          {t(copied ? 'ledger.linkCopied' : 'ledger.copyLink')}
-        </Button>
+        <CopyButton size="small" label={t('ledger.copyLink')} getText={() => linkText(experiment)} onFailure={() => setFailure(t('ledger.copyLinkFailed'))} />
       )}
     >
       {recycleConfirmation ?? (form ? (
@@ -165,6 +159,8 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
               initial={form === 'edit' ? experiment : undefined}
               fixedName={fixedName}
               members={members}
+              memberId={memberId}
+              batteryOptions={batteryOptions}
               onClose={() => requestClose('form')}
               onDirtyChange={setDirty}
               onSavingChange={setSaving}
@@ -176,7 +172,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
           </div>
         </>
       ) : experiment && (
-        <div ref={tabRegion}>
+        <div>
           {experiment.syncState !== 'synced' && (
             <Alert type="warning" showIcon title={t(syncMessageKey(experiment.syncState, experiment.syncError))} style={{ marginBottom: 16 }} />
           )}
@@ -193,7 +189,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
             <dt>{t('ledger.col.date')}</dt>
             <dd>{experiment.testDate || noValue}</dd>
             <dt>{t('ledger.col.vin')}</dt>
-            <dd>{experiment.vin}</dd>
+            <dd>{experiment.vin} <CopyValueButton value={experiment.vin} what="record" /></dd>
             <dt>{t('ledger.col.executor')}</dt>
             <dd>{experiment.executorName || noValue}</dd>
             <dt>{t('ledger.col.validity')}</dt>
@@ -230,9 +226,8 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
                 options={(Object.keys(validityText) as Validity[]).map((v) => ({ value: v, label: t(validityText[v]) }))}
               />
               <div className="setup-actions">
-                <Button type="primary" disabled={!choice || choice === experiment.validity} loading={busy} onClick={() => void save()}>
-                  {t('ledger.judge.save')}
-                </Button>
+                <SubmitButton type="primary" phase={busy ? 'busy' : 'idle'} label={t('ledger.judge.save')} busyLabel={t('common.saving')} doneLabel={t('common.saved')} disabled={!choice || choice === experiment.validity} onClick={() => void save()} />
+                <SavedMark token={savedToken} />
               </div>
               {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginTop: 12 }} />}
             </div>

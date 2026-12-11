@@ -1,5 +1,6 @@
 import { Button } from 'antd'
 import { useState, type ReactNode } from 'react'
+import { Highlight } from '../../app/Highlight.tsx'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { downloadUrl, listUploadEntries, type UploadEntry, type UploadItem } from '../../api/uploads.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
@@ -16,6 +17,8 @@ interface Props {
   // Set when the item is shown outside its own folder, as in search results.
   location?: string
   matches?: string[]
+  /** The search that found this item; its matched terms are marked in the name. */
+  query?: string
   // Extra details or actions that belong to where the item is shown.
   extra?: ReactNode
   // Offered on live items that may be filed under another folder.
@@ -25,7 +28,7 @@ interface Props {
 }
 
 // One published or unfinished item: its details, the download of the original, and the withdrawal.
-export function UploadItemRow({ projectId, item, selection, location, matches, extra, onMove, onChanged, onFailure }: Props) {
+export function UploadItemRow({ projectId, item, selection, location, matches, query, extra, onMove, onChanged, onFailure }: Props) {
   const { t, locale } = useI18n()
   const [entries, setEntries] = useState<UploadEntry[]>()
 
@@ -71,7 +74,7 @@ export function UploadItemRow({ projectId, item, selection, location, matches, e
     <li className={item.withdrawn ? 'upload-withdrawn' : undefined}>
       <div className="upload-name">
         {selection}
-        {item.rootName}
+        {query ? <Highlight text={item.rootName} query={query} /> : item.rootName}
         {item.kind === 'directory' && <span className="upload-tag">{t('uploads.folder')}</span>}
       </div>
       {location && <div className="upload-meta">{t('resources.inFolder', { name: location })}</div>}

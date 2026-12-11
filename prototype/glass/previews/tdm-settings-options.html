@@ -1,0 +1,114 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 设置对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif;color:#1c2940;min-height:100vh;overflow:hidden;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+.app{display:flex;height:100vh;margin-right:350px}
+.side{width:230px;padding:14px 10px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border-right:1px solid #ffffff99;display:flex;flex-direction:column;position:relative}
+.side b{font-size:13px;letter-spacing:.5px;padding:4px 10px 14px}
+.nav{padding:6px 10px;border-radius:9px;color:#40546d}.nav.on{background:#ffffffaa;color:#243882}
+.sp{flex:1}
+.acc{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:0;background:none;font:inherit;text-align:left;cursor:pointer;color:#1c2940;width:100%}
+.acc:hover{background:#ffffff88}.av{width:30px;height:30px;border-radius:50%;background:#243882;color:#fff;display:grid;place-items:center;font-size:13px}
+.acc small{display:block;color:#40546d;font-size:12px;line-height:1.2}
+.gear{margin-left:auto;color:#243882;display:none}body:not([data-p3=c]) .gear{display:block}
+.menu{display:none;position:absolute;left:10px;bottom:62px;width:210px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #c5d3e3;border-radius:14px;padding:6px;box-shadow:0 8px 22px #24388233;z-index:5}
+.menu.on{display:block}.mi{display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:8px;cursor:pointer}.mi:hover{background:#ffffffaa}
+.mi .ic{width:18px;color:#243882}body[data-p3=c] .mi .ic.s{display:none}
+.hr{height:1px;background:#c5d3e3;margin:4px 6px}
+body[data-p5=b] .mi.shared{display:none}
+.main{flex:1;padding:24px 28px;color:#40546d}
+.main h2{margin:0 0 6px;color:#1c2940;font-size:18px}
+.hint{font-size:12px;margin-top:14px}
+.banner{margin-top:12px;border-left:3px solid #b26a00;background:#fff8e8;border-radius:8px;padding:8px 12px;color:#1c2940;font-size:13px}
+.banner a{color:#243882;cursor:pointer;text-decoration:underline}
+.ov{display:none;position:fixed;inset:0 350px 0 0;background:#1c294033;align-items:center;justify-content:center;z-index:6}
+.ov.on{display:flex}
+body[data-p2=b] .ov{background:none;align-items:stretch;justify-content:stretch;inset:0 350px 0 230px}
+.win{display:flex;width:680px;height:440px;background:#fffffff0;border:1px solid #c5d3e3;border-radius:16px;box-shadow:0 14px 40px #24388244;overflow:hidden}
+body[data-p2=b] .win{width:100%;height:100%;border-radius:0;border:0;box-shadow:none;background:#f4f7fbf5}
+.panes{width:170px;padding:12px 8px;background:#e6f0fa8c;border-right:1px solid #dee6ee}
+.pane{display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:9px;cursor:pointer;color:#40546d}.pane.on{background:#fff;color:#243882}
+.pane.off{display:none}
+.cont{flex:1;padding:18px 22px;overflow:auto;position:relative}
+.cont h3{margin:0 0 10px;font-size:16px}.cont .sec{display:none}.cont .sec.on{display:block}
+.x{position:absolute;right:12px;top:10px;border:0;background:none;font-size:20px;cursor:pointer;color:#40546d}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:13px;margin-bottom:12px}.kv span:nth-child(odd){color:#40546d}
+.btn{font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:9px;padding:4px 14px;cursor:pointer;margin-right:6px}
+.set{display:flex;align-items:center;gap:10px;margin-bottom:8px}.set input{accent-color:#243882;width:18px;height:18px}
+.tag{display:inline-block;border-radius:10px;padding:0 8px;font-size:12px;background:#e1f1e8;color:#1d5a3b}
+.panel{position:fixed;right:14px;top:14px;width:330px;max-height:calc(100vh - 28px);overflow:auto;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-p1="a" data-p2="a" data-p3="a" data-p4="a" data-p5="a">
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+<symbol id="sl" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+<symbol id="fo" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></symbol>
+<symbol id="bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10z"/></symbol>
+<symbol id="pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="out" viewBox="0 0 24 24"><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9"/></symbol>
+<symbol id="team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a6 6 0 0 1 3 6"/></symbol>
+<symbol id="bin" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+</defs></svg>
+<div class="app">
+ <div class="side"><b>STELLANTIS · TDM</b><div class="nav on">概览</div><div class="nav">项目</div><div class="sp"></div>
+  <div class="menu" id="menu">
+   <div class="mi"><svg class="ic"><use href="#team"/></svg>团队审批</div>
+   <div class="mi"><svg class="ic"><use href="#bin"/></svg>回收站</div>
+   <div class="hr"></div>
+   <div class="mi shared"><svg class="ic"><use href="#fo"/></svg>共享目录</div>
+   <div class="mi" onclick="openSet()" id="miSet"><svg class="ic s"><use id="mi-ic" href="#gear"/></svg>设置<span style="margin-left:auto;font-size:12px;color:#40546d" id="ksc"></span></div>
+   <div class="hr"></div>
+   <div class="mi"><svg class="ic"><use href="#out"/></svg>退出登录</div>
+  </div>
+  <button class="acc" id="acc"><span class="av">李</span><span>李工<small>成员</small></span><svg class="gear"><use id="g-ic" href="#gear"/></svg></button>
+ </div>
+ <div class="main"><h2>概览</h2><div>这里是页面内容。</div>
+  <div class="banner" id="bn">共享盘当前无法访问。<a onclick="openSet('shared')">检查共享目录</a></div>
+  <p class="hint">用法：点左下角账号行，选「设置」。</p></div>
+</div>
+<div class="ov" id="ov"><div class="win">
+ <div class="panes" id="panes">
+  <div class="pane on" data-s="shared"><svg><use href="#fo"/></svg>共享目录</div>
+  <div class="pane" data-s="notify"><svg><use href="#bell"/></svg>通知</div>
+  <div class="pane" data-s="tips"><svg><use href="#bulb"/></svg>使用提示</div>
+  <div class="pane" data-s="pc"><svg><use href="#pc"/></svg>这台电脑</div>
+ </div>
+ <div class="cont"><button class="x" onclick="closeSet()" aria-label="关闭">×</button>
+  <div class="sec on" id="s-shared"><h3>共享目录</h3><div class="kv"><span>状态</span><span><i class="tag">已连接</i></span><span>路径</span><span>\\server\share\TDM</span><span>最近检查</span><span>今天 17:20</span></div><button class="btn">立即检查</button><button class="btn">更改目录</button></div>
+  <div class="sec" id="s-notify"><h3>通知</h3><div class="set"><input type="checkbox" id="n"><label for="n">上传完成或失败、申请被批准或拒绝、发布失败时通知我</label></div><p class="hint">仅在页面处于后台时通知；打开开关时才请求浏览器权限。</p></div>
+  <div class="sec" id="s-tips"><h3>使用提示</h3><div>拖拽上传文件（已读）<br>Alt+↑↓ 调整项目顺序（未读）<br>多选后批量下载（未读）</div><br><button class="btn">重新显示全部提示</button></div>
+  <div class="sec" id="s-pc"><h3>这台电脑</h3><div class="kv"><span>电脑名</span><span>CAL-PC-017</span><span>Windows 用户</span><span>li.gong</span><span>数据位置</span><span>%LOCALAPPDATA%\STLA-TDM\data</span><span>版本</span><span>1.8.0</span></div><button class="btn">清除最近搜索</button><button class="btn">打开数据位置</button></div>
+ </div></div></div>
+<div class="panel"><h3>设置对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">P1 入口</b><button data-k="p1" data-v="a" class="on">A 账号菜单里的「设置」</button><button data-k="p1" data-v="b">B 同 A，再加 Ctrl+, 快捷键</button></div>
+<div class="g"><b class="l">P2 形态</b><button data-k="p2" data-v="a" class="on">A 带分栏的玻璃对话框</button><button data-k="p2" data-v="b">B 整页（保留侧栏）</button></div>
+<div class="g"><b class="l">P3 图标</b><button data-k="p3" data-v="a" class="on">A 齿轮（账号行右侧也显示）</button><button data-k="p3" data-v="b">B 滑块（账号行右侧也显示）</button><button data-k="p3" data-v="c">C 不用图标，只在菜单里写文字</button></div>
+<div class="g"><b class="l">P4 放哪些内容（对话框左栏）</b><button data-k="p4" data-v="a" class="on">A 共享目录、通知、使用提示、这台电脑</button><button data-k="p4" data-v="b">B 只放共享目录和通知</button></div>
+<div class="g"><b class="l">P5 菜单里的「共享目录」</b><button data-k="p5" data-v="a" class="on">A 保留（直达设置里的该栏）</button><button data-k="p5" data-v="b">B 移走，只在设置里</button></div>
+<p style="margin:6px 0 0;color:#40546d">语言切换继续留在顶部工具栏；团队审批、回收站是管理任务，继续留在账号菜单。点预览里的黄色横幅可看「提示直达设置」。</p>
+</div>
+<script>
+const B=document.body,$=i=>document.getElementById(i);
+function sync(){ $('ksc').textContent=B.dataset.p1==='b'?'Ctrl+,':'';
+ const ic=B.dataset.p3==='b'?'#sl':'#gear';$('mi-ic').setAttribute('href',ic);$('g-ic').setAttribute('href',ic);
+ document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('off',B.dataset.p4==='b'&&['tips','pc'].includes(p.dataset.s)));
+ if(B.dataset.p4==='b'&&['tips','pc'].includes(document.querySelector('.pane.on').dataset.s))show('shared') }
+function show(s){document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.dataset.s===s));document.querySelectorAll('.sec').forEach(x=>x.classList.toggle('on',x.id==='s-'+s))}
+function openSet(s){ $('menu').classList.remove('on');$('ov').classList.add('on');show(s||document.querySelector('.pane.on').dataset.s)}
+function closeSet(){$('ov').classList.remove('on')}
+$('acc').onclick=()=>$('menu').classList.toggle('on');
+document.querySelectorAll('.pane').forEach(p=>p.onclick=()=>show(p.dataset.s));
+document.querySelectorAll('.mi.shared').forEach(m=>m.onclick=()=>openSet('shared'));
+$('ov').onclick=e=>{if(e.target===$('ov')&&B.dataset.p2!=='b')closeSet()};
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSet();if(B.dataset.p1==='b'&&e.ctrlKey&&e.key===','){e.preventDefault();openSet()}});
+document.querySelectorAll('.panel button[data-k]').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button[data-k]').forEach(x=>x.classList.toggle('on',x===b));sync();if(b.dataset.k==='p2'||b.dataset.k==='p4')openSet()});
+sync();
+</script></body></html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STLA-TDM · 头像在真实界面里的对照（离线预览，示例数据）</title>
+<style>
+@font-face { font-family:'Encode Sans'; src:url('../../../web/public/fonts/EncodeSans.ttf'); font-weight:100 900; }
+:root { --font:'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif; --brand:#243882; --text:#1c2940; --muted:#40546d; --edge:#5674932c; --divider:#e6ebf1; }
+* { box-sizing:border-box; }
+body { margin:0; min-height:100vh; font:14px/1.55 var(--font); color:var(--text); background:radial-gradient(ellipse at -10% -13%, #9fb8d6 0%, #c2d6e6eb 24%, transparent 59%), radial-gradient(ellipse at 100% 20%, #e1e9f2, transparent 56%), #f1f4f7; background-attachment:fixed; }
+.sidebar { position:fixed; inset:12px auto 12px 12px; width:238px; padding:0 9px 8px; border-radius:21px; background:linear-gradient(148deg,#ffffff36,#f7fbff26 43%,#e7f1fa33 76%,#ffffff30), #f1f6faed; box-shadow:inset 0 0 0 1px var(--edge), 0 19px 34px -14px #29415f45; backdrop-filter:blur(8px); display:flex; flex-direction:column; }
+.wordmark { height:80px; display:flex; align-items:center; padding-left:10px; letter-spacing:.3em; font-weight:600; font-size:13px; }
+.nav a { display:flex; align-items:center; min-height:42px; padding:0 12px; border-radius:10px; color:var(--muted); text-decoration:none; }
+.nav a[aria-current] { color:var(--brand); font-weight:650; background:linear-gradient(100deg,#aab9e3b8,#c1ccef9c); }
+.account { margin-top:auto; border-top:1px solid var(--divider); display:flex; align-items:center; gap:12px; padding:10px 4px 4px; }
+.account small { display:block; color:var(--muted); line-height:1.2; font-size:12px; }
+.topbar { position:fixed; top:12px; left:274px; right:40px; height:51px; padding:0 20px; border-radius:21px; display:flex; align-items:center; background:linear-gradient(180deg,#ffffff24,#ffffff0d 11%,#bed3e216 89%,#ffffff11), #e6f0fa18; box-shadow:inset 0 0 0 1px var(--edge), 0 12px 24px -17px #29466836; backdrop-filter:blur(1.5px) saturate(125%); color:var(--muted); font-size:13px; }
+main { margin-left:274px; padding:89px 40px 120px 0; }
+h1 { margin:0 0 18px; font-size:34px; font-weight:670; }
+.panel { background:#fcfdff; border:1px solid var(--divider); border-radius:16px; overflow:hidden; }
+table { width:100%; border-collapse:collapse; } th { text-align:left; font-weight:500; color:var(--muted); font-size:12px; padding:10px 20px; background:#f4f6f9; }
+td { padding:11px 20px; border-top:1px solid var(--divider); } .who { display:flex; align-items:center; gap:12px; font-weight:600; }
+.role { color:var(--muted); font-size:13px; }
+/* 头像共用 */
+.av { flex:none; display:grid; place-items:center; width:32px; height:32px; font-weight:650; font-size:14px; line-height:1; }
+.av svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+.av.big { width:40px; height:40px; font-size:16px; } .av.big svg { width:24px; height:24px; }
+/* 角色头像 R1 现状：浅蓝底 + 线性图标 */
+[data-r="1"] .av.role-av { border-radius:10px; background:#d6e3f2; color:var(--brand); }
+/* R2：深蓝实底 + 白色线性图标 */
+[data-r="2"] .av.role-av { border-radius:10px; background:var(--brand); color:#fff; }
+/* R3：透明底 + 深蓝细圈 */
+[data-r="3"] .av.role-av { border-radius:50%; background:#ffffff66; color:var(--brand); box-shadow:inset 0 0 0 1.5px #243882aa; }
+/* 首字头像 B1：同一浅蓝底 + 蓝字 */
+[data-b="1"] .av.ini { border-radius:10px; background:#dce5f8; color:var(--brand); }
+/* B2：每人一色，六个低饱和色，文字取同色深档 */
+[data-b="2"] .av.ini { border-radius:10px; }
+[data-b="2"] .av.ini[data-h="0"] { background:#dce5f8; color:#243882; } [data-b="2"] .av.ini[data-h="1"] { background:#d5ebe8; color:#1c5a55; }
+[data-b="2"] .av.ini[data-h="2"] { background:#e7e0f3; color:#4a3680; } [data-b="2"] .av.ini[data-h="3"] { background:#f4e4d3; color:#7a4a14; }
+[data-b="2"] .av.ini[data-h="4"] { background:#dfeadb; color:#3b5f26; } [data-b="2"] .av.ini[data-h="5"] { background:#efdbe4; color:#7b2f55; }
+/* B3：圆形，白底 + 同色圈 */
+[data-b="3"] .av.ini { border-radius:50%; background:#fff; box-shadow:inset 0 0 0 1.5px currentColor; }
+[data-b="3"] .av.ini[data-h="0"] { color:#243882; } [data-b="3"] .av.ini[data-h="1"] { color:#1c5a55; } [data-b="3"] .av.ini[data-h="2"] { color:#4a3680; }
+[data-b="3"] .av.ini[data-h="3"] { color:#7a4a14; } [data-b="3"] .av.ini[data-h="4"] { color:#3b5f26; } [data-b="3"] .av.ini[data-h="5"] { color:#7b2f55; }
+#panel { position:fixed; z-index:40; right:16px; bottom:16px; width:330px; padding:12px; background:#f8fbfe; border:1px solid #aebfd1; border-radius:12px; box-shadow:0 9px 25px #203b6030; font-size:13px; }
+#panel strong { display:block; margin:8px 2px 5px; font-size:12px; } #panel strong:first-child { margin-top:0; }
+#panel div { display:flex; flex-wrap:wrap; gap:5px; } #panel button { padding:5px 9px; border:1px solid #bdcbd9; border-radius:7px; background:#fff; font:inherit; cursor:pointer; }
+#panel button[aria-pressed="true"] { background:#e4eefb; border-color:#708eaf; font-weight:650; }
+</style>
+</head>
+<body>
+<aside class="sidebar"><div class="wordmark">STELLANTIS</div>
+<nav class="nav"><a href="#">概览</a><a href="#">项目</a><a href="#" aria-current="page">团队</a></nav>
+<div class="account" id="acc"></div></aside>
+<header class="topbar">STLA-TDM &nbsp;/&nbsp; 团队</header>
+<main><h1>团队</h1>
+<div class="panel"><table><thead><tr><th>成员</th><th>角色</th><th>最近登录</th></tr></thead><tbody id="rows"></tbody></table></div></main>
+<section id="panel">
+<strong>角色头像（侧栏底部，分管理员和成员）</strong>
+<div id="r"><button data-v="1">R1 浅蓝底（现状）</button><button data-v="2">R2 深蓝实底</button><button data-v="3">R3 细圈</button></div>
+<strong>首字头像（团队名册）</strong>
+<div id="b"><button data-v="1">B1 同一浅蓝</button><button data-v="2">B2 每人一色</button><button data-v="3">B3 圆形细圈</button></div>
+<strong>侧栏账号</strong><div id="who"><button data-v="admin">管理员</button><button data-v="member">成员</button></div>
+</section>
+<script>
+const admin='<circle cx="9" cy="7" r="3.25"/><path d="M2.5 19v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 2 .42M17 12l4 1.65v2.7c0 3-2 4.83-4 5.65-2-.82-4-2.65-4-5.65v-2.7L17 12Z"/>';
+const member='<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/>';
+const ppl=[['演示管理员','管理员','今天 09:12'],['王晨','成员','今天 08:40'],['Li Na','成员','昨天 17:25'],['陈浩','成员','12-08 10:03'],['Marco R.','成员','12-07 14:48'],['张颖','成员','12-05 09:30']];
+const ini=n=>/^[\x00-\x7f]/.test(n)?n.trim()[0].toUpperCase():n.trim()[0];
+document.getElementById('rows').innerHTML=ppl.map((p,i)=>`<tr><td><span class="who"><span class="av ini" data-h="${i%6}">${ini(p[0])}</span>${p[0]}</span></td><td class="role">${p[1]}</td><td class="role">${p[2]}</td></tr>`).join('');
+const root=document.documentElement;
+function grp(id,fn,def){const g=document.getElementById(id);g.querySelectorAll('button').forEach(b=>b.onclick=()=>{g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));fn(b.dataset.v);});g.querySelectorAll('button')[def].click();}
+grp('r',v=>root.dataset.r=v,0); grp('b',v=>root.dataset.b=v,1);
+grp('who',v=>{document.getElementById('acc').innerHTML=`<span class="av role-av big"><svg viewBox="0 0 24 24">${v==='admin'?admin:member}</svg></span><span>${v==='admin'?'演示管理员':'演示成员'}<small>${v==='admin'?'管理员':'成员'}</small></span>`;},0);
+</script>
+</body>
+</html>
