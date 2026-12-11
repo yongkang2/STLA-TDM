@@ -12,6 +12,7 @@ Run relevant local checks with the pinned development tools. [GitHub CI is the a
 | --- | --- |
 | Features, fields, permissions, compatibility and terms | [PRD](docs/PRD.md) |
 | Appearance, navigation, interaction and routes | [UI](docs/UI.md) |
+| Confirmed visual and motion values awaiting development, one numbered row each | [Design decisions](docs/DESIGN-DECISIONS.md) |
 | Module boundaries and technical contracts | [Architecture](docs/ARCHITECTURE.md#read-by-change) |
 | Setup, contribution, issues, release and replacement procedure | [Development](docs/DEVELOPMENT.md) |
 | Verification procedures, results and environment limits | [Acceptance](docs/ACCEPTANCE.md) |

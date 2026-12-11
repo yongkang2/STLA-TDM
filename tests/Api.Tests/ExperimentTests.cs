@@ -75,6 +75,20 @@ public class ExperimentTests : IDisposable
     }
 
     [Fact]
+    public async Task Battery_suggestions_are_project_scoped_distinct_and_limited_to_five_recent_values()
+    {
+        var s = await SetupAsync();
+        var other = await (await s.Admin.Browser.PostAsync("/api/projects", new { opId = Op(), name = "other" })).Content.ReadFromJsonAsync<ProjectView>(Json);
+        for (var i = 0; i < 7; i++)
+            await Created(await Register(s.Engineer, s, new { name = "Battery test", vin = "A" + i, testDate = "2026-12-11", executorId = s.EngineerId, batteryConfig = "Pack " + i }));
+        await Created(await Register(s.Engineer, s, new { name = "Repeat", vin = "B", batteryConfig = "Pack 6" }));
+        var values = await (await s.Admin.Browser.GetAsync($"/api/projects/{s.ProjectId}/experiments/battery-options")).Content.ReadFromJsonAsync<string[]>(Json);
+        Assert.Equal(new[] { "Pack 6", "Pack 5", "Pack 4", "Pack 3", "Pack 2" }, values);
+        var empty = await (await s.Admin.Browser.GetAsync($"/api/projects/{other!.Id}/experiments/battery-options")).Content.ReadFromJsonAsync<string[]>(Json);
+        Assert.Empty(empty!);
+    }
+
+    [Fact]
     public async Task A_registration_is_published_normalized_and_seen_by_a_colleague_without_any_files()
     {
         var s = await SetupAsync();
@@ -451,6 +465,26 @@ public class ExperimentTests : IDisposable
         Assert.Equal("Run 00", second.Items[^1].Name);
         Assert.Equal(30, first.Items.Concat(second.Items).Select(i => i.Id).Distinct().Count());
         Assert.Equal(100, (await Query(s.Other, s, $"categoryId={s.CategoryId}&pageSize=1000")).PageSize);
+    }
+
+    [Fact]
+    public async Task The_ledger_sorts_by_a_column_across_pages_and_ignores_unknown_columns()
+    {
+        var s = await SetupAsync();
+        await RegisterManyAsync(s.Engineer, s, 30, s.CategoryId, s.EngineerId);
+
+        var up = await Query(s.Other, s, $"categoryId={s.CategoryId}&sort=name&dir=asc&page=1&pageSize=25");
+        var down = await Query(s.Other, s, $"categoryId={s.CategoryId}&sort=name&dir=desc&page=2&pageSize=25");
+        var vehicle = await Query(s.Other, s, $"categoryId={s.CategoryId}&sort=vehicle&dir=desc&pageSize=25");
+        var executor = await Query(s.Other, s, $"categoryId={s.CategoryId}&sort=executor&dir=asc&pageSize=25");
+        var unknown = await Query(s.Other, s, $"categoryId={s.CategoryId}&sort=id;drop&dir=asc&pageSize=25");
+
+        Assert.Equal("Run 00", up.Items[0].Name);
+        Assert.Equal("Run 24", up.Items[^1].Name);
+        Assert.Equal("Run 04", down.Items[0].Name);
+        Assert.Equal("Run 29", vehicle.Items[0].Name);
+        Assert.Equal(25, executor.Items.Count);
+        Assert.Equal("Run 29", unknown.Items[0].Name);
     }
 
     [Fact]

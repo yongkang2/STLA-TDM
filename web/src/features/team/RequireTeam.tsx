@@ -9,7 +9,7 @@ export function RequireTeam({ children, admin = false }: { children: ReactNode; 
   const { pathname, search, hash } = useLocation()
 
   if (state.status !== 'ready') {
-    return <StatusScreen state={state} retry={retry} />
+    return <StatusScreen state={state} retry={retry} stage="preparing" />
   }
   const { team } = state
   const destination = { from: pathname + search + hash }

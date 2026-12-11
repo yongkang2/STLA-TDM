@@ -1,4 +1,5 @@
-import { Alert, Button, Input, Popconfirm, Table } from 'antd'
+import { Button, Input, Popconfirm, Table } from 'antd'
+import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import {

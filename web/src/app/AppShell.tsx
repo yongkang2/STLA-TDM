@@ -1,4 +1,6 @@
-import { Alert, ConfigProvider, Dropdown } from 'antd'
+import { ConfigProvider, Dropdown } from 'antd'
+import { MenuIcon } from './ContextMenu.tsx'
+import { StatusAlert as Alert } from './StatusAlert.tsx'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router'
 import { errorMessageKey } from '../api/errorMessages.ts'
@@ -10,13 +12,16 @@ import { useAuth } from '../features/account/useAuth.ts'
 import { CatalogSidebar } from '../features/catalog/CatalogSidebar.tsx'
 import { useCatalog } from '../features/catalog/useCatalog.ts'
 import { useTeam } from '../features/team/useTeam.ts'
-import { SharedStatus } from '../features/workspace/SharedStatus.tsx'
+import { gearIcon } from '../features/settings/gearIcon.tsx'
+import { SettingsDialog, type SettingsPane } from '../features/settings/SettingsDialog.tsx'
 import { useWorkspace } from '../features/workspace/useWorkspace.ts'
 import { LayerDrawer } from './Layers.tsx'
 import { NavigationHighlight } from './NavigationHighlight.tsx'
+import { notifyInBackground } from './notify.ts'
 import { SidebarResize } from './SidebarResize.tsx'
-import { revealSection } from './motion.ts'
+import { reducedMotion, revealSection, signInHandoff, workspaceFadeInMs } from './motion.ts'
 import { lightAntdTheme } from './theme.ts'
+import { setSidebarCollapsed, useSidebarCollapsed } from './preferences.ts'
 
 export function AppShell() {
   const { t } = useI18n()
@@ -32,10 +37,10 @@ export function AppShell() {
   const setup = useMatch('/setup')
   const joining = useMatch('/join')
   const [navOpen, setNavOpen] = useState(false)
-  const [collapsed, setCollapsed] = useState(false)
+  const collapsed = useSidebarCollapsed()
   const [sidebarWidth, setSidebarWidth] = useState(238)
   const [resizing, setResizing] = useState(false)
-  const [sharedOpen, setSharedOpen] = useState(false)
+  const [settings, setSettings] = useState<{ open: boolean; pane: SettingsPane }>({ open: false, pane: 'shared' })
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState<MessageKey>()
   const [today, setToday] = useState(() => new Date())
@@ -67,20 +72,39 @@ export function AppShell() {
     return () => animation?.cancel()
   }, [pageKey])
   useLayoutEffect(() => {
+    if (!signInHandoff.pending) return
+    signInHandoff.pending = false
+    const workspace = document.querySelector('.prototype-workspace')
+    if (reducedMotion() || !workspace?.animate) return
+    const animation = workspace.animate([{ opacity: 0 }, { opacity: 1 }], { duration: workspaceFadeInMs, easing: 'ease-out' })
+    return () => animation.cancel()
+  }, [])
+  useLayoutEffect(() => {
     document.documentElement.classList.add('shell-light')
     return () => document.documentElement.classList.remove('shell-light')
   }, [])
   const approved = team.status === 'ready' && team.team.state === 'approved'
+  const teamState = team.status === 'ready' ? team.team.state : undefined
+  const previousTeamState = useRef(teamState)
+  useEffect(() => {
+    const before = previousTeamState.current
+    previousTeamState.current = teamState
+    if (before === 'pending' && teamState === 'approved') notifyInBackground('STLA-TDM', t('notify.approved'))
+    if (before === 'pending' && teamState === 'rejected') notifyInBackground('STLA-TDM', t('notify.rejected'))
+  }, [teamState, t])
   const administrator = approved && team.team.role === 'admin'
   const admin = administrator && !team.team.offline
   const canCollapse = !narrow && 'popover' in HTMLElement.prototype
   const rail = canCollapse && collapsed
-  const toggleSidebar = () => setCollapsed((value) => !value)
+  const toggleSidebar = () => setSidebarCollapsed(!collapsed)
   const displayName = state.status === 'authenticated' ? state.account.displayName : ''
   const role = t(administrator ? 'team.role.admin' : 'team.role.member')
   const project = catalog.status === 'ready' ? catalog.catalog.projects.find((p) => p.id === projectId) : undefined
   const date = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`
-  const sharedStatus = <SharedStatus key="shared-status" open={sharedOpen} onClose={() => setSharedOpen(false)} />
+  const openSettings = (pane: SettingsPane) => {
+    setNavOpen(false)
+    setSettings({ open: true, pane })
+  }
 
   if (setup || joining) {
     const leave = async () => {
@@ -105,7 +129,6 @@ export function AppShell() {
           </header>
           <main className="team-entry-main"><Outlet /></main>
         </div>
-        {sharedStatus}
       </ConfigProvider>
     )
   }
@@ -146,39 +169,27 @@ export function AppShell() {
           trigger={['click']}
           menu={{
             items: [
-              ...(admin
+              { key: 'settings', label: t('account.settings'), icon: <span className="menu-gear">{gearIcon}</span>, onClick: () => openSettings('notifications') },
+              ...(administrator
                 ? [
                     {
                       key: 'team',
-                      label: t('nav.team'),
+                      icon: <MenuIcon action="team" />,
+                      label: <>{t('nav.team')}{!admin && <small className="disabled-reason">{t('menu.offlineReason')}</small>}</>,
+                      disabled: !admin,
                       onClick: () => {
                         setNavOpen(false)
                         void navigate('/team')
                       },
                     },
-                    {
-                      key: 'recycle',
-                      label: t('nav.recycleBin'),
-                      onClick: () => {
-                        setNavOpen(false)
-                        void navigate('/recycle-bin')
-                      },
-                    },
                   ]
                 : []),
-              {
-                key: 'shared',
-                label: t('shared.drive'),
-                onClick: () => {
-                  setNavOpen(false)
-                  setSharedOpen(true)
-                },
-              },
-              { key: 'out', label: t('auth.signOut'), onClick: () => void signOut().catch(() => undefined) },
+              { key: 'shared', icon: <MenuIcon action="folder" />, label: t('shared.drive'), onClick: () => openSettings('shared') },
+              { key: 'out', icon: <MenuIcon action="logout" />, label: t('auth.signOut'), onClick: () => void signOut().catch(() => undefined) },
             ],
           }}
         >
-          <button type="button" className="ghost account-trigger" aria-label={t('account.settings')}
+          <button type="button" className="ghost account-trigger"           aria-label={t('account.menu')}
             aria-description={[displayName, role].filter(Boolean).join(', ')}>
             <span className="account-avatar" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
@@ -195,6 +206,7 @@ export function AppShell() {
             <span className="navigation-label">{displayName}<small>{role}</small></span>
           </button>
         </Dropdown>
+        <button type="button" className="ghost icon account-gear" aria-label={t('account.settings')} onClick={() => openSettings('notifications')}>{gearIcon}</button>
       </div>
     </>
   )
@@ -235,7 +247,7 @@ export function AppShell() {
           <main>
             <div className="page">
               {workspace.status === 'ready' && ['disconnected', 'readOnly'].includes(workspace.workspace.state) && (
-                <Alert role="status" type="warning" showIcon title={t('workspace.unreachable')} />
+                <Alert role="status" type="warning" showIcon title={<>{t('workspace.unreachable')} <button type="button" className="link-button" onClick={() => openSettings('shared')}>{t('shared.drive')}</button></>} />
               )}
               <div ref={page}><Outlet /></div>
             </div>
@@ -255,7 +267,10 @@ export function AppShell() {
           </aside>
         </LayerDrawer>
       )}
-      {sharedStatus}
+      {approved && (
+        <SettingsDialog open={settings.open} pane={settings.pane} isAdmin={admin}
+          onPane={(pane) => setSettings({ open: true, pane })} onClose={() => setSettings((s) => ({ ...s, open: false }))} />
+      )}
     </ConfigProvider>
   )
 }

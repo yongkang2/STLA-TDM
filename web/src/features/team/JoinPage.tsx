@@ -1,14 +1,17 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { ApiError } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import type { TeamStateName } from '../../api/team.ts'
+import { FormSummary } from '../../app/FormSummary.tsx'
+import { CopyValueButton } from '../../app/CopyValueButton.tsx'
 import { LayerModal } from '../../app/Layers.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { StatusScreen } from '../account/StatusScreen.tsx'
 import { EntryPanel } from '../workspace/EntryPanel.tsx'
 import { useWorkspace } from '../workspace/useWorkspace.ts'
+import { useAuth } from '../account/useAuth.ts'
 import { useTeam } from './useTeam.ts'
 
 const copy: Record<Exclude<TeamStateName, 'approved' | 'noWorkspace'>, { title: MessageKey; body: MessageKey }> = {
@@ -25,6 +28,7 @@ const copy: Record<Exclude<TeamStateName, 'approved' | 'noWorkspace'>, { title: 
 // Where a computer waits until an administrator has approved it.
 export function JoinPage() {
   const { t, locale } = useI18n()
+  const { signOut } = useAuth()
   const { state, refresh, create, join, retry } = useTeam()
   const { state: workspace, checkNow } = useWorkspace()
   const { state: destination } = useLocation()
@@ -32,8 +36,11 @@ export function JoinPage() {
   const [failure, setFailure] = useState<MessageKey>()
   const [creating, setCreating] = useState(false)
   const [applicationName, setApplicationName] = useState<string>()
+  const [nameError, setNameError] = useState(false)
+  const [summary, setSummary] = useState(false)
+  const nameInput = useRef<HTMLInputElement>(null)
 
-  if (state.status !== 'ready') return <StatusScreen state={state} retry={retry} />
+  if (state.status !== 'ready') return <StatusScreen state={state} retry={retry} stage="preparing" />
   const { team } = state
   if (team.state === 'approved') return <Navigate to={(destination as { from?: string } | null)?.from ?? '/overview'} replace />
   if (team.state === 'noWorkspace') return <Navigate to="/setup" replace state={destination} />
@@ -73,17 +80,39 @@ export function JoinPage() {
 
   return (
     <EntryPanel title={t(text.title)}>
-      {workspace.status === 'ready' && <p className="team-entry-path">{workspace.workspace.sharedPath}</p>}
+      {workspace.status === 'ready' && <p className="team-entry-path">{workspace.workspace.sharedPath} {workspace.workspace.sharedPath && <CopyValueButton value={workspace.workspace.sharedPath} what="path" />}</p>}
       <p className="team-entry-notice" role="status">{t(text.body, { time: requestedAt })}</p>
+      {team.state === 'pending' && team.application && (
+        <>
+          <dl className="team-application-device">
+            <div><dt>{t('team.device.name')}</dt><dd>{team.application.deviceName}</dd></div>
+            <div><dt>{t('team.device.user')}</dt><dd>{team.application.windowsUser}</dd></div>
+            <div><dt>{t('team.application.name')}</dt><dd>{team.application.displayName}</dd></div>
+            <div><dt>{t('team.application.status')}</dt><dd>{t('team.application.waiting')}</dd></div>
+          </dl>
+          <p className="team-help">{t('team.pending.autoOpen')}</p>
+        </>
+      )}
       {failure && !confirming && <p className="team-error" role="alert">{t(failure)}</p>}
       {canApply && (
-        <form id="team-application" className="team-application" onSubmit={(event) => {
+        <form id="team-application" className="team-application" noValidate onSubmit={(event) => {
           event.preventDefault()
-          if (name.trim()) void run(() => join(name.trim()))
+          if (!name.trim()) {
+            setNameError(true)
+            setSummary(true)
+            nameInput.current?.focus()
+            return
+          }
+          setSummary(false)
+          void run(() => join(name.trim()))
         }}>
+          {summary && nameError && <FormSummary labels={[t('team.application.name')]} />}
           <label className="team-field">
             {t('team.application.name')}
-            <input value={name} onChange={(event) => setApplicationName(event.target.value)} maxLength={64} required disabled={busy} />
+            <input ref={nameInput} value={name} maxLength={64} required disabled={busy} aria-invalid={nameError || undefined} aria-describedby={nameError ? 'team-application-name-error' : undefined}
+              onChange={(event) => { setApplicationName(event.target.value); if (nameError) setNameError(!event.target.value.trim()) }}
+              onBlur={() => setNameError(!name.trim())} />
+            {nameError && <span id="team-application-name-error" className="team-error">{t('team.application.nameRequired')}</span>}
           </label>
           <p className="team-help">{t('team.application.help')}</p>
           {team.application && <dl className="team-application-device">
@@ -99,7 +128,7 @@ export function JoinPage() {
           </button>
         )}
         {canApply && (
-          <button type="submit" form="team-application" className="glass-button glass-button-primary" disabled={busy || !name.trim()}>
+          <button type="submit" form="team-application" className="glass-button glass-button-primary" disabled={busy}>
             {team.state === 'unrequested' ? t('team.request.send') : t('team.request.again')}
           </button>
         )}
@@ -108,6 +137,7 @@ export function JoinPage() {
             {t(busy && !confirming ? 'shared.state.checking' : 'team.checkAgain')}
           </button>
         )}
+        {team.state === 'pending' && <button type="button" className="glass-button" onClick={() => void signOut()}>{t('auth.signOut')}</button>}
         <Link className="team-entry-link" to="/setup" state={destination}>{t('shared.change')}</Link>
       </div>
       <LayerModal

@@ -70,6 +70,15 @@ describe('Joining the team', () => {
     expect(await screen.findByRole('heading', { name: '等待批准' })).toBeTruthy()
   })
 
+  it('shows the application details, a sign-out button and the auto-open line while waiting', async () => {
+    renderAt('/experiments', { state: 'pending' })
+
+    expect(await screen.findByText('PC-ADA')).toBeTruthy()
+    expect(screen.getByText('等待管理员处理')).toBeTruthy()
+    expect(screen.getByText(/批准后工作区会自动打开/)).toBeTruthy()
+    expect(within(document.querySelector('.setup-actions') as HTMLElement).getByRole('button', { name: '退出登录' })).toBeTruthy()
+  })
+
   it('moves on to the ledger when a waiting computer is approved and re-checked', async () => {
     const api = renderAt('/experiments', { state: 'pending' })
     const user = userEvent.setup()
@@ -93,7 +102,7 @@ describe('Joining the team', () => {
     renderAt('/experiments', { state: 'revoked' })
 
     expect(await screen.findByRole('heading', { name: '访问已被撤销' })).toBeTruthy()
-    expect(screen.getByText(/本机已保存的条目会保留/)).toBeTruthy()
+    expect(screen.getByText(/这台电脑上已保存的条目会保留/)).toBeTruthy()
   })
 
   it('shows the join page in English', async () => {

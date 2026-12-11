@@ -128,7 +128,7 @@ public sealed class ExperimentService(
         var skip = (q.Page - 1) * q.PageSize;
         var fromWaiting = waiting.Skip(skip).Take(q.PageSize).ToList();
         started = Stopwatch.GetTimestamp();
-        var (rows, total) = index.Query(projectId, q, categories, Math.Max(0, skip - waiting.Count), q.PageSize - fromWaiting.Count);
+        var (rows, total) = index.Query(projectId, q, categories, Math.Max(0, skip - waiting.Count), q.PageSize - fromWaiting.Count, names);
 
         onTiming?.Invoke(refreshMs, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         var items = fromWaiting

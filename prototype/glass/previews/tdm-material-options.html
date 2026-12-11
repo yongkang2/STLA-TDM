@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STLA-TDM · 侧栏与抽屉材质对照（离线预览，示例数据）</title>
+<style>
+@font-face { font-family: 'Encode Sans'; src: url('../../../web/public/fonts/EncodeSans.ttf'); font-weight: 100 900; }
+:root {
+  --font: 'Encode Sans', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  --brand: #243882; --text: #1c2940; --muted: #61728a;
+  /* sidebar material (set by data-side) */
+  --s-tint: #e6f0faa6; --s-blur: 6px; --s-sat: 110%; --s-edge: #506f8c19;
+  /* drawer material (set by data-drawer) */
+  --d-tint: #f1f6faed; --d-blur: 8px;
+}
+html[data-side="regular"] { --s-tint: #e6f0faa6; --s-blur: 6px; --s-sat: 110%; --s-edge: #506f8c19; }
+html[data-side="thin"]    { --s-tint: #e6f0fa5c; --s-blur: 3px; --s-sat: 118%; --s-edge: #5674931f; }
+html[data-side="clear"]   { --s-tint: #e6f0fa18; --s-blur: 1.5px; --s-sat: 125%; --s-edge: #5674932c; }
+html[data-drawer="thick"]   { --d-tint: #f4f8fbf7; --d-blur: 14px; }
+html[data-drawer="regular"] { --d-tint: #f1f6faed; --d-blur: 8px; }
+html[data-drawer="thin"]    { --d-tint: #eaf1f8b8; --d-blur: 4px; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font: 14px/1.55 var(--font); color: var(--text); }
+.stage { position: relative; min-height: 100vh; background:
+  radial-gradient(ellipse at -10% -13%, #9fb8d6 0%, #c2d6e6eb 24%, transparent 59%),
+  radial-gradient(ellipse at 100% 20%, #e1e9f2, transparent 56%), #f1f4f7; background-attachment: fixed; }
+html[data-bg="rich"] .stage { background:
+  radial-gradient(circle at 12% 30%, #5b78c9 0, transparent 28%),
+  radial-gradient(circle at 20% 78%, #3a9bb8 0, transparent 26%),
+  radial-gradient(circle at 70% 10%, #8a6fc7 0, transparent 22%),
+  linear-gradient(160deg, #cfdcf1, #eaf0f7); background-attachment: fixed; }
+.sidebar { position: fixed; z-index: 6; inset: 12px auto 12px 12px; width: 238px; padding: 0 9px 8px; border-radius: 21px;
+  background: linear-gradient(148deg, #ffffff36, #f7fbff26 43%, #e7f1fa33 76%, #ffffff30), var(--s-tint);
+  box-shadow: inset 0 0 0 1px var(--s-edge), 0 3px 7px -4px #253f5b35, 0 19px 34px -14px #29415f45;
+  -webkit-backdrop-filter: blur(var(--s-blur)) saturate(var(--s-sat)); backdrop-filter: blur(var(--s-blur)) saturate(var(--s-sat));
+  display: flex; flex-direction: column; transition: background-color .14s; }
+.brand { height: 99px; display: flex; align-items: center; padding-left: 10px; letter-spacing: .3em; font-weight: 600; color: #243882; font-size: 13px; }
+.nav a { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; border-radius: 10px; color: #40546d; text-decoration: none; }
+.nav a[aria-current] { color: var(--brand); font-weight: 650; background: linear-gradient(100deg, #aab9e3b8, #c1ccef9c); }
+.nav i { width: 16px; height: 14px; border: 1.6px solid currentColor; border-radius: 3px; }
+.nav .sub { margin-left: 16px; }
+.account { margin-top: auto; padding-top: 9px; border-top: 1px solid #52709327; display: flex; gap: 12px; align-items: center; height: 50px; }
+.account b { display: block; font-weight: 500; line-height: 1.2; } .account small { color: var(--muted); }
+.avatar { width: 32px; height: 32px; border-radius: 10px; background: #d6e3f2; }
+.topbar { position: fixed; z-index: 5; top: 12px; left: 274px; right: 40px; height: 51px; padding: 0 20px; border-radius: 21px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted);
+  background: radial-gradient(ellipse 27% 2px at 24% 0%, #ffffff77, transparent), linear-gradient(180deg, #ffffff24, #ffffff0d 11%, #d7e5ef09 51%, #bed3e216 89%, #ffffff11), #e6f0fa18;
+  box-shadow: inset 0 0 0 1px #5674932c, 0 3px 8px -5px #29456735, 0 12px 24px -17px #29466836; backdrop-filter: blur(1.5px) saturate(125%); }
+.topbar b { color: var(--text); font-weight: 500; }
+main { margin-left: 274px; padding: 89px 40px 120px 0; }
+h1 { margin: 0; font-size: 34px; font-weight: 670; }
+.sub-title { color: var(--muted); margin: 0 0 22px; }
+.panel { background: #fcfdff; border: 1px solid #dee6ee; border-radius: 16px; overflow: hidden; box-shadow: 0 2px 7px #2c45620a, 0 9px 25px -19px #30486648; }
+.panel h2 { margin: 0; padding: 18px 20px; font-size: 16px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 10px 20px; background: #f4f6f9; }
+td { padding: 17px 20px; border-top: 1px solid #e6ebf1; }
+td:first-child { font-weight: 600; } td a { color: var(--brand); cursor: pointer; }
+.pill { background: #fbf1d9; color: #8a5a00; border-radius: 6px; padding: 2px 8px; font-size: 12px; }
+.scrim { position: fixed; inset: 0; z-index: 20; background: rgb(34 54 75 / 19%); opacity: 0; pointer-events: none; transition: opacity 150ms; }
+.drawer { position: fixed; z-index: 21; top: 12px; right: 12px; bottom: 12px; width: min(460px, calc(100vw - 24px)); border-radius: 21px; padding: 20px 22px; overflow: auto;
+  background: linear-gradient(148deg, #ffffff36, #f7fbff26 43%, #e7f1fa33 76%, #ffffff30), var(--d-tint);
+  box-shadow: inset 0 0 0 1px #506f8c26, 0 20px 60px #1c34503a; backdrop-filter: blur(var(--d-blur)) saturate(115%);
+  translate: 110% 0; transition: translate 220ms cubic-bezier(.22,.75,.25,1); }
+html[data-open] .drawer { translate: 0 0; } html[data-open] .scrim { opacity: 1; pointer-events: auto; }
+.drawer h2 { margin: 2px 0 2px; font-size: 24px; } .drawer .ctx { color: var(--muted); font-size: 12px; }
+.tabs { display: flex; gap: 4px; margin: 16px 0; padding: 4px; border-radius: 12px; background: #dfe8f2a0; }
+.tabs button { flex: 1; border: 0; background: transparent; padding: 7px; border-radius: 9px; font: inherit; color: #40546d; }
+.tabs button[aria-selected="true"] { background: #fff; color: var(--brand); font-weight: 600; box-shadow: 0 1px 3px #1c345022; }
+dl { display: grid; grid-template-columns: 110px 1fr; gap: 10px 12px; margin: 0; } dt { color: var(--muted); } dd { margin: 0; }
+.close { position: absolute; right: 18px; top: 18px; border: 1px solid #8892a6; background: #fff; border-radius: 8px; padding: 5px 12px; font: inherit; }
+#panel { position: fixed; z-index: 40; right: 16px; bottom: 16px; width: 330px; padding: 12px; background: #f8fbfe; border: 1px solid #aebfd1; border-radius: 12px; box-shadow: 0 9px 25px #203b6030; font-size: 13px; }
+#panel strong { display: block; margin: 8px 2px 5px; font-size: 12px; } #panel strong:first-child { margin-top: 0; }
+#panel div { display: flex; flex-wrap: wrap; gap: 5px; }
+#panel button { padding: 5px 8px; border: 1px solid #bdcbd9; border-radius: 7px; background: #fff; font: inherit; cursor: pointer; }
+#panel button[aria-pressed="true"] { background: #e4eefb; border-color: #708eaf; font-weight: 650; }
+#panel p { margin: 8px 2px 0; color: #51627a; font-size: 12px; }
+@media (prefers-reduced-transparency: reduce) { .sidebar, .drawer { background: #eef3f8; backdrop-filter: none; } }
+button:focus-visible { outline: 2px solid #243882; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="sidebar" aria-label="侧栏">
+    <div class="brand">STELLANTIS</div>
+    <nav class="nav"><a href="#"><i></i>概览</a><a href="#"><i></i>项目</a><a class="sub" href="#"><i></i>BEV 能耗验证</a><a class="sub" href="#" aria-current="page"><i></i>PHEV 排放标定</a></nav>
+    <div class="account"><span class="avatar"></span><span><b>演示工程师</b><small>管理员</small></span></div>
+  </aside>
+  <header class="topbar"><span>STLA-TDM &nbsp;/&nbsp; <b>PHEV 排放标定</b></span><span>2026.12.10 &nbsp; EN</span></header>
+  <main>
+    <h1>PHEV 排放标定</h1><p class="sub-title">WLTC 排放试验与冷启动标定</p>
+    <div class="panel"><h2>试验登记 · 共 8 笔记录</h2>
+      <table><thead><tr><th>车辆标识</th><th>试验名称</th><th>试验日期</th><th>执行工程师</th><th>有效性</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </main>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" role="dialog" aria-label="记录详情" id="drawer">
+  <button class="close" id="close">关闭</button>
+  <div class="ctx">试验登记</div><h2>低温冷启动</h2>
+  <div class="tabs" role="tablist"><button role="tab" aria-selected="true">详情</button><button role="tab" aria-selected="false">附件 · 1</button><button role="tab" aria-selected="false">历史</button></div>
+  <dl><dt>车辆标识</dt><dd>DEMO-PHEV-003</dd><dt>试验日期</dt><dd>2026-12-10</dd><dt>执行工程师</dt><dd>演示工程师</dd><dt>高压电池配置</dt><dd>示例配置 A</dd><dt>有效性</dt><dd><span class="pill">待判定</span></dd><dt>备注</dt><dd>环境舱 -7 °C，浸车 12 h。示例文字，用于检验细小文字在材质上的清晰度。</dd></dl>
+</aside>
+<section id="panel" aria-label="对照选项">
+  <strong>侧栏材质</strong>
+  <div data-group="side"><button data-v="regular">A 常规磨砂（现用）</button><button data-v="thin">B 偏薄</button><button data-v="clear">C 高透（同工具栏）</button></div>
+  <strong>抽屉材质</strong>
+  <div data-group="drawer"><button data-v="thick">A 厚</button><button data-v="regular">B 常规（现用）</button><button data-v="thin">C 薄</button></div>
+  <strong>背景</strong>
+  <div data-group="bg"><button data-v="plain">现用浅色渐变</button><button data-v="rich">更丰富的背景（极端情形）</button></div>
+  <strong>抽屉</strong>
+  <div><button id="toggle">打开 / 关闭抽屉（Esc 关闭）</button></div>
+  <p>表格始终保持实底，不使用玻璃。“更丰富的背景”只用来压力测试，不是新背景提案。</p>
+</section>
+<script>
+const rows = [['DEMO-PHEV-003','低温冷启动','2026-12-10'],['DEMO-PHEV-002','WLTC 常温冷启动','2026-12-10'],['DEMO-PHEV-002','催化器起燃标定','2026-12-09'],['DEMO-PHEV-004','荷电维持模式复测','2026-12-09'],['DEMO-PHEV-004','冷启动重复性验证','2026-12-08'],['DEMO-PHEV-003','高速工况复测','2026-12-08'],['DEMO-PHEV-002','排放基线复测','2026-12-07'],['DEMO-PHEV-003','燃油切换验证','2026-12-07']];
+document.getElementById('rows').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td><a>${r[1]}</a></td><td>${r[2]}</td><td>演示工程师</td><td><span class="pill">待判定</span></td></tr>`).join('');
+const root = document.documentElement, key = { side: 'side', drawer: 'drawer', bg: 'bg' };
+root.dataset.side = 'regular'; root.dataset.drawer = 'regular'; root.dataset.bg = 'plain';
+function pick(group, v) { root.dataset[key[group]] = v; document.querySelectorAll(`[data-group="${group}"] button`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))); }
+document.querySelectorAll('[data-group] button').forEach(b => b.addEventListener('click', () => pick(b.parentElement.dataset.group, b.dataset.v)));
+['side:regular','drawer:regular','bg:plain'].forEach(s => pick(...s.split(':')));
+const toggle = () => root.toggleAttribute('data-open');
+document.getElementById('toggle').onclick = toggle; document.getElementById('close').onclick = toggle; document.getElementById('scrim').onclick = toggle;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') root.removeAttribute('data-open'); });
+document.querySelectorAll('td a').forEach(a => a.addEventListener('click', () => root.setAttribute('data-open', '')));
+</script>
+</body>
+</html>

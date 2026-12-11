@@ -1,0 +1,80 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 数据输入对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+.wrap{display:grid;grid-template-columns:1fr 420px;gap:18px;padding:18px;min-height:100vh}
+.bg{padding:18px;color:#40546d}
+.drawer{background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #ffffffa0;border-radius:18px;padding:20px;align-self:start;box-shadow:0 8px 28px #24388222}
+h2{margin:0 0 4px;font-size:18px;letter-spacing:-.03em}
+.sub{margin:0 0 14px;color:#40546d;font-size:13px}
+label{display:block;font-weight:600;margin:0 0 4px;font-size:13px}
+label i{color:#b3261e;font-style:normal;margin-right:3px}
+.f{margin-bottom:14px}
+input,textarea{width:100%;font:inherit;padding:7px 10px;border:1px solid #c5d3e3;border-radius:9px;background:#fcfdff;color:#1c2940;outline:none}
+input:focus,textarea:focus{border-color:#243882;box-shadow:0 0 0 3px #24388226}
+.f.err input{border-color:#b3261e}
+.f.ok input{border-color:#2f7d4f}
+.msg{min-height:20px;margin:3px 0 0;font-size:12px;color:#b3261e}
+.ok-m{color:#2f7d4f}
+.actions{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+.btn{font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:9px;padding:6px 16px;cursor:pointer}
+.btn.pri{background:#243882;color:#fff}
+.btn:disabled{background:#c9d1df;border-color:#c9d1df;color:#75839a;cursor:not-allowed}
+.sum{display:none;padding:8px 12px;border-radius:10px;background:#fdecea;color:#7a1a14;margin-bottom:12px;font-size:13px}
+.panel{position:fixed;right:14px;bottom:14px;width:320px;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+.hint{font-size:12px;color:#40546d;margin:6px 0 0}
+</style></head><body>
+<div class="wrap">
+<div class="bg"><h2>试验登记</h2><p class="sub">右侧抽屉里的表单是对照区。试一试：先不填直接点保存；再在字段里输入后点别处；再输入不规范的车辆编号。</p></div>
+<form class="drawer" id="form" novalidate>
+ <h2>登记试验</h2><p class="sub">带 * 的为必填。车辆编号格式如 E-VEH-0231。</p>
+ <div class="sum" id="sum" role="alert"></div>
+ <div class="f" data-f="vin"><label for="vin"><i>*</i>车辆编号</label><input id="vin" autocomplete="off" placeholder="E-VEH-0231"><p class="msg" aria-live="polite"></p></div>
+ <div class="f" data-f="name"><label for="name"><i>*</i>试验名称</label><input id="name" autocomplete="off" placeholder="例如：WLTC 高速段能耗"><p class="msg" aria-live="polite"></p></div>
+ <div class="f"><label for="d">试验日期</label><input id="d" type="date"></div>
+ <div class="f"><label for="c">备注</label><textarea id="c" rows="2"></textarea></div>
+ <div class="actions"><button type="button" class="btn" id="reset">取消</button><button class="btn pri" id="save" type="submit">保存</button></div>
+ <p class="hint" id="saved"></p>
+</form>
+</div>
+<div class="panel"><h3>数据输入对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">E1 校验时机</b><button data-k="e1" data-v="a" class="on">A 点保存才校验</button><button data-k="e1" data-v="b">B 离开字段时校验</button><button data-k="e1" data-v="c">C B＋格式即时提示</button></div>
+<div class="g"><b class="l">E2 保存按钮</b><button data-k="e2" data-v="a" class="on">A 始终可点，聚焦首个错误</button><button data-k="e2" data-v="b">B 必填未填则灰掉</button></div>
+<div class="g"><button id="clr">清空表单</button></div>
+</div>
+<script>
+const S={e1:'a',e2:'a'};const $=s=>document.querySelector(s);
+const F={vin:$('#vin'),name:$('#name')};const touched={vin:false,name:false};
+const rules={vin:v=>!v.trim()?'请填写车辆编号。':!/^E-VEH-\d{4}$/.test(v.trim())?'格式应为 E-VEH-0231。':'',
+ name:v=>!v.trim()?'请填写试验名称。':''};
+function show(k,msg,good){const box=document.querySelector(`[data-f=${k}]`);box.classList.toggle('err',!!msg);box.classList.toggle('ok',!msg&&!!good);const m=box.querySelector('.msg');m.textContent=msg||(good?'✓ 格式正确':'');m.classList.toggle('ok-m',!msg&&!!good)}
+function check(k,opts={}){
+ const v=F[k].value;let msg=rules[k](v);
+ if(k==='vin'&&S.e1!=='c'&&msg.startsWith('格式'))msg='';       // A/B 只检查必填，不检查格式
+ show(k,msg,S.e1==='c'&&!msg&&v.trim()&&k==='vin');return !msg}
+function refreshBtn(){const miss=!F.vin.value.trim()||!F.name.value.trim();$('#save').disabled=S.e2==='b'&&miss}
+Object.keys(F).forEach(k=>{
+ F[k].addEventListener('blur',()=>{touched[k]=true;if(S.e1!=='a')check(k)});
+ F[k].addEventListener('input',()=>{refreshBtn();
+  if(S.e1==='a')return;
+  const hasErr=document.querySelector(`[data-f=${k}]`).classList.contains('err');
+  if(hasErr||(S.e1==='c'&&k==='vin'&&F[k].value.length>=6))check(k)});
+});
+$('#form').addEventListener('submit',e=>{e.preventDefault();$('#saved').textContent='';
+ const oks=Object.keys(F).map(k=>check(k));
+ // 保存时，格式也要检查
+ const vinMsg=rules.vin(F.vin.value);if(vinMsg&&!vinMsg.startsWith('请填写'))show('vin',vinMsg);
+ const bad=Object.keys(F).filter(k=>rules[k](F[k].value));
+ const sum=$('#sum');
+ if(bad.length){sum.style.display='block';sum.textContent='还有 '+bad.length+' 项需要修改：'+bad.map(k=>k==='vin'?'车辆编号':'试验名称').join('、')+'。';F[bad[0]].focus()}
+ else{sum.style.display='none';$('#saved').textContent='✓ 已保存（示例）'}});
+$('#clr').onclick=$('#reset').onclick=()=>{$('#form').reset();Object.keys(F).forEach(k=>show(k,''));$('#sum').style.display='none';$('#saved').textContent='';refreshBtn()};
+document.querySelectorAll('.panel button[data-k]').forEach(b=>b.onclick=()=>{S[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#clr').click()});
+</script></body></html>

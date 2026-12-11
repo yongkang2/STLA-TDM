@@ -40,8 +40,8 @@ describe('Shared folder setup', () => {
     const api = renderAt('/experiments', { sharedPath: null })
     const user = userEvent.setup()
 
-    expect(await screen.findByRole('heading', { name: '连接团队共享目录' })).toBeTruthy()
-    await user.type(screen.getByLabelText('共享目录'), '\\\\server\\share\\TDM')
+    expect(await screen.findByRole('heading', { name: '连接团队共享文件夹' })).toBeTruthy()
+    await user.type(screen.getByLabelText('共享文件夹'), '\\\\server\\share\\TDM')
     await user.click(screen.getByRole('button', { name: '连接' }))
 
     expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
@@ -52,35 +52,35 @@ describe('Shared folder setup', () => {
     renderAt('/setup', { sharedPath: null })
     const user = userEvent.setup()
 
-    await screen.findByRole('heading', { name: '连接团队共享目录' })
-    await user.type(screen.getByLabelText('共享目录'), 'Z:\\missing')
+    await screen.findByRole('heading', { name: '连接团队共享文件夹' })
+    await user.type(screen.getByLabelText('共享文件夹'), 'Z:\\missing')
     await user.click(screen.getByRole('button', { name: '连接' }))
 
-    expect(await screen.findByText('无法连接共享目录。本机已保存的内容会在连接恢复后同步。')).toBeTruthy()
-    const path = screen.getByLabelText('共享目录') as HTMLInputElement
+    expect(await screen.findByText('无法连接共享盘。这台电脑已保存的内容会在连接恢复后同步。')).toBeTruthy()
+    const path = screen.getByLabelText('共享文件夹') as HTMLInputElement
     expect(path.value).toBe('Z:\\missing')
     expect(path.getAttribute('aria-invalid')).toBe('true')
     expect(document.activeElement).toBe(path)
-    expect(screen.getByRole('heading', { name: '连接团队共享目录' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '连接团队共享文件夹' })).toBeTruthy()
   })
 
   it('explains an invalid path and asks for a missing one without calling the service', async () => {
     const api = renderAt('/setup', { sharedPath: null })
     const user = userEvent.setup()
 
-    await screen.findByRole('heading', { name: '连接团队共享目录' })
+    await screen.findByRole('heading', { name: '连接团队共享文件夹' })
     await user.click(screen.getByRole('button', { name: '连接' }))
-    expect(screen.getByText('请输入共享目录路径')).toBeTruthy()
+    expect(screen.getByText('请输入共享文件夹路径')).toBeTruthy()
     expect(api.calls.some((c) => c.method === 'PUT' && c.url === '/api/workspace')).toBe(false)
 
-    await user.type(screen.getByLabelText('共享目录'), 'bad')
+    await user.type(screen.getByLabelText('共享文件夹'), 'bad')
     await user.click(screen.getByRole('button', { name: '连接' }))
     expect(await screen.findByText('请输入完整的 Windows 路径，且各级目录名有效。')).toBeTruthy()
   })
 })
 
 async function openShared(user: ReturnType<typeof userEvent.setup>, english = false) {
-  await user.click(await screen.findByRole('button', { name: english ? 'Settings' : '设置' }))
+  await user.click(await screen.findByRole('button', { name: english ? 'Account menu' : '账户菜单' }))
   await user.click(await screen.findByRole('menuitem', { name: english ? 'Shared drive' : '共享盘' }))
 }
 
@@ -107,8 +107,8 @@ describe('Shared drive status', () => {
     await openShared(user)
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /更改目录/ }))
 
-    expect(await screen.findByRole('heading', { name: '更改共享目录' })).toBeTruthy()
-    expect((screen.getByLabelText('共享目录') as HTMLInputElement).value).toBe('Z:\\TDM')
+    expect(await screen.findByRole('heading', { name: '更改共享文件夹' })).toBeTruthy()
+    expect((screen.getByLabelText('共享文件夹') as HTMLInputElement).value).toBe('Z:\\TDM')
   })
 
   it('is fully translated in English', async () => {

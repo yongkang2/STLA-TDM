@@ -55,12 +55,12 @@ describe('Project search', () => {
     await user.type(await screen.findByRole('searchbox', { name: 'Search this project' }), 'A1{Enter}')
 
     const records = await screen.findByRole('region', { name: 'Test records' })
-    expect(within(records).getByText(/A1 · Cold start/)).toBeTruthy()
+    expect(within(records).getByRole('link', { name: /A1 · Cold start/ })).toBeTruthy()
     expect(within(records).queryByText(/B2/)).toBeNull()
     const files = screen.getByRole('region', { name: 'Project files' })
-    const recordFile = within(files).getByText('A1 trace.7z').closest('li')!
+    const recordFile = within(files).getAllByRole('listitem').find((li) => li.textContent?.startsWith('A1 trace.7z'))!
     expect(within(recordFile).getByText(/A1 · Cold start/)).toBeTruthy()
-    const folderFile = within(files).getByText('A1 wiring.pdf').closest('li')!
+    const folderFile = within(files).getAllByRole('listitem').find((li) => li.textContent?.startsWith('A1 wiring.pdf'))!
     expect(within(folderFile).getByRole('link', { name: 'instructions' }).getAttribute('href')).toBe('/resources/p1/f1')
     expect(within(files).queryByText('other.7z')).toBeNull()
 
@@ -98,7 +98,7 @@ describe('Project search', () => {
 
     await user.clear(box)
     await user.type(box, 'B2{Enter}')
-    expect(await screen.findByText(/B2 · Hot soak/)).toBeTruthy()
+    expect(await screen.findByRole('link', { name: /B2 · Hot soak/ })).toBeTruthy()
   })
 
   it('distinguishes no matches, clears with the keyboard, and returns to where the search began', async () => {
@@ -106,7 +106,7 @@ describe('Project search', () => {
     const user = userEvent.setup()
 
     await user.type(await screen.findByRole('searchbox', { name: 'Search this project' }), 'zzz{Enter}')
-    expect(await screen.findByText('No test records or project files match “zzz”.')).toBeTruthy()
+    expect(await screen.findByText('No test records or project files match “zzz”. Try a different keyword.')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull())
@@ -124,7 +124,7 @@ describe('Project search', () => {
     expect(within(records).getByText('12 matches')).toBeTruthy()
     await user.click(within(records).getByText('2', { selector: 'a' }))
 
-    expect(await within(records).findByText(/VIN10/)).toBeTruthy()
+    expect(await within(records).findByRole('link', { name: /VIN10/ })).toBeTruthy()
     expect(searchCalls(api).at(-1)?.url).toContain('recordPage=2')
     expect(searchCalls(api).at(-1)?.url).toContain('filePage=1')
   })
@@ -145,7 +145,47 @@ describe('Project search', () => {
     failing = false
     await user.click(within(alert).getByRole('button', { name: 'Retry' }))
 
-    expect(await screen.findByText('No test records or project files match “A10”.')).toBeTruthy()
+    expect(await screen.findByText('No test records or project files match “A10”. Try a different keyword.')).toBeTruthy()
     expect(searchCalls(api).length).toBeGreaterThan(0)
+  })
+
+  it('names the project, marks matched terms, and filters the results with counts (VD-086, VD-088, VD-089)', async () => {
+    renderAt('/search/p1?q=a1')
+    const user = userEvent.setup()
+
+    await screen.findByRole('region', { name: 'Test records' })
+    expect(screen.getByRole('searchbox', { name: 'Search this project' }).getAttribute('placeholder')).toBe('Search in byd01')
+    expect(screen.getByText(/Searching in byd01 · 3 matches/)).toBeTruthy()
+    const marks = [...document.querySelectorAll('.search-results mark')]
+    expect(marks.length).toBeGreaterThan(0)
+    expect(marks.every((mark) => mark.textContent?.toLowerCase() === 'a1')).toBe(true)
+
+    const filter = screen.getByRole('group', { name: 'Show' })
+    expect(within(filter).getByRole('button', { name: 'All 3' }).getAttribute('aria-pressed')).toBe('true')
+    await user.click(within(filter).getByRole('button', { name: 'Project files 2' }))
+    expect(screen.queryByRole('region', { name: 'Test records' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Project files' })).toBeTruthy()
+    await user.click(within(filter).getByRole('button', { name: 'Test records 1' }))
+    expect(screen.queryByRole('region', { name: 'Project files' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Test records' })).toBeTruthy()
+  })
+
+  it('offers up to five recent searches on focus and clears them (VD-087)', async () => {
+    localStorage.setItem('stla-tdm-recent-searches', JSON.stringify(['A1', 'B2']))
+    renderAt('/experiments/p1')
+    const user = userEvent.setup()
+    const box = await screen.findByRole('searchbox', { name: 'Search this project' })
+
+    await user.click(box)
+    const recent = await screen.findByRole('group', { name: 'Recent searches' })
+    expect(within(recent).getAllByRole('button').map((button) => button.textContent)).toEqual(['Clear', 'A1', 'B2'])
+    await user.click(within(recent).getByRole('button', { name: 'B2' }))
+    expect(await screen.findByRole('link', { name: /B2 · Hot soak/ })).toBeTruthy()
+
+    await user.clear(box)
+    await user.click(box)
+    await user.click(within(await screen.findByRole('group', { name: 'Recent searches' })).getByRole('button', { name: 'Clear' }))
+    expect(screen.queryByRole('group', { name: 'Recent searches' })).toBeNull()
+    expect(JSON.parse(localStorage.getItem('stla-tdm-recent-searches') ?? '[]')).toEqual([])
   })
 })

@@ -1,7 +1,9 @@
-import { Button, Input } from 'antd'
+import { Button, Input, Spin } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { clearRecentSearches, rememberSearch, useRecentSearches } from '../../app/preferences.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { useCatalog } from '../catalog/useCatalog.ts'
 
 const debounceMs = 300
 
@@ -13,7 +15,7 @@ export interface SearchOrigin {
 const searchPath = (projectId: string, q: string) => `/search/${projectId}?${new URLSearchParams({ q })}`
 
 // The project-top search field. It lives in the page shell so typing keeps focus when results replace the page.
-export function ProjectSearchBar({ projectId }: { projectId: string }) {
+export function ProjectSearchBar({ projectId, searching = false }: { projectId: string; searching?: boolean }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
@@ -25,6 +27,10 @@ export function ProjectSearchBar({ projectId }: { projectId: string }) {
   const timer = useRef<number>(undefined)
   const composing = useRef(false)
   const submitted = useRef(q)
+  const recent = useRecentSearches()
+  const [focused, setFocused] = useState(false)
+  const { state: catalog } = useCatalog()
+  const projectName = catalog.status === 'ready' ? catalog.catalog.projects.find((project) => project.id === projectId)?.name : undefined
   useEffect(() => () => window.clearTimeout(timer.current), [location.key])
 
   // A query that arrives from navigation (back, a shared link) replaces the draft; one this field just submitted does not.
@@ -59,12 +65,14 @@ export function ProjectSearchBar({ projectId }: { projectId: string }) {
   }
 
   return (
-    <search className="project-search">
+    <search className="project-search" onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
       <Input
         type="search"
+        role="searchbox"
         value={draft}
         aria-label={t('search.label')}
-        placeholder={t('search.placeholder')}
+        placeholder={projectName ? t('search.placeholderIn', { project: projectName }) : t('search.placeholder')}
+        suffix={<span style={{ visibility: searching ? 'visible' : 'hidden' }} role={searching ? 'status' : undefined} aria-label={searching ? t('common.loading') : undefined}><Spin size="small" /></span>}
         onChange={(event) => {
           setDraft(event.target.value)
           schedule(event.target.value)
@@ -78,11 +86,30 @@ export function ProjectSearchBar({ projectId }: { projectId: string }) {
           schedule(event.currentTarget.value)
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing && !composing.current) submit(event.currentTarget.value)
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing && !composing.current) {
+            rememberSearch(event.currentTarget.value)
+            submit(event.currentTarget.value)
+          }
           if (event.key === 'Escape' && draft !== '') clear()
+          else if (event.key === 'Escape') setFocused(false)
         }}
       />
       {draft !== '' && <Button type="text" onClick={clear}>{t('search.clear')}</Button>}
+      {focused && draft === '' && recent.length > 0 && (
+        <div className="search-recent" role="group" aria-label={t('search.recent')}>
+          <div className="search-recent-head">
+            <span>{t('search.recent')}</span>
+            <Button type="text" size="small" onClick={() => { clearRecentSearches(); setFocused(false) }}>{t('search.recentClear')}</Button>
+          </div>
+          <ul>
+            {recent.map((term) => (
+              <li key={term}>
+                <button type="button" onClick={() => { setDraft(term); rememberSearch(term); submit(term); setFocused(false) }}>{term}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </search>
   )
 }

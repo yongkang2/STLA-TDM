@@ -1,7 +1,9 @@
-import { Alert } from 'antd'
+import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useState } from 'react'
+import { Button, Input } from 'antd'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { LayerModal } from '../../app/Layers.tsx'
+import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 
 export interface MoveOption {
@@ -17,6 +19,8 @@ export interface MoveSpec {
   note?: string
   options: MoveOption[]
   submit: (destination: string | null) => Promise<void>
+  /** Creates a folder under the given parent (null for the top level) and returns its ID. */
+  createFolder?: (name: string, parentId: string | null) => Promise<string>
 }
 
 // Destination picker for moving a folder or a material: one radio per allowed folder, shown by its full path.
@@ -25,12 +29,32 @@ export function MoveDialog({ spec, onClose }: { spec: MoveSpec | null; onClose: 
   const [choice, setChoice] = useState<{ id: string | null } | undefined>()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string>()
+  const [added, setAdded] = useState<MoveOption[]>([])
+  const [naming, setNaming] = useState<{ name: string; error?: MessageKey; busy?: boolean }>()
   // The last request stays on screen while the dialog animates out; a new one starts without a choice.
   const [view, setView] = useState(spec)
   if (spec && spec !== view) {
     setView(spec)
     setChoice(undefined)
     setFailure(undefined)
+    setAdded([])
+    setNaming(undefined)
+  }
+  const options = [...(view?.options ?? []), ...added]
+  const createFolder = async () => {
+    if (!spec?.createFolder || !naming || naming.busy) return
+    const name = naming.name.trim()
+    if (!name) return setNaming({ name: naming.name, error: 'catalog.nameRequired' })
+    setNaming({ name: naming.name, busy: true })
+    const parent = choice ? options.find((option) => option.id === choice.id) : undefined
+    try {
+      const id = await spec.createFolder(name, parent?.id ?? null)
+      setAdded((previous) => [...previous, { id, label: parent ? parent.label + ' / ' + name : name, current: false }])
+      setChoice({ id })
+      setNaming(undefined)
+    } catch (error) {
+      setNaming({ name: naming.name, error: errorMessageKey(error) })
+    }
   }
 
   const submit = async () => {
@@ -62,7 +86,7 @@ export function MoveDialog({ spec, onClose }: { spec: MoveSpec | null; onClose: 
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginBottom: 12 }} />}
       {view?.note && <p className="setup-intro">{view.note}</p>}
       <div role="radiogroup" aria-label={t('resources.destination')} className="move-options">
-        {view?.options.map((option, index) => (
+        {options.map((option, index) => (
           <div key={option.id ?? 'root'}>
             <label>
               <input
@@ -79,6 +103,19 @@ export function MoveDialog({ spec, onClose }: { spec: MoveSpec | null; onClose: 
           </div>
         ))}
       </div>
+      {view?.createFolder && (naming ? (
+        <div className="move-new-folder">
+          <Input aria-label={t('catalog.name')} value={naming.name} autoComplete="off" spellCheck={false} autoFocus
+            status={naming.error ? 'error' : undefined} aria-invalid={Boolean(naming.error)}
+            aria-describedby={naming.error ? 'move-new-folder-error' : undefined} readOnly={naming.busy}
+            onChange={(event) => setNaming({ name: event.target.value })}
+            onPressEnter={() => void createFolder()} />
+          <Button loading={naming.busy} onClick={() => void createFolder()}>{t('catalog.create')}</Button>
+          {naming.error && <p id="move-new-folder-error" className="team-error" role="alert">{t(naming.error)}</p>}
+        </div>
+      ) : (
+        <Button type="link" className="move-new-folder-link" onClick={() => setNaming({ name: '' })}>{t('resources.newFolderLink')}</Button>
+      ))}
     </LayerModal>
   )
 }

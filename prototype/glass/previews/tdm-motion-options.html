@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STLA-TDM · 侧栏高亮与抽屉动效对照（离线预览，示例数据）</title>
+<style>
+:root { --font: 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif; --brand:#243882; --text:#1c2940; --muted:#61728a;
+  --hl-dur: 320ms; --hl-ease: cubic-bezier(.34,1.3,.5,1); --hl-stretch: 1;
+  --dr-dur: 300ms; --dr-ease: cubic-bezier(.22,.9,.3,1); --dr-from: 110%; --dr-scale: .985; --dr-fade: 0; }
+html[data-hl="calm"]  { --hl-dur: 220ms; --hl-ease: cubic-bezier(.22,.75,.25,1); --hl-stretch: 1; }
+html[data-hl="mid"]   { --hl-dur: 320ms; --hl-ease: cubic-bezier(.34,1.3,.5,1); --hl-stretch: 1; }
+html[data-hl="lively"]{ --hl-dur: 460ms; --hl-ease: cubic-bezier(.3,1.7,.5,1); --hl-stretch: 1; }
+html[data-dr="calm"]  { --dr-dur: 220ms; --dr-ease: cubic-bezier(.22,.75,.25,1); --dr-from: 110%; --dr-scale: 1; --dr-fade: 0; }
+html[data-dr="mid"]   { --dr-dur: 300ms; --dr-ease: cubic-bezier(.22,.9,.3,1); --dr-from: 40%; --dr-scale: .985; --dr-fade: 1; }
+html[data-dr="lively"]{ --dr-dur: 440ms; --dr-ease: cubic-bezier(.3,1.35,.5,1); --dr-from: 60%; --dr-scale: .96; --dr-fade: 1; }
+* { box-sizing: border-box; }
+body { margin:0; min-height:100vh; font:14px/1.55 var(--font); color:var(--text); }
+.stage { min-height:100vh; background:
+  radial-gradient(ellipse at -10% -13%, #9fb8d6 0%, #c2d6e6eb 24%, transparent 59%),
+  radial-gradient(ellipse at 100% 20%, #e1e9f2, transparent 56%), #f1f4f7; background-attachment: fixed; }
+.sidebar { position:fixed; z-index:6; inset:12px auto 12px 12px; width:238px; padding:0 9px 8px; border-radius:21px; display:flex; flex-direction:column;
+  background: linear-gradient(148deg,#ffffff36,#f7fbff26 43%,#e7f1fa33 76%,#ffffff30), #e6f0fa18;
+  box-shadow: inset 0 0 0 1px #5674932c, 0 3px 7px -4px #253f5b35, 0 19px 34px -14px #29415f45; backdrop-filter: blur(1.5px) saturate(125%); }
+.brand { height:99px; display:flex; align-items:center; padding-left:10px; letter-spacing:.3em; font-weight:600; color:var(--brand); font-size:13px; }
+.nav { position:relative; }
+.nav a { position:relative; z-index:1; display:flex; align-items:center; gap:10px; min-height:42px; padding:0 12px; border-radius:10px; color:#40546d; text-decoration:none; transition: color 160ms; }
+.nav a[aria-current] { color:var(--brand); font-weight:650; }
+.nav i { width:16px; height:14px; border:1.6px solid currentColor; border-radius:3px; }
+.nav .sub { margin-left:16px; }
+#hl { position:absolute; z-index:0; left:0; right:0; top:0; height:42px; border-radius:10px; background:linear-gradient(100deg,#aab9e3b8,#c1ccef9c);
+  transition: translate var(--hl-dur) var(--hl-ease), height var(--hl-dur) var(--hl-ease); }
+.account { margin-top:auto; padding-top:9px; border-top:1px solid #52709327; display:flex; gap:12px; align-items:center; height:50px; }
+.avatar { width:32px; height:32px; border-radius:10px; background:#dce5f8; }
+.topbar { position:fixed; z-index:5; top:12px; left:274px; right:40px; height:51px; padding:0 20px; border-radius:21px; display:flex; align-items:center; font-size:13px; color:var(--muted);
+  background: linear-gradient(180deg,#ffffff24,#ffffff0d 11%,#bed3e216 89%,#ffffff11), #e6f0fa18; box-shadow: inset 0 0 0 1px #5674932c, 0 12px 24px -17px #29466836; backdrop-filter: blur(1.5px) saturate(125%); }
+.topbar b { color:var(--text); font-weight:500; }
+main { margin-left:274px; padding:89px 40px 120px 0; }
+h1 { margin:0; font-size:34px; font-weight:670; } .sub-title { color:var(--muted); margin:0 0 22px; }
+.panel { background:#fcfdff; border:1px solid #dee6ee; border-radius:16px; overflow:hidden; }
+.panel h2 { margin:0; padding:18px 20px; font-size:16px; }
+table { width:100%; border-collapse:collapse; } th { text-align:left; font-weight:500; color:var(--muted); font-size:12px; padding:10px 20px; background:#f4f6f9; }
+td { padding:17px 20px; border-top:1px solid #e6ebf1; } td:first-child { font-weight:600; } td a { color:var(--brand); cursor:pointer; }
+.scrim { position:fixed; inset:0; z-index:20; background:rgb(34 54 75 / 19%); opacity:0; pointer-events:none; transition: opacity var(--dr-dur) ease; }
+.drawer { position:fixed; z-index:21; top:12px; right:12px; bottom:12px; width:min(460px,calc(100vw - 24px)); border-radius:21px; padding:20px 22px; overflow:auto;
+  background: linear-gradient(148deg,#ffffff36,#f7fbff26 43%,#e7f1fa33 76%,#ffffff30), #eaf1f8b8; box-shadow: inset 0 0 0 1px #506f8c26, 0 20px 60px #1c34503a; backdrop-filter: blur(4px) saturate(120%);
+  translate: var(--dr-from) 0; scale: var(--dr-scale); transform-origin: 100% 50%; opacity: calc(1 - var(--dr-fade)); visibility:hidden;
+  transition: translate var(--dr-dur) var(--dr-ease), scale var(--dr-dur) var(--dr-ease), opacity var(--dr-dur) ease, visibility 0s linear var(--dr-dur); }
+html[data-open] .drawer { translate:0 0; scale:1; opacity:1; visibility:visible; transition-delay:0s; }
+html[data-open] .scrim { opacity:1; pointer-events:auto; }
+.drawer h2 { margin:2px 0; font-size:24px; } .ctx { color:var(--muted); font-size:12px; }
+.close { position:absolute; right:18px; top:18px; border:1px solid #8892a6; background:#fff; border-radius:8px; padding:5px 12px; font:inherit; }
+dl { display:grid; grid-template-columns:110px 1fr; gap:10px 12px; margin:20px 0 0; } dt { color:var(--muted); } dd { margin:0; }
+#panel { position:fixed; z-index:40; right:16px; bottom:16px; width:350px; padding:12px; background:#f8fbfe; border:1px solid #aebfd1; border-radius:12px; box-shadow:0 9px 25px #203b6030; font-size:13px; }
+#panel strong { display:block; margin:8px 2px 5px; font-size:12px; } #panel strong:first-child { margin-top:0; }
+#panel div { display:flex; flex-wrap:wrap; gap:5px; }
+#panel button { padding:5px 8px; border:1px solid #bdcbd9; border-radius:7px; background:#fff; font:inherit; cursor:pointer; }
+#panel button[aria-pressed="true"] { background:#e4eefb; border-color:#708eaf; font-weight:650; }
+#panel p { margin:8px 2px 0; color:#51627a; font-size:12px; }
+@media (prefers-reduced-motion: reduce) { #hl, .drawer, .scrim { transition-duration: 1ms !important; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="sidebar">
+    <div class="brand">STELLANTIS</div>
+    <nav class="nav" id="nav"><span id="hl"></span>
+      <a href="#"><i></i>概览</a><a href="#"><i></i>项目</a><a class="sub" href="#"><i></i>BEV 能耗验证</a><a class="sub" href="#" aria-current="page"><i></i>PHEV 排放标定</a><a href="#"><i></i>团队</a></nav>
+    <div class="account"><span class="avatar"></span><span>演示工程师</span></div>
+  </aside>
+  <header class="topbar"><span>STLA-TDM &nbsp;/&nbsp; <b>PHEV 排放标定</b></span></header>
+  <main><h1>PHEV 排放标定</h1><p class="sub-title">点击左侧菜单看高亮滑移；点击试验名称看抽屉进出。</p>
+    <div class="panel"><h2>试验登记 · 共 5 笔记录</h2><table><thead><tr><th>车辆标识</th><th>试验名称</th><th>试验日期</th></tr></thead><tbody id="rows"></tbody></table></div></main>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" role="dialog" aria-label="记录详情"><button class="close" id="close">关闭</button><div class="ctx">试验登记</div><h2>低温冷启动</h2>
+  <dl><dt>车辆标识</dt><dd>DEMO-PHEV-003</dd><dt>试验日期</dt><dd>2026-12-10</dd><dt>备注</dt><dd>示例文字，用于观察抽屉进出时的节奏。</dd></dl></aside>
+<section id="panel">
+  <strong>侧栏高亮滑移</strong>
+  <div data-group="hl"><button data-v="calm">1 平稳 220 ms</button><button data-v="mid">2 适度 320 ms（轻微过冲）</button><button data-v="lively">3 明显 460 ms</button></div>
+  <strong>抽屉进出</strong>
+  <div data-group="dr"><button data-v="calm">1 平稳（现用）</button><button data-v="mid">2 适度（短位移+缩放淡入）</button><button data-v="lively">3 明显（弹性）</button></div>
+  <strong>抽屉</strong><div><button id="toggle">打开 / 关闭（Esc 关闭）</button></div>
+  <p>材质按你的反馈取接近“高透”的一档。系统“减少动态效果”开启时，两处都会直接切换。</p>
+</section>
+<script>
+const rows=[['DEMO-PHEV-003','低温冷启动','2026-12-10'],['DEMO-PHEV-002','WLTC 常温冷启动','2026-12-10'],['DEMO-PHEV-002','催化器起燃标定','2026-12-09'],['DEMO-PHEV-004','荷电维持模式复测','2026-12-09'],['DEMO-PHEV-003','燃油切换验证','2026-12-07']];
+document.getElementById('rows').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td><a>${r[1]}</a></td><td>${r[2]}</td></tr>`).join('');
+const root=document.documentElement, nav=document.getElementById('nav'), hl=document.getElementById('hl');
+function place(a){ hl.style.translate='0 '+a.offsetTop+'px'; hl.style.height=a.offsetHeight+'px'; }
+nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();nav.querySelector('[aria-current]')?.removeAttribute('aria-current');a.setAttribute('aria-current','page');place(a);}));
+hl.style.transition='none'; place(nav.querySelector('[aria-current]')); requestAnimationFrame(()=>requestAnimationFrame(()=>hl.style.transition=''));
+function pick(g,v){root.dataset[g]=v;document.querySelectorAll(`[data-group="${g}"] button`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));}
+document.querySelectorAll('[data-group] button').forEach(b=>b.addEventListener('click',()=>pick(b.parentElement.dataset.group,b.dataset.v)));
+pick('hl','mid'); pick('dr','mid');
+const toggle=()=>root.toggleAttribute('data-open');
+['toggle','close','scrim'].forEach(i=>document.getElementById(i).onclick=toggle);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')root.removeAttribute('data-open');});
+document.querySelectorAll('td a').forEach(a=>a.addEventListener('click',()=>root.setAttribute('data-open','')));
+</script>
+</body>
+</html>

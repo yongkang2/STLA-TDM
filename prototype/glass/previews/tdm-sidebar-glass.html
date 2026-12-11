@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STLA-TDM · 侧栏与抽屉透明度对照（离线预览，示例数据）</title>
+<style>
+@font-face { font-family:'Encode Sans'; src:url('../../../web/public/fonts/EncodeSans.ttf'); font-weight:100 900; }
+:root { --font:'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif; --brand:#243882; --text:#1c2940; --muted:#40546d; --edge:#5674932c; --divider:#e6ebf1;
+  --tint:#e6f0fa18; --blur:1.5px; }
+html[data-m="1"] { --tint:#e6f0fa18; --blur:1.5px; }
+html[data-m="2"] { --tint:#e6f0fa8c; --blur:10px; }
+html[data-m="3"] { --tint:#e6f0facc; --blur:14px; }
+html[data-m="4"] { --tint:#f1f6faed; --blur:8px; }
+* { box-sizing:border-box; }
+body { margin:0; min-height:100vh; font:14px/1.55 var(--font); color:var(--text); background-attachment:fixed; }
+html[data-bg="soft"] body { background:radial-gradient(ellipse at -10% -13%, #9fb8d6 0%, #c2d6e6eb 24%, transparent 59%), radial-gradient(ellipse at 100% 20%, #e1e9f2, transparent 56%), #f1f4f7; }
+html[data-bg="rich"] body { background:conic-gradient(from 210deg at 18% 40%, #243882, #3f8fb5, #e9b44c, #c4533e, #243882); }
+.sidebar { position:fixed; inset:12px auto 12px 12px; width:238px; padding:0 9px 8px; border-radius:21px; display:flex; flex-direction:column;
+  background:linear-gradient(148deg,#ffffff36,#f7fbff26 43%,#e7f1fa33 76%,#ffffff30), var(--tint);
+  box-shadow:inset 0 0 0 1px var(--edge), 0 3px 7px -4px #253f5b35, 0 19px 34px -14px #29415f45; backdrop-filter:blur(var(--blur)) saturate(125%); }
+.wordmark { height:80px; display:flex; align-items:center; padding-left:10px; letter-spacing:.3em; font-weight:600; font-size:13px; }
+.nav a { display:flex; align-items:center; min-height:42px; padding:0 12px; border-radius:10px; color:var(--muted); text-decoration:none; }
+.nav a[aria-current] { color:var(--brand); font-weight:650; background:linear-gradient(100deg,#aab9e3b8,#c1ccef9c); }
+.nav .sub { margin-left:16px; }
+.account { margin-top:auto; border-top:1px solid #e6ebf188; display:flex; align-items:center; gap:12px; padding:10px 4px 4px; color:var(--muted); }
+.av { width:32px; height:32px; border-radius:10px; background:#d6e3f2; color:var(--brand); display:grid; place-items:center; font-weight:650; }
+.topbar { position:fixed; top:12px; left:274px; right:40px; height:51px; padding:0 20px; border-radius:21px; display:flex; align-items:center; color:var(--text); font-size:13px; background:linear-gradient(180deg,#ffffff24,#ffffff0d 11%,#bed3e216 89%,#ffffff11), #e6f0fa18; box-shadow:inset 0 0 0 1px var(--edge), 0 12px 24px -17px #29466836; backdrop-filter:blur(1.5px) saturate(125%); }
+main { margin-left:274px; padding:89px 40px 120px 0; }
+h1 { margin:0 0 18px; font-size:34px; font-weight:670; }
+.panel { background:#fcfdff; border:1px solid var(--divider); border-radius:16px; overflow:hidden; }
+table { width:100%; border-collapse:collapse; } th { text-align:left; font-weight:500; color:var(--muted); font-size:12px; padding:10px 20px; background:#f4f6f9; }
+td { padding:13px 20px; border-top:1px solid var(--divider); } td:first-child { font-weight:600; } td a { color:var(--brand); }
+.scrim { position:fixed; inset:0; background:rgb(34 54 75 / 19%); opacity:0; pointer-events:none; transition:opacity 150ms; z-index:20; }
+.drawer { position:fixed; z-index:21; top:12px; right:12px; bottom:12px; width:min(400px,calc(100vw - 24px)); border-radius:21px; padding:20px 22px;
+  background:linear-gradient(148deg,#ffffff36,#f7fbff26 43%,#e7f1fa33 76%,#ffffff30), var(--tint); box-shadow:inset 0 0 0 1px var(--edge), 0 20px 60px #1c34503a; backdrop-filter:blur(var(--blur)) saturate(125%); translate:110% 0; transition:translate 300ms cubic-bezier(.22,.9,.3,1); }
+html[data-open] .drawer { translate:0 0; } html[data-open] .scrim { opacity:1; pointer-events:auto; }
+.drawer h2 { margin:0 0 2px; font-size:24px; } .ctx { font-size:12px; color:var(--muted); }
+dl { display:grid; grid-template-columns:100px 1fr; gap:10px 12px; margin:18px 0 0; } dt { color:var(--muted); } dd { margin:0; }
+#panel { position:fixed; z-index:40; right:16px; bottom:16px; width:340px; padding:12px; background:#f8fbfe; border:1px solid #aebfd1; border-radius:12px; box-shadow:0 9px 25px #203b6030; font-size:13px; }
+#panel strong { display:block; margin:8px 2px 5px; font-size:12px; } #panel strong:first-child { margin-top:0; }
+#panel div { display:flex; flex-wrap:wrap; gap:5px; } #panel button { padding:5px 9px; border:1px solid #bdcbd9; border-radius:7px; background:#fff; font:inherit; cursor:pointer; }
+#panel button[aria-pressed="true"] { background:#e4eefb; border-color:#708eaf; font-weight:650; }
+</style>
+</head>
+<body>
+<aside class="sidebar"><div class="wordmark">STELLANTIS</div>
+<nav class="nav"><a href="#">概览</a><a href="#">项目</a><a class="sub" href="#">BEV 能耗验证</a><a class="sub" href="#" aria-current="page">PHEV 排放标定</a><a href="#">团队</a></nav>
+<div class="account"><span class="av">演</span><span>演示管理员</span></div></aside>
+<header class="topbar">STLA-TDM &nbsp;/&nbsp; PHEV 排放标定</header>
+<main><h1>PHEV 排放标定</h1>
+<div class="panel"><table><thead><tr><th>车辆标识</th><th>试验名称</th><th>试验日期</th></tr></thead><tbody>
+<tr><td>DEMO-PHEV-003</td><td><a>低温冷启动</a></td><td>2026-12-10</td></tr><tr><td>DEMO-PHEV-002</td><td><a>WLTC 常温冷启动</a></td><td>2026-12-10</td></tr><tr><td>DEMO-PHEV-004</td><td><a>荷电维持模式复测</a></td><td>2026-12-09</td></tr></tbody></table></div></main>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer"><div class="ctx">试验登记</div><h2>低温冷启动</h2>
+<dl><dt>车辆标识</dt><dd>DEMO-PHEV-003</dd><dt>试验日期</dt><dd>2026-12-10</dd><dt>执行工程师</dt><dd>演示工程师</dd><dt>备注</dt><dd>示例文字，用来看次要文字在透明材质上的清晰度。</dd></dl></aside>
+<section id="panel">
+<strong>侧栏与抽屉的透明程度（同一档同时作用于两者）</strong>
+<div id="m"><button data-v="1">1 很透（现在的侧栏）</button><button data-v="2">2 透，背景明显虚化</button><button data-v="3">3 半透</button><button data-v="4">4 近乎不透（我之前说的「常规」）</button></div>
+<strong>背景</strong><div id="bg"><button data-v="soft">柔和渐变（现用）</button><button data-v="rich">丰富色块（极端测试）</button></div>
+<strong>抽屉</strong><div><button id="toggle">打开 / 关闭（Esc 关闭）</button></div>
+</section>
+<script>
+const root=document.documentElement;
+function grp(id,fn,def){const g=document.getElementById(id);g.querySelectorAll('button').forEach(b=>b.onclick=()=>{g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));fn(b.dataset.v);});g.querySelectorAll('button')[def].click();}
+grp('m',v=>root.dataset.m=v,1); grp('bg',v=>root.dataset.bg=v,0);
+const t=()=>root.toggleAttribute('data-open');
+['toggle','scrim'].forEach(i=>document.getElementById(i).onclick=t);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')root.removeAttribute('data-open')});
+</script>
+</body>
+</html>

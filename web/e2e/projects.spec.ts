@@ -48,6 +48,12 @@ test('shares project metadata and rejects edits from members and stale administr
     await member.getByRole('button', { name: 'New project', exact: true }).click()
     const create = member.getByRole('dialog', { name: 'New project', exact: true })
     await expect(create.getByRole('radio')).toHaveCount(12)
+    // VD-013: twelve distinct pure line shapes, no characters.
+    const shapes = await create.locator('svg[data-project-icon]').evaluateAll((icons) => icons.map((icon) => ({
+      id: icon.getAttribute('data-project-icon'), text: icon.querySelector('text') !== null || !!icon.textContent?.trim(), fill: getComputedStyle(icon).fill,
+    })))
+    expect(new Set(shapes.map((shape) => shape.id)).size).toBe(12)
+    expect(shapes.filter((shape) => shape.text || shape.fill !== 'none')).toEqual([])
     await expect(create.getByRole('group', { name: 'Project icon' })).toHaveText('Project icon')
     await member.screenshot({ path: testInfo.outputPath('project-icon-picker-en-390.png') })
     const coldIcon = create.getByRole('radio', { name: 'Cold test', exact: true })
@@ -87,8 +93,8 @@ test('shares project metadata and rejects edits from members and stale administr
     await admin.screenshot({ path: testInfo.outputPath('projects-overview-en-1440.png'), fullPage: true })
 
     await cards.getByRole('link', { name: /Glacier.*Winter calibration/ }).click()
-    await admin.getByRole('button', { name: 'Project actions' }).click()
-    await admin.getByRole('menuitem', { name: 'Edit project', exact: true }).click()
+    await admin.locator('.project-heading').getByRole('button', { name: 'Project actions' }).click()
+    await admin.getByRole('menuitem', { name: 'Edit project…', exact: true }).click()
     const edit = admin.getByRole('dialog', { name: 'Edit project', exact: true })
     await expect(edit.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Glacier')
     await expect(edit.getByRole('textbox', { name: 'Name', exact: true })).toHaveAccessibleDescription('The shared folder keeps its current name.')
@@ -107,8 +113,8 @@ test('shares project metadata and rejects edits from members and stale administr
     await admin.screenshot({ path: testInfo.outputPath('project-conflict-en-1440.png') })
     await edit.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(admin.getByRole('heading', { name: 'Changed elsewhere' })).toBeVisible()
-    await admin.getByRole('button', { name: 'Project actions' }).click()
-    await admin.getByRole('menuitem', { name: 'Edit project', exact: true }).click()
+    await admin.locator('.project-heading').getByRole('button', { name: 'Project actions' }).click()
+    await admin.getByRole('menuitem', { name: 'Edit project…', exact: true }).click()
     await expect(edit.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Changed elsewhere')
     await expect(edit.getByRole('radio', { name: 'Cold test', exact: true })).toBeChecked()
     await edit.getByRole('textbox', { name: 'Name', exact: true }).fill('Glacier calibration')
