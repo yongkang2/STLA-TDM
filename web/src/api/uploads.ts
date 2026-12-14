@@ -65,14 +65,16 @@ export const listUploads = (projectId: string, scope: UploadScope, signal?: Abor
 export const searchResources = (projectId: string, q: string, folderId?: string, signal?: AbortSignal) =>
   apiFetch<ResourceHit[]>(`/api/projects/${projectId}/resources/search?q=${encodeURIComponent(q)}${folderId ? `&folderId=${folderId}` : ''}`, { signal })
 
-export const beginUpload = (projectId: string, scope: UploadScope, itemId: string, name: string, kind: UploadKind, comment: string | null) =>
-  postJson<{ itemId: string }>('/api/uploads', {
+export const beginUpload = (projectId: string, scope: UploadScope, itemId: string, name: string, kind: UploadKind, comment: string | null,
+  source: (ExpectedEntry & { lastModified?: number })[]) =>
+  postJson<{ itemId: string; missingDirectories: string[] }>('/api/uploads', {
     projectId,
     ...(scope.kind === 'experiment' ? { experimentId: scope.id } : { folderId: scope.id }),
     itemId,
     name,
     kind,
     comment,
+    source,
   })
 
 // The browser streams the file from disk; a file upload has no relative path.

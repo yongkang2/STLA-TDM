@@ -140,8 +140,10 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
     try {
       patch(key, { status: 'uploading', error: undefined, startedAt: row.startedAt ?? Date.now() })
       row.startedAt ??= Date.now()
-      await beginUpload(projectId, target, row.itemId, row.job.name, row.job.kind, row.job.comment)
-      for (const entry of row.job.entries) {
+      const source = row.job.entries.map(({ path, kind, size, file }) => ({ path, kind, size, lastModified: file?.lastModified }))
+      const { missingDirectories } = await beginUpload(projectId, target, row.itemId, row.job.name, row.job.kind, row.job.comment, source)
+      const entries = row.job.entries.concat(missingDirectories.map(path => ({ path, kind: 'directory' as const, size: 0 })))
+      for (const entry of entries) {
         if (row.sent.has(entry.path)) continue
         if (entry.kind === 'directory') await putUploadDirectory(row.itemId, entry.path)
         else await putUploadFile(row.itemId, entry.path, entry.file!)
@@ -150,7 +152,7 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
         patch(key, { sentBytes: row.sentBytes })
       }
       patch(key, { status: 'verifying' })
-      await completeUpload(row.itemId, row.job.entries.map((e) => ({ path: e.path, kind: e.kind, size: e.size })))
+      await completeUpload(row.itemId, entries.map((e) => ({ path: e.path, kind: e.kind, size: e.size })))
       setRows((current) => current.filter((r) => r.job.key !== key))
       refresh()
       onChanged()

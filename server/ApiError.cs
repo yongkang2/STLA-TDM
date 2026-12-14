@@ -1,6 +1,6 @@
 namespace StlaTdm.Api;
 
-// Stable error codes: the browser handles each code separately. Keep web/src/api/client.ts in sync when adding one.
+// Stable error codes: the browser handles each code separately. Regenerate browser codes with node scripts/error-codes.mjs.
 public static class ErrorCodes
 {
     public const string ProjectRecycled = "project-recycled";
@@ -23,6 +23,7 @@ public static class ErrorCodes
     public const string CategoryDepth = "category-depth";
     public const string CategoryHasTests = "category-has-tests";
     public const string PathInvalid = "path-invalid";
+    public const string UploadSourceChanged = "upload-source-changed";
     public const string UploadIncomplete = "upload-incomplete";
     public const string StagingMissing = "staging-missing";
     public const string Withdrawn = "withdrawn";

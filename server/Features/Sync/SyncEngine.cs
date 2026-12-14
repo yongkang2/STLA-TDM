@@ -117,6 +117,18 @@ public sealed class SyncEngine(
                     using var claim = await outbox.ClaimAsync(operation.OpId, cancellationToken);
                     if (claim is null) continue;
                     var claimed = claim.Operation;
+                    status = await team.GetStatusAsync(account);
+                    if (status.State == TeamStates.Unreachable || status.Offline)
+                    {
+                        offline = true;
+                        break;
+                    }
+                    if (!status.IsApproved)
+                    {
+                        outbox.SetStatus(claimed.OpId, OutboxStatus.Blocked, ErrorCodes.DeviceNotApproved);
+                        blocked++;
+                        continue;
+                    }
                     if (claimed.MemberId is not null && claimed.MemberId != status.MemberId)
                     {
                         // An old draft keeps its original attribution if this account is approved as a different member.

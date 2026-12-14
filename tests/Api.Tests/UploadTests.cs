@@ -56,6 +56,32 @@ public class UploadTests : IDisposable
     private static Task<HttpResponseMessage> Complete(Computer by, string itemId, params (string Path, string Kind, long Size)[] entries) =>
         by.Browser.PostAsync($"/api/uploads/{itemId}/complete", new { entries = entries.Select(e => new { path = e.Path, kind = e.Kind, size = e.Size }) });
 
+    [Fact]
+    public async Task Queue_insert_failure_rolls_back_ready_and_retry_preserves_publication()
+    {
+        var c = await SetupAsync();
+        var id = await BeginAsync(c.Engineer, c, "trace.mf4", "file");
+        var store = c.Engineer.Services.GetRequiredService<UploadStore>();
+        var queue = c.Engineer.Services.GetRequiredService<OutboxStore>();
+        (await Put(c.Engineer, id, [1, 2])).EnsureSuccessStatusCode();
+        var operation = new OutboxOperation(id, c.Engineer.AccountId, null, c.ProjectId, UploadActions.Publish,
+            id, 0, "{}", OutboxStatus.Pending, 0, null, null, DateTimeOffset.UtcNow);
+        using var db = c.Engineer.Services.GetRequiredService<StorageContext>().Database.OpenConnection();
+        using var fault = db.CreateCommand();
+        fault.CommandText = "CREATE TRIGGER stop_enqueue BEFORE INSERT ON outbox BEGIN SELECT RAISE(ABORT, 'simulated failure'); END";
+        fault.ExecuteNonQuery();
+        Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => store.QueuePublish(operation));
+        Assert.Equal(UploadStates.Staging, store.Get(id)!.State);
+        Assert.DoesNotContain(queue.List(), op => op.OpId == id);
+        fault.CommandText = "DROP TRIGGER stop_enqueue";
+        fault.ExecuteNonQuery();
+        (await Complete(c.Engineer, id, ("", "file", 2))).EnsureSuccessStatusCode();
+        store.SetState(id, UploadStates.Failed, ErrorCodes.UploadIncomplete);
+        store.SetState(id, UploadStates.Staging);
+        Assert.Equal(UploadStates.Published, store.Get(id)!.State);
+        Assert.Equal(OutboxStatus.Published, Assert.Single(queue.List(), op => op.OpId == id).Status);
+    }
+
     private static byte[] Bytes(int length, int seed = 1)
     {
         var bytes = new byte[length];
