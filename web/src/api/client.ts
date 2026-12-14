@@ -1,88 +1,7 @@
-export type ApiErrorCode =
-  | 'shared-disconnected'
-  | 'shared-path-invalid'
-  | 'shared-permission-denied'
-  | 'unsupported-format'
-  | 'roster-corrupt'
-  | 'team-exists'
-  | 'team-not-found'
-  | 'device-not-approved'
-  | 'already-approved'
-  | 'last-admin'
-  | 'name-invalid'
-  | 'archived'
-  | 'project-recycled'
-  | 'lock-busy'
-  | 'log-corrupt'
-  | 'field-invalid'
-  | 'category-not-leaf'
-  | 'category-depth'
-  | 'category-has-tests'
-  | 'path-invalid'
-  | 'upload-incomplete'
-  | 'staging-missing'
-  | 'withdrawn'
-  | 'recovery-failed'
-  | 'recovery-mode'
-  | 'forbidden'
-  | 'version-conflict'
-  | 'name-conflict'
-  | 'invalid-target'
-  | 'record-original'
-  | 'not-found'
-  | 'unauthenticated'
-  | 'invalid-credentials'
-  | 'too-many-attempts'
-  | 'username-invalid'
-  | 'username-taken'
-  | 'display-name-invalid'
-  | 'password-too-short'
-  | 'locale-invalid'
-  | 'unavailable'
-  | 'unknown'
+import { serverErrorCodes } from './errorCodes.generated.ts'
 
-const knownCodes: readonly ApiErrorCode[] = [
-  'shared-disconnected',
-  'shared-path-invalid',
-  'shared-permission-denied',
-  'unsupported-format',
-  'roster-corrupt',
-  'team-exists',
-  'team-not-found',
-  'device-not-approved',
-  'already-approved',
-  'last-admin',
-  'name-invalid',
-  'archived',
-  'project-recycled',
-  'lock-busy',
-  'log-corrupt',
-  'field-invalid',
-  'category-not-leaf',
-  'category-depth',
-  'category-has-tests',
-  'path-invalid',
-  'upload-incomplete',
-  'staging-missing',
-  'withdrawn',
-  'recovery-failed',
-  'recovery-mode',
-  'version-conflict',
-  'name-conflict',
-  'invalid-target',
-  'record-original',
-  'not-found',
-  'unauthenticated',
-  'invalid-credentials',
-  'too-many-attempts',
-  'username-invalid',
-  'username-taken',
-  'display-name-invalid',
-  'password-too-short',
-  'locale-invalid',
-  'unavailable',
-  'unknown',
-]
+export type ApiErrorCode = (typeof serverErrorCodes)[number] | 'unknown' | 'unavailable'
+const knownCodes = new Set<string>(serverErrorCodes)
 
 // `message` is the server's English diagnostic; the UI shows the localized text for `code`.
 export class ApiError extends Error {
@@ -100,7 +19,7 @@ export class ApiError extends Error {
 }
 
 function isKnownCode(value: unknown): value is ApiErrorCode {
-  return knownCodes.includes(value as ApiErrorCode)
+  return typeof value === 'string' && knownCodes.has(value)
 }
 
 let csrfToken = ''

@@ -8,7 +8,7 @@ using StlaTdm.Api.Storage.SharedFolder;
 
 namespace StlaTdm.Api.Features.Uploads;
 
-public sealed record BeginUploadRequest(string? ProjectId, string? ExperimentId, string? FolderId, string? Name, string? Kind, string? Comment, string? ItemId);
+public sealed record BeginUploadRequest(string? ProjectId, string? ExperimentId, string? FolderId, string? Name, string? Kind, string? Comment, string? ItemId, List<SourceEntry>? Source);
 
 public sealed record DirectoryRequest(string? Path);
 
@@ -30,9 +30,9 @@ public static class UploadEndpoints
                 {
                     return ApiResults.Error(400, ErrorCodes.FieldInvalid, "A test or a resource folder is required.", "experimentId");
                 }
-                var id = await s.BeginAsync(account, r.ProjectId, string.IsNullOrEmpty(r.ExperimentId) ? UploadParents.Folder : UploadParents.Experiment,
-                    string.IsNullOrEmpty(r.ExperimentId) ? r.FolderId! : r.ExperimentId, r.Name ?? "", r.Kind ?? "", r.Comment, r.ItemId);
-                return Results.Json(new { itemId = id }, statusCode: 201);
+                var start = await s.BeginAsync(account, r.ProjectId, string.IsNullOrEmpty(r.ExperimentId) ? UploadParents.Folder : UploadParents.Experiment,
+                    string.IsNullOrEmpty(r.ExperimentId) ? r.FolderId! : r.ExperimentId, r.Name ?? "", r.Kind ?? "", r.Comment, r.ItemId, r.Source);
+                return Results.Json(start, statusCode: 201);
             }));
 
         app.MapPut("/api/uploads/{itemId}/files", (string itemId, string? path, HttpContext c, AccountStore a, TeamService t, UploadService s) =>

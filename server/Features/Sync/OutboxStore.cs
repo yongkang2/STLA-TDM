@@ -60,7 +60,13 @@ public sealed class OutboxStore(StateDatabase database, TimeProvider time)
             command.ExecuteNonQuery();
         }
 
-        using var insert = connection.CreateCommand();
+        Insert(transaction, operation, Now());
+        transaction.Commit();
+    }
+
+    internal static void Insert(SqliteTransaction transaction, OutboxOperation operation, string now)
+    {
+        using var insert = transaction.Connection!.CreateCommand();
         insert.Transaction = transaction;
         insert.CommandText = """
             INSERT INTO outbox (op_id, account_id, member_id, scope, action, target_id, base_version, payload, status, created_at, updated_at)
@@ -74,9 +80,8 @@ public sealed class OutboxStore(StateDatabase database, TimeProvider time)
         insert.Parameters.AddWithValue("$target", operation.TargetId);
         insert.Parameters.AddWithValue("$base", operation.BaseVersion);
         insert.Parameters.AddWithValue("$payload", operation.Payload);
-        insert.Parameters.AddWithValue("$at", Now());
+        insert.Parameters.AddWithValue("$at", now);
         insert.ExecuteNonQuery();
-        transaction.Commit();
     }
 
     // Replaces the payload of an operation that is still waiting (and of the draft that mirrors it) in one transaction,
@@ -108,14 +113,20 @@ public sealed class OutboxStore(StateDatabase database, TimeProvider time)
     {
         var gate = GateFor(opId);
         await gate.WaitAsync(cancellationToken);
-        var current = List(null, OutboxStatus.Pending, OutboxStatus.Blocked).FirstOrDefault(o => o.OpId == opId);
-        if (current is null)
+        try
+        {
+            var current = Find(opId);
+            if (current?.Status is OutboxStatus.Pending or OutboxStatus.Blocked)
+                return new OutboxClaim(current, gate);
+        }
+        catch
         {
             gate.Release();
-            _gates.TryRemove(opId, out _);
-            return null;
+            throw;
         }
-        return new OutboxClaim(current, gate);
+        gate.Release();
+        _gates.TryRemove(opId, out _);
+        return null;
     }
 
     private bool ReviseClaimed(string accountId, string opId, string targetId, string payload)
@@ -146,11 +157,21 @@ public sealed class OutboxStore(StateDatabase database, TimeProvider time)
         return true;
     }
 
-    public List<OutboxOperation> List(string? accountId = null, params string[] statuses)
+    public List<OutboxOperation> List(string? accountId = null, params string[] statuses) =>
+        Query(accountId, null, statuses);
+
+    internal OutboxOperation? Find(string opId) => Query(null, opId, []).SingleOrDefault();
+
+    private List<OutboxOperation> Query(string? accountId, string? opId, string[] statuses)
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
         var filters = new List<string>();
+        if (opId is not null)
+        {
+            filters.Add("op_id = $op");
+            command.Parameters.AddWithValue("$op", opId);
+        }
         if (accountId is not null)
         {
             filters.Add("account_id = $account");
@@ -232,14 +253,18 @@ public sealed class OutboxStore(StateDatabase database, TimeProvider time)
     public void RecordAttempt(string opId, string? code) =>
         Update(opId, "attempts = attempts + 1, last_error_code = $code", ("$code", code));
 
-    public void SetStatus(string opId, string status, string? code = null) =>
+    public void SetStatus(string opId, string status, string? code = null)
+    {
+        if (status is not (OutboxStatus.Blocked or OutboxStatus.Pending))
+            throw new ArgumentOutOfRangeException(nameof(status));
         Update(opId, "status = $status, last_error_code = $code", ("$status", status), ("$code", code));
+    }
 
     private void Update(string opId, string assignments, params (string Name, object? Value)[] values)
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        command.CommandText = $"UPDATE outbox SET {assignments}, updated_at = $at WHERE op_id = $op";
+        command.CommandText = $"UPDATE outbox SET {assignments}, updated_at = $at WHERE op_id = $op AND status IN ('pending', 'blocked')";
         command.Parameters.AddWithValue("$op", opId);
         command.Parameters.AddWithValue("$at", Now());
         foreach (var (name, value) in values)

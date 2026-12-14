@@ -317,6 +317,7 @@
   "error.log-corrupt": "The shared data for this project is damaged and publishing is paused. Contact an administrator.",
   "error.field-invalid": "Check this value and correct it.",
   "error.path-invalid": "A path in this upload cannot be used on the shared drive. Rename it and add it again.",
+  "error.upload-source-changed": "The selection does not match the original upload. Select the original files or folder.",
   "error.upload-incomplete": "Some files did not arrive intact. Retry the upload.",
   "error.staging-missing": "The upload's temporary copy is missing. Add it again.",
   "error.withdrawn": "This upload was withdrawn and can no longer be downloaded.",
