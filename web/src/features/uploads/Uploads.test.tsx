@@ -42,8 +42,11 @@ async function openDrawer(team?: Partial<FakeTeam>, seed?: (api: ReturnType<type
     </I18nProvider>,
   )
   const user = userEvent.setup()
-  // The table ignores pointer input while it is still loading.
-  await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+  const record = await waitFor(() => {
+    const ledger = screen.getByRole('region', { name: 'Test records', busy: false })
+    return within(ledger).getByRole('button', { name: '2026-03-11' })
+  })
+  await user.click(record)
   const drawer = await screen.findByRole('dialog')
   await user.click(within(drawer).getByRole('tab', { name: /^Files ·/ }))
   return { api, user, drawer }
