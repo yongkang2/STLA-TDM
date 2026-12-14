@@ -4,5 +4,15 @@
   "rules": {
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/features/**/*.ts", "src/features/**/*.tsx"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "paths": [{ "name": "antd", "importNames": ["Drawer"], "message": "Use LayerDrawer from app/Layers.tsx." }]
+        }]
+      }
+    }
+  ]
 }

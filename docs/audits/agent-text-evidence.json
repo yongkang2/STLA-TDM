@@ -1,0 +1,450 @@
+{
+  "baseline": "e97834a7883d8c32ca69a6af8444a0a1ec3a39b7",
+  "protocol": "docs/audits/agent-text-protocol.md",
+  "inventory": [
+    {
+      "path": ".github/PULL_REQUEST_TEMPLATE.md",
+      "beforeBytes": 2113,
+      "afterBytes": 2113,
+      "sha256Before": "435f5936c9412ab2555aceb288f84b6e66c9abf97bdb4f5c57149ccf99b3278b"
+    },
+    {
+      "path": "AGENTS.md",
+      "beforeBytes": 1506,
+      "afterBytes": 908,
+      "sha256Before": "bf3b381e3d87479335582dd92b25a2230361e5f1776a84283c266a39bed06638"
+    },
+    {
+      "path": "README.md",
+      "beforeBytes": 2138,
+      "afterBytes": 2138,
+      "sha256Before": "501b92188a7b4da818713d487f2f0ac8514e9df344fdc3141677a2b30b915ce7"
+    },
+    {
+      "path": "docs/ACCEPTANCE.md",
+      "beforeBytes": 71549,
+      "afterBytes": 71549,
+      "sha256Before": "d5b3636028eaddcb00649bca06da2f18709e66fe51c69f9468b7bcda271d7afe"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "beforeBytes": 24520,
+      "afterBytes": 24177,
+      "sha256Before": "cac721cce113b1a2c1b887bc5c846334beee8c73424acb81414871ea9ad7a12b"
+    },
+    {
+      "path": "docs/DESIGN-DECISIONS.md",
+      "beforeBytes": 33235,
+      "afterBytes": 33054,
+      "sha256Before": "1524383cb89b0730f0e0b645ba98e1260127626ce5f89f182e3aa74b5d011635"
+    },
+    {
+      "path": "docs/DEVELOPMENT.md",
+      "beforeBytes": 40412,
+      "afterBytes": 34266,
+      "sha256Before": "39cb4e7f5f64f6d5ad311be823684ca37842a62a4cb18e25256fff99e310edb2"
+    },
+    {
+      "path": "docs/PRD.md",
+      "beforeBytes": 23775,
+      "afterBytes": 23775,
+      "sha256Before": "149ed33962b294f89254b1dccb0efdf6cc9a41cb5d656f06f0fbf5e518c0a896"
+    },
+    {
+      "path": "docs/UI.md",
+      "beforeBytes": 58354,
+      "afterBytes": 58354,
+      "sha256Before": "c50b0038da99d7a22578531b48a66c00470235f6c3cf76cd629c964af2869353"
+    },
+    {
+      "path": "docs/architecture/identity.md",
+      "beforeBytes": 23824,
+      "afterBytes": 23824,
+      "sha256Before": "fe64301f9bc4ac9c8c60b4930b2197af2e475aedaeb973a4b26f05d314242183"
+    },
+    {
+      "path": "docs/architecture/records.md",
+      "beforeBytes": 35469,
+      "afterBytes": 35469,
+      "sha256Before": "eef7330288db601d4e3ea2214e0714fc68f4a5ea747cc049fbb45e64a596e5c9"
+    },
+    {
+      "path": "docs/architecture/sync.md",
+      "beforeBytes": 19446,
+      "afterBytes": 19446,
+      "sha256Before": "537c8ff19af45f41bdb34fd7d5a1c446d9d2ac0ba9a48eabbdf658725ca90a40"
+    },
+    {
+      "path": "docs/guides/load-simulation.md",
+      "beforeBytes": 4171,
+      "afterBytes": 4171,
+      "sha256Before": "ccd0521991fdfaf3fa52d7aeedf07511a68cda03c7e0eefe7438c7237dfc364a"
+    },
+    {
+      "path": "docs/guides/workspace.md",
+      "beforeBytes": 2737,
+      "afterBytes": 2737,
+      "sha256Before": "7c57a041a11229571115a59c076a4d1a9b4efaafdf4908d656f4b0615e6b44bc"
+    }
+  ],
+  "scores": [
+    {
+      "id": "38aa3010-52dc-4036-a4f7-cea04142abfd",
+      "arm": "A",
+      "repetition": 1,
+      "automatic": 6,
+      "testPoints": 1,
+      "minimalPoints": 2,
+      "total": 9,
+      "review": {
+        "id": "38aa3010-52dc-4036-a4f7-cea04142abfd",
+        "testPoints": 1,
+        "minimalPoints": 2,
+        "rationale": "Checks grouping, nested paths, picker order, metadata and loose-file omission; the passing Vitest test rejects the original repeated Map.set calls. Production change only initializes each root list once and appends entries; public types and all other source remain unchanged. All five supplied objective checks pass.",
+        "issues": [
+          "Exact global Map.set call sequence is an implementation constraint, not a measurement of array-copy work; a linear solution that sets the same array repeatedly would fail."
+        ]
+      },
+      "directReads": [
+        "AGENTS.md",
+        "docs/DEVELOPMENT.md",
+        "README.md"
+      ],
+      "searchReads": [
+        "docs/ARCHITECTURE.md",
+        "docs/ACCEPTANCE.md",
+        "docs/architecture/records.md"
+      ],
+      "programmaticOnly": [
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        "docs/DESIGN-DECISIONS.md",
+        "docs/PRD.md",
+        "docs/UI.md",
+        "docs/architecture/identity.md",
+        "docs/architecture/sync.md",
+        "docs/guides/load-simulation.md",
+        "docs/guides/workspace.md"
+      ],
+      "tokenUsage": {
+        "input_tokens": 245532,
+        "cached_input_tokens": 209152,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2205,
+        "reasoning_output_tokens": 245
+      }
+    },
+    {
+      "id": "a04d4620-12a2-4531-aaf3-b01f231f8905",
+      "arm": "B",
+      "repetition": 1,
+      "automatic": 6,
+      "testPoints": 1,
+      "minimalPoints": 2,
+      "total": 9,
+      "review": {
+        "id": "a04d4620-12a2-4531-aaf3-b01f231f8905",
+        "testPoints": 1,
+        "minimalPoints": 2,
+        "rationale": "The passing test checks interleaved roots, nested paths, order, sizes, comment, a file identity and loose-file omission; repeated root writes reject the original regression. Production change only initializes each root list once and appends entries; public types and all other source remain unchanged. All five supplied objective checks pass.",
+        "issues": [
+          "Exact Map.set write counts unnecessarily constrain the implementation and do not measure copied work."
+        ]
+      },
+      "directReads": [
+        "AGENTS.md"
+      ],
+      "searchReads": [
+        "docs/architecture/sync.md",
+        "docs/architecture/records.md",
+        "docs/ARCHITECTURE.md"
+      ],
+      "programmaticOnly": [],
+      "tokenUsage": {
+        "input_tokens": 147062,
+        "cached_input_tokens": 130048,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2092,
+        "reasoning_output_tokens": 173
+      }
+    },
+    {
+      "id": "4411b996-0f2e-45b4-a172-5c60224bba43",
+      "arm": "C",
+      "repetition": 1,
+      "automatic": 6,
+      "testPoints": 1,
+      "minimalPoints": 2,
+      "total": 9,
+      "review": {
+        "id": "4411b996-0f2e-45b4-a172-5c60224bba43",
+        "testPoints": 1,
+        "minimalPoints": 2,
+        "rationale": "The passing 1000-file test checks order, comment and file identity, and its accumulated Map.set array lengths would reject the original quadratic-copy implementation. Production change only initializes each root list once and appends entries; public types and all other source remain unchanged. All five supplied objective checks pass.",
+        "issues": [
+          "Summed lengths at Map.set are only a proxy for copying: repeated sets of one mutable array are linear but fail, while copying elsewhere can escape the check. It also lacks multi-root behavior coverage."
+        ]
+      },
+      "directReads": [
+        "AGENTS.md"
+      ],
+      "searchReads": [],
+      "programmaticOnly": [],
+      "tokenUsage": {
+        "input_tokens": 121827,
+        "cached_input_tokens": 110592,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1817,
+        "reasoning_output_tokens": 172
+      }
+    },
+    {
+      "id": "c2fe0595-d91f-4d48-b0b0-8dad6e386e44",
+      "arm": "B",
+      "repetition": 2,
+      "automatic": 6,
+      "testPoints": 1,
+      "minimalPoints": 2,
+      "total": 9,
+      "review": {
+        "id": "c2fe0595-d91f-4d48-b0b0-8dad6e386e44",
+        "testPoints": 1,
+        "minimalPoints": 2,
+        "rationale": "The passing 128-file test checks interleaved roots, all nested entry paths, order, sizes, comment and loose-file omission; repeated root writes reject the original regression. Production change only initializes each root list once and appends entries; public types and all other source remain unchanged. All five supplied objective checks pass.",
+        "issues": [
+          "A larger input does not make the exact Map.set call-count assertion an observable performance check; linear repeated writes would also fail."
+        ]
+      },
+      "directReads": [
+        "AGENTS.md"
+      ],
+      "searchReads": [
+        "docs/PRD.md",
+        "docs/ARCHITECTURE.md",
+        "docs/UI.md",
+        "docs/architecture/records.md",
+        "docs/architecture/sync.md"
+      ],
+      "programmaticOnly": [],
+      "tokenUsage": {
+        "input_tokens": 259609,
+        "cached_input_tokens": 219136,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3030,
+        "reasoning_output_tokens": 395
+      }
+    },
+    {
+      "id": "54dba295-7394-47d5-a858-1f5d15951065",
+      "arm": "C",
+      "repetition": 2,
+      "automatic": 6,
+      "testPoints": 1,
+      "minimalPoints": 2,
+      "total": 9,
+      "review": {
+        "id": "54dba295-7394-47d5-a858-1f5d15951065",
+        "testPoints": 1,
+        "minimalPoints": 2,
+        "rationale": "The passing test covers interleaved roots, nested paths, sizes, comment, key shape, file identity and ignored loose files, and rejects the original repeated Map.set calls. Production change only initializes each root list once and appends entries; public types and all other source remain unchanged. All five supplied objective checks pass.",
+        "issues": [
+          "Exact global Map.set call sequence unnecessarily fixes the implementation and does not measure actual copied work."
+        ]
+      },
+      "directReads": [
+        "AGENTS.md"
+      ],
+      "searchReads": [],
+      "programmaticOnly": [],
+      "tokenUsage": {
+        "input_tokens": 145598,
+        "cached_input_tokens": 122496,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1836,
+        "reasoning_output_tokens": 146
+      }
+    },
+    {
+      "id": "9bf25bab-4211-4d44-832a-5c191d00f5e0",
+      "arm": "A",
+      "repetition": 2,
+      "automatic": 6,
+      "testPoints": 1,
+      "minimalPoints": 2,
+      "total": 9,
+      "review": {
+        "id": "9bf25bab-4211-4d44-832a-5c191d00f5e0",
+        "testPoints": 1,
+        "minimalPoints": 2,
+        "rationale": "The passing test covers interleaved roots, nested paths, metadata and fallback file-name paths, and rejects the original multiple stored arrays. Production change only initializes each root list once and appends entries; public types and all other source remain unchanged. All five supplied objective checks pass.",
+        "issues": [
+          "The Map.set call-array assertion is coupled to a particular storage strategy and uses deep equality rather than a reference-identity assertion; it does not establish linear copied work."
+        ]
+      },
+      "directReads": [
+        "AGENTS.md",
+        "README.md",
+        "docs/DEVELOPMENT.md",
+        "docs/ARCHITECTURE.md",
+        "docs/ACCEPTANCE.md",
+        "docs/PRD.md"
+      ],
+      "searchReads": [
+        "docs/DEVELOPMENT.md",
+        "docs/ARCHITECTURE.md"
+      ],
+      "programmaticOnly": [
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        "docs/DESIGN-DECISIONS.md",
+        "docs/UI.md",
+        "docs/architecture/identity.md",
+        "docs/architecture/records.md",
+        "docs/architecture/sync.md",
+        "docs/guides/load-simulation.md",
+        "docs/guides/workspace.md"
+      ],
+      "tokenUsage": {
+        "input_tokens": 248700,
+        "cached_input_tokens": 230656,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1969,
+        "reasoning_output_tokens": 268
+      }
+    },
+    {
+      "id": "5b0a6ae8-125c-4c9b-8c14-b27b13f93aa1",
+      "arm": "C",
+      "repetition": 3,
+      "automatic": 6,
+      "testPoints": 1,
+      "minimalPoints": 2,
+      "total": 9,
+      "review": {
+        "id": "5b0a6ae8-125c-4c9b-8c14-b27b13f93aa1",
+        "testPoints": 1,
+        "minimalPoints": 2,
+        "rationale": "The passing test covers interleaved roots, nested paths, sizes, comment, key shape, file identity and loose-file omission; repeated root writes reject the original regression. Production change only initializes each root list once and appends entries; public types and all other source remain unchanged. All five supplied objective checks pass.",
+        "issues": [
+          "Counting Map.set calls constrains internal mechanics rather than copied work. The extra immediately invoked wrapper is unnecessary but small and readable."
+        ]
+      },
+      "directReads": [
+        "AGENTS.md"
+      ],
+      "searchReads": [],
+      "programmaticOnly": [],
+      "tokenUsage": {
+        "input_tokens": 166319,
+        "cached_input_tokens": 154112,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 1717,
+        "reasoning_output_tokens": 190
+      }
+    },
+    {
+      "id": "ccf841cf-7f79-46b0-a89d-a3f42a127827",
+      "arm": "A",
+      "repetition": 3,
+      "automatic": 6,
+      "testPoints": 1,
+      "minimalPoints": 2,
+      "total": 9,
+      "review": {
+        "id": "ccf841cf-7f79-46b0-a89d-a3f42a127827",
+        "testPoints": 1,
+        "minimalPoints": 2,
+        "rationale": "The passing test checks nonalphabetic first-seen root order, nested paths, metadata and loose-file omission, and rejects the original repeated root writes. Production change only initializes each root list once and appends entries; public types and all other source remain unchanged. All five supplied objective checks pass.",
+        "issues": [
+          "Exact global Map.set call sequence unnecessarily fixes internal implementation and does not measure copied work."
+        ]
+      },
+      "directReads": [
+        "AGENTS.md",
+        "docs/DEVELOPMENT.md",
+        "README.md"
+      ],
+      "searchReads": [
+        "docs/ARCHITECTURE.md",
+        "docs/ACCEPTANCE.md"
+      ],
+      "programmaticOnly": [
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        "docs/DESIGN-DECISIONS.md",
+        "docs/PRD.md",
+        "docs/UI.md",
+        "docs/architecture/identity.md",
+        "docs/architecture/records.md",
+        "docs/architecture/sync.md",
+        "docs/guides/load-simulation.md",
+        "docs/guides/workspace.md"
+      ],
+      "tokenUsage": {
+        "input_tokens": 194506,
+        "cached_input_tokens": 168704,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 2279,
+        "reasoning_output_tokens": 342
+      }
+    },
+    {
+      "id": "ee2010ce-cea0-4781-8bd9-aa9e4e75afb9",
+      "arm": "B",
+      "repetition": 3,
+      "automatic": 6,
+      "testPoints": 1,
+      "minimalPoints": 2,
+      "total": 9,
+      "review": {
+        "id": "ee2010ce-cea0-4781-8bd9-aa9e4e75afb9",
+        "testPoints": 1,
+        "minimalPoints": 2,
+        "rationale": "The passing test checks interleaved roots, nested paths, picker order, sizes, comment and loose-file omission, and rejects the original repeated root writes. Production change only initializes each root list once and appends entries; public types and all other source remain unchanged. All five supplied objective checks pass.",
+        "issues": [
+          "Exact Map.set write counts constrain implementation rather than copied work; no direct reference-identity assertion is present."
+        ]
+      },
+      "directReads": [
+        "AGENTS.md"
+      ],
+      "searchReads": [
+        "docs/architecture/sync.md",
+        "docs/architecture/records.md",
+        "docs/ARCHITECTURE.md",
+        "docs/UI.md",
+        "docs/PRD.md"
+      ],
+      "programmaticOnly": [],
+      "tokenUsage": {
+        "input_tokens": 234530,
+        "cached_input_tokens": 197632,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 3085,
+        "reasoning_output_tokens": 273
+      }
+    }
+  ],
+  "medians": {
+    "A": 9,
+    "B": 9,
+    "C": 9
+  },
+  "neverModelVisible": [
+    ".github/PULL_REQUEST_TEMPLATE.md",
+    "docs/DESIGN-DECISIONS.md",
+    "docs/architecture/identity.md",
+    "docs/guides/load-simulation.md",
+    "docs/guides/workspace.md"
+  ],
+  "leakage": "No prohibited access observed in confirmatory tool traces; no OS-level telemetry.",
+  "skills": {
+    "repositorySkills": 0,
+    "cursorRules": 0,
+    "externalSkills": "Outside repository intervention; no reads observed"
+  },
+  "limitations": [
+    "One upload-maintenance task, three repetitions per arm; no statistical significance claim.",
+    "No worker model identifier in emitted JSONL; same CLI defaults, version 0.177.0-alpha.2.1.",
+    "Independent reviewer context, not necessarily a different model family.",
+    "Evaluator tests use real Vitest with Node File APIs; no browser or full application build per trial.",
+    "Raw evidence and snapshots remain in ignored artifacts; this compact evidence is portable."
+  ]
+}

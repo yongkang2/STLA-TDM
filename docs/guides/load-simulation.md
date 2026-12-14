@@ -16,4 +16,6 @@ CI runs a small version (6 clients, 40 seconds, a local folder) in the `load-smo
 
 Company acceptance uses the full mixed workload and the PRD measurement procedure. The same harness run with `--tests 10000` fills one project with 10,000 receipts through the import endpoint (250 rows per batch) and exercises snapshots, the receipt index, and position-based reads under concurrent writers; the pass criteria of 7.2 for that case (a new client catching up from a snapshot equals a full replay, an old operation retried within the wait budget, no history scan under the lock) are checked by the unit tests in `SnapshotTests`, and the large run only has to show that nothing slows down or fails.
 
+The CI summary compares query, registration, cross-client visibility and both upload p95 times against the local six-client 1.0.1 smoke run of 2026-12-09. Run `node scripts/load-performance.mjs artifacts/load/report.json` for the same comparison. A rise above 30% triggers an advisory warning. Fewer than five samples are flagged separately. Workload changes or missing measurements invalidate the comparison. Review repeated runs on comparable hardware before attributing a change to code.
+
 The simulation records server timings for the shared index refresh and the SQLite query alongside end-to-end API latency.

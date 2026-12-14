@@ -1,6 +1,6 @@
 # Design Decisions Register
 
-This register is the single list of visual and interaction choices the developer confirmed on 2026-12-10 that are not yet in code. Each row is one decision with its exact value, the reference preview where it was chosen, how it is verified and its status. [UI.md](UI.md#confirmed-pending-development) explains the reasoning; if a row and the prose differ, the row wins and the prose must be corrected.
+This register owns the developer-confirmed visual and interaction choices. Each row records its exact value, reference preview, verification method and status. [UI.md](UI.md#confirmed-pending-development) explains the reasoning; if a row and the prose differ, the row wins and the prose must be corrected.
 
 ## Rules for development
 
@@ -8,11 +8,11 @@ This register is the single list of visual and interaction choices the developer
 2. Values here are exact. Where a row says "about", the value is a target tuned in the browser and the measured result is recorded with the evidence; any other change needs the developer's approval and a register edit first.
 3. The preview is the visual reference. Open it from [prototype/glass/previews/](../prototype/glass/previews/) and compare the running application with it side by side. Previews use synthetic data and are not application code.
 4. Check types: **Auto** is a browser or unit test that reads the real computed value; **Visual** is a side-by-side comparison with the preview plus a screenshot kept with the evidence.
-5. `node scripts/check-docs.mjs` fails if a row has no case in [ACCEPTANCE.md](ACCEPTANCE.md#confirmed-visual-refinements-pending-development), a missing preview file or an invalid status.
+5. Structural validation lives in [check-docs.mjs](../scripts/check-docs.mjs) and [design-register.mjs](../scripts/design-register.mjs); it does not establish visual acceptance or the truth of evidence.
 6. New decisions are added as new IDs. Never reuse or renumber an ID.
 7. The current interface layout is the core and is not changed. A row changes only the material, value, behavior or element it names. If a row appears to need a layout change, or two rows conflict, stop, report it and wait for the developer; do not choose silently.
 8. A new page or surface with no row follows the project standards in [UI.md](UI.md) (materials, `#243882`, 1.65 icons, Encode Sans with Microsoft YaHei, 12 px floor, bilingual copy).
-9. Development goes block by block (table below). A block is closed only after its checks pass: every row in it is `Done` here, its case evidence is in [ACCEPTANCE.md](ACCEPTANCE.md#verification-history), and the block status below is `Done`. A closed block is never redeveloped; later changes to it need a new ID.
+9. Develop block by block (table below), with passing checks and case evidence in [ACCEPTANCE.md](ACCEPTANCE.md#verification-history) before closure. A closed block is never redeveloped; later changes need a new ID.
 
 ## Development blocks
 
