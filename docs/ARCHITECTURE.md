@@ -31,7 +31,7 @@ Use these code/test entry points with the owning requirements in the PRD and acc
 | Recycle AC18 | catalog, resources | [CatalogTests.cs](../tests/Api.Tests/CatalogTests.cs), [ExperimentTests.cs](../tests/Api.Tests/ExperimentTests.cs) | [glass-journey.spec.ts](../web/e2e/glass-journey.spec.ts) |
 | Recovery and upgrade AC14, AC15 | recovery, workspace | [RecoveryTests.cs](../tests/Api.Tests/RecoveryTests.cs), [StorageTests.cs](../tests/Api.Tests/StorageTests.cs), [SnapshotTests.cs](../tests/Api.Tests/SnapshotTests.cs) | package smoke and manual company gates |
 
-Preserve feature ownership. API and localization layers must not import feature modules. The existing documentation check also enforces this boundary for relative static and dynamic imports. The app composition layer may wire feature providers. Do not introduce cross-feature coupling without an explicit architecture decision.
+The app composition layer wires feature providers. Cross-feature coupling requires an explicit architecture decision. The [documentation check](../scripts/check-docs.mjs) enforces API/localization dependencies.
 
 ## 1. Technology Stack and Rationale
 
@@ -81,7 +81,7 @@ The current representations are `Node` and `ProjectScopeState` in `server/Featur
 
 ## 5. Coding Conventions
 
-- TypeScript enables `strict`, and C# enables nullable reference checks. Components and C# types use `PascalCase`; JSON fields of the browser API use `camelCase`. API requests/responses use DTOs with explicit fields, and the server re-validates user input. Before committing, run the frontend type check, lint, backend build, and relevant tests.
+- Components and C# types use `PascalCase`; JSON fields of the browser API use `camelCase`. The API owns input validation; see [engineering verification](DEVELOPMENT.md#engineering-verification) for executable checks.
 - Sign-in uses the framework's `PasswordHasher` to store salted password hashes. Session cookies are `HttpOnly` and `SameSite`; write endpoints verify origin and anti-forgery tokens, and signing out or revoking a device invalidates the corresponding persistent sessions. Remote revocation during offline periods takes effect when the device is re-verified after reconnecting. [Microsoft password storage guidance](https://learn.microsoft.com/zh-cn/aspnet/core/security/data-protection/consumer-apis/password-hashing?view=aspnetcore-10.0) · [Windows user-scoped key protection](https://learn.microsoft.com/zh-cn/aspnet/core/security/data-protection/implementation/key-encryption-at-rest?view=aspnetcore-10.0)
 - The API layer handles input, identity, and HTTP responses. Business permissions, field validation, and state transitions each have a single entry point in the corresponding module, reused by manual registration, import, and offline replay. "Shared drive disconnected", "access denied", "version conflict", and "name conflict" are returned as stable error codes, which the UI handles separately and maps to localized messages; the API does not return display text for the UI to show.
 - `testDate` is a local calendar date; audit timestamps are stored in UTC and converted to local time in the UI. Records and upload items are identified by UUID. Shared protocol version, project change sequence number, and business record version are named separately; ordering and conflict detection use version numbers.
@@ -108,7 +108,7 @@ Read this reference when changing application UI, localization, routing, layers,
 
 The browser UI supports `zh-CN` (Simplified Chinese) and `en-US` (English). On first launch the locale follows the browser language: `zh-*` maps to `zh-CN`, anything else to `en-US`. The selection is stored per local account in SQLite user preferences (before sign-in, in browser `localStorage`) and applies without a page reload. The workspace toolbar provides the sole switch. Switching updates the Ant Design `ConfigProvider` locale, dayjs formatting, accessible names, and `<html lang>`.
 
-- Render every visible UI string through the translation function in `web/src/i18n/`; do not hard-code strings in components. Add every new or changed string to both locale files in the same change. English is the source and key language, and missing keys fall back to `en-US`; a missing `zh-CN` key fails the type check.
+- Render visible UI strings through `web/src/i18n/`; do not hard-code strings in components. English is the source and fallback language. Locale key and placeholder parity is enforced by [copy tests](../web/src/i18n/copy.test.ts).
 - Map stable API error codes to localized messages. The server's English `message` is diagnostic and is never shown directly. User data is displayed as entered and is never translated.
 
 ## Frontend development
@@ -153,7 +153,7 @@ The UI renders each code through the `error.<code>` message keys, and the server
 
 `web/src/app/Layers.tsx` provides `LayerDrawer` and `LayerModal`, which features use instead of Ant Design `Drawer` and `Modal` (one-line confirmations still use `Modal.confirm` or `Popconfirm`). Which one a feature uses follows the [overlay rule](UI.md#components-and-feedback), and the look follows [Overlay Levels](UI.md#overlay-levels). `web/src/app/motion.ts` holds shared settings for GSAP (`gsap` dependency). Use the approved prototype and [interaction contract](UI.md#glass-redesign-interaction-rules) as motion authorities; the shared helper does not override per-control timing or easing. `web/src/test/setup.ts` makes jsdom report reduced motion, so tests check states, not animation.
 
-- Choose the container by how much the task holds and whether the engineer must read the page beside it: a route for long multi-step work or wide editable tables, `LayerDrawer` for details, record forms and result lists read against the page, `LayerModal` for short blocking decisions. Do not import Ant Design `Drawer` or `Modal` in features, except `Modal.confirm` for one-line confirmations.
+- Choose the container by how much the task holds and whether the engineer must read the page beside it: a route for long multi-step work or wide editable tables, `LayerDrawer` for details, record forms and result lists read against the page, `LayerModal` for short blocking decisions. Ant Design `Modal` is reserved for one-line `Modal.confirm` calls; other modals use the shared layer.
 - Never stack overlays for one task. Forms and confirmations that need space for error and retry feedback replace the drawer content and return to it. Use `Popconfirm` next to the action for a short confirmation without that feedback.
 - A drawer gives its context (for example the test) through `context` and names the record or form in `title`. A route-level page shows its parent in the breadcrumb and returns there when done.
 - An overlay stays mounted while it animates out. Drive it with a separate open flag, or keep the last shown data in state, so its content does not disappear mid-exit.

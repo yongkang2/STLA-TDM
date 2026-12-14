@@ -10,6 +10,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
@@ -18,24 +20,36 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      - name: Test repository checks
+        run: node --test scripts/*.test.mjs
       - name: Check documentation links and acceptance IDs
+        env:
+          STLA_TDM_DOCS_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/check-docs.mjs
-      - name: Front end install, lint, test, and build
+      - name: Install frontend dependencies
         working-directory: web
-        run: |
-          npm ci
-          ../scripts/check-environment.ps1
-          npm run lint
-          npm test
-          npm run build
+        run: npm ci
+      - name: Check development environment
+        run: ./scripts/check-environment.ps1
+      - name: Lint frontend
+        working-directory: web
+        run: npm run lint
+      - name: Test frontend
+        working-directory: web
+        run: npm test
+      - name: Build frontend
+        working-directory: web
+        run: npm run build
       - name: Back end build and test
-        run: dotnet test StlaTdm.slnx
+        run: dotnet test StlaTdm.slnx --logger "trx;LogFileName=api.trx" --results-directory artifacts/acceptance
       - name: Install pinned Chromium
         working-directory: web
         run: npx playwright install chromium
       - name: Check the integrated workspace
         working-directory: web
         run: npm run test:browser
+      - name: Verify acceptance evidence
+        run: ./scripts/check-evidence.ps1
       - name: Upload browser evidence
         uses: actions/upload-artifact@v4
         continue-on-error: true
@@ -45,6 +59,7 @@ jobs:
           path: |
             web/test-results
             web/playwright-report
+            artifacts/acceptance
           if-no-files-found: ignore
           retention-days: 14
 
@@ -97,6 +112,8 @@ jobs:
           dotnet run --project tools/LoadSimulation -c Release -- --package $package --shared "$env:RUNNER_TEMP\share" `
             --clients 6 --queriers 3 --registrars 2 --uploaders 1 --tests 60 --duration 40 --register-interval 6 `
             --upload-mb 8 --upload-files 20 --out artifacts/load --smoke
+      - name: Compare six-client smoke timings
+        run: node scripts/load-performance.mjs artifacts/load/report.json
       - name: Upload the simulation report
         uses: actions/upload-artifact@v4
         continue-on-error: true
