@@ -4,9 +4,13 @@
     radial-gradient(ellipse 26% 3px at 28% 0%, #ffffff73, transparent),
     radial-gradient(ellipse 3px 19% at 0% 22%, #ffffff38, transparent);
   --glass-edge: inset 0 0 0 1px #506f8c19;
+  /* VD-130: approved B material, independent of the existing dark edge and lift. */
+  --glass-highlight: inset 0 0 0 1px #ffffff70;
   --glass-lift: 0 3px 7px -4px #253f5b35, 0 19px 34px -14px #29415f45, 0 35px 65px -32px #3b536a2e;
   --glass-filter: blur(6px) saturate(110%);
   --glass-tint: #e6f0faa6;
+  --glass-l2-tint: #e6f0fa8c;
+  --glass-l2-filter: blur(10px) saturate(125%);
   --glass-dense-tint: #f1f6faed;
   --glass-solid: #eef3f8;
   --glass-scrim: rgb(34 54 75 / 19%);
@@ -17,7 +21,7 @@
     var(--glass-glint),
     var(--glass-wash),
     var(--glass-tint);
-  box-shadow: var(--glass-edge), var(--glass-lift);
+  box-shadow: var(--glass-highlight), var(--glass-edge), var(--glass-lift);
 }
 
 @supports (backdrop-filter: blur(1px)) {
@@ -43,24 +47,24 @@ button.glass-button {
   border: 1px solid transparent;
   border-radius: 0.5rem;
   background: transparent;
-  color: #355982;
+  color: #243882;
   transition: background-color var(--feedback-duration) ease, scale 220ms cubic-bezier(.22, 1.32, .32, 1);
 }
 
 button.glass-button:hover:not(:disabled) {
   background: #38577c14;
-  color: #254671;
+  color: #243882;
 }
 
 button.glass-button-primary {
   min-height: 2.75rem;
-  background: #294a7f;
+  background: #243882;
   color: white;
   font-weight: 600;
 }
 
 button.glass-button-primary:hover:not(:disabled) {
-  background: #34588d;
+  background: #33479a;
   color: white;
 }
 
@@ -72,6 +76,17 @@ button.glass-button:disabled {
 @media (prefers-reduced-motion: no-preference) {
   button.glass-button:active:not(:disabled) {
     scale: 0.974;
+  }
+
+  /* Toolbar press: a short, quick press and a faster settle that can be interrupted. */
+  .topbar button.glass-button {
+    transition: background-color var(--feedback-duration) ease, scale 155ms cubic-bezier(.2, .78, .28, 1);
+  }
+
+  .topbar button.glass-button:active:not(:disabled) {
+    scale: 0.956;
+    transition-duration: var(--feedback-duration), 70ms;
+    transition-timing-function: ease, cubic-bezier(.5, 1, .89, 1);
   }
 }
 

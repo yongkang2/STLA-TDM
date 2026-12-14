@@ -1,0 +1,56 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 撤销对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+.stage{padding:20px 24px;margin-right:350px;max-width:820px}
+.card{background:#fcfdff;border:1px solid #dee6ee;border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.card h3{margin:0 0 4px;font-size:15px}.note{margin:0 0 10px;font-size:12px;color:#40546d}
+.btn{font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:9px;padding:4px 14px;cursor:pointer;margin-right:6px}
+.btn.d{border-color:#b3261e;color:#b3261e}
+.li{display:flex;align-items:center;gap:10px;padding:6px 10px;border:1px solid #dee6ee;border-radius:10px;margin-bottom:6px;background:#fff}
+.li .sp{flex:1}.li.gone{display:none}
+.toast{display:none;position:fixed;left:50%;bottom:22px;transform:translateX(calc(-50% - 175px));min-width:360px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #c5d3e3;border-left:3px solid #243882;border-radius:12px;padding:10px 14px;box-shadow:0 10px 30px #24388238;z-index:7;align-items:center;gap:14px}
+.toast.on{display:flex}.toast button{border:0;background:none;color:#243882;font:inherit;font-weight:600;cursor:pointer;margin-left:auto}
+.toast i{position:absolute;left:0;bottom:0;height:2px;background:#243882;width:100%;animation:cd 8s linear forwards}
+@keyframes cd{to{width:0}}
+.dlg{display:none;position:fixed;inset:0 350px 0 0;background:#1c294033;align-items:center;justify-content:center;z-index:6}.dlg.on{display:flex}
+.dlg div{background:#fff;border-radius:14px;padding:18px 22px;width:340px;border:1px solid #c5d3e3}
+.fld{width:60%;padding:5px 8px;border:1px solid #c5d3e3;border-radius:8px;font:inherit}
+.rv{display:none;font:inherit;font-size:12px;border:0;background:none;color:#243882;cursor:pointer;margin-left:8px}body[data-u3=b] .rv{display:inline}
+.kb{display:none;font-size:12px;color:#40546d;margin-left:10px}body[data-u4=b] .kb{display:inline}
+.panel{position:fixed;right:14px;top:14px;width:330px;max-height:calc(100vh - 28px);overflow:auto;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-u1="a" data-u2="a" data-u3="a" data-u4="a">
+<div class="stage">
+ <div class="card"><h3>U1 删除试验记录</h3><p class="note">删除本来就进回收站，管理员可恢复。</p>
+  <div class="li" id="rec"><span>A-0417 · 冷启动低温日志</span><span class="sp"></span><button class="btn d" onclick="del()">删除</button></div></div>
+ <div class="card"><h3>U2 移动文件</h3><p class="note">把文件移到另一个文件夹后。</p>
+  <div class="li" id="file"><span>cold_start_log.7z</span><span class="sp"></span><span id="loc" style="color:#40546d;font-size:12px">根目录</span><button class="btn" onclick="mv()">移到「日志」</button></div></div>
+ <div class="card"><h3>U3 编辑记录时还原更改</h3><p class="note">改了几个字段后，想一次回到打开时的样子。</p>
+  <input class="fld" id="ed" value="冷启动低温日志"><button class="rv" id="rv" onclick="ed.value='冷启动低温日志'">还原更改</button></div>
+ <div class="card"><h3>U4 键盘撤销</h3><p class="note">操作后在提示条显示期间按 Ctrl+Z<span class="kb">（已开启，试试上面的删除再按 Ctrl+Z）</span>。输入框里的 Ctrl+Z 始终是浏览器自带的文字撤销。</p></div>
+</div>
+<div class="dlg" id="dlg"><div><b>将此试验记录移入回收站？</b><p style="color:#40546d;font-size:13px">管理员可以从回收站恢复。</p><button class="btn" onclick="dlg.classList.remove('on')">取消</button><button class="btn d" onclick="dlg.classList.remove('on');rec.classList.add('gone')">移入回收站</button></div></div>
+<div class="toast" id="toast" role="status"><span id="tt"></span><button id="ub" onclick="undo()">撤销</button><i></i></div>
+<div class="panel"><h3>撤销对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">U1 删除记录或项目</b><button data-k="u1" data-v="a" class="on">A 先弹确认框（现状）</button><button data-k="u1" data-v="b">B 不弹框，直接删除并给 8 秒「撤销」</button></div>
+<div class="g"><b class="l">U2 移动文件</b><button data-k="u2" data-v="a" class="on">A 不加</button><button data-k="u2" data-v="b">B 移动后给 8 秒「撤销」</button></div>
+<div class="g"><b class="l">U3 编辑页「还原更改」</b><button data-k="u3" data-v="a" class="on">A 不加</button><button data-k="u3" data-v="b">B 加，一次还原到打开时的值</button></div>
+<div class="g"><b class="l">U4 Ctrl+Z 撤销</b><button data-k="u4" data-v="a" class="on">A 不加</button><button data-k="u4" data-v="b">B 提示条显示期间 Ctrl+Z 等于点「撤销」</button></div>
+<p style="margin:6px 0 0;color:#40546d">不做重做：这些操作都是一次性的，撤销后原样恢复。撤销成功后在原位置高亮该项 1 秒，让人看到结果。</p></div>
+<script>
+const B=document.body,$=i=>document.getElementById(i);let last=null,timer;
+function toast(t,fn){$('tt').textContent=t;last=fn;const e=$('toast');e.classList.remove('on');void e.offsetWidth;e.classList.add('on');clearTimeout(timer);timer=setTimeout(()=>{e.classList.remove('on');last=null},8000)}
+function undo(){if(last){last();last=null;$('toast').classList.remove('on')}}
+function del(){if(B.dataset.u1==='b'){$('rec').classList.add('gone');toast('已将 A-0417 移入回收站',()=>{$('rec').classList.remove('gone');flash($('rec'))})}else $('dlg').classList.add('on')}
+function mv(){if(B.dataset.u2==='b'){$('loc').textContent='日志';toast('已将 cold_start_log.7z 移到「日志」',()=>{$('loc').textContent='根目录';flash($('file'))})}else{$('loc').textContent='日志'}}
+function flash(e){e.style.transition='none';e.style.background='#e6f0fa';requestAnimationFrame(()=>{e.style.transition='background 1s';e.style.background='#fff'})}
+addEventListener('keydown',e=>{if(B.dataset.u4==='b'&&e.ctrlKey&&e.key==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();undo()}});
+document.querySelectorAll('.panel button[data-k]').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button[data-k]').forEach(x=>x.classList.toggle('on',x===b));$('rec').classList.remove('gone');$('loc').textContent='根目录'});
+</script></body></html>

@@ -1,0 +1,64 @@
+/* VD-061 in-page banners: level-2 glass with a 3 px semantic bar, body-color text and a line icon. */
+.ant-alert,
+.form-summary,
+.auth-notice-error {
+  --banner: #243882;
+  background: var(--glass-l2-tint);
+  backdrop-filter: var(--glass-l2-filter);
+  border: 1px solid #ffffffa0;
+  border-inline-start: 3px solid var(--banner);
+  border-radius: 10px;
+  color: #1c2940;
+}
+.ant-alert.ant-alert-error, .form-summary, .auth-notice-error { --banner: #b3261e; }
+.ant-alert.ant-alert-warning { --banner: #8a5a00; }
+.ant-alert.ant-alert-success { --banner: #2f7d4f; }
+.ant-alert.ant-alert-info { --banner: #243882; }
+.ant-alert .ant-alert-title,
+.ant-alert .ant-alert-description { color: inherit; }
+.ant-alert .status-icon,
+.ant-alert .ant-alert-icon,
+.form-summary .status-icon,
+.auth-notice-error .status-icon { color: var(--banner); }
+.ant-alert .ant-alert-action { margin-inline-start: auto; }
+.form-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.form-summary .status-icon { flex: none; width: 16px; height: 16px; margin-top: 0.15em; }
+.auth-notice-error { padding: 8px 12px; }
+.loading-skeleton { width: min(420px, 90vw); min-height: 96px; }
+.loading-skeleton .skeleton-bars { display: grid; gap: 14px; }
+.loading-skeleton .skeleton-bars > * { display: block; height: 16px; }
+.loading-skeleton .skeleton-bars > :nth-child(2) { width: 82%; }
+.loading-skeleton .skeleton-bars > :nth-child(3) { width: 64%; }
+@media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+  .ant-alert, .form-summary, .auth-notice-error { backdrop-filter: none; background: var(--glass-solid); }
+}
+@media (forced-colors: active) {
+  .ant-alert, .form-summary, .auth-notice-error { border: 1px solid CanvasText; border-inline-start-width: 3px; }
+}
+
+/* A control that cannot run is aria-disabled, stays focusable and is explained by text beside it. */
+.disabled-reason {
+  margin: 4px 0 0;
+  color: #4d5a70;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+
+/* VD-071: earlier data stays visible while the new data loads. */
+.updating-note { margin-inline-start: 8px; color: #40546d; font-size: 13px; font-weight: 400; }
+
+
+.startup-screen { flex-direction: column; gap: 16px; }
+.startup-screen .brand-glyph { width: 168px; height: 40px; }
+
+.copy-value { margin-inline-start: 6px; color: var(--link); }
+.layer-actions .revert-changes { margin-inline-end: auto; padding-inline: 0; }
+.calendar-summary { margin: 0 0 var(--space-sm); color: var(--muted); font-size: 0.875rem; }

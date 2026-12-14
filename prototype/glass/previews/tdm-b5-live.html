@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STLA-TDM B5 live preview</title>
+<style>
+  body { font: 14px/1.5 "Segoe UI", sans-serif; color: #1c2940; background: #dfe8f3; margin: 0; padding: 24px 24px 120px; display: grid; gap: 24px; max-width: 760px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  section { background: #ffffffb3; border: 1px solid #ffffffa0; border-radius: 14px; padding: 16px; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; padding: 8px; border-bottom: 1px solid #d5deea; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 0 6px; border: 1px solid #8a5a00; border-radius: 6px; color: #8a5a00; font-size: 12px; line-height: 20px; }
+  .tag svg { width: 12px; height: 12px; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 24px; margin: auto; width: fit-content; max-width: calc(100vw - 32px); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; border: 1px solid #ffffffa0; border-radius: 14px; background: #ffffffb3; backdrop-filter: blur(16px); box-shadow: 0 8px 24px #1c294026; }
+  .bar[hidden] { display: none; }
+  .bar p { flex-basis: 100%; margin: 0; font-size: 13px; }
+  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #243882; background: #fff; color: #243882; }
+  button.primary { background: #243882; color: #fff; }
+  button.link { border: 0; background: none; text-decoration: underline; }
+  button[aria-disabled='true'] { opacity: .55; cursor: not-allowed; }
+  progress { width: 100%; height: 8px; }
+  .meta { font-size: 13px; color: #44546b; }
+  .note { font-size: 12px; color: #44546b; margin-left: 8px; font-weight: 400; }
+  .startup { display: grid; place-items: center; gap: 10px; min-height: 120px; }
+  .startup b { font-size: 22px; letter-spacing: .04em; color: #243882; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0; }
+  dt { color: #44546b; } dd { margin: 0; }
+  .reason { font-size: 13px; }
+</style>
+</head>
+<body>
+<section><h2>G1 Pending sync tag / G2 Selection bar (tick rows; focus a box and press Space)</h2>
+  <table id="files">
+    <tr><th></th><th>File name</th><th>Size</th></tr>
+    <tr><td><input type="checkbox" aria-label="Select capture.bin"></td><td>capture.bin</td><td>3 KB</td></tr>
+    <tr><td><input type="checkbox" aria-label="Select cold-soak.csv"></td><td>cold-soak.csv
+      <span class="tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Pending sync</span></td><td>12 KB</td></tr>
+    <tr><td><input type="checkbox" aria-label="Select read-only.txt" data-readonly></td><td>read-only.txt (no write permission)</td><td>1 KB</td></tr>
+  </table></section>
+<div class="bar" id="bar" role="region" aria-label="Selected files" hidden>
+  <strong id="count" role="status"></strong>
+  <button>Download</button>
+  <button id="move" aria-disabled="false">Move</button>
+  <button class="link" id="clear">Clear selection</button>
+  <p class="reason" id="reason" hidden>You cannot move files in a folder where you have no write access.</p>
+</div>
+<section><h2>G4 Move dialog: new folder</h2>
+  <div id="folders"><label><input type="radio" name="f" checked> Test data</label><br><label><input type="radio" name="f"> Climate traces</label></div>
+  <button class="link" id="nf">+ New folder</button>
+  <div id="nfBox" hidden style="display:none;gap:8px;margin-top:8px"><input id="nfName" aria-label="Name"><button class="primary" id="nfOk">Create</button></div>
+  <div class="reason" id="nfErr" style="color:#b3261e"></div></section>
+<section><h2>L1 Upload progress (time left updates once a second)</h2>
+  <button id="up">Start upload</button><progress id="pg" max="100" value="0"></progress><div class="meta" id="pm"></div></section>
+<section><h2>L2 Startup wait (status line steps through three stages)</h2>
+  <button id="st">Replay</button>
+  <div class="startup"><b>STELLANTIS</b><span id="sl" role="status">Connecting to the shared drive…</span></div></section>
+<section><h2>L3 Returning to a viewed page</h2>
+  <button id="rv">Open ledger again</button>
+  <h3 style="margin:12px 0 0">Test records <span class="note" id="un" hidden role="status">Updating…</span></h3>
+  <div id="rows" class="meta">Cold-soak validation · Retained record</div></section>
+<section><h2>A3 Waiting for approval</h2>
+  <p>The request was sent Dec 11, 2026, 9:30 AM. An administrator must approve this computer before you can use the team's data.</p>
+  <dl><dt>Computer name</dt><dd>PC-ADA</dd><dt>Windows username</dt><dd>ada</dd><dt>Application name</dt><dd>Ada</dd><dt>Status</dt><dd>Waiting for an administrator</dd></dl>
+  <p class="meta">The workspace opens by itself after approval. You do not need to refresh.</p>
+  <button>Check again</button> <button>Sign out</button></section>
+<script>
+  const rows = [...document.querySelectorAll('#files input')], bar = document.getElementById('bar');
+  const sync = () => {
+    const chosen = rows.filter(r => r.checked); bar.hidden = chosen.length === 0;
+    document.getElementById('count').textContent = chosen.length + ' selected';
+    const blocked = chosen.some(r => 'readonly' in r.dataset);
+    const mv = document.getElementById('move'); mv.setAttribute('aria-disabled', String(blocked));
+    document.getElementById('reason').hidden = !blocked;
+  };
+  rows.forEach(r => r.addEventListener('change', sync));
+  document.getElementById('clear').onclick = () => { rows.forEach(r => r.checked = false); sync(); };
+  const nf = document.getElementById('nf'), box = document.getElementById('nfBox'), name = document.getElementById('nfName'), err = document.getElementById('nfErr');
+  nf.onclick = () => { box.style.display = 'flex'; name.focus(); };
+  document.getElementById('nfOk').onclick = () => {
+    if (!name.value.trim()) { err.textContent = 'Enter a name.'; return; }
+    err.textContent = ''; const l = document.createElement('label');
+    l.innerHTML = '<input type="radio" name="f" checked> Test data / ' + name.value.replace(/</g, '&lt;'); document.getElementById('folders').append(document.createElement('br'), l);
+    name.value = ''; box.style.display = 'none';
+  };
+  let timer;
+  document.getElementById('up').onclick = () => {
+    clearInterval(timer); const total = 48, t0 = Date.now(); let sent = 0; const pg = document.getElementById('pg'), pm = document.getElementById('pm');
+    timer = setInterval(() => {
+      sent = Math.min(total, sent + 2 + Math.random() * 2); pg.value = sent / total * 100;
+      const el = (Date.now() - t0) / 1000, left = Math.max(1, Math.ceil((total - sent) / (sent / el)));
+      pm.textContent = `${sent.toFixed(1)} of ${total} MB sent · about ${left} s left`;
+      if (sent >= total) { clearInterval(timer); pm.textContent = 'Done.'; }
+    }, 1000);
+    pm.textContent = '0 of 48 MB sent';
+  };
+  document.getElementById('st').onclick = () => {
+    const sl = document.getElementById('sl'), s = ['Connecting to the shared drive…', 'Reading the team ledger…', 'Preparing the workspace…'];
+    s.forEach((text, i) => setTimeout(() => sl.textContent = text, i * 900));
+  };
+  document.getElementById('rv').onclick = () => {
+    const un = document.getElementById('un'), rowsEl = document.getElementById('rows'); un.hidden = false;
+    setTimeout(() => { un.hidden = true; rowsEl.textContent = 'Cold-soak validation · Retained record · New record (just updated)'; }, 1800);
+  };
+</script>
+</body>
+</html>

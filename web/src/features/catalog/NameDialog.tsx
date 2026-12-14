@@ -1,9 +1,12 @@
-import { Alert, Form, Input, Tooltip } from 'antd'
-import { useId, useRef, useState, type ComponentRef } from 'react'
+import { Form, Input, Tooltip } from 'antd'
+import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
+import { useEffect, useId, useRef, useState, type ComponentRef } from 'react'
 import type { ProjectDetails } from '../../api/catalog.ts'
 import { ApiError } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
+import { FormSummary } from '../../app/FormSummary.tsx'
 import { LayerModal } from '../../app/Layers.tsx'
+import { shake } from '../../app/motion.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { ProjectIcon } from './ProjectIcon.tsx'
@@ -36,6 +39,10 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
   const [busy, setBusy] = useState(false)
   const [fieldError, setFieldError] = useState<MessageKey>()
   const [formError, setFormError] = useState<MessageKey>()
+  const [summary, setSummary] = useState(false)
+  useEffect(() => {
+    if (fieldError) shake(nameInput.current?.input ?? null)
+  }, [fieldError])
   // A new request starts from its own initial name. The last request stays on screen while the dialog animates out.
   const [view, setView] = useState(spec)
   if (spec && spec !== view) {
@@ -45,16 +52,19 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
     setIcon(projectIconId(spec.project?.icon))
     setFieldError(undefined)
     setFormError(undefined)
+    setSummary(false)
   }
 
   const submit = async () => {
     if (!spec || busy) return
     if (!name.trim()) {
       setFieldError('catalog.nameRequired')
+      setSummary(true)
       nameInput.current?.focus()
       return
     }
     setBusy(true)
+    setSummary(false)
     setFieldError(undefined)
     setFormError(undefined)
     try {
@@ -87,6 +97,7 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
       afterOpenChange={(open) => { if (open) nameInput.current?.focus({ cursor: 'all' }) }}
       destroyOnHidden
     >
+      {summary && fieldError === 'catalog.nameRequired' && <FormSummary labels={[t('catalog.name')]} />}
       {formError && <Alert type="error" showIcon title={t(formError)} role="alert" style={{ marginBottom: 12 }} />}
       <Form layout="vertical" onFinish={() => void submit()} aria-busy={busy}>
         <Form.Item
@@ -96,7 +107,8 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
           help={<span id={nameId + '-help'} aria-live="polite">{t(fieldError ?? view?.nameHelp ?? 'catalog.nameHelp')}</span>}
         >
           <Input ref={nameInput} id={nameId} value={name} aria-invalid={Boolean(fieldError)} aria-describedby={nameId + '-help'}
-            readOnly={busy} autoComplete="off" spellCheck={false} onChange={(event) => { setName(event.target.value); setFieldError(undefined) }} />
+            readOnly={busy} autoComplete="off" spellCheck={false} onChange={(event) => { setName(event.target.value); if (fieldError) setFieldError(event.target.value.trim() ? undefined : 'catalog.nameRequired') }}
+            onBlur={() => { if (!name.trim() && !busy) setFieldError('catalog.nameRequired') }} />
         </Form.Item>
         {view?.project && (
           <>

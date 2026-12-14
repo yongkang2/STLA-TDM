@@ -66,7 +66,7 @@ describe('Workspace shell', () => {
       expect(sidebar.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/overview', '/experiments/p1'])
       expect(screen.queryByText(/Favorites|Recent projects|收藏|最近项目/)).toBeNull()
       expect(document.querySelector('header time')?.textContent).toMatch(/^\d{4}\.\d{2}\.\d{2}$/)
-      await user.click(screen.getByRole('button', { name: locale === 'en-US' ? 'Settings' : '设置' }))
+      await user.click(screen.getByRole('button', { name: locale === 'en-US' ? 'Account menu' : '账户菜单' }))
       expect(
         await screen.findByRole('menuitem', { name: locale === 'en-US' ? 'Team approval' : '团队审批' }),
       ).toBeTruthy()
@@ -77,7 +77,7 @@ describe('Workspace shell', () => {
   it('hides Team approval for members and reuses the shared folder dialog', async () => {
     mount('/experiments/p1', 'en-US', 'member')
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    await user.click(await screen.findByRole('button', { name: 'Account menu' }))
     expect(screen.queryByRole('menuitem', { name: 'Team approval' })).toBeNull()
     await user.click(screen.getByRole('menuitem', { name: 'Shared drive' }))
     expect(await within(await screen.findByRole('dialog')).findByText('Z:\\TDM')).toBeTruthy()
@@ -135,17 +135,17 @@ describe('Workspace replacement boundaries', () => {
       expect(screen.getAllByRole('searchbox')).toHaveLength(1)
     })
     const sidebar = within(document.querySelector('aside')!)
-    await waitFor(() => expect(sidebar.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/overview', '/experiments/p1']))
+    await waitFor(() => expect(sidebar.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/overview', `/${section}/p1`]))
     const retired = /^(Import Excel|Export Excel|Consistency check|More filters|New category|New subcategory|New test|Move folder|Organization history|Favorites|Recent projects|Test Ledger|Project Resources|导入 Excel|导出 Excel|一致性检查|更多筛选|新建分类|新建子分类|新建试验|移动文件夹|组织历史|收藏|最近项目|试验台账|项目资源)$/
     expect(screen.queryAllByRole('region', { name: /^(Test Ledger|试验台账)$/ })).toHaveLength(0)
     expect(screen.queryAllByRole('button', { name: retired })).toHaveLength(0)
     expect(screen.queryAllByRole('link', { name: retired })).toHaveLength(0)
-    await userEvent.setup().click(screen.getByRole('button', { name: locale === 'en-US' ? 'Settings' : '设置' }))
+    await userEvent.setup().click(screen.getByRole('button', { name: locale === 'en-US' ? 'Account menu' : '账户菜单' }))
     const menu = await screen.findByRole('menu')
     expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual(
       locale === 'en-US'
-        ? [...(role === 'admin' ? ['Team approval', 'Recycle bin'] : []), 'Shared drive', 'Sign out']
-        : [...(role === 'admin' ? ['团队审批', '回收站'] : []), '共享盘', '退出登录'])
+        ? ['Settings', ...(role === 'admin' ? ['Team approval'] : []), 'Shared drive', 'Sign out']
+        : ['设置', ...(role === 'admin' ? ['团队审批'] : []), '共享盘', '退出登录'])
   })
   it.each(['/experiments/p1/import', '/experiments/p1/c1/t1/import', '/experiments/p1/c1/t1'])('resolves the old page %s without reviving its controls', async path => {
     mount(path)

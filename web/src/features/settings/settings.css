@@ -1,0 +1,34 @@
+/* Settings dialog (VD-091), usage tips (VD-079) and the account gear (VD-092). */
+.account-row { display: flex; align-items: center; gap: 4px; }
+.account-row > .ant-dropdown-trigger { flex: 1; min-width: 0; width: auto; }
+.account-gear { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 10px; color: var(--muted); }
+.account-gear svg, .menu-gear svg { width: 18px; height: 18px; }
+.menu-gear { display: inline-grid; place-items: center; margin-inline-end: 8px; vertical-align: middle; }
+.prototype-workspace[data-rail] .account-gear { display: none; }
+
+.settings-dialog .settings-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-lg); min-height: 320px; }
+.settings-panes { display: flex; flex-direction: column; gap: 2px; padding-inline-end: var(--space-md); border-inline-end: 1px solid #52709327; }
+.settings-pane-tab { text-align: start; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.settings-pane-tab:hover { background: #d6e3f2; }
+.settings-pane-tab[aria-selected="true"] { background: #d6e3f2; color: var(--brand); font-weight: 600; }
+.settings-pane-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.settings-panel h3 { margin: 0 0 var(--space-md); font-size: 16px; font-weight: 600; }
+.settings-panel .pane-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: var(--space-xs); margin-top: var(--space-lg); }
+
+.setting-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-md); }
+.setting-label { margin: 0; font-weight: 600; }
+.setting-help { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.setting-denied { margin: var(--space-sm) 0 0; padding: 8px 12px; border-radius: 8px; background: #fff3dc; color: #6b4300; font-size: 13px; }
+
+.tip-list { display: grid; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; }
+.tip-list li { display: flex; justify-content: space-between; gap: var(--space-md); align-items: flex-start; }
+.tip-state { flex: none; color: var(--muted); font-size: 12px; }
+
+.inline-tip { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); margin: var(--space-xs) 0; padding: 8px 12px; border: 1px solid #56739126; border-radius: 10px; background: #e8f0fa; color: var(--text); font-size: 13px; line-height: 1.5; }
+.inline-tip p { margin: 0; }
+.inline-tip .glass-button { flex: none; }
+
+@media (max-width: 680px) {
+  .settings-dialog .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  .settings-panes { flex-direction: row; flex-wrap: wrap; padding: 0 0 var(--space-sm); border: 0; border-bottom: 1px solid #52709327; }
+}

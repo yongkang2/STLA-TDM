@@ -1,3 +1,4 @@
+import { RollingNumber, RollingText } from '../../app/RollingNumber.tsx'
 import { Button, Select } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -108,6 +109,15 @@ export function OverviewPage() {
   const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(month)
   const dayTitle = new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric', weekday: 'long' }).format(selected)
   const expanded = expandedActivity === selectedKey
+  // One sentence under the month title: the month's changes and how many of each kind (VD-101).
+  const monthItems = items.filter((item) => sameMonth(new Date(item.at), month))
+  const monthSummary = !result ? '' : monthItems.length === 0
+    ? t('overview.monthNone')
+    : t('overview.monthSummary', {
+      count: monthItems.length,
+      detail: kinds.map((kind) => ({ kind, n: monthItems.filter((item) => item.kind === kind).length }))
+        .filter(({ n }) => n > 0).map(({ kind, n }) => `${t(`overview.legend.${kind}`)} ${n}`).join(' · '),
+    })
 
   return (
     <div className="overview">
@@ -140,13 +150,14 @@ export function OverviewPage() {
             <div className="calendar-nav">
               <button type="button" className="ghost" onClick={() => choose(new Date(today.getFullYear(), today.getMonth(), today.getDate()), false)}>{t('overview.today')}</button>
               <button type="button" className="ghost icon" aria-label={t('overview.prevMonth')} onClick={() => shift(-1)}>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m15 6-6 6 6 6" /></svg>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="m15 6-6 6 6 6" /></svg>
               </button>
               <button type="button" className="ghost icon" aria-label={t('overview.nextMonth')} onClick={() => shift(1)}>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m9 6 6 6-6 6" /></svg>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="m9 6 6 6-6 6" /></svg>
               </button>
             </div>
           </div>
+          <p className="calendar-summary" role="status">{monthSummary}</p>
           <Calendar month={month} selected={selected} today={today} days={days} focusSelected={focusSelected} onSelect={choose} />
           <ul className="calendar-legend">
             {kinds.map((kind) => (
@@ -155,7 +166,7 @@ export function OverviewPage() {
           </ul>
         </section>
         <section className="activity-pane" role="region" aria-label={t('overview.activity')} aria-busy={!result}>
-          <div className="activity-heading"><h2>{t('overview.activity')}</h2><span>{t('overview.changeCount', { count: dayItems.length })}</span></div>
+          <div className="activity-heading"><h2>{t('overview.activity')}</h2><span><RollingText format={(n) => t('overview.changeCount', { count: n })} values={[dayItems.length]} /></span></div>
           <p className="activity-date">{dayTitle}</p>
           {!result ? (
             <p className="activity-empty" role="status">{t('common.loading')}</p>
@@ -190,7 +201,7 @@ export function OverviewPage() {
       </div>
       <section className="project-cards" role="region" aria-label={t('overview.projects')}>
         <div className="files-actions">
-          <h2>{t('overview.projects')} <small>{projects.length}</small></h2>
+          <h2>{t('overview.projects')} <small><RollingNumber value={projects.length} /></small></h2>
           <Button onClick={() => setDialog(projectCreateDialog(createProject, (project) => { void navigate(`/experiments/${project.id}`) }))}>
             {t('catalog.newVehicle')}
           </Button>
@@ -206,7 +217,7 @@ export function OverviewPage() {
                 <span className="project-card-text">
                   <span className="project-card-name">{project.name}</span>
                   <span className="project-card-count project-card-description">{project.description || t('project.noDescription')}</span>
-                  <span className="project-card-count">{t('overview.summary', { records: project.recordCount ?? 0, files: project.fileCount ?? 0 })}</span>
+                  <span className="project-card-count"><RollingText format={(a, b) => t('overview.summary', { records: a, files: b })} values={[project.recordCount ?? 0, project.fileCount ?? 0]} /></span>
                   <span className="project-card-count">{project.updatedAt ? t('overview.updated', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(project.updatedAt)) }) : t('overview.noUpdate')}</span>
                 </span>
               </Link>

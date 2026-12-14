@@ -1,0 +1,67 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 菜单和操作对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif;color:#1c2940;height:100vh;overflow:hidden;background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+.main{margin-right:350px;padding:16px 20px}
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:10px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #ffffff99;border-radius:21px;padding:6px 16px}
+.bar .sp{flex:1}.ib{position:relative;width:30px;height:30px;border:0;background:none;border-radius:9px;color:#40546d;cursor:pointer;display:grid;place-items:center}.ib:hover{background:#ffffffaa}
+body[data-m4=b] .ib::after{content:"";position:absolute;inset:-3px}
+body[data-m4=b] .ib.show-hit{outline:1px dashed #243882aa;outline-offset:3px}
+.pri{background:#243882;color:#fff;border:0;border-radius:10px;padding:5px 16px;font:inherit;cursor:pointer}
+.wrap{border:1px solid #dee6ee;border-radius:14px;background:#fcfdff;overflow:hidden}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 12px;text-align:left;border-bottom:1px solid #eef2f7;font-weight:400}th{font-size:12px;color:#40546d;background:#f4f7fb}
+tbody tr:hover td{background:#2438820d}tbody tr.ctx td{background:#e1e9f7}
+.note{font-size:12px;color:#40546d}
+.menu{position:fixed;display:none;min-width:190px;padding:5px;background:#f2f7fcf2;backdrop-filter:blur(14px) saturate(125%);border:1px solid #ffffffcc;border-radius:12px;box-shadow:0 10px 30px #24388238;z-index:20}
+.menu.on{display:block}
+.mi{display:flex;gap:9px;align-items:center;padding:6px 10px;border-radius:8px;cursor:pointer;color:#1c2940}.mi:hover{background:#243882;color:#fff}
+.mi svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+body:not([data-m2=b]) .mi svg{display:none}
+.mi.dis{color:#8794a6;cursor:default}.mi.dis:hover{background:none;color:#8794a6}
+.mi.dng{color:#b3261e}.mi.dng:hover{background:#b3261e;color:#fff}
+.sep{height:1px;background:#1c294022;margin:4px 6px}
+.mi .why{font-size:12px;margin-left:auto;opacity:.8}
+.panel{position:fixed;right:14px;top:14px;width:330px;max-height:calc(100vh - 28px);overflow:auto;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:30}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+.hint{margin-top:10px}
+</style></head><body data-m1="a" data-m2="a" data-m3="a" data-m4="a">
+<div class="main">
+ <div class="bar"><b>整车冷启动 / 文件</b><span class="sp"></span>
+  <button class="ib show-hit" title="折叠侧栏（悬停提示）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M3 5h18v14H3z M9 5v14"/></svg></button>
+  <button class="pri">登记新试验</button></div>
+ <p class="note">在下面的行上点右键（M1 选 B 或 C 时才有菜单）。右侧面板里的「M4」会显示工具栏按钮的虚线点击范围。</p>
+ <div class="wrap"><table><thead><tr><th>文件名</th><th>大小</th><th>上传人</th><th>状态</th></tr></thead><tbody id="tb"></tbody></table></div>
+ <p class="note hint" id="sel"></p>
+</div>
+<div class="menu" id="menu"></div>
+<div class="panel"><h3>菜单和操作对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">M1 右键菜单（文件行、登记表行、侧栏项目）</b><button data-k="m1" data-v="a" class="on">A 不加，保持现有「…」菜单</button><button data-k="m1" data-v="b">B 加右键菜单，内容和「…」菜单一致</button><button data-k="m1" data-v="c">C 加，并支持多选后右键（批量下载、移动）</button></div>
+<div class="g"><b class="l">M2 菜单项图标</b><button data-k="m2" data-v="a" class="on">A 文字菜单，无图标</button><button data-k="m2" data-v="b">B 同组全有图标（线宽 1.65）</button></div>
+<div class="g"><b class="l">M3 需要进一步输入的菜单项加省略号（移动…、重命名…）</b><button data-k="m3" data-v="a" class="on">A 不加</button><button data-k="m3" data-v="b">B 加省略号</button></div>
+<div class="g"><b class="l">M4 工具栏图标按钮点击范围（视觉不变）</b><button data-k="m4" data-v="a" class="on">A 保持 30 px</button><button data-k="m4" data-v="b">B 透明热区外扩到 36 px</button></div>
+<p style="margin:6px 0 0;color:#40546d">我直接定的规则：右键菜单最多约 5 项、分组不超过 3 组、危险项（移入回收站）在最后用红字并保留确认框；右键菜单隐藏不适用项，「…」菜单和账号菜单里不可用项灰显并写原因；右键菜单不显示快捷键；每个视图只有一个深蓝主按钮，取消用次要按钮；菜单项用动词开头，不超过一层子菜单；账号菜单保持现有项目顺序。冲突说明：Apple 说工具栏标题不要用应用名，但面包屑你已确认保留「STLA-TDM /」，所以不改。</p></div>
+<script>
+const B=document.body,M=document.getElementById('menu');
+const ic={dl:'<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',mv:'<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3zM12 13h6m-2-2 2 2-2 2"/></svg>',rn:'<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>',cp:'<svg viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15V4h11"/></svg>',tr:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'};
+const files=[['冷启动低温曲线.xlsx','2.4 MB','李工','已同步'],['A-0417_report.pdf','860 KB','王工','待同步'],['怠速振动_原始数据.7z','48 MB','陈工','已同步'],['标定记录.docx','120 KB','李工','已同步']];
+let last=null;const picked=new Set();
+const tb=document.getElementById('tb');
+files.forEach((f,i)=>{const tr=document.createElement('tr');tr.innerHTML=f.map(x=>'<td>'+x+'</td>').join('');
+ tr.onclick=e=>{if(B.dataset.m1==='c'&&(e.ctrlKey||e.metaKey)){picked.has(i)?picked.delete(i):picked.add(i)}else{picked.clear();picked.add(i)}paint()};
+ tr.oncontextmenu=e=>{if(B.dataset.m1==='a')return;e.preventDefault();if(!picked.has(i)||B.dataset.m1!=='c'){picked.clear();picked.add(i)}paint();open(e,i)};tb.appendChild(tr)});
+function paint(){[...tb.children].forEach((t,i)=>t.className=picked.has(i)?'ctx':'');document.getElementById('sel').textContent=B.dataset.m1==='c'?'提示：按住 Ctrl 点击可多选，再右键。已选 '+picked.size+' 项。':''}
+function open(e,i){const dots=B.dataset.m3==='b'?'…':'';const multi=picked.size>1;const pend=files[i][3]==='待同步';
+ let h='';
+ h+=`<div class="mi">${ic.dl}${multi?'下载所选 '+picked.size+' 项':'下载'}</div>`;
+ h+=`<div class="mi">${ic.mv}移动${dots}</div>`;
+ if(!multi){h+=`<div class="mi">${ic.rn}重命名${dots}</div><div class="mi">${ic.cp}复制路径</div>`}
+ h+=`<div class="sep"></div><div class="mi dng">${ic.tr}${multi?'移入回收站':'移入回收站'}${dots}</div>`;
+ M.innerHTML=h;M.style.left=Math.min(e.clientX,innerWidth-380)+'px';M.style.top=Math.min(e.clientY,innerHeight-220)+'px';M.classList.add('on')}
+addEventListener('click',()=>M.classList.remove('on'));
+document.querySelectorAll('.panel button[data-k]').forEach(b=>b.onclick=e=>{e.stopPropagation();B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button[data-k]').forEach(x=>x.classList.toggle('on',x===b));if(b.dataset.k==='m1'){picked.clear();paint()}});
+</script></body></html>

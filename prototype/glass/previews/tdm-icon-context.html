@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STLA-TDM · 图标在真实界面里的对照（离线预览，示例数据）</title>
+<style>
+@font-face { font-family:'Encode Sans'; src:url('../../../web/public/fonts/EncodeSans.ttf'); font-weight:100 900; }
+:root { --font:'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif; --brand:#243882; --text:#1c2940; --muted:#40546d; --edge:#5674932c; --divider:#e6ebf1; --sw:1.65; --ny:0px; }
+* { box-sizing:border-box; }
+body { margin:0; min-height:100vh; font:14px/1.55 var(--font); color:var(--text); background:radial-gradient(ellipse at -10% -13%, #9fb8d6 0%, #c2d6e6eb 24%, transparent 59%), radial-gradient(ellipse at 100% 20%, #e1e9f2, transparent 56%), #f1f4f7; background-attachment:fixed; }
+svg.i { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:var(--sw); stroke-linecap:round; stroke-linejoin:round; }
+svg.i.nudge { transform:translateY(var(--ny)); }
+.sidebar { position:fixed; inset:12px auto 12px 12px; width:238px; padding:0 9px 8px; border-radius:21px; background:linear-gradient(148deg,#ffffff36,#f7fbff26 43%,#e7f1fa33 76%,#ffffff30), #f1f6faed; box-shadow:inset 0 0 0 1px var(--edge), 0 19px 34px -14px #29415f45; backdrop-filter:blur(8px); display:flex; flex-direction:column; }
+.wordmark { height:80px; display:flex; align-items:center; padding-left:10px; letter-spacing:.3em; font-weight:600; font-size:13px; }
+.nav a { display:flex; align-items:center; gap:10px; min-height:42px; padding:0 12px; border-radius:10px; color:var(--muted); text-decoration:none; }
+.nav a[aria-current] { color:var(--brand); font-weight:650; background:linear-gradient(100deg,#aab9e3b8,#c1ccef9c); }
+.nav .sub { margin-left:16px; }
+.account { margin-top:auto; border-top:1px solid var(--divider); height:50px; display:flex; align-items:center; gap:10px; padding-top:9px; color:var(--muted); }
+.avatar { width:32px; height:32px; border-radius:10px; background:#dce5f8; color:var(--brand); display:grid; place-items:center; font-weight:650; }
+.topbar { position:fixed; top:12px; left:274px; right:40px; height:51px; padding:0 14px 0 20px; border-radius:21px; display:flex; align-items:center; gap:8px; background:linear-gradient(180deg,#ffffff24,#ffffff0d 11%,#bed3e216 89%,#ffffff11), #e6f0fa18; box-shadow:inset 0 0 0 1px var(--edge), 0 12px 24px -17px #29466836; backdrop-filter:blur(1.5px) saturate(125%); color:var(--muted); font-size:13px; }
+.topbar .sp { flex:1; }
+.tbtn { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; border-radius:11px; border:1px solid #5674932c; background:#ffffff55; color:var(--text); font:inherit; font-size:13px; cursor:pointer; }
+.tbtn.primary { background:var(--brand); border-color:var(--brand); color:#fff; }
+main { margin-left:274px; padding:89px 40px 140px 0; }
+h1 { margin:0; font-size:34px; font-weight:670; display:flex; gap:14px; align-items:center; }
+.tile { width:44px; height:44px; border-radius:12px; background:#dce5f8; color:var(--brand); display:grid; place-items:center; } .tile svg { width:24px; height:24px; }
+.panel { margin-top:22px; background:#fcfdff; border:1px solid var(--divider); border-radius:16px; overflow:hidden; }
+.tools { display:flex; gap:8px; align-items:center; padding:14px 20px; } .tools .sp { flex:1; }
+.search { display:flex; align-items:center; gap:8px; height:34px; padding:0 12px; border:1px solid #cbd6e1; border-radius:10px; color:var(--muted); width:240px; }
+table { width:100%; border-collapse:collapse; } th { text-align:left; font-weight:500; color:var(--muted); font-size:12px; padding:10px 20px; background:#f4f6f9; }
+td { padding:13px 20px; border-top:1px solid var(--divider); } td:first-child { font-weight:600; } td a { color:var(--brand); } td .att { display:inline-flex; gap:5px; align-items:center; color:var(--muted); }
+td .more { color:var(--muted); border:0; background:0; cursor:pointer; padding:4px; }
+.pill { display:inline-flex; align-items:center; gap:5px; background:#fbf1d9; color:#7a4e00; border-radius:6px; padding:2px 8px; font-size:12px; }
+.pill svg { width:13px; height:13px; }
+.scrim { position:fixed; inset:0; background:rgb(34 54 75 / 19%); opacity:0; pointer-events:none; transition:opacity 150ms; z-index:20; }
+.drawer { position:fixed; z-index:21; top:12px; right:12px; bottom:12px; width:min(420px,calc(100vw - 24px)); border-radius:21px; padding:20px 22px; background:linear-gradient(148deg,#ffffff36,#f7fbff26 43%,#e7f1fa33 76%,#ffffff30), #f1f6faed; box-shadow:inset 0 0 0 1px var(--edge), 0 20px 60px #1c34503a; backdrop-filter:blur(8px); translate:110% 0; transition:translate 300ms cubic-bezier(.22,.9,.3,1); }
+html[data-open] .drawer { translate:0 0; } html[data-open] .scrim { opacity:1; pointer-events:auto; }
+.drawer .bar { display:flex; gap:6px; justify-content:flex-end; } .drawer h2 { margin:10px 0 2px; font-size:24px; }
+.ibtn { width:34px; height:34px; display:grid; place-items:center; border-radius:10px; border:1px solid #5674932c; background:#ffffff66; color:var(--text); cursor:pointer; }
+dl { display:grid; grid-template-columns:100px 1fr; gap:10px 12px; margin:18px 0 0; } dt { color:var(--muted); } dd { margin:0; }
+#panel { position:fixed; z-index:40; right:16px; bottom:16px; width:330px; padding:12px; background:#f8fbfe; border:1px solid #aebfd1; border-radius:12px; box-shadow:0 9px 25px #203b6030; font-size:13px; }
+#panel strong { display:block; margin:8px 2px 5px; font-size:12px; } #panel strong:first-child { margin-top:0; }
+#panel div { display:flex; flex-wrap:wrap; gap:5px; } #panel button { padding:5px 9px; border:1px solid #bdcbd9; border-radius:7px; background:#fff; font:inherit; cursor:pointer; }
+#panel button[aria-pressed="true"] { background:#e4eefb; border-color:#708eaf; font-weight:650; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3.5 6.5h5l2 2h10v10h-17z"/></symbol>
+<symbol id="overview" viewBox="0 0 24 24"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M5 19h14"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></symbol>
+<symbol id="attach" viewBox="0 0 24 24"><path d="m8 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9"/></symbol>
+<symbol id="more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="18.5" cy="12" r=".6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="rename" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5a2.1 2.1 0 0 1 3 3L8 19z M14 7l3 3"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+<symbol id="move" viewBox="0 0 24 24"><path d="M3.5 6.5h5l2 2h10v10h-17z M12 11v5m-2.4-2.4L12 16l2.4-2.4"/></symbol>
+<symbol id="vehicle" viewBox="0 0 24 24"><path d="m5 10 1.6-4h10.8l1.6 4M4 17v2m16-2v2M5 10h14a2 2 0 0 1 2 2v5H3v-5a2 2 0 0 1 2-2Z"/><path d="M6.5 13.5h1m9 0h1"/></symbol>
+<symbol id="alert-line" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5m0 3v.3"/></symbol>
+<symbol id="alert-fill" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor" stroke="none"/><path d="M12 7.5v5.5m0 3v.3" stroke="#fbf1d9" stroke-width="2"/></symbol>
+</defs></svg>
+<aside class="sidebar"><div class="wordmark">STELLANTIS</div>
+<nav class="nav"><a href="#"><svg class="i"><use href="#overview"/></svg>概览</a><a href="#"><svg class="i"><use href="#folder"/></svg>项目</a><a class="sub" href="#"><svg class="i"><use href="#vehicle"/></svg>BEV 能耗验证</a><a class="sub" href="#" aria-current="page"><svg class="i"><use href="#vehicle"/></svg>PHEV 排放标定</a></nav>
+<div class="account"><span class="avatar">演</span>演示工程师</div></aside>
+<header class="topbar"><span>STLA-TDM / PHEV 排放标定</span><span class="sp"></span>
+<button class="tbtn"><svg class="i nudge"><use href="#download"/></svg>导出</button>
+<button class="tbtn primary"><svg class="i nudge"><use href="#plus"/></svg>新建登记</button></header>
+<main>
+<h1><span class="tile"><svg class="i"><use href="#vehicle"/></svg></span>PHEV 排放标定</h1>
+<div class="panel"><div class="tools"><div class="search"><svg class="i"><use href="#search"/></svg>搜索记录</div><span class="sp"></span><button class="tbtn"><svg class="i nudge"><use href="#plus"/></svg>新建文件夹</button></div>
+<table><thead><tr><th>车辆标识</th><th>试验名称</th><th>附件</th><th>有效性</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+</main>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer"><div class="bar"><button class="ibtn" title="重命名"><svg class="i"><use href="#rename"/></svg></button><button class="ibtn" title="移动到"><svg class="i"><use href="#move"/></svg></button><button class="ibtn" title="删除"><svg class="i"><use href="#trash"/></svg></button><button class="ibtn" id="close" title="关闭"><svg class="i"><use href="#close"/></svg></button></div>
+<h2>低温冷启动</h2><div style="color:var(--muted);font-size:12px">试验登记</div>
+<dl><dt>车辆标识</dt><dd>DEMO-PHEV-003</dd><dt>有效性</dt><dd><span class="pill state"><svg class="i"><use href="#alert-line"/></svg>待判定</span></dd><dt>附件</dt><dd><span class="att" style="display:inline-flex;gap:5px"><svg class="i"><use href="#attach"/></svg>3 个文件</span></dd></dl></aside>
+<section id="panel">
+<strong>线条粗细（全部图标一起变）</strong><div id="sw"><button data-v="1.4">更细 1.4</button><button data-v="1.65">现用 1.65</button><button data-v="1.8">更粗 1.8</button></div>
+<strong>「新建登记」「导出」的图标视觉居中微调</strong><div id="ny"><button data-v="0">关</button><button data-v="-.6">开</button></div>
+<strong>提示图标（看抽屉里的「待判定」）</strong><div id="al"><button data-v="alert-line">线性</button><button data-v="alert-fill">实心（现状）</button></div>
+<strong>抽屉</strong><div><button id="toggle">打开 / 关闭（Esc 关闭）</button></div>
+</section>
+<script>
+const rows=[['DEMO-PHEV-003','低温冷启动',3],['DEMO-PHEV-002','WLTC 常温冷启动',1],['DEMO-PHEV-002','催化器起燃标定',0],['DEMO-PHEV-004','荷电维持模式复测',2]];
+const ic=n=>`<svg class="i"><use href="#${n}"/></svg>`;
+document.getElementById('rows').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td><a>${r[1]}</a></td><td>${r[2]?`<span class="att">${ic('attach')}${r[2]}</span>`:'—'}</td><td><span class="pill state">${ic('alert-line')}待判定</span></td><td><button class="more">${ic('more')}</button></td></tr>`).join('');
+const root=document.documentElement;
+function grp(id,fn,def){const g=document.getElementById(id);g.querySelectorAll('button').forEach(b=>b.onclick=()=>{g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));fn(b.dataset.v);});g.querySelectorAll('button')[def].click();}
+grp('sw',v=>root.style.setProperty('--sw',v),1);
+grp('ny',v=>root.style.setProperty('--ny',v+'px'),0);
+grp('al',v=>document.querySelectorAll('.state use').forEach(u=>u.setAttribute('href','#'+v)),0);
+const t=()=>root.toggleAttribute('data-open');
+['toggle','close','scrim'].forEach(i=>document.getElementById(i).onclick=t);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')root.removeAttribute('data-open')});
+root.setAttribute('data-open','');
+</script>
+</body>
+</html>

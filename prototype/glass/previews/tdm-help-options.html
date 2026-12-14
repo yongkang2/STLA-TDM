@@ -1,0 +1,58 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 帮助与引导对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+.stage{padding:20px 24px;margin-right:350px;max-width:820px}
+.card{background:#fcfdff;border:1px solid #dee6ee;border-radius:14px;padding:14px 16px;margin-bottom:12px;position:relative}
+.card h3{margin:0 0 4px;font-size:15px}.note{margin:0 0 10px;font-size:12px;color:#40546d}
+.btn{font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:9px;padding:4px 14px;cursor:pointer}
+.field{display:flex;align-items:center;gap:6px;margin-bottom:6px}.field label{font-weight:600}
+.q{display:none;width:20px;height:20px;border-radius:50%;border:1.65px solid #243882;color:#243882;background:none;font-size:12px;cursor:pointer;padding:0;position:relative}
+body[data-h1=b] .q{display:inline-block}
+.pop{display:none;position:absolute;left:24px;top:24px;width:260px;background:#fff;border:1px solid #c5d3e3;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:400;color:#40546d;box-shadow:0 8px 22px #24388233;z-index:3}
+.q:focus .pop,.q:hover .pop{display:block}
+.inl{font-size:12px;color:#40546d;margin:2px 0 8px}body[data-h1=b] .inl{display:none}
+.tip{display:none;align-items:flex-start;gap:10px;background:#e6f0fa8c;border:1px solid #243882;border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:13px}
+body[data-h2=b] .tip{display:flex}.tip button{font:inherit;font-size:12px;border:0;background:none;color:#243882;cursor:pointer;margin-left:auto;white-space:nowrap}
+.tour{display:none;position:fixed;inset:0;background:#1c294055;align-items:center;justify-content:center;z-index:8}
+.tour.on{display:flex}.tour div{background:#fff;border-radius:14px;padding:18px 22px;width:340px}
+.ib{width:32px;height:32px;border-radius:9px;border:1px solid #c5d3e3;background:#fff;cursor:pointer;position:relative;font-size:15px;color:#243882}
+body[data-h3=b] .ib:hover::after,body[data-h3=b] .ib:focus::after{content:attr(data-t);position:absolute;top:36px;left:0;background:#1c2940;color:#fff;font-size:12px;padding:3px 8px;border-radius:6px;white-space:nowrap;z-index:3}
+.hrow{display:none;margin-top:8px;font-size:12px}body[data-h4=b] .hrow{display:block}
+.hrow ul{margin:4px 0 0;padding-left:18px;color:#40546d}
+.panel{position:fixed;right:14px;top:14px;width:330px;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-h1="a" data-h2="a" data-h3="a" data-h4="a">
+<div class="stage">
+ <div class="card"><h3>H1 字段说明放哪里</h3><p class="note">以登记页为例。</p>
+  <div class="field"><label>项目名称</label><button class="q" aria-label="说明">?<span class="pop">同时用作共享盘上的目录名，不能包含 \ / : * ? " &lt; &gt; |</span></button></div>
+  <div class="inl">同时用作共享盘上的目录名，不能包含 \ / : * ? " &lt; &gt; |</div>
+  <input style="width:60%;padding:5px 8px;border:1px solid #c5d3e3;border-radius:8px;font:inherit" value="A-0417 冷启动">
+ </div>
+ <div class="card"><h3>H2 首次使用提示</h3><p class="note">首次进入资料页时出现一条，关闭后不再出现。</p>
+  <div class="tip"><span>可以把文件或文件夹直接拖到这里上传。</span><button onclick="this.parentNode.style.display='none'">知道了</button></div>
+  <button class="btn" id="tour">看看 B 之外的 C：一次性三步引导</button>
+ </div>
+ <div class="card"><h3>H3 图标按钮的文字提示</h3><p class="note">悬停或键盘聚焦到图标按钮上试试。</p>
+  <button class="ib" data-t="下载所选（Ctrl+D）" aria-label="下载">↓</button> <button class="ib" data-t="移动到文件夹" aria-label="移动">⇄</button> <button class="ib" data-t="回收站" aria-label="回收站">▢</button></div>
+ <div class="card"><h3>H4 设置里的「使用提示」</h3><p class="note">设置页内。</p><button class="btn">设置</button>
+  <div class="hrow"><b>使用提示</b><ul><li>拖拽上传文件（已读）</li><li>Alt+↑↓ 调整项目顺序（未读）</li><li>多选后批量下载（未读）</li></ul><button class="btn" style="margin-top:6px;font-size:12px">重新显示全部提示</button></div></div>
+</div>
+<div class="tour" id="tw"><div><b>第 1 / 3 步：登记</b><p>在项目里点「新建记录」，只需填车辆标识和试验名称。</p><button class="btn" onclick="tw.classList.remove('on')">跳过</button> <button class="btn" onclick="tw.classList.remove('on')">下一步</button></div></div>
+<div class="panel"><h3>帮助与引导对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">H1 字段说明</b><button data-k="h1" data-v="a" class="on">A 行内常驻文字（现状）</button><button data-k="h1" data-v="b">B 「?」点开小气泡</button></div>
+<div class="g"><b class="l">H2 新手引导</b><button data-k="h2" data-v="a" class="on">A 不做</button><button data-k="h2" data-v="b">B 首次进入功能时一条可关提示</button><button onclick="tw.classList.add('on')">C 一次性三步引导</button></div>
+<div class="g"><b class="l">H3 图标按钮文字提示</b><button data-k="h3" data-v="a" class="on">A 不加</button><button data-k="h3" data-v="b">B 悬停/聚焦显示名称与快捷键</button></div>
+<div class="g"><b class="l">H4 设置里的「使用提示」页</b><button data-k="h4" data-v="a" class="on">A 不加</button><button data-k="h4" data-v="b">B 加，可重看已关提示</button></div>
+</div>
+<script>
+const tw=document.getElementById('tw');
+document.querySelectorAll('.panel button[data-k]').forEach(b=>b.onclick=()=>{document.body.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button[data-k]').forEach(x=>x.classList.toggle('on',x===b))});
+document.getElementById('tour').onclick=()=>tw.classList.add('on');
+</script></body></html>

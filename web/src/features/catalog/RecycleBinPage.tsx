@@ -1,4 +1,6 @@
-import { Alert, Button, Spin } from 'antd'
+import { Button } from 'antd'
+import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
+import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { newOperationId } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
@@ -92,7 +94,7 @@ export function RecycleBinPage() {
       {notice && <Alert role="status" showIcon type="success" title={t('recycle.restored', { name: notice })} />}
       {failure && <Alert role="alert" showIcon type="error" title={t(failure)}
         action={<Button onClick={() => { setFailure(undefined); setAttempt((value) => value + 1) }}>{t('common.retry')}</Button>} />}
-      {bin ? <>{group(bin.projects, false)}{group(bin.records, true)}</> : !failure && <Spin aria-label={t('common.loading')} />}
+      {bin ? <>{group(bin.projects, false)}{group(bin.records, true)}</> : !failure && <LoadingSkeleton />}
     </div>
   )
 }

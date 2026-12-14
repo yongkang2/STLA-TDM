@@ -1,0 +1,56 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 导览和搜索对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif;color:#1c2940;height:100vh;overflow:hidden;background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+.main{margin-right:350px;padding:18px 22px}
+h4{margin:18px 0 6px;font-size:13px;color:#40546d}
+.search{display:flex;align-items:center;gap:8px;width:420px;background:#fff;border:1px solid #c5d3e3;border-radius:12px;padding:6px 12px}
+.search input{flex:1;border:0;outline:0;font:inherit;background:none}
+.spin{width:14px;height:14px;border:2px solid #24388233;border-top-color:#243882;border-radius:50%;animation:r .7s linear infinite;visibility:hidden}.spin.on{visibility:visible}@keyframes r{to{transform:rotate(360deg)}}
+.res{margin-top:8px;width:420px;background:#fcfdff;border:1px solid #dee6ee;border-radius:12px;padding:6px 12px;min-height:90px}.res div{padding:3px 0;border-bottom:1px solid #eef2f7}
+mark{background:#243882;color:#fff;border-radius:3px;padding:0 2px}
+.crumb{display:flex;align-items:center;gap:6px;width:var(--w,520px);background:#fcfdff;border:1px solid #dee6ee;border-radius:12px;padding:6px 12px;color:#40546d;white-space:nowrap;overflow:hidden}
+.crumb a{color:#243882;cursor:pointer}.crumb .cur{color:#1c2940;font-weight:600}
+.more{border:0;background:#ffffffaa;border-radius:7px;color:#243882;cursor:pointer;padding:0 8px;font:inherit;position:relative}
+.pop{display:none;position:absolute;top:26px;left:0;background:#f2f7fcf2;border:1px solid #ffffffcc;border-radius:10px;box-shadow:0 8px 24px #24388238;padding:4px;z-index:5}.pop.on{display:block}.pop div{padding:4px 12px;color:#243882;border-radius:7px}.pop div:hover{background:#243882;color:#fff}
+.note{font-size:12px;color:#40546d}
+.panel{position:fixed;right:14px;top:14px;width:330px;max-height:calc(100vh - 28px);overflow:auto;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-n1="a" data-n2="a">
+<div class="main">
+ <h4>N1 搜索框（输入「冷启」「振动」试试）</h4>
+ <div class="search"><span>⌕</span><input id="q" placeholder="在「整车冷启动」中搜索试验和文件"><span class="spin" id="sp"></span></div>
+ <p class="note" id="hint"></p>
+ <div class="res" id="res"><span class="note">结果显示在这里</span></div>
+ <h4>N2 资源路径很长时（拖动下面滑块缩窄宽度）</h4>
+ <input type="range" id="w" min="260" max="640" value="560" style="width:300px">
+ <div class="crumb" id="crumb" style="--w:560px"></div>
+</div>
+<div class="panel"><h3>导览和搜索对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">N1 搜索触发方式</b><button data-k="n1" data-v="a" class="on">A 提交式（按 Enter 或点搜索）保持现状</button><button data-k="n1" data-v="b">B 输入停顿约 0.3 秒后自动搜索，Enter 立即搜索，有小转圈</button></div>
+<div class="g"><b class="l">N2 文件夹路径过长</b><button data-k="n2" data-v="a" class="on">A 保持，自动换行或横向滚动</button><button data-k="n2" data-v="b">B 中间折叠成「…」，点开显示被隐藏的上级</button></div>
+<p style="margin:6px 0 0;color:#40546d">我直接定的规则（不是选项）：搜索结果 Tokens（输入框里的筛选标签）不加，已有「全部 / 试验记录 / 项目文件」切换已够；「登记 / 文件」分段控件在项目为空或归档时也保持可点，并在页内说明为什么没有内容，不禁用；工具栏不放操作按钮，操作留在页内；侧栏不隐藏为默认，窄窗口才变抽屉（已是现状）。<br><br>冲突说明：Apple 说侧栏底部不要放关键操作，但账号行在侧栏底部是你已确认的布局，所以保持不动，我只保证窗口很矮时账号行仍可见。</p></div>
+<script>
+const B=document.body,$=i=>document.getElementById(i);
+const data=['整车冷启动低温曲线','冷启动复测报告.pdf','怠速振动_原始数据.7z','NVH 振动对比.xlsx','热管理标定记录'];
+let tm;
+function run(){const q=$('q').value.trim();$('sp').classList.remove('on');if(!q){$('res').innerHTML='<span class="note">结果显示在这里</span>';return}
+ const r=data.filter(d=>d.includes(q));$('res').innerHTML=r.length?r.map(d=>'<div>'+d.replace(q,'<mark>'+q+'</mark>')+'</div>').join(''):'<span class="note">没有匹配项</span>'}
+$('q').oninput=()=>{clearTimeout(tm);if(B.dataset.n1!=='b')return;$('sp').classList.add('on');tm=setTimeout(run,300)};
+$('q').onkeydown=e=>{if(e.key==='Enter'){clearTimeout(tm);run()}};
+function hint(){$('hint').textContent=B.dataset.n1==='b'?'B：停止输入约 0.3 秒后自动出结果。':'A：按 Enter 才出结果。'}hint();
+const path=['项目文件','2026 年','冬季','低温','整车','第三批','原始数据'];
+function crumb(){const w=+$('w').value;$('crumb').style.setProperty('--w',w+'px');
+ let items=path.map((p,i)=>i===path.length-1?'<span class="cur">'+p+'</span>':'<a>'+p+'</a>');
+ let html;
+ if(B.dataset.n2==='b'&&w<520){const hidden=path.slice(1,path.length-2);html=items[0]+' / <span style="position:relative"><button class="more" id="mb">…</button><div class="pop" id="pp">'+hidden.map(h=>'<div>'+h+'</div>').join('')+'</div></span> / '+items.slice(-2).join(' / ')}
+ else html=items.join(' / ');
+ $('crumb').innerHTML=html;const mb=$('mb');if(mb)mb.onclick=e=>{e.stopPropagation();$('pp').classList.toggle('on')}}
+$('w').oninput=crumb;crumb();addEventListener('click',()=>{const p=$('pp');p&&p.classList.remove('on')});
+document.querySelectorAll('.panel button[data-k]').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button[data-k]').forEach(x=>x.classList.toggle('on',x===b));hint();crumb()});
+</script></body></html>

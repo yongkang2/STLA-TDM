@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STLA-TDM</title>
+<style>
+  body { font: 14px/1.5 "Segoe UI", sans-serif; color: #1c2940; background: #dfe8f3; margin: 0; padding: 24px 24px 120px; display: grid; gap: 24px; max-width: 880px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  section { background: #ffffffb3; border: 1px solid #ffffffa0; border-radius: 14px; padding: 16px; }
+  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #243882; background: #fff; color: #243882; cursor: pointer; }
+  button.text { border: 0; background: none; padding: 2px 6px; color: #243882; }
+  .meta { font-size: 13px; color: #44546b; }
+  mark { padding: 0 2px; border-radius: 3px; background: #243882; color: #fff; }
+  .search { position: relative; width: 300px; }
+  .search input { width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid #56739150; border-radius: 8px; font: inherit; }
+  .recent { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; min-width: 260px; padding: 8px; border: 1px solid #ffffffa0; border-radius: 14px; background: #f1f6fae6; backdrop-filter: blur(14px); box-shadow: 0 8px 24px #1c294029; }
+  .recent[hidden] { display: none; }
+  .recent .head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #44546b; padding: 0 4px 4px; }
+  .recent li button { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 6px 8px; }
+  .recent li button:hover, .recent li button:focus-visible { background: #d6e3f2; }
+  .recent ul { list-style: none; margin: 0; padding: 0; }
+  .switch { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; background: #e3ebf5; margin: 8px 0; }
+  .switch button { border: 0; background: none; color: inherit; }
+  .switch button span { color: #44546b; }
+  .switch button[aria-pressed=true] { background: #fff; font-weight: 600; box-shadow: 0 1px 3px #1c29402e; }
+  ul.results { list-style: none; padding: 0; margin: 0; } ul.results li { padding: 4px 0; }
+  .cal { max-width: 420px; }
+  .cal-head { display: flex; justify-content: space-between; align-items: center; }
+  .cal-head h3 { margin: 0; font-size: 24px; }
+  .summary { margin: 2px 0 8px; font-size: 13px; color: #44546b; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .grid .wd { text-align: center; font-size: 12px; color: #44546b; }
+  .day { display: grid; justify-items: center; gap: 2px; height: 42px; border: 0; border-radius: 9px; background: none; color: inherit; padding: 4px; }
+  .day[aria-pressed=true] { background: #243882; color: #fff; }
+  .day.out { color: #a3aaba; } .day.today b { text-decoration: underline; }
+  .dots { display: flex; gap: 3px; height: 6px; } .dots i { width: 6px; height: 6px; border-radius: 50%; display: block; }
+  .k0 { background: #243882; } .k1 { background: #1f8a5b; } .k2 { background: #b26a00; } .k3 { background: #8a3a9a; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 8px 0; } dt { color: #44546b; } dd { margin: 0; }
+  .alert { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 10px; background: #fde8e8; color: #7a1f1f; }
+  label { display: grid; gap: 4px; margin-bottom: 8px; } label input { padding: 6px 10px; border: 1px solid #56739150; border-radius: 8px; font: inherit; }
+  .actions { display: flex; gap: 8px; align-items: center; } .actions .revert { margin-right: auto; }
+  .actions [hidden] { display: none; }
+  #toasts { position: fixed; top: 16px; right: 16px; z-index: 50; display: grid; gap: 8px; }
+  .toast { margin: 0; padding: 10px 14px; max-width: 360px; background: #1c2940; color: #fff; font-size: 13px; border-radius: 8px; box-shadow: 0 6px 20px #1c294047; }
+  .toast button { margin-left: 12px; border: 0; background: none; color: #bcd0ff; font-weight: 600; text-decoration: underline; padding: 0; }
+</style>
+</head>
+<body>
+<section><h2>R2 / R3 / R4 / R5 Search (click the box for recent searches; type a term and press Enter)</h2>
+  <div class="search" id="search">
+    <input id="q" aria-label="Search this project" placeholder="Search in A-0417 cold start" autocomplete="off">
+    <div class="recent" id="recent" role="group" aria-label="Recent searches" hidden>
+      <div class="head"><span>Recent searches</span><button class="text" id="clear">Clear</button></div>
+      <ul id="recentList"></ul>
+    </div>
+  </div>
+  <div id="resultArea" hidden>
+    <p class="meta" id="scope"></p>
+    <div class="switch" role="group" aria-label="Show" id="switch"></div>
+    <div id="groups"></div>
+  </div>
+  <p class="meta">No search shortcut is added (R1). Esc closes the recent list.</p>
+</section>
+
+<section class="cal"><h2>C1 / C2 / C3 / keyboard: calendar (focus a day, then arrows, Home, End, PageUp, PageDown)</h2>
+  <div class="cal-head"><h3 id="mt">December <small>2026</small></h3></div>
+  <p class="summary" id="sum" role="status"></p>
+  <div class="grid" id="grid" role="grid" aria-label="Activity calendar"></div>
+  <p class="meta">Colour only distinguishes the four kinds. Day cells have no tooltip; hover shows nothing.</p>
+</section>
+
+<section><h2>C4 Copy buttons (the toast confirms)</h2>
+  <dl><dt>Vehicle identifier</dt><dd>A-0417 <button class="text" data-copy="A-0417">Copy</button></dd>
+      <dt>Shared drive</dt><dd>\\server\share\TDM <button class="text" data-copy="\\server\share\TDM">Copy</button></dd></dl>
+  <div class="alert"><span>The folder is locked by another process.</span><button class="text" data-copy="The folder is locked by another process.">Copy</button></div>
+</section>
+
+<section><h2>U3 Revert changes (edit a field: the link appears; one click restores all fields)</h2>
+  <label>Vehicle identifier<input id="f1" value="A-0417" data-initial="A-0417"></label>
+  <label>Test name<input id="f2" value="Cold start low-temperature log" data-initial="Cold start low-temperature log"></label>
+  <div class="actions"><button class="text revert" id="revert" hidden>Revert changes</button><button>Cancel</button><button style="background:#243882;color:#fff">Save</button></div>
+</section>
+
+<section><h2>U4 Ctrl+Z outside text fields (mechanism demo: the product shows no undo toast yet)</h2>
+  <p class="meta">Press the button, then Ctrl+Z while the toast shows (8 s). Inside the box below Ctrl+Z stays the browser's text undo.</p>
+  <button id="demo">Show an undoable notice</button> <input aria-label="text" placeholder="type here, Ctrl+Z is native">
+  <p class="meta" id="undone"></p>
+</section>
+<div id="toasts"></div>
+<script>
+const $ = (s) => document.querySelector(s);
+function toast(msg, undo) {
+  const p = document.createElement('p'); p.className = 'toast'; p.setAttribute('role', 'status'); p.textContent = msg;
+  if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { undo(); p.remove(); }; p.append(b); p._undo = () => { undo(); p.remove(); }; }
+  $('#toasts').append(p); setTimeout(() => p.remove(), undo ? 8000 : 4000);
+}
+// Search
+const data = { records: ['A-0417 · Cold start low-temperature log', 'A-0422 · Summer cold start retest'], files: ['cold_start_log.7z', 'cold_start_curve.xlsx', 'wiring.pdf'] };
+let recent = ['A-0417', 'cold start', 'VIN 8821'], show = 'all', lastQ = '';
+const mark = (t, q) => { const terms = q.split(/\s+/).filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); return terms.length ? t.replace(new RegExp('(' + terms.join('|') + ')', 'ig'), '<mark>$1</mark>') : t; };
+const hit = (t, q) => q.toLowerCase().split(/\s+/).filter(Boolean).some(x => t.toLowerCase().includes(x));
+function drawRecent() { $('#recentList').innerHTML = recent.map(r => `<li><button>${r}</button></li>`).join(''); [...$('#recentList').querySelectorAll('button')].forEach(b => b.onclick = () => run(b.textContent)); }
+function openRecent() { $('#recent').hidden = !(recent.length && $('#q').value === ''); }
+function run(q) { q = q.trim(); $('#q').value = q; $('#recent').hidden = true; if (!q) return; recent = [q, ...recent.filter(x => x !== q)].slice(0, 5); drawRecent(); lastQ = q; draw(); }
+function draw() {
+  const q = lastQ, rs = data.records.filter(r => hit(r, q)), fs = data.files.filter(r => hit(r, q));
+  $('#resultArea').hidden = false;
+  $('#scope').textContent = `Searching in A-0417 cold start · ${rs.length + fs.length} matches`;
+  const mk = (k, l, n) => `<button aria-pressed="${show === k}" data-k="${k}">${l} <span>${n}</span></button>`;
+  $('#switch').innerHTML = mk('all', 'All', rs.length + fs.length) + mk('records', 'Test records', rs.length) + mk('files', 'Project files', fs.length);
+  [...$('#switch').children].forEach(b => b.onclick = () => { show = b.dataset.k; draw(); });
+  $('#groups').innerHTML = (show !== 'files' ? `<h3>Test records</h3><ul class="results">${rs.map(r => `<li>${mark(r, q)}</li>`).join('')}</ul>` : '') + (show !== 'records' ? `<h3>Project files</h3><ul class="results">${fs.map(r => `<li>${mark(r, q)}</li>`).join('')}</ul>` : '');
+}
+$('#q').onfocus = openRecent; $('#q').oninput = openRecent;
+$('#q').onkeydown = (e) => { if (e.key === 'Enter') run($('#q').value); if (e.key === 'Escape') $('#recent').hidden = true; };
+$('#clear').onclick = () => { recent = []; $('#recent').hidden = true; };
+$('#search').addEventListener('focusout', (e) => { if (!$('#search').contains(e.relatedTarget)) $('#recent').hidden = true; });
+$('#recent').addEventListener('mousedown', (e) => e.preventDefault());
+drawRecent();
+// Calendar
+const items = [[2026, 12, 2, 0], [2026, 12, 2, 1], [2026, 12, 2, 1], [2026, 12, 3, 3], [2026, 12, 4, 0], [2026, 11, 15, 2], [2026, 12, 9, 2]];
+const names = ['Registered', 'Uploaded', 'Edited', 'Validity changed'];
+let sel = new Date(2026, 11, 2); const today = new Date(2026, 11, 2);
+const key = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+function drawCal() {
+  const first = new Date(sel.getFullYear(), sel.getMonth(), 1), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
+  $('#mt').innerHTML = `${first.toLocaleString('en', { month: 'long' })} <small>${first.getFullYear()}</small>`;
+  const inMonth = items.filter(i => i[0] === first.getFullYear() && i[1] === first.getMonth() + 1);
+  $('#sum').textContent = inMonth.length ? `${inMonth.length} changes this month: ` + names.map((n, k) => [n, inMonth.filter(i => i[3] === k).length]).filter(x => x[1]).map(x => `${x[0]} ${x[1]}`).join(' · ') : 'No changes this month';
+  let h = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<span class="wd">${d}</span>`).join('');
+  for (let n = 0; n < 42; n++) { const d = new Date(start); d.setDate(start.getDate() + n); const ks = [...new Set(items.filter(i => key(new Date(i[0], i[1] - 1, i[2])) === key(d)).map(i => i[3]))];
+    h += `<button class="day${d.getMonth() !== first.getMonth() ? ' out' : ''}${key(d) === key(today) ? ' today' : ''}" data-d="${key(d)}" aria-pressed="${key(d) === key(sel)}" aria-label="${key(d)}" tabindex="${key(d) === key(sel) ? 0 : -1}"><b>${d.getDate()}</b><span class="dots">${ks.map(k => `<i class="k${k}"></i>`).join('')}</span></button>`; }
+  $('#grid').innerHTML = h;
+}
+$('#grid').addEventListener('click', (e) => { const b = e.target.closest('.day'); if (!b) return; const [y, m, d] = b.dataset.d.split('-').map(Number); sel = new Date(y, m - 1, d); drawCal(); });
+$('#grid').addEventListener('keydown', (e) => {
+  let t; const y = sel.getFullYear(), m = sel.getMonth(), d = sel.getDate();
+  if (e.key === 'ArrowLeft') t = new Date(y, m, d - 1); else if (e.key === 'ArrowRight') t = new Date(y, m, d + 1);
+  else if (e.key === 'ArrowUp') t = new Date(y, m, d - 7); else if (e.key === 'ArrowDown') t = new Date(y, m, d + 7);
+  else if (e.key === 'Home') t = new Date(y, m, 1); else if (e.key === 'End') t = new Date(y, m + 1, 0);
+  else if (e.key === 'PageUp' || e.key === 'PageDown') { const s = e.key === 'PageUp' ? -1 : 1; t = new Date(y, m + s, Math.min(d, new Date(y, m + s + 1, 0).getDate())); }
+  if (!t) return; e.preventDefault(); sel = t; drawCal(); $(`[data-d="${key(sel)}"]`).focus();
+});
+drawCal();
+// Copy
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { const v = b.dataset.copy; try { await navigator.clipboard.writeText(v); } catch {} toast(v.length > 48 ? 'Copied' : 'Copied ' + v); });
+// Revert
+const fields = [$('#f1'), $('#f2')];
+const sync = () => { $('#revert').hidden = !fields.some(f => f.value !== f.dataset.initial); };
+fields.forEach(f => f.oninput = sync);
+$('#revert').onclick = () => { fields.forEach(f => f.value = f.dataset.initial); sync(); };
+// Undo
+$('#demo').onclick = () => toast('Moved cold_start_log.7z to Logs.', () => { $('#undone').textContent = 'Undone.'; });
+addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey || e.altKey) return;
+  const t = e.target; if (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return;
+  const toasts = [...document.querySelectorAll('.toast')].filter(x => x._undo); if (!toasts.length) return;
+  e.preventDefault(); toasts.at(-1)._undo();
+});
+</script>
+</body>
+</html>

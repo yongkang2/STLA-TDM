@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { setUnauthenticatedHandler } from '../../api/client.ts'
+import { clearViewCache } from '../../app/viewCache.ts'
 import { getSession, login, logout, saveLocale } from '../../api/session.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { AuthContext, type AuthState, type AuthValue } from './authContext.ts'
@@ -54,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await logout()
+    clearViewCache()
     setState({ status: 'anonymous' })
   }, [])
 

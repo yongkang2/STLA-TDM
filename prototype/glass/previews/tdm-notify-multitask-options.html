@@ -1,0 +1,59 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 通知与多任务对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+.stage{padding:20px 24px;margin-right:350px;max-width:820px}
+.browser{border-radius:14px;background:#fffffff0;border:1px solid #c5d3e3;overflow:hidden;box-shadow:0 8px 28px #24388222;margin-bottom:16px}
+.tabstrip{display:flex;gap:4px;padding:8px 10px 0;background:#e9eef5}
+.tab{display:flex;align-items:center;gap:8px;max-width:230px;padding:7px 12px;border-radius:9px 9px 0 0;background:#d9e1ec;font-size:12.5px;color:#40546d;white-space:nowrap;overflow:hidden}
+.tab.cur{background:#fff;color:#1c2940}
+.tab i{width:14px;height:14px;border-radius:4px;background:#243882;flex:none}
+.tab .tt{overflow:hidden;text-overflow:ellipsis}
+.body{padding:16px}
+.card{background:#fcfdff;border:1px solid #dee6ee;border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.card h3{margin:0 0 4px;font-size:15px}.note{margin:0 0 10px;font-size:12px;color:#40546d}
+.btn{font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:9px;padding:4px 14px;cursor:pointer}
+.btn.pri{background:#243882;color:#fff}
+.sw{display:none;align-items:center;gap:10px;margin-top:8px}
+body[data-n2=b] .sw{display:flex}
+.sw input{accent-color:#243882;width:18px;height:18px}
+.toast{display:none;position:fixed;right:360px;bottom:18px;width:330px;background:#fff;border:1px solid #c5d3e3;border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px #24388238}
+.toast.on{display:block}.toast b{display:block}.toast small{color:#40546d}
+.leave{display:none;position:fixed;left:30%;top:90px;width:360px;background:#fff;border:1px solid #c5d3e3;border-radius:12px;padding:14px 16px;box-shadow:0 10px 30px #24388238}
+.leave.on{display:block}.leave p{margin:4px 0 12px;color:#40546d;font-size:13px}
+.act{display:flex;gap:8px;justify-content:flex-end}
+.prog{height:8px;border-radius:4px;background:#e1e8f2;overflow:hidden;margin:8px 0 4px}.prog i{display:block;height:100%;width:62%;background:#243882}
+.panel{position:fixed;right:14px;top:14px;width:330px;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-n1="a" data-n2="a" data-m1="a">
+<div class="stage">
+<div class="browser"><div class="tabstrip"><div class="tab cur"><i></i><span class="tt" id="t1">STLA-TDM</span></div><div class="tab"><span class="tt">共享盘说明 - Wiki</span></div></div>
+<div class="body">
+ <div class="card"><h3>N1 浏览器标签页标题</h3><p class="note">上传进行中，且有 2 项需要你处理（管理员：2 台电脑待批准）。切到别的标签页时，从标签页就能看到状态。看上面标签页的文字。</p></div>
+ <div class="card"><h3>N2 系统通知（Edge 右下角弹窗）</h3><p class="note">B：设置里有一个默认关闭的开关；打开时才请求浏览器权限，只通知三类事件。</p>
+  <div class="sw"><input type="checkbox" id="sw" aria-labelledby="swl"><label id="swl">上传完成或失败、申请被批准或拒绝、发布失败时通知我</label></div>
+  <button class="btn" id="fire" style="margin-top:8px">模拟：上传完成（页面在后台）</button></div>
+ <div class="card"><h3>M1 上传中离开页面</h3><div class="prog"><i></i></div><p class="note" style="margin:0">cold_start_log.7z · 已传 60.8 / 98.1 MB</p><button class="btn" id="close" style="margin-top:8px">模拟：关闭标签页</button></div>
+</div></div>
+</div>
+<div class="toast" id="toast" role="status"><b>STLA-TDM · 上传完成</b><span>cold_start_log.7z 已核对共享盘上的副本。</span><br><small>点击回到 A-0417</small></div>
+<div class="leave" id="leave" role="alertdialog"><b>要离开此网站吗？</b><p id="lt">上传还在进行，离开后会中断。已传的部分不会保留。</p><div class="act"><button class="btn" id="stay">留下</button><button class="btn pri" id="go">离开</button></div></div>
+<div class="panel"><h3>通知与多任务对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">N1 标签页标题显示状态</b><button data-k="n1" data-v="a" class="on">A 固定「STLA-TDM」</button><button data-k="n1" data-v="b">B 「↑ 62% · (2) STLA-TDM」</button></div>
+<div class="g"><b class="l">N2 系统通知</b><button data-k="n2" data-v="a" class="on">A 不做，只在应用内提示</button><button data-k="n2" data-v="b">B 设置里可选开启</button></div>
+<div class="g"><b class="l">M1 上传或表单未保存时关标签页</b><button data-k="m1" data-v="a" class="on">A 直接关闭</button><button data-k="m1" data-v="b">B 浏览器确认「留下 / 离开」</button></div>
+</div>
+<script>
+const B=document.body,$=i=>document.getElementById(i);
+function title(){ $('t1').textContent=B.dataset.n1==='b'?'↑ 62% · (2) STLA-TDM':'STLA-TDM' }
+document.querySelectorAll('.panel button').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));title()});
+$('fire').onclick=()=>{if(B.dataset.n2!=='b'){alert('A：不弹系统通知，回到应用后在页内看到提示。');return}if(!$('sw').checked){alert('开关未打开，不通知。');return}$('toast').classList.add('on');setTimeout(()=>$('toast').classList.remove('on'),4000)};
+$('close').onclick=()=>{if(B.dataset.m1==='b')$('leave').classList.add('on');else alert('A：标签页直接关闭，上传中断。')};
+['stay','go'].forEach(i=>$(i).onclick=()=>$('leave').classList.remove('on'));
+</script></body></html>

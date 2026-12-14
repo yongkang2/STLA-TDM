@@ -102,7 +102,9 @@ describe('Test ledger', () => {
     expect(await screen.findByText(published)).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(api.experiments).toHaveLength(2)
-    expect(api.experiments[1]).toMatchObject({ name: 'Cold start', vin: 'A1', categoryId: '', testDate: '', vehicleModel: '', executorId: '', validity: 'pending' })
+    const now = new Date()
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    expect(api.experiments[1]).toMatchObject({ name: 'Cold start', vin: 'A1', categoryId: '', testDate: today, vehicleModel: '', executorId: 'm1', validity: 'pending' })
     expect(api.calls.find((call) => call.method === 'POST' && call.url.endsWith('/experiments'))?.body).not.toHaveProperty('categoryId')
     expect(await screen.findAllByRole('button', { name: 'Cold start' })).toHaveLength(2)
   })
@@ -117,7 +119,7 @@ describe('Test ledger', () => {
     await user.type(within(dialog).getByLabelText(/试验名称/), 'Cold start')
     await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
 
-    expect(await screen.findByText('已保存在本机，尚未发布到共享盘')).toBeTruthy()
+    expect(await screen.findByText('已保存在这台电脑，尚未发布到共享盘')).toBeTruthy()
   })
 
   it('keeps the entered values after a failure and retries the same operation without a duplicate', async () => {
@@ -166,7 +168,7 @@ describe('Test ledger', () => {
     await user.type(within(dialog).getByLabelText(/试验名称/), 'Cold start')
     await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
 
-    expect(await within(dialog).findByText('该值无效。')).toBeTruthy()
+    expect(await within(dialog).findByText('请检查并修改该值。')).toBeTruthy()
   })
 
   it('lets the executing engineer judge validity', async () => {
@@ -295,14 +297,14 @@ describe('Test ledger', () => {
   it('marks a test that is saved only on this computer', async () => {
     renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, syncState: 'pending', version: 0 }] })
 
-    expect(await screen.findByText('本机已保存，等待同步')).toBeTruthy()
+    expect(await screen.findByText('这台电脑已保存，等待同步')).toBeTruthy()
   })
 
   it.each([
-    ['lock-busy', '本机已保存。共享盘正被其他同事写入，稍后自动重试。'],
-    ['shared-disconnected', '本机已保存。共享盘未连接，连接后自动同步。'],
-    ['version-conflict', '他人已先修改此记录，你的修改已保留在本机，需要处理。'],
-    ['forbidden', '你无权发布这项修改，已保留在本机，需要处理。'],
+    ['lock-busy', '这台电脑已保存。共享盘正被其他同事写入，稍后自动重试。'],
+    ['shared-disconnected', '这台电脑已保存。共享盘未连接，连接后自动同步。'],
+    ['version-conflict', '他人已先修改此记录，修改已保留在这台电脑，需要处理。'],
+    ['forbidden', '你无权发布这项修改，已保留在这台电脑，需要处理。'],
   ])('explains why a queued change is waiting (%s)', async (code, text) => {
     renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, syncState: code === 'lock-busy' || code === 'shared-disconnected' ? 'pending' : 'conflict', syncError: code }] })
 
@@ -312,7 +314,7 @@ describe('Test ledger', () => {
   it('explains a revoked computer apart from a busy share', async () => {
     renderAt('/experiments/p1/c1/t1', { experiments: [{ ...existing, syncState: 'blocked', syncError: 'device-not-approved' }] })
 
-    expect((await screen.findAllByText('本机已保存。这台电脑尚未获得批准，暂时无法发布。')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('这台电脑已保存。此电脑尚未获得批准，暂时无法发布。')).length).toBeGreaterThan(0)
   })
 
   it('lets a registration that is still waiting to sync be corrected', async () => {
@@ -341,8 +343,8 @@ describe('Test ledger', () => {
     await user.click(screen.getByRole('button', { name: '2026-04-26' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /close/i }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.getByRole('button', { name: '2026-04-26' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '2026-04-01' })).toBeNull()
+    expect(await screen.findByRole('button', { name: '2026-04-01' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '2026-04-26' })).toBeNull()
   })
   it('is translated in English', async () => {
     renderAt('/experiments/p1/c1/t1', { locale: 'en-US', experiments: [existing] })

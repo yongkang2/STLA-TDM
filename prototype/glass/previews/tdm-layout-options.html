@@ -1,0 +1,80 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 布局与组织对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif;color:#1c2940;height:100vh;overflow:hidden;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+.app{display:flex;height:100vh;margin-right:350px}
+.side{width:200px;flex:none;padding:14px 10px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border-right:1px solid #ffffff99;transition:width .2s;overflow:hidden;white-space:nowrap}
+.side.rail{width:56px}.side .nav{padding:6px 10px;border-radius:9px;color:#40546d}.side .nav.on{background:#ffffffaa;color:#243882}
+.tg{border:0;background:none;font:inherit;cursor:pointer;color:#243882;padding:2px 6px;margin-bottom:8px}
+.main{flex:1;min-width:0;padding:16px 20px;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:8px}.bar h2{margin:0;font-size:18px}
+.seg{display:inline-flex;background:#ffffffaa;border-radius:10px;padding:2px}.seg span{padding:3px 14px;border-radius:8px}.seg .on{background:#fff;color:#243882}
+.wrap{flex:1;min-height:0;overflow:auto;border:1px solid #dee6ee;border-radius:14px;background:#fcfdff;position:relative}
+table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;table-layout:fixed}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid #eef2f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;position:relative}
+th{font-size:12px;color:#40546d;background:#f4f7fb;font-weight:600;user-select:none}
+body[data-l6=b] th{position:sticky;top:0;z-index:2;background:#e6f0fae6;backdrop-filter:blur(10px)}
+body[data-l2=b] tbody tr:nth-child(even) td{background:#243882;background:#24388208}
+tbody tr:hover td{background:#243882;background:#2438820d}
+tbody tr.sel td{background:#e1e9f7!important;box-shadow:inset 0 0 0 0 #243882}
+body[data-l5=b] tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 #243882}
+body:not([data-l5=b]) tbody tr.sel td{background:none!important}
+.srt{display:none;margin-left:4px;color:#243882}
+body[data-l1=b] th.s,body[data-l1=c] th.s{cursor:pointer}
+body[data-l1=b] th.s .srt,body[data-l1=c] th.s .srt{display:inline}
+.rz{display:none;position:absolute;right:0;top:0;bottom:0;width:6px;cursor:col-resize}body[data-l4=b] .rz{display:block}.rz:hover{background:#24388255}
+.dr{display:none;position:fixed;right:350px;top:0;bottom:0;width:260px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border-left:1px solid #c5d3e3;padding:16px;z-index:5}.dr.on{display:block}
+.note{font-size:12px;color:#40546d;margin:8px 0 0}
+.files{margin-top:10px;font-size:13px;border:1px solid #dee6ee;border-radius:12px;background:#fff;padding:8px 12px;width:260px}.files div{white-space:nowrap}
+.panel{position:fixed;right:14px;top:14px;width:330px;max-height:calc(100vh - 28px);overflow:auto;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:7px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-l1="a" data-l2="a" data-l3="a" data-l4="a" data-l5="a" data-l6="a" data-s1="a" data-s2="a">
+<div class="app">
+ <div class="side" id="side"><button class="tg" id="tg">☰ 侧栏</button><div class="nav">概览</div><div class="nav on">项目</div><div class="nav" style="padding-left:24px">整车冷启动</div></div>
+ <div class="main">
+  <div class="bar"><h2>整车冷启动项目</h2><div class="seg"><span class="on">登记</span><span>文件</span></div><span class="note" style="margin:0 0 0 auto">点任意一行打开详情</span></div>
+  <div class="wrap"><table id="t"><colgroup id="cg"></colgroup><thead><tr id="hr"></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="files"><b style="font-size:12px;color:#40546d">L3 文件名（窄列里的显示）</b><div id="f1"></div><div id="f2"></div><div id="f3"></div></div>
+ </div>
+</div>
+<div class="dr" id="dr"><b>A-0417 · 冷启动低温日志</b><p class="note">详情抽屉。左边表格里对应的行保持高亮（L5 选 B 时）。</p><button onclick="closeDr()" style="font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:9px;padding:3px 12px;cursor:pointer">关闭</button></div>
+<div class="panel"><h3>布局与组织对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">L1 点列标题排序（点「试验日期」「车辆标识」试试）</b><button data-k="l1" data-v="a" class="on">A 不加（固定按日期新到旧）</button><button data-k="l1" data-v="b">B 只加在文件列表</button><button data-k="l1" data-v="c">C 文件列表和登记表都加（登记表要后端改）</button></div>
+<div class="g"><b class="l">L2 宽表隔行淡底</b><button data-k="l2" data-v="a" class="on">A 不加</button><button data-k="l2" data-v="b">B 登记表和文件列表隔行淡底</button></div>
+<div class="g"><b class="l">L3 文件名过长时</b><button data-k="l3" data-v="a" class="on">A 末尾省略号</button><button data-k="l3" data-v="b">B 中间省略号，保留扩展名</button></div>
+<div class="g"><b class="l">L4 拖列边调列宽</b><button data-k="l4" data-v="a" class="on">A 不加</button><button data-k="l4" data-v="b">B 加，按用户记住</button></div>
+<div class="g"><b class="l">L5 抽屉打开时对应行保持高亮</b><button data-k="l5" data-v="a" class="on">A 不加</button><button data-k="l5" data-v="b">B 加（深蓝左边线加淡蓝底）</button></div>
+<div class="g"><b class="l">L6 滚动时表头固定</b><button data-k="l6" data-v="a" class="on">A 不固定</button><button data-k="l6" data-v="b">B 玻璃表头固定在顶部</button></div>
+<div class="g"><b class="l">S1 侧栏快捷键（按 Ctrl+B 试试）</b><button data-k="s1" data-v="a" class="on">A 只有按钮</button><button data-k="s1" data-v="b">B 加 Ctrl+B</button></div>
+<div class="g"><b class="l">S2 记住界面状态（折叠侧栏后刷新页面试试）</b><button data-k="s2" data-v="a" class="on">A 每次启动恢复默认</button><button data-k="s2" data-v="b">B 记住侧栏折叠、文件夹展开、上次所在的「登记/文件」</button></div>
+<p style="margin:6px 0 0;color:#40546d">我直接定的规则（不是选项）：一张卡片里不再套带边框的小盒子，用间距和细分隔线分组；分栏线 1 px，侧栏宽度限定在 200–360 px 内；所有展开箭头统一为收起向右、展开向下；侧栏和抽屉继续保持你确认过的布局。</p></div>
+<script>
+const B=document.body,$=i=>document.getElementById(i);
+const cols=[['车辆标识',150,'vin'],['试验名称',170,'name'],['试验日期',110,'date'],['执行工程师',110,'ex'],['电池配置',120,'bat'],['有效性',90,'val'],['附件',70,'att'],['备注',200,'cm']];
+const names=['冷启动低温日志','夏季复测','怠速振动','高原标定','充电曲线','热管理','NVH 对比','刹车能量回收','启停响应','空调负荷','雨天标定','排放确认','续航一致性','OBD 校验'];
+let rows=names.map((n,i)=>({vin:'VIN'+(8800+i*7),name:n,date:'2026-12-'+String(28-i).padStart(2,'0'),ex:['李工','王工','陈工'][i%3],bat:['NMC 90','LFP 75'][i%2],val:['有效','待核对'][i%5?0:1],att:i%4,cm:i%3?'':'冷机浸车 12 小时后启动'}));
+const base=rows.slice();let sortK=null,dir=1,sel=-1;
+const hr=$('hr'),cg=$('cg');
+cols.forEach(([t,w,k])=>{const c=document.createElement('col');c.style.width=w+'px';cg.appendChild(c);const th=document.createElement('th');th.textContent=t;th.dataset.k=k;if(['vin','date','name'].includes(k))th.classList.add('s');th.innerHTML+='<span class="srt"></span><i class="rz"></i>';
+ th.onclick=e=>{if(e.target.className==='rz')return;if(!th.classList.contains('s')||B.dataset.l1==='a')return;sortK=k;dir=sortK===th.dataset.last?-dir:1;th.dataset.last=k;document.querySelectorAll('th').forEach(x=>{if(x!==th)x.dataset.last='';x.querySelector('.srt').textContent=''});th.querySelector('.srt').textContent=dir>0?'↑':'↓';rows.sort((a,b)=>String(a[k]).localeCompare(String(b[k]),'zh')*dir);draw()};
+ const rz=th.querySelector('.rz');rz.onpointerdown=e=>{e.stopPropagation();const x0=e.clientX,w0=c.offsetWidth;rz.setPointerCapture(e.pointerId);rz.onpointermove=m=>{c.style.width=Math.max(60,w0+m.clientX-x0)+'px'}};rz.onpointerup=()=>{rz.onpointermove=null};
+ hr.appendChild(th)});
+function draw(){$('tb').innerHTML='';rows.forEach((r,i)=>{const tr=document.createElement('tr');if(r===sel)tr.className='sel';tr.innerHTML=cols.map(c=>'<td>'+r[c[2]]+'</td>').join('');tr.onclick=()=>{sel=r;$('dr').classList.add('on');draw()};$('tb').appendChild(tr)})}
+function closeDr(){$('dr').classList.remove('on');sel=-1;draw()}
+draw();
+function mid(s){if(B.dataset.l3!=='b')return s;const m=/^(.*?)(\.[^.]+)$/.exec(s);if(!m||s.length<26)return s;const n=m[1];return n.slice(0,12)+'…'+n.slice(-6)+m[2]}
+function ff(){const f=['cold_start_log_2026-12-04_run03_final.7z','冷启动低温曲线_第三次复测_含原始数据_v2.xlsx','A-0417_report.pdf'];['f1','f2','f3'].forEach((id,i)=>$(id).textContent=mid(f[i]))}
+function side(){ $('side').classList.toggle('rail',localStorage.getItem('rail')==='1'&&B.dataset.s2==='b') }
+function tog(){const s=$('side');s.classList.toggle('rail');if(B.dataset.s2==='b')localStorage.setItem('rail',s.classList.contains('rail')?'1':'0')}
+$('tg').onclick=tog;
+addEventListener('keydown',e=>{if(B.dataset.s1==='b'&&e.ctrlKey&&e.key.toLowerCase()==='b'){e.preventDefault();tog()}});
+document.querySelectorAll('.panel button[data-k]').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button[data-k]').forEach(x=>x.classList.toggle('on',x===b));ff();if(b.dataset.k==='s2'){if(b.dataset.v==='b')localStorage.setItem('rail',$('side').classList.contains('rail')?'1':'0');else localStorage.removeItem('rail')}if(b.dataset.k==='l1'&&b.dataset.v==='a'){rows=base.slice();sortK=null;document.querySelectorAll('.srt').forEach(x=>x.textContent='');draw()}});
+if(localStorage.getItem('rail')==='1'){B.dataset.s2='b';document.querySelectorAll('.panel button[data-k=s2]').forEach(x=>x.classList.toggle('on',x.dataset.v==='b'));$('side').classList.add('rail')}
+ff();
+</script></body></html>

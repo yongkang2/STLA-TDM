@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STLA-TDM B8 tables</title>
+<style>
+  body { font: 14px/1.5 "Segoe UI", sans-serif; color: #1c2940; background: #dfe8f3; margin: 0; padding: 24px; display: grid; gap: 20px; max-width: 980px; }
+  h2 { font-size: 16px; margin: 0 0 6px; }
+  p.meta { margin: 0 0 10px; font-size: 13px; color: #44546b; }
+  section { background: #ffffffb3; border: 1px solid #ffffffa0; border-radius: 14px; padding: 16px; }
+  .box { max-height: 220px; overflow: auto; border: 1px solid #dee6ee; border-radius: 10px; background: #fff; }
+  table { border-collapse: collapse; table-layout: fixed; width: max-content; min-width: 100%; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #eef2f7; position: relative; overflow-wrap: anywhere; }
+  thead th { position: sticky; top: 0; z-index: 4; background: rgba(244,247,250,.86); backdrop-filter: blur(8px) saturate(1.2); border-bottom: 1px solid #dee6ee; font-weight: 600; }
+  tbody tr:nth-child(even) td { background: #f6f9fd; }
+  tbody tr { cursor: pointer; }
+  tbody tr.open td { background: #eaf0fb; }
+  tbody tr.open td:first-child { box-shadow: inset 3px 0 0 #243882; }
+  .sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .sort:focus-visible { outline: 2px solid #243882; outline-offset: 2px; }
+  .arrow { width: 12px; height: 12px; color: #243882; }
+  .arrow.desc { transform: rotate(180deg); }
+  .grip { position: absolute; right: -4px; top: 0; bottom: 0; width: 9px; cursor: col-resize; z-index: 2; touch-action: none; }
+  .grip::after { content: ""; position: absolute; left: 4px; top: 25%; bottom: 25%; width: 1px; background: #c3cfdc; }
+  .grip:hover::after, .grip.drag::after { background: #243882; width: 2px; left: 3px; }
+  .mid { display: flex; min-width: 0; }
+  .mid .head { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mid .tail { flex: none; white-space: nowrap; }
+  .tip { position: fixed; z-index: 20; max-width: 320px; padding: 6px 10px; border-radius: 8px; background: #1c2940; color: #fff; font-size: 12px; pointer-events: none; }
+  button.reset { font: inherit; padding: 4px 12px; border-radius: 8px; border: 1px solid #243882; background: #fff; color: #243882; cursor: pointer; }
+</style>
+</head>
+<body>
+<section>
+  <h2>Registration table</h2>
+  <p class="meta">Click a heading to sort (second click reverses). Drag the thin handle on a heading edge to resize; widths are remembered here. Click a row to mark it as the open record. Scroll the table: the glass header stays put.</p>
+  <div class="box"><table id="ledger"></table></div>
+  <p class="meta"><button class="reset" id="reset" type="button">Reset widths</button></p>
+</section>
+<section>
+  <h2>Project files (long names)</h2>
+  <p class="meta">Long names shorten in the middle and keep the extension. Hover a clipped name to see the full text.</p>
+  <div class="box"><table id="files"></table></div>
+</section>
+<div class="tip" id="tip" hidden></div>
+<script>
+const arrowSvg = d => `<svg class="arrow ${d === 'desc' ? 'desc' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>`
+const key = 'tdm-b8-widths'
+const saved = JSON.parse(localStorage.getItem(key) || '{}')
+const tip = document.getElementById('tip')
+const names = ['Cold start', 'Hot soak', 'Range loop', 'Charge curve', 'Thermal ramp', 'Idle drain', 'Regen test', 'Wet braking', 'Hill hold', 'Fast charge']
+const ledger = names.map((n, i) => ({ name: n, vehicle: ['BYD Han', 'Seal', 'Tang'][i % 3], date: `2026-03-${String(20 - i).padStart(2, '0')}`, executor: ['Ada', 'Lin', 'Mo'][i % 3], files: (i * 7) % 11 }))
+const files = [
+  'Climate trace NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN final.xlsx',
+  'capture.bin', 'cold-start-calibration-report-revision-three-approved.pdf', 'notes.txt',
+  'Thermal ramp raw channels export 2026-03-14 morning shift.csv', 'summary.docx', 'regen-brake-blending-analysis-v12.xlsx', 'idle.log',
+].map((n, i) => ({ name: n, size: (i * 37 + 5) % 90, uploader: ['Ada', 'Lin'][i % 2] }))
+
+function make(id, columns, rows, state) {
+  const table = document.getElementById(id)
+  const widths = { ...columns.reduce((a, c) => ({ ...a, [c.k]: c.w }), {}), ...(saved[id] || {}) }
+  const draw = () => {
+    const sorted = [...rows]
+    if (state.k) sorted.sort((a, b) => String(a[state.k]).localeCompare(String(b[state.k]), undefined, { numeric: true }) * (state.d === 'desc' ? -1 : 1))
+    table.innerHTML = `<colgroup>${columns.map(c => `<col style="width:${widths[c.k]}px">`).join('')}</colgroup>
+      <thead><tr>${columns.map(c => `<th scope="col" ${state.k === c.k ? `aria-sort="${state.d === 'desc' ? 'descending' : 'ascending'}"` : ''}>
+        <button class="sort" data-k="${c.k}" type="button">${c.label}${state.k === c.k ? arrowSvg(state.d) : ''}</button><span class="grip" data-k="${c.k}" aria-hidden="true"></span></th>`).join('')}</tr></thead>
+      <tbody>${sorted.map(r => `<tr data-n="${r.name}" ${state.open === r.name ? 'class="open" aria-current="true"' : ''}>${columns.map(c => `<td>${c.cell ? c.cell(r) : r[c.k]}</td>`).join('')}</tr>`).join('')}</tbody>`
+  }
+  table.addEventListener('click', e => {
+    const b = e.target.closest('.sort')
+    if (b) { state.d = state.k === b.dataset.k && state.d === 'asc' ? 'desc' : 'asc'; state.k = b.dataset.k; return draw() }
+    const tr = e.target.closest('tbody tr')
+    if (tr && state.selectable) { state.open = state.open === tr.dataset.n ? null : tr.dataset.n; draw() }
+  })
+  table.addEventListener('keydown', e => {
+    const b = e.target.closest('.sort')
+    if (!b || !e.altKey || !/^Arrow(Left|Right)$/.test(e.key)) return
+    e.preventDefault()
+    widths[b.dataset.k] = Math.max(72, Math.min(640, widths[b.dataset.k] + (e.key === 'ArrowLeft' ? -16 : 16)))
+    save(); draw(); table.querySelector(`.sort[data-k="${b.dataset.k}"]`).focus()
+  })
+  table.addEventListener('pointerdown', e => {
+    const g = e.target.closest('.grip')
+    if (!g) return
+    e.preventDefault()
+    const k = g.dataset.k, x0 = e.clientX, w0 = widths[k]
+    g.classList.add('drag'); g.setPointerCapture(e.pointerId)
+    const col = table.querySelectorAll('col')[columns.findIndex(c => c.k === k)]
+    const move = ev => { widths[k] = Math.max(72, Math.min(640, w0 + ev.clientX - x0)); col.style.width = widths[k] + 'px' }
+    const up = () => { g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); save(); draw() }
+    g.addEventListener('pointermove', move); g.addEventListener('pointerup', up)
+  })
+  function save() { saved[id] = { ...widths }; localStorage.setItem(key, JSON.stringify(saved)) }
+  state.reset = () => { columns.forEach(c => widths[c.k] = c.w); delete saved[id]; localStorage.setItem(key, JSON.stringify(saved)); draw() }
+  draw()
+  return state
+}
+
+const ledgerState = make('ledger', [
+  { k: 'vehicle', label: 'Vehicle', w: 150 }, { k: 'name', label: 'Test name', w: 180 }, { k: 'date', label: 'Date', w: 120 },
+  { k: 'executor', label: 'Executing engineer', w: 170 }, { k: 'files', label: 'Files', w: 90 },
+], ledger.concat(ledger.map(r => ({ ...r, name: r.name + ' II' }))), { selectable: true })
+document.getElementById('reset').onclick = () => ledgerState.reset()
+
+const split = n => { const i = n.lastIndexOf('.'); const cut = Math.max(n.length - (i > 0 ? n.length - i + 6 : 8), 1); return [n.slice(0, cut), n.slice(cut)] }
+make('files', [
+  { k: 'name', label: 'File name', w: 340, cell: r => { const [h, t] = split(r.name); return `<span class="mid" data-full="${r.name}"><span class="head">${h}</span><span class="tail">${t}</span></span>` } },
+  { k: 'size', label: 'Size (MB)', w: 110 }, { k: 'uploader', label: 'Uploader', w: 140 },
+], files, {})
+
+document.addEventListener('pointerover', e => {
+  const m = e.target.closest('.mid'), h = m && m.querySelector('.head')
+  if (!h || h.scrollWidth <= h.clientWidth + 1) return tip.hidden = true
+  const r = h.getBoundingClientRect()
+  tip.textContent = m.dataset.full; tip.hidden = false; tip.style.left = r.left + 'px'; tip.style.top = r.bottom + 6 + 'px'
+})
+document.addEventListener('pointerout', () => tip.hidden = true)
+</script>
+</body>
+</html>

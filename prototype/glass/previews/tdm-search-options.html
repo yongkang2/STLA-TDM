@@ -1,0 +1,53 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 搜索对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+.stage{padding:20px 24px;margin-right:350px;max-width:820px}
+.bar{position:relative;margin-bottom:12px}
+.bar input{width:100%;padding:8px 70px 8px 12px;border:1px solid #c5d3e3;border-radius:21px;background:#ffffffb8;font:inherit;color:#1c2940}
+.kbd{display:none;position:absolute;right:12px;top:8px;font-size:12px;color:#40546d;border:1px solid #c5d3e3;border-radius:6px;padding:0 6px;background:#fff}
+body[data-r1=b] .kbd{display:block}
+.rec{display:none;position:absolute;left:0;right:0;top:42px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #c5d3e3;border-radius:14px;padding:6px;z-index:4;box-shadow:0 8px 22px #24388233}
+body[data-r3=b] .bar:focus-within .rec{display:block}
+.rec .h{display:flex;justify-content:space-between;font-size:12px;color:#40546d;padding:2px 8px}
+.rec .h button{border:0;background:none;color:#243882;font:inherit;font-size:12px;cursor:pointer}
+.rec div.i{padding:5px 8px;border-radius:8px;cursor:pointer}.rec div.i:hover{background:#ffffffaa}
+.chips{display:none;gap:6px;margin-bottom:10px}body[data-r4=b] .chips{display:flex}
+.chip{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:14px;padding:2px 12px;cursor:pointer}.chip.on{border-color:#243882;color:#243882;background:#e6f0fa}
+.card{background:#fcfdff;border:1px solid #dee6ee;border-radius:14px;padding:12px 16px;margin-bottom:10px}
+.card h3{margin:0 0 6px;font-size:14px}.card .m{font-size:12px;color:#40546d}
+.card a{color:#243882}
+mark{background:none;color:inherit}
+body[data-r2=b] mark{background:#243882;color:#fff;border-radius:3px;padding:0 2px}
+.ttl{font-size:12px;color:#40546d;margin-bottom:6px}
+.panel{position:fixed;right:14px;top:14px;width:330px;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-r1="a" data-r2="a" data-r3="a" data-r4="a" data-r5="a">
+<div class="stage">
+ <div class="bar"><input id="q" value="冷启动" aria-label="搜索"><span class="kbd">/</span>
+  <div class="rec"><div class="h"><span>最近搜索</span><button>清除</button></div><div class="i">A-0417</div><div class="i">冷启动 日志</div><div class="i">VIN 8821</div></div></div>
+ <div class="ttl" id="scope">在项目中搜索 · 4 条匹配</div>
+ <div class="chips"><button class="chip on">全部 4</button><button class="chip">试验记录 2</button><button class="chip">项目文件 2</button></div>
+ <div class="card"><h3>试验记录</h3><a href="#">A-0417 · <mark>冷启动</mark>低温日志</a><div class="m">2026-11-28 · 车辆 8821</div><br><a href="#">A-0422 · 夏季<mark>冷启动</mark>复测</a><div class="m">2026-12-02 · 车辆 8830</div></div>
+ <div class="card"><h3>项目文件</h3><a href="#">cold_start_log.7z</a><div class="m">所属记录 A-0417 · <mark>冷启动</mark>低温日志 · 98.1 MB</div><br><a href="#">冷启动曲线.xlsx</a><div class="m">所属记录 A-0422 · 夏季<mark>冷启动</mark>复测 · 1.2 MB</div></div>
+</div>
+<div class="panel"><h3>搜索对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">R1 快捷键</b><button data-k="r1" data-v="a" class="on">A 不加</button><button data-k="r1" data-v="b">B 按 / 或 Ctrl+K 聚焦搜索框</button></div>
+<div class="g"><b class="l">R2 命中词高亮</b><button data-k="r2" data-v="a" class="on">A 不加</button><button data-k="r2" data-v="b">B 命中词加深蓝底</button></div>
+<div class="g"><b class="l">R3 最近搜索（点搜索框试试）</b><button data-k="r3" data-v="a" class="on">A 不加</button><button data-k="r3" data-v="b">B 聚焦时显示最近 5 条，可清除</button></div>
+<div class="g"><b class="l">R4 结果筛选</b><button data-k="r4" data-v="a" class="on">A 两组并列（现状）</button><button data-k="r4" data-v="b">B 加「全部 / 试验记录 / 项目文件」切换</button></div>
+<div class="g"><b class="l">R5 范围提示</b><button data-k="r5" data-v="a" class="on">A 「在项目中搜索」</button><button data-k="r5" data-v="b">B 写出项目名「在 A-0417 冷启动项目中搜索」</button></div>
+</div>
+<script>
+const B=document.body;
+function sc(){document.getElementById('scope').textContent=(B.dataset.r5==='b'?'在「整车冷启动项目」中搜索':'在项目中搜索')+' · 4 条匹配'}
+document.querySelectorAll('.panel button[data-k]').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button[data-k]').forEach(x=>x.classList.toggle('on',x===b));sc()});
+addEventListener('keydown',e=>{if(B.dataset.r1==='b'&&(e.key==='/'||(e.ctrlKey&&e.key==='k'))&&document.activeElement.id!=='q'){e.preventDefault();document.getElementById('q').focus()}});
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c))});
+</script></body></html>

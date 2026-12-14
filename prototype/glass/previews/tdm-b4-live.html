@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STLA-TDM B4 live preview</title>
+<style>
+  body { font: 14px/1.5 "Segoe UI", sans-serif; color: #1c2940; background: #dfe8f3; margin: 0; padding: 24px; display: grid; gap: 24px; max-width: 760px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  section { background: #ffffffb3; border: 1px solid #ffffffa0; border-radius: 14px; padding: 16px; }
+  .drop { position: relative; min-height: 120px; border-radius: 14px; padding: 12px; background: #f5f8fc; }
+  .drop[data-state] ::after { content: none; }
+  .drop[data-state]::after { content: ''; position: absolute; inset: 0; border-radius: 14px; pointer-events: none; }
+  .drop[data-state='ready']::after { border: 1.5px solid #243882; background: #e6f0fa8c; backdrop-filter: blur(10px); }
+  .drop[data-state='blocked']::after { border: 1.5px dashed #8a97a8; background: #eef1f5cc; }
+  .drop[data-state='blocked'] { cursor: not-allowed; }
+  .hint { position: relative; z-index: 2; font-weight: 600; color: #243882; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { position: relative; padding: 8px 12px; border-radius: 8px; cursor: grab; }
+  li[data-dragging] { opacity: .3; }
+  li[data-over='before']::before, li[data-over='after']::after { content: ''; position: absolute; left: 8px; right: 8px; height: 2px; background: #243882; }
+  li[data-over='before']::before { top: -1px; } li[data-over='after']::after { bottom: -1px; }
+  .banner { display: flex; gap: 8px; padding: 8px 12px; margin: 6px 0; border: 1px solid #ffffffa0; border-inline-start: 3px solid var(--b); border-radius: 10px; background: #ffffffb3; }
+  .skeleton { display: grid; gap: 14px; width: 320px; min-height: 70px; }
+  .skeleton span { display: block; height: 16px; border-radius: 6px; background: #c9d4e4; animation: breathe 2.4s ease-in-out infinite; }
+  .skeleton span:nth-child(2) { width: 82%; } .skeleton span:nth-child(3) { width: 64%; }
+  @keyframes breathe { 50% { opacity: .55; } }
+  @media (prefers-reduced-motion: reduce) { .skeleton span { animation: none; } }
+  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #243882; background: #243882; color: #fff; }
+  .field input { font: inherit; padding: 6px 8px; width: 220px; }
+  .err { color: #b3261e; font-size: 13px; min-height: 20px; }
+</style>
+</head>
+<body>
+<section><h2>D1 / D2 Drop area (drag any file onto each box)</h2>
+  <div class="drop" id="ok"><span class="hint" id="okHint">Drag files here</span></div><br>
+  <div class="drop" id="no" data-state="blocked"><span class="hint" style="color:#1c2940">Read-only access, cannot add files.</span></div></section>
+<section><h2>D3 Project reorder (drag a row)</h2>
+  <ul id="list"><li draggable="true">Alpha project</li><li draggable="true">Beta project</li><li draggable="true">Gamma project</li></ul></section>
+<section><h2>E1 / E2 Validate on blur, summary on submit</h2>
+  <div class="field"><label>Username<br><input id="u"></label><div class="err" id="ue"></div></div>
+  <div class="banner" id="sum" style="--b:#b3261e" hidden></div>
+  <button id="go">Sign in</button></section>
+<section><h2>F1 Banners</h2>
+  <div class="banner" style="--b:#b3261e">Upload failed. Check the shared folder and try again.</div>
+  <div class="banner" style="--b:#8a5a00">This project is archived.</div>
+  <div class="banner" style="--b:#2f7d4f">Restored 3 records.</div>
+  <div class="banner" style="--b:#243882">Files are read from the shared folder.</div></section>
+<section><h2>F2 Loading (nothing for 300 ms, then 3 bars)</h2>
+  <button id="load">Load</button><div id="box" style="margin-top:12px"></div></section>
+<script>
+  const ok = document.getElementById('ok'), hint = document.getElementById('okHint');
+  ok.addEventListener('dragenter', (e) => { e.preventDefault(); const n = [...e.dataTransfer.items].filter(i => i.kind === 'file').length || 1; ok.dataset.state = 'ready'; hint.textContent = n === 1 ? 'Release to add 1 item' : `Release to add ${n} items`; });
+  ok.addEventListener('dragover', (e) => e.preventDefault());
+  ['dragleave', 'drop'].forEach((n) => ok.addEventListener(n, (e) => { if (n === 'drop') e.preventDefault(); if (n === 'drop' || !ok.contains(e.relatedTarget)) { delete ok.dataset.state; hint.textContent = 'Drag files here'; } }));
+  const list = document.getElementById('list'); let dragged;
+  list.addEventListener('dragstart', (e) => { dragged = e.target; requestAnimationFrame(() => dragged.dataset.dragging = ''); });
+  list.addEventListener('dragover', (e) => { e.preventDefault(); const li = e.target.closest('li'); list.querySelectorAll('li').forEach(x => delete x.dataset.over); if (li && li !== dragged) li.dataset.over = [...list.children].indexOf(dragged) < [...list.children].indexOf(li) ? 'after' : 'before'; });
+  list.addEventListener('drop', (e) => { e.preventDefault(); const li = e.target.closest('li'); if (li && li !== dragged) li.dataset.over === 'after' ? li.after(dragged) : li.before(dragged); });
+  list.addEventListener('dragend', () => list.querySelectorAll('li').forEach(x => { delete x.dataset.over; delete x.dataset.dragging; }));
+  const u = document.getElementById('u'), ue = document.getElementById('ue'), sum = document.getElementById('sum');
+  const check = () => { ue.textContent = u.value.trim() ? '' : 'Enter a username.'; return !ue.textContent; };
+  u.addEventListener('blur', check);
+  u.addEventListener('input', () => { if (ue.textContent) check(); });
+  document.getElementById('go').addEventListener('click', () => { if (check()) { sum.hidden = true; return; } sum.hidden = false; sum.textContent = '1 items need changes: Username.'; u.focus(); });
+  document.getElementById('load').addEventListener('click', () => { const box = document.getElementById('box'); box.innerHTML = ''; setTimeout(() => { box.innerHTML = '<div class="skeleton"><span></span><span></span><span></span></div>'; }, 300); setTimeout(() => { box.textContent = 'Loaded.'; }, 2500); });
+</script>
+</body>
+</html>

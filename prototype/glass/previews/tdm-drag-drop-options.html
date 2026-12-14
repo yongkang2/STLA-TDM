@@ -1,0 +1,113 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 拖放对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+#app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+.side{margin:12px;padding:14px 8px;border-radius:18px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #ffffffa0;align-self:start}
+.side h4{margin:0 10px 8px;font-size:12px;color:#40546d;font-weight:650;letter-spacing:.06em}
+.proj{position:relative;padding:7px 10px;border-radius:9px;color:#40546d;cursor:grab;user-select:none;transition:opacity .12s,background .12s}
+.proj.cur{background:#dce5f8;color:#243882;font-weight:650}
+.proj.dragging{opacity:.35}
+/* D3 A: 落点行淡色底（现状） */
+body[data-d3=a] .proj.over{background:#dce5f8;box-shadow:inset 0 0 0 1px #24388255}
+/* D3 B: 插入线 */
+body[data-d3=b] .proj.over-top::before,body[data-d3=b] .proj.over-bottom::after{content:"";position:absolute;left:8px;right:8px;height:2px;border-radius:2px;background:#243882}
+body[data-d3=b] .proj.over-top::before{top:-1px}body[data-d3=b] .proj.over-bottom::after{bottom:-1px}
+body[data-d3=b] .proj.dragging{opacity:.3}
+main{padding:12px 18px 40px;min-width:0}
+.bar{padding:10px 18px;border-radius:21px;background:#e6f0fa8c;backdrop-filter:blur(10px);border:1px solid #ffffffa0;display:flex;gap:16px;font-size:13px;color:#40546d;margin-bottom:18px}
+h1{margin:0 0 14px;font:600 26px/1.25 inherit;letter-spacing:-.045em}
+.card{background:#fcfdff;border:1px solid #dee6ee;border-radius:16px;padding:16px 18px;margin-bottom:16px}
+.card h3{margin:0 0 10px;font-size:15px}
+.btn{font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:9px;padding:5px 14px;cursor:pointer}
+.btn.pri{background:#243882;color:#fff}
+/* 文件目标区 */
+.zone{position:relative;border:1px dashed #c5d3e3;border-radius:14px;padding:22px;text-align:center;color:#40546d;transition:all .14s}
+.zone .hint2{display:none;font-size:12px;margin-top:6px}
+body[data-d4=b] .zone .hint2{display:block}
+.zone .tip{display:none;margin-top:8px;font-weight:650}
+.zone .list{margin-top:10px;text-align:left;font-size:13px}
+.zone .list div{padding:3px 0;border-bottom:1px solid #e8eef4}
+/* D1 A: 现状——只出一条提示条 */
+.bar-hint{display:none;position:absolute;left:12px;right:12px;bottom:10px;padding:5px 10px;border-radius:8px;background:#fff;border:1px solid #c5d3e3;font-size:12.5px;color:#243882}
+body[data-d1=a] .zone.ready .bar-hint,body[data-d1=a] .zone.blocked .bar-hint{display:block}
+/* D1 B/C: 整区高亮 */
+body:not([data-d1=a]) .zone.ready{border:1.5px solid #243882;background:#e6f0fa8c;backdrop-filter:blur(10px);box-shadow:0 0 0 4px #24388222}
+body:not([data-d1=a]) .zone.ready .tip{display:block;color:#243882}
+body:not([data-d1=a]) .zone.blocked{border:1.5px dashed #8a97a8;background:#eef1f5;color:#40546d}
+body:not([data-d1=a]) .zone.blocked .tip{display:block}
+body[data-d1=c] .zone .count{display:inline}
+.zone .count{display:none}
+/* D2 阻止原因 */
+body[data-d2=a] .zone.blocked .why{display:none}
+body[data-d2=b] .zone.blocked .why{display:inline}
+.why{display:none}
+.zone.blocked{cursor:not-allowed}
+.zone.blocked .ready-t{display:none}
+body[data-d2=a] .zone.blocked .tip::after{content:"不能放在这里"}
+.tray{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:10px;background:#fff;border:1px solid #c5d3e3;cursor:grab;box-shadow:0 2px 8px #24388218;font-size:13px}
+.chip b{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:#243882;color:#fff;font-size:12px}
+.panel{position:fixed;right:14px;bottom:14px;width:320px;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+.note{font-size:12px;color:#40546d;margin:0 0 10px}
+</style></head><body data-d1="a" data-d2="a" data-d3="a" data-d4="a">
+<div id="app">
+<aside class="side"><h4>项目（可拖动排序）</h4><div id="list"></div></aside>
+<main>
+<div class="bar"><span>项目</span><span>BEV 能耗验证</span><span>数据文件</span><span style="margin-left:auto">2026-12-10</span></div>
+<h1>数据文件</h1>
+<div class="card"><h3>1. 拖入文件到目标区</h3>
+<p class="note">把下面的文件块拖到虚线区；右下角面板可切换「只读权限」看不可放状态。</p>
+<div class="tray"><span class="chip" id="chip" draggable="true">📄 test_data_final_v3.xlsx 等 <b>3</b> 项</span></div>
+<div style="height:12px"></div>
+<div class="zone" id="zone">
+ <div>拖入文件或文件夹，或 <button class="btn pri" id="pick">选择文件</button> <button class="btn">选择文件夹</button></div>
+ <div class="hint2">也可以把文件拖到这里。</div>
+ <div class="tip"><span class="ready-t">松开以添加<span class="count"> 3 项</span></span><span class="why"> 只读权限，不能添加。</span></div>
+ <div class="list" id="files"></div>
+ <div class="bar-hint" id="barHint"></div>
+</div></div>
+</main></div>
+<div class="panel"><h3>拖放对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">D1 拖入文件的目标态</b><button data-k="d1" data-v="a" class="on">A 现状提示条</button><button data-k="d1" data-v="b">B 整区高亮</button><button data-k="d1" data-v="c">C 高亮＋将添加 N 项</button></div>
+<div class="g"><b class="l">D2 不能放时（先点下方「只读」）</b><button data-k="d2" data-v="a" class="on">A 只变灰</button><button data-k="d2" data-v="b">B 写明原因</button></div>
+<div class="g"><b class="l">D3 项目排序落点（拖左侧项目）</b><button data-k="d3" data-v="a" class="on">A 现状整行淡底</button><button data-k="d3" data-v="b">B 深蓝插入线</button></div>
+<div class="g"><b class="l">D4 拖放说明</b><button data-k="d4" data-v="a" class="on">A 不写</button><button data-k="d4" data-v="b">B 写「也可以把文件拖到这里」</button></div>
+<div class="g"><b class="l">权限</b><button id="ro">只读：关</button> <button id="clr">清空已添加</button></div>
+</div>
+<script>
+const B=document.body;
+document.querySelectorAll('.panel button[data-k]').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));refreshHint()});
+let ro=false;const zone=document.getElementById('zone'),files=document.getElementById('files'),barHint=document.getElementById('barHint');
+document.getElementById('ro').onclick=e=>{ro=!ro;e.target.textContent='只读：'+(ro?'开':'关');e.target.classList.toggle('on',ro)};
+document.getElementById('clr').onclick=()=>files.innerHTML='';
+function refreshHint(){
+ const blocked=zone.classList.contains('blocked');
+ barHint.textContent=blocked?(B.dataset.d2==='b'?'只读权限，不能添加。':'不能放在这里'):'松开以添加';
+}
+const chip=document.getElementById('chip');
+chip.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain','files');e.dataTransfer.effectAllowed='copy'});
+zone.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('text/plain')&&!dragProj){e.preventDefault();e.dataTransfer.dropEffect=ro?'none':'copy';zone.classList.toggle('ready',!ro);zone.classList.toggle('blocked',ro);refreshHint()}});
+zone.addEventListener('dragleave',e=>{if(!zone.contains(e.relatedTarget)){zone.classList.remove('ready','blocked')}});
+zone.addEventListener('drop',e=>{e.preventDefault();const was=ro;zone.classList.remove('ready','blocked');if(was)return;
+ ['test_data_final_v3.xlsx','WLTC_run_A.csv','logs/（文件夹）'].forEach(n=>{const d=document.createElement('div');d.textContent='✓ '+n;files.appendChild(d)})});
+document.getElementById('pick').onclick=()=>{const d=document.createElement('div');d.textContent='✓ picked_file.xlsx';files.appendChild(d)};
+// 项目排序
+const names=['BEV 能耗验证','PHEV 排放标定','燃料电池耐久','48V 轻混 NVH'];let order=names.slice(),dragProj=null;
+const list=document.getElementById('list');
+function render(){list.innerHTML='';order.forEach(n=>{const d=document.createElement('div');d.className='proj'+(n===names[0]?' cur':'');d.textContent=n;d.draggable=true;d.dataset.n=n;
+ d.addEventListener('dragstart',e=>{dragProj=n;e.dataTransfer.setData('text/x-proj',n);e.dataTransfer.effectAllowed='move';setTimeout(()=>d.classList.add('dragging'))});
+ d.addEventListener('dragend',()=>{dragProj=null;clear();render()});
+ d.addEventListener('dragover',e=>{if(!dragProj||dragProj===n)return;e.preventDefault();const top=e.offsetY<d.offsetHeight/2;clear();d.classList.add('over',top?'over-top':'over-bottom');d.dataset.pos=top?'t':'b'});
+ d.addEventListener('drop',e=>{e.preventDefault();if(!dragProj||dragProj===n)return;const top=d.dataset.pos==='t';order=order.filter(x=>x!==dragProj);let i=order.indexOf(n);order.splice(top?i:i+1,0,dragProj)});
+ list.appendChild(d)})}
+function clear(){list.querySelectorAll('.proj').forEach(x=>x.classList.remove('over','over-top','over-bottom'))}
+render();
+</script></body></html>

@@ -1,4 +1,5 @@
 import { Dropdown } from 'antd'
+import { MenuIcon } from '../../app/ContextMenu.tsx'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { ProjectView } from '../../api/catalog.ts'
@@ -33,8 +34,8 @@ export function ProjectHeading({ project }: { project: ProjectView }) {
         </div>
         {canManage && (
           <Dropdown trigger={['click']} menu={{ items: [
-            ...(project.archived ? [] : [{ key: 'edit', label: t('project.edit'), onClick: () => setDialog(projectEditDialog(project, change)) }]),
-            { key: 'recycle', danger: true, label: t('recycle.move'), onClick: () => setRecycle({ projectId: project.id, name: project.name, version: project.version }) },
+            ...(project.archived ? [] : [{ key: 'edit', icon: <MenuIcon action="edit" />, label: t('project.edit') + '…', onClick: () => setDialog(projectEditDialog(project, change)) }]),
+            { key: 'recycle', icon: <MenuIcon action="delete" />, danger: true, label: t('recycle.move') + '…', onClick: () => setRecycle({ projectId: project.id, name: project.name, version: project.version }) },
           ] }}>
             <button type="button" className="glass-button project-actions" aria-label={t('project.actions')} aria-haspopup="menu">
               <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor">

@@ -1,0 +1,88 @@
+/* Shared table behaviour: sortable and resizable headings, faint rows, open-row marker, sticky glass header (VD-105 to VD-110). */
+/* VD-123: a stationary edge hint disappears once the final column is visible. */
+[data-more-columns]::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 36px;
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #243882);
+  opacity: .12;
+}
+@media (forced-colors: active) { [data-more-columns]::after { display: none; } }
+.sort-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sort-head:hover { color: #243882; }
+.sort-head:focus-visible { outline: 2px solid #243882; outline-offset: 3px; border-radius: 3px; }
+.sort-arrow { inline-size: 12px; block-size: 12px; flex: none; color: #243882; }
+.sort-arrow[data-order='descend'] { transform: rotate(180deg); }
+.ant-table-thead > tr > th[aria-sort] { color: #243882; }
+
+.column-resizer {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  inset-inline-end: -5px;
+  inline-size: 11px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.column-resizer::after {
+  content: '';
+  position: absolute;
+  inset-block: 22%;
+  inset-inline-start: 5px;
+  inline-size: 1px;
+  background: #c9d4e0;
+}
+.column-resizer:hover::after { inline-size: 2px; inset-inline-start: 4px; background: #243882; }
+.ant-table-thead > tr > th:has(> .column-resizer)::before { display: none; }
+
+.ant-table-wrapper.data-table { isolation: isolate; }
+.ant-table-wrapper.data-table .ant-table-content {
+  max-block-size: max(20rem, calc(100dvh - var(--bar) - 15rem));
+  overflow: auto !important;
+}
+.ant-table-wrapper.data-table .ant-table-tbody > tr > td { overflow-wrap: anywhere; }
+.ant-table-wrapper.data-table .ant-table-thead > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  /* VD-131 supersedes the B8 header material without changing sticky positioning. */
+  background: #f4f7fa;
+  backdrop-filter: none;
+  border-block-end: 1px solid #dee6ee;
+}
+.ant-table-wrapper.data-table .ant-table-thead > tr > th.ant-table-cell-fix-left { z-index: 5; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-alt > td { background: #f6f9fd; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > td { background: #eaf0fb; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > td:first-child { box-shadow: inset 3px 0 0 #243882; }
+
+.mid-name { position: relative; display: flex; min-inline-size: 0; }
+.mid-head { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mid-tail { flex: none; white-space: pre; }
+.file-name-cell { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.file-name-cell .mid-name { flex: 1 1 auto; }
+
+@media (forced-colors: active) {
+  .ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > td:first-child { border-inline-start: 3px solid Highlight; }
+}
+@media (forced-colors: active), (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ant-table-wrapper.data-table .ant-table-thead > tr > th { background: Canvas; backdrop-filter: none; }
+}
+@media (prefers-reduced-transparency: reduce) and (forced-colors: none) {
+  .ant-table-wrapper.data-table .ant-table-thead > tr > th { background: #f4f7fa; }
+}

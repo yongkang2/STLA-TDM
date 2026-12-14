@@ -1,0 +1,62 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 声音与触感对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+.stage{padding:20px 24px;margin-right:350px;max-width:820px}
+.card{background:#fcfdff;border:1px solid #dee6ee;border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.card h3{margin:0 0 4px;font-size:15px}.note{margin:0 0 10px;font-size:12px;color:#40546d}
+.btn{font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:9px;padding:4px 14px;cursor:pointer;margin-right:6px}
+.btn.pri{background:#243882;color:#fff}
+.set{display:flex;align-items:center;gap:10px;margin-bottom:8px}.set input{accent-color:#243882;width:18px;height:18px}
+.row{display:flex;align-items:center;gap:12px;border:1px solid #dee6ee;border-radius:10px;padding:8px 12px;margin-top:8px;background:#fff;position:relative}
+.row .ok{display:inline-block;width:18px;height:18px;border-radius:50%;background:#2f7d57;color:#fff;font-size:12px;text-align:center;line-height:18px;visibility:hidden}
+.row.done .ok{visibility:visible}
+.row::after{content:"";position:absolute;inset:-1px;border-radius:10px;border:2px solid #2f7d57;opacity:0;pointer-events:none}
+body[data-v2=b] .row.done::after{animation:ring .5s ease-out}
+@keyframes ring{0%{opacity:.9;inset:-1px}100%{opacity:0;inset:-6px}}
+.fld{width:60%;padding:5px 8px;border:1px solid #c5d3e3;border-radius:8px;font:inherit}
+.fld.err{border-color:#b3261e}
+body[data-v1=b] .fld.err{animation:shake .24s}
+body[data-v1=c] .fld.err{animation:flash .4s}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@keyframes flash{0%{box-shadow:0 0 0 0 #b3261e66}50%{box-shadow:0 0 0 5px #b3261e33}100%{box-shadow:0 0 0 0 #b3261e00}}
+.msg{font-size:12px;color:#b3261e;margin-top:4px;display:none}.fld.err~.msg{display:block}
+@media (prefers-reduced-motion:reduce){.fld.err,.row.done::after{animation:none!important}}
+.panel{position:fixed;right:14px;top:14px;width:330px;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-s1="a" data-s2="a" data-v1="a" data-v2="a">
+<div class="stage">
+ <div class="card"><h3>S1 / S2 提示音</h3><p class="note">设置里的开关和音色。选好后点下面的模拟按钮听效果（需要打开设备声音）。</p>
+  <div class="set"><input type="checkbox" id="sw" checked><label for="sw">事件发生时播放提示音（默认关闭）</label></div>
+  <button class="btn" onclick="play('ok')">模拟：上传完成</button><button class="btn" onclick="play('err')">模拟：上传失败</button><button class="btn" onclick="play('appr')">模拟：申请被批准</button>
+  <p class="note" style="margin-top:8px">所有声音很短（约 0.2–0.4 秒）、音量固定偏低并跟随系统音量，不会在页面加载时响，同一时刻最多响一次。</p></div>
+ <div class="card"><h3>V1 出错时的触感替代（电脑没有触感马达）</h3><p class="note">用户点「保存」，字段出错。</p>
+  <input class="fld err" id="f" value="A-0417*"><div class="msg">不能包含 * 字符，请删除后再保存。</div><br>
+  <button class="btn" onclick="rep('f','err')">再触发一次</button></div>
+ <div class="card"><h3>V2 完成时的触感替代</h3><p class="note">上传完成时这一行的反馈。</p>
+  <div class="row" id="r"><span class="ok">✓</span><span>cold_start_log.7z · 98.1 MB</span></div><br>
+  <button class="btn" onclick="rep('r','done')">模拟：上传完成</button></div>
+</div>
+<div class="panel"><h3>声音与触感对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">S1 提示音</b><button data-k="s1" data-v="a" class="on">A 不做</button><button data-k="s1" data-v="b">B 设置里可开，默认关</button></div>
+<div class="g"><b class="l">S2 音色（S1 选 B 时）</b><button data-k="s2" data-v="a" class="on">A 柔和玻璃音（单音）</button><button data-k="s2" data-v="b">B 两音上扬/下行</button></div>
+<div class="g"><b class="l">V1 出错反馈</b><button data-k="v1" data-v="a" class="on">A 仅红框加文字</button><button data-k="v1" data-v="b">B 加 0.24 秒轻晃</button><button data-k="v1" data-v="c">C 加 0.4 秒红色光晕</button></div>
+<div class="g"><b class="l">V2 完成反馈</b><button data-k="v2" data-v="a" class="on">A 仅绿色对勾</button><button data-k="v2" data-v="b">B 加 0.5 秒绿色扩散环</button></div>
+</div>
+<script>
+const B=document.body;let ctx;
+function tone(f,t,d,g=.06){ctx=ctx||new AudioContext();const o=ctx.createOscillator(),a=ctx.createGain();o.type='sine';o.frequency.value=f;a.gain.setValueAtTime(0,ctx.currentTime+t);a.gain.linearRampToValueAtTime(g,ctx.currentTime+t+.02);a.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+t+d);o.connect(a).connect(ctx.destination);o.start(ctx.currentTime+t);o.stop(ctx.currentTime+t+d+.05)}
+function play(k){if(B.dataset.s1!=='b'||!document.getElementById('sw').checked){alert('S1 选 A：不播放声音。选 B 并保持开关勾选才会响。');return}
+ const two=B.dataset.s2==='b';
+ if(k==='ok'){two?(tone(660,0,.18),tone(880,.14,.25)):tone(784,0,.3)}
+ if(k==='err'){two?(tone(440,0,.18),tone(330,.14,.3)):tone(262,0,.35)}
+ if(k==='appr'){two?(tone(587,0,.15),tone(784,.12,.15),tone(988,.24,.3)):tone(880,0,.3)}}
+function rep(id,c){const e=document.getElementById(id);e.classList.remove(c);void e.offsetWidth;e.classList.add(c)}
+document.querySelectorAll('.panel button[data-k]').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button[data-k]').forEach(x=>x.classList.toggle('on',x===b));if(b.dataset.k==='v1')rep('f','err');if(b.dataset.k==='v2')rep('r','done')});
+</script></body></html>

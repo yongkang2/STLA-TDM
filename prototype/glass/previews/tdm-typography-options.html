@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 字体排印对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+:root{--ttl-track:-.045em;--ttl-cjk:-.045em;--eyebrow-size:11px;--eyebrow-track:.12em;--eyebrow-color:#536982;--small:11px;--zoom:1}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+#app{zoom:var(--zoom);display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+.side{margin:12px;padding:14px 8px;border-radius:18px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #ffffffa0}
+.side a{display:block;padding:7px 10px;border-radius:9px;color:#40546d;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side a.cur{background:#dce5f8;color:#243882;font-weight:650}
+.side .sub{font-size:var(--small);color:#40546d;padding:2px 10px 8px;margin:0}
+main{padding:12px 18px 90px;min-width:0}
+.bar{padding:10px 18px;border-radius:21px;background:#e6f0fa8c;backdrop-filter:blur(10px);border:1px solid #ffffffa0;display:flex;gap:16px;font-size:13px;color:#40546d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:18px}
+.eyebrow{display:block;margin-bottom:5px;color:var(--eyebrow-color);font-size:var(--eyebrow-size);font-weight:650;letter-spacing:var(--eyebrow-track)}
+h1{margin:0 0 4px;font:600 clamp(26px,2.4vw,36px)/1.25 inherit;letter-spacing:var(--ttl-track)}
+h1 .cjk{letter-spacing:var(--ttl-cjk)}
+.desc{color:#40546d;margin:0 0 18px}
+.card{background:#fcfdff;border:1px solid #dee6ee;border-radius:16px;overflow:hidden}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid #e8eef4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+th{font-size:var(--small);color:#40546d;font-weight:600;background:#f4f8fc}
+td.s{font-size:var(--small);color:#40546d}
+td a{color:#243882;font-weight:650}
+.stat{font-size:28px;font-weight:650;letter-spacing:-.06em}
+.panel{position:fixed;right:14px;bottom:14px;width:300px;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9;zoom:1}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body>
+<div id="app">
+<aside class="side"><a>概览</a><a>项目</a><a class="cur">BEV 能耗验证与长标签测试</a><p class="sub">12 条记录 · 示例</p></aside>
+<main>
+<div class="bar"><span>项目</span><span>BEV 能耗验证</span><span>试验登记 · WLTC 循环</span><span style="margin-left:auto">2026-12-10</span></div>
+<span class="eyebrow">项目工作区 · OVERVIEW</span>
+<h1><span class="cjk">BEV 能耗验证</span> <span>WLTC 2026</span></h1>
+<p class="desc">本页汇总试验登记、数据文件与待确认项。示例数据，仅用于看字体。</p>
+<div style="display:flex;gap:30px;margin-bottom:18px"><div><div class="stat">128</div><div style="color:#40546d;font-size:13px">试验记录</div></div><div><div class="stat">17.4</div><div style="color:#40546d;font-size:13px">kWh/100km 均值</div></div></div>
+<div class="card"><table><thead><tr><th>登记编号</th><th>试验名称</th><th>车辆</th><th>状态</th><th>更新时间</th></tr></thead><tbody>
+<tr><td><a>A-0417</a></td><td>低温 -7°C 冷启动能耗对比试验</td><td class="s">E-VEH-0231</td><td class="s">● 有效</td><td class="s">2026-12-09 14:20</td></tr>
+<tr><td><a>A-0418</a></td><td>WLTC 高速段能耗</td><td class="s">E-VEH-0198</td><td class="s">● 待同步</td><td class="s">2026-12-09 09:05</td></tr>
+<tr><td><a>A-0419</a></td><td>空调负荷对续航影响（含长文件名 test_data_final_v3.xlsx）</td><td class="s">E-VEH-0231</td><td class="s">● 有效</td><td class="s">2026-12-08 17:42</td></tr></tbody></table></div>
+</main></div>
+<div class="panel"><h3>字体对照（选好告诉我编号）</h3>
+<div class="g"><b>T1 标题字距（看「BEV 能耗验证」）</b><button data-k="t1" data-v="a" class="on">A 现状 −0.045em</button><button data-k="t1" data-v="b">B 中文不收紧</button></div>
+<div class="g"><b>T2 总览小标题</b><button data-k="t2" data-v="a" class="on">A 现状 11px 字距.12</button><button data-k="t2" data-v="b">B 12px 字距.06</button></div>
+<div class="g"><b>T3 表头与次要小字</b><button data-k="t3" data-v="a" class="on">A 现状 11px</button><button data-k="t3" data-v="b">B 统一 12px</button></div>
+<div class="g"><b>T4 缩放（看有无截断）</b><button data-k="t4" data-v="a" class="on">100%</button><button data-k="t4" data-v="b">200%</button></div>
+</div>
+<script>
+const r=document.documentElement.style;
+const F={t1:{a:()=>{r.setProperty('--ttl-cjk','-.045em')},b:()=>{r.setProperty('--ttl-cjk','0em')}},
+t2:{a:()=>{r.setProperty('--eyebrow-size','11px');r.setProperty('--eyebrow-track','.12em')},b:()=>{r.setProperty('--eyebrow-size','12px');r.setProperty('--eyebrow-track','.06em')}},
+t3:{a:()=>r.setProperty('--small','11px'),b:()=>r.setProperty('--small','12px')},
+t4:{a:()=>r.setProperty('--zoom','1'),b:()=>r.setProperty('--zoom','2')}};
+document.querySelectorAll('.panel button').forEach(b=>b.onclick=()=>{F[b.dataset.k][b.dataset.v]();b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
+</script></body></html>

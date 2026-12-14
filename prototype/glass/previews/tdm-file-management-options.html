@@ -1,0 +1,82 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 文件管理对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+main{max-width:900px;padding:18px 24px 90px}
+.bar{padding:10px 18px;border-radius:21px;background:#e6f0fa8c;backdrop-filter:blur(10px);border:1px solid #ffffffa0;display:flex;gap:16px;font-size:13px;color:#40546d;margin-bottom:16px}
+h1{margin:0 0 12px;font:600 24px/1.3 inherit;letter-spacing:-.04em}
+.card{background:#fcfdff;border:1px solid #dee6ee;border-radius:16px;overflow:hidden;position:relative}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid #e8eef4;white-space:nowrap}
+th{font-size:12px;color:#40546d;font-weight:600;background:#f4f8fc}
+td.s{font-size:13px;color:#40546d}
+td a{color:#243882;font-weight:650}
+.chk{display:none;width:34px}
+body[data-g2=b] .chk{display:table-cell}
+input[type=checkbox]{accent-color:#243882;width:16px;height:16px}
+tr.sel td{background:#eef2fb}
+.stcol{display:none}
+body[data-g1=b] .stcol{display:table-cell}
+.tag{display:none;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid #d9a441;color:#8a5a00;background:#fff4dc;margin-left:8px}
+body[data-g1=c] .tag{display:inline}
+.st{font-size:12.5px}.st.ok{color:#2f7d4f}.st.pend{color:#8a5a00}
+.selbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;transition:all .16s;display:flex;gap:12px;align-items:center;padding:10px 16px;border-radius:21px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #ffffffa0;box-shadow:0 8px 28px #24388226}
+body[data-g2=b] .selbar.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
+.btn{font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:9px;padding:4px 14px;cursor:pointer}
+.btn.pri{background:#243882;color:#fff}
+.lnk{color:#243882;font-weight:650;cursor:pointer;background:none;border:0;font:inherit}
+.dlg{position:fixed;inset:0;display:none;place-items:center;background:#1c294033}
+.dlg.on{display:grid}
+.dbox{width:400px;background:#fffffff2;border:1px solid #c5d3e3;border-radius:18px;padding:18px;box-shadow:0 12px 40px #24388233}
+.dbox h3{margin:0 0 4px;font-size:16px}
+.opts label{display:flex;gap:8px;align-items:center;padding:5px 0}
+.newf{display:none;margin-top:8px}
+body[data-g4=b] .newf{display:block}
+.newrow{display:none;gap:6px;margin-top:8px}
+.newrow input[type=text]{flex:1;font:inherit;padding:5px 9px;border:1px solid #c5d3e3;border-radius:9px}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.panel{position:fixed;right:14px;top:14px;width:330px;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px;z-index:9}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}
+.panel button.on{background:#243882;color:#fff;border-color:#243882}
+.hint{font-size:12px;color:#40546d;margin:8px 0 0}
+</style></head><body data-g1="a" data-g2="a" data-g4="a">
+<main style="margin-right:350px">
+<div class="bar"><span>项目</span><span>BEV 能耗验证</span><span>资料</span><span>低温试验</span></div>
+<h1>低温试验</h1>
+<div class="card"><table id="t"><thead><tr><th class="chk"><input type="checkbox" id="all" aria-label="全选"></th><th>文件名</th><th>大小</th><th>上传人</th><th>时间</th><th class="stcol">状态</th><th></th></tr></thead><tbody></tbody></table></div>
+<p class="hint">G2 选 B 后，勾选文件，屏幕下方出现选择栏；点「移动」看 G4。</p>
+</main>
+<div class="selbar" id="selbar"><span id="cnt">已选 0 项</span><button class="btn">下载</button><button class="btn pri" id="mv">移动</button><button class="lnk" id="unsel">取消选择</button></div>
+<div class="dlg" id="dlg"><div class="dbox"><h3>移动 3 项</h3><p style="margin:0 0 8px;color:#40546d;font-size:13px">选择目标文件夹。</p>
+ <div class="opts"><label><input type="radio" name="d" checked>低温试验（当前）</label><label><input type="radio" name="d">高温试验</label><label><input type="radio" name="d">WLTC 循环 / 原始数据</label></div>
+ <div class="newf"><button class="lnk" id="nf">＋ 新建文件夹</button><div class="newrow" id="nr"><input type="text" placeholder="文件夹名称" aria-label="文件夹名称"><button class="btn pri" id="mk">创建</button></div></div>
+ <div class="acts"><button class="btn" id="cx">取消</button><button class="btn pri" id="ok">移动</button></div></div></div>
+<div class="panel"><h3>文件管理对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">G1 同步状态（看列表）</b><button data-k="g1" data-v="a" class="on">A 现状，不显示</button><button data-k="g1" data-v="b">B 常驻状态列</button><button data-k="g1" data-v="c">C 仅待同步行出标签</button></div>
+<div class="g"><b class="l">G2 资料页多选</b><button data-k="g2" data-v="a" class="on">A 现状，逐个操作</button><button data-k="g2" data-v="b">B 勾选＋底部选择栏</button></div>
+<div class="g"><b class="l">G4 移动对话框</b><button data-k="g4" data-v="a" class="on">A 现状，只能选已有</button><button data-k="g4" data-v="b">B 可就地新建文件夹</button></div>
+</div>
+<script>
+const rows=[['WLTC_run_A.csv','12.4 MB','张伟','2026-12-09 14:20',1],['cold_start_log.7z','98.1 MB','李娜','2026-12-09 09:05',0],['test_data_final_v3.xlsx','2.3 MB','张伟','2026-12-08 17:42',1],['setup_photo.png','4.6 MB','王磊','2026-12-08 10:11',1]];
+const tb=document.querySelector('#t tbody');
+rows.forEach((r,i)=>{const tr=document.createElement('tr');tr.innerHTML=`<td class="chk"><input type="checkbox" class="rc" aria-label="选择 ${r[0]}"></td><td><a>${r[0]}</a><span class="tag">⏳ 待同步</span></td><td class="s">${r[1]}</td><td class="s">${r[2]}</td><td class="s">${r[3]}</td><td class="stcol s"><span class="st ${r[4]?'ok':'pend'}">${r[4]?'✓ 已同步':'⏳ 待同步'}</span></td><td><button class="lnk">···</button></td>`;
+ if(!r[4])tr.querySelector('.tag').dataset.p=1;tb.appendChild(tr)});
+// C 只在待同步行显示标签
+document.querySelectorAll('.tag').forEach((t,i)=>{if(rows[i][4])t.remove()});
+const B=document.body,sel=document.getElementById('selbar'),cnt=document.getElementById('cnt');
+function upd(){const n=[...document.querySelectorAll('.rc')].filter(c=>c.checked).length;document.querySelectorAll('.rc').forEach(c=>c.closest('tr').classList.toggle('sel',c.checked));cnt.textContent='已选 '+n+' 项';sel.classList.toggle('on',n>0)}
+document.querySelectorAll('.rc').forEach(c=>c.onchange=upd);
+document.getElementById('all').onchange=e=>{document.querySelectorAll('.rc').forEach(c=>c.checked=e.target.checked);upd()};
+document.getElementById('unsel').onclick=()=>{document.querySelectorAll('.rc,#all').forEach(c=>c.checked=false);upd()};
+const dlg=document.getElementById('dlg');
+document.getElementById('mv').onclick=()=>dlg.classList.add('on');
+['cx','ok'].forEach(i=>document.getElementById(i).onclick=()=>dlg.classList.remove('on'));
+document.getElementById('nf').onclick=()=>{const r=document.getElementById('nr');r.style.display='flex';r.querySelector('input').focus()};
+document.getElementById('mk').onclick=()=>{const v=document.querySelector('#nr input').value.trim();if(!v)return;const l=document.createElement('label');l.innerHTML='<input type="radio" name="d" checked>'+v;document.querySelector('.opts').appendChild(l);document.getElementById('nr').style.display='none';document.querySelector('#nr input').value=''};
+document.querySelectorAll('.panel button').forEach(b=>b.onclick=()=>{B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));if(b.dataset.k==='g2'&&b.dataset.v==='a')document.getElementById('unsel').click()});
+</script></body></html>

@@ -10,6 +10,8 @@ The approved refinements here govern account fields, the Projects header, sideba
 
 The approved project editing and file-pane decisions supersede the project Rename dialog, right-pane folder controls and cards, and implicit Test data upload destination on the Glass baseline at `ede8587`. The [PRD](PRD.md#2-core-features) owns permissions and the storage and publication contracts.
 
+The approved toolbar refresh (developer-confirmed offline previews of 2026-12-10, validated on the project workspace) supersedes the 6 px frosted toolbar, its 16 px radius, the dense scrolled tint, the Segoe UI-first font stack and the `#244681` accent. The clauses below record its replacement. Layout, navigation, controls and business flows are unchanged. Material beyond the toolbar, sidebar and drawer (tables, forms, team and sign-in pages) is not changed by this refresh. The current code gives the sidebar the same clear material as the toolbar and the drawer a thin material (`#eaf1f8b8`, 4 px blur, 120% saturation); both are superseded by [Confirmed, pending development](#confirmed-pending-development), which moves both to the level-2 glass defined there. The sidebar highlight slides over 200 ms with a slight overshoot, the drawer enters with a 40% edge offset, 0.985 scale and fade over 300 ms (exit 220 ms), and drawer tab content fades in place over 100 ms while the selected block still slides.
+
 | Capability / disposition | UI entry and links | Data and API | Evidence |
 | --- | --- | --- | --- |
 | Create and edit project / replace Rename | New project and Edit project share three fields. Project paths retain their IDs. | Versioned catalog mutation adds icon and description editing. Older name requests and receipts remain readable. | Create, edit, permission and version checks |
@@ -32,11 +34,11 @@ The current appearance is owned by the approved Glass prototype and implemented 
 
 ## Colors
 
-Blue marks selection, links and primary actions. Validity has text plus a status dot. Errors and offline warnings retain labels/icons. Focus must remain clearly visible; high-contrast mode uses system colors.
+One deep blue, `#243882`, marks selection, links and primary actions in the signed-in workspace; selected backgrounds are lighter tints of it (for example `#dce5f8`). Business status colors are unchanged. Validity has text plus a status dot. Errors and offline warnings retain labels/icons. Focus must remain clearly visible; high-contrast mode uses system colors.
 
 ## Typography
 
-Use the prototype's Segoe UI font stack with Microsoft YaHei UI/standard system fallbacks. Preserve original user names, vehicles and file names. Page titles use the prototype's responsive 26–36 px scale; body/control labels remain readable at narrow widths and browser zoom.
+Use Encode Sans (bundled in `web/public/fonts`) for Latin letters and digits, then Microsoft YaHei UI and Microsoft YaHei for Chinese, with Segoe UI as a system fallback. Keep existing weights, sizes and hierarchy. Preserve original user names, vehicles and file names. Page titles use the prototype's responsive 26–36 px scale; body/control labels remain readable at narrow widths and browser zoom.
 
 ## Layout
 
@@ -54,22 +56,278 @@ Show a globe and the target language, EN or 中文, in the signed-in workspace t
 
 The exposed drawer edges share the rounded shape of the drawer surface and its shadow. Record details/forms use LayerDrawer, short name/destination decisions LayerModal. Workspace overlays use light surfaces, a subtle border and the existing level-specific scrim/shadow. The [interaction contract](#components-and-feedback) owns focus, dismissal and flow.
 
-The approved toolbar material is variant A, a continuous blue-gray frosted surface with 6 px backdrop blur, 110% saturation, a quiet edge highlight and a soft shadow. The local comparison is captured on `prototype/toolbar-glass` at `781657a`, in `prototype/glass/toolbar-prototype.html`. Reuse that material for navigation and floating controls. Keep tables, calendars and forms on solid or denser surfaces. Light drawers and confirmations use the same 19% blue-gray scrim, with the confirmation panel more opaque. Reduced transparency uses solid surfaces, and forced colors use system borders and foregrounds.
+The approved toolbar material is a high-transparency glass with a thin outline, a local top highlight and a light shadow: 1.5 px backdrop blur and 125% saturation. Sidebar and drawer surfaces use the clear and thin variants described in the replacement note above, never the old frosted 6 px material. Keep tables, calendars and forms on solid or denser surfaces. Light drawers and confirmations use the same 19% blue-gray scrim, with the confirmation panel more opaque. Reduced transparency uses solid surfaces, and forced colors use system borders and foregrounds.
 
-The shared material values live in `web/src/app/glass.css`. The header is a single 51 px surface with a 16 px radius. At rest its background uses `--glass-glint`, `--glass-wash` and `--glass-tint`, and its edge and shadow use `--glass-edge` and `--glass-lift`. These repository values make the accepted style reproducible independently of the local comparison branch.
+The shared material values live in `web/src/app/glass.css`. The header is a single 51 px surface with a 21 px radius. Its background uses `--glass-glint`, `--glass-wash` and `--glass-tint`, and its edge and shadow use `--glass-highlight`, `--glass-edge` and `--glass-lift`; the clear-toolbar overrides of these variables are in `web/src/index.css` under `.prototype-workspace .topbar`. When content scrolls beneath it, the toolbar tint and controls stay put and only a feathered 90% wash appears behind the breadcrumb, so titles passing underneath do not compete with it. These repository values make the accepted style reproducible independently of the local comparison branch.
+
+### Glass quality and scrolling cost
+
+Developer rationale (2026-12-11, retained verbatim as requested):
+
+> “玻璃拟态”显得灰蒙蒙像廉价塑料，核心是只堆了半透明底色和模糊，却漏掉了三个决定质感的小细节：一是卡片边缘那道 1px 的微弱高光内描边（撑起玻璃折射厚度），二是模糊底图之上的文字对比度底线，三是 `backdrop-filter` 在列表高频滚动时对 GPU 合成层的开销控制。
+
+Apply the principle within the existing material hierarchy: project cards, tables and forms remain solid; do not turn them into glass cards. The current implementation already has localized glints, a dark inner edge and the 4.5:1 text floor. The experiment adds a continuous faint 1 px light inner edge, preserving the tint, text colors, layout and motion. Contrast must be checked against the actual composited background, including content passing beneath a toolbar; blur alone does not guarantee legibility.
+
+Limit backdrop filtering to the surfaces that benefit from it. Do not apply a filter independently to scrolling rows or add permanent `will-change`/`translateZ(0)` to every item. VD-131 replaces per-cell sticky-heading filtering with an opaque `#f4f7fa` header and `backdrop-filter: none`, while retaining level-2 glass on navigation. Count filtered elements and measure identical scroll workloads; fewer filtered elements alone is not proof of lower GPU time or a faster frame rate. See [MDN backdrop-filter](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/backdrop-filter) for backdrop-root behavior and [WebKit's rendering explanation](https://webkit.org/blog/3632/introducing-backdrop-filters/) for the additional rendering passes.
+
+The developer approved B from the [project comparison](../prototype/glass/previews/tdm-glass-quality-live.html) on 2026-12-11 and requested its application with existing layout and motion unchanged. VD-130 adds `inset 0 0 0 1px #ffffff70` before the existing edge and lift on shared glass surfaces, including the toolbar, sidebar, drawer and dropdown menus. VD-131 supersedes only B8's header material. Glass tints, blur strengths, solid data content, dimensions, sticky positioning and motion remain unchanged. A in the comparison preserves the earlier edge for reference. Completion evidence belongs to [B10 acceptance](ACCEPTANCE.md#glass-quality-experiment-b10-2026-12-11); B1 to B9 remain closed.
 
 ### Motion
 
 Match the approved prototype's transitions and reduced-motion behavior where this specification leaves them in effect. Keep sign-in entrance and replay behavior.
 
-Follow the [Apple HIG motion guidance](https://developer.apple.com/design/human-interface-guidelines/motion). Brief feedback follows the action and remains interruptible. Drawers move from their anchor, and populated file results fade in place. The toolbar gains a denser tint when content scrolls beneath it while the controls stay in place. With reduced motion, show the final state immediately. These durations and visual effects are choices for this web application.
+Follow the [Apple HIG motion guidance](https://developer.apple.com/design/human-interface-guidelines/motion). Brief feedback follows the action and remains interruptible. Drawers move from their anchor, and populated file results fade in place. The breadcrumb wash fades in over 140 ms when content scrolls beneath the toolbar while the controls stay in place. Toolbar buttons use a short, quick press: scale to 0.956 over 70 ms on press and settle back over 155 ms on release, interruptible by repeated presses. With reduced motion, show the final state immediately. These durations and visual effects are choices for this web application.
 
 | Interaction | Existing implementation | Observable acceptance |
 | --- | --- | --- |
-| Drawer and short modal | `LayerDrawer` and `LayerModal` in `web/src/app/Layers.tsx`. Panel movement is 220 ms and mask/foreground fade is 150 ms. | Drawers enter from their opening edge. Rapid close and reopen settles on the final request. Escape closes the eligible layer and focus returns to its trigger. |
-| Sidebar and project order | Sidebar width settles over 220 ms. Sibling rows settle over 150 ms. | Labels do not jump, the active marker reaches the selected row, and both pointer dragging and Alt+arrow ordering work. |
-| Content and file results | Section reveal is 170 ms. Populated file results fade over 160 ms. | The current route and context remain correct during rapid switching. Loading and empty file states retain their compact region. |
+| Drawer and short modal | `LayerDrawer` and `LayerModal` in `web/src/app/Layers.tsx`. Panel movement is 300 ms in (40% edge offset, 0.985 scale) and 220 ms out; mask/foreground fade is 200 ms. | Drawers enter from their opening edge. Rapid close and reopen settles on the final request. Escape closes the eligible layer and focus returns to its trigger. |
+| Sidebar and project order | Sidebar width settles over 220 ms and the selection highlight slides over 200 ms. Sibling rows settle over 150 ms. | Labels do not jump, the active marker reaches the selected row, and both pointer dragging and Alt+arrow ordering work. |
+| Content and file results | Page and tab switches fade the content in over 120 ms (opacity only). Populated file results fade over 160 ms. | The current route and context remain correct during rapid switching. Loading and empty file states retain their compact region. |
 | Reduced motion | CSS and `reducedMotion()` select the final state. | Controls remain usable with no positional transition or fade. |
+
+## Confirmed, pending development
+
+These decisions were confirmed by the developer on 2026-12-10 after offline previews and a reading of Apple's Materials and Color guidance. They are not yet in code. Do not implement them until the developer asks for development; more decisions will be added here. Every exact value is also a numbered row in the [Design Decisions Register](DESIGN-DECISIONS.md), which wins over this prose if they differ; the reference previews are in [prototype/glass/previews](../prototype/glass/previews/). Implement every row, none skipped.
+
+**Material by surface**
+
+- Sidebar and drawer: level-2 glass, chosen by the developer from the 2026-12-10 sidebar comparison (four levels). It is clearly translucent with the background visibly blurred: tint `#e6f0fa8c`, 10 px blur, 125% saturation, over the shared sheen layers, edge and shadow. This replaces both the clear sidebar and the thin drawer. An earlier note equating "regular" with the near-opaque `#f1f6faed` was wrong: Apple's regular glass stays see-through, and the layout guidance asks for background content to extend beneath sidebars and toolbars. Text on this material must still meet the contrast rule below, including over the soft gradient background.
+- Drawer: the motion (300 ms in, 220 ms out, 100 ms tab fade) is unchanged.
+- Toolbar: unchanged high-transparency clear material.
+- Menus and dropdowns: the same level-2 glass. Confirmation panels: the most opaque level (about `#f1f6faed`).
+- Tables, forms, calendars and project cards: solid or high-opacity surfaces, never glass.
+- Team page: uses the workspace sidebar, toolbar and drawer materials; the roster table stays solid.
+- Sign-in panel: stays thin. This is a developer-confirmed exception to the level-2 rule, because its background is a rich gradient and the panel holds little text.
+- No scroll-edge softening on the drawer header for now.
+
+**Color use**
+
+- Text in `#243882` means only "clickable or selected". Titles, static values and descriptions do not use it. Decorative avatar and project icon blocks keep the deep blue as brand identification.
+- Text on glass uses only the body color `#1c2940` and the secondary color `#40546d`. The drawer's gray-blue label `#61728a` is replaced; the final value is set by measured contrast during development.
+- State, selection and errors always carry a second cue besides color, such as text, an icon or font weight.
+
+**Icons**
+
+- Stroke width stays at 1.65 (the current value). Existing icons drawn at 1.6, 1.7 and 1.8 (language button, file area, sign-in page) move to 1.65, so every interface icon shares one weight, size and line style.
+- Status and alert icons are line icons, not filled ones, so they match the rest of the set. A status still carries its text.
+- Project icons are 12 pure line shapes with no characters, so they need no localization.
+- One action always uses one icon everywhere (delete is the trash, close is the cross, add is the plus). Existing icons stay; new pages reuse them rather than introducing another.
+- Optical centering nudges only icon-only buttons with asymmetric glyphs (add, download, upload). A button with a text label keeps its icon aligned to the text, never shifted.
+
+**Images and avatars**
+
+- The Stellantis wordmark PNG (1199×848) is the only bitmap. It stays a mask that takes the brand color of its surface. During development, confirm it carries an sRGB profile and stays sharp at Edge 200% zoom.
+- Avatars are generated graphics and initials only. There are no uploaded photos, so no upload, crop or photo-privacy flow exists.
+- Avatars come in two kinds, both chosen by the developer from the 2026-12-10 preview. Role avatars (administrator, member) in the sidebar account area keep the current style: a 10 px-radius light-blue block (`#d6e3f2`) with a 1.65 line glyph in `#243882`. Initial avatars in the team roster use a name initial on one of six low-saturation tints, assigned per person. The tints are `#dce5f8`, `#d5ebe8`, `#e7e0f3`, `#f4e4d3`, `#dfeadb` and `#efdbe4`, with initials in `#243882`, `#1c5a55`, `#4a3680`, `#7a4a14`, `#3b5f26` and `#7b2f55`. These extra hues appear only in avatars and are an exception to the single deep blue. A person keeps the same tint, and the initial plus the name keep identity from relying on color alone.
+
+**Typography (chosen from the 2026-12-10 typography preview)**
+
+- Titles keep their current tracking. The overview eyebrow becomes 12 px with 0.06em tracking. Table headers and secondary text are 12 px at minimum, so no text is smaller than 12 px. The font stack and weights do not change. Truncated text (long file names, breadcrumb items, table cells, sidebar labels) shows its full text on hover and keyboard focus; record numbers and other key identifiers are not truncated, including at Edge 200% zoom. One global tip shows the full text of any other ellipsized label; project links and folder names keep their own tooltips. Empty states with an action end with one action sentence.
+
+**Selection and input (chosen from the 2026-12-10 input preview)**
+
+- The battery configuration field offers the values most recently used in the project as suggestions on focus or typing, and still accepts any free text.
+- A new registration defaults the test date to today and the executor to the signed-in member; the executor select can be searched by typing.
+- Switches in Settings show state by color and knob position only, with no On/Off text (the user chose this over adding text; the knob position and the row label remain the non-color cues).
+- Fixed rules: switches only in Settings list rows and checkboxes elsewhere; field widths match expected length; multiple fields stack vertically at one width with Tab following visual order; segmented controls only switch mutually exclusive views and carry no actions.
+
+**Presentation (chosen from the 2026-12-10 presentation preview)**
+
+- The experiment record right-click menu does not get an "open in new tab" item.
+- A wide table that has more columns to the right shows a faint blue fade on its right edge, which disappears once scrolled to the end.
+- Returning from a record or from search to a list starts at the top again (no scroll or page restore).
+- Fixed rules: dialog buttons are at most three, Cancel on the left and confirm on the right, destructive confirm in red; no dialog at startup (use the in-page status line); one popover confirmation at a time; no multi-level pages inside a dialog or drawer; closing a drawer with unsaved edits still asks "Discard changes?"; one vertical scroll per list, wide tables scroll horizontally only inside the table area. Delete keeps its confirmation dialog (VD-096).
+
+**Navigation and search (chosen from the 2026-12-10 navigation preview)**
+
+- Project search runs automatically about 0.3 s after typing stops, shows a small spinner while it runs, and Enter searches at once.
+- A long resource folder path collapses its middle levels into a "…" button that opens a menu of the hidden parent folders; the first and the last two levels stay visible.
+- Fixed rules: the Registration/Files segmented control stays clickable when a project is empty or archived, with the page explaining why there is no content; the toolbar holds no action buttons; the account row stays at the sidebar bottom and stays visible in short windows; no search tokens.
+
+**Menus and actions (chosen from the 2026-12-10 menus preview)**
+
+- File rows, registration rows and sidebar projects get a right-click menu with the same items as their "…" menu (multi-selected file rows get Download selected and Move). Items have 1.65 stroke icons, all or none within a group. Items that need more input end with an ellipsis (Move…, Rename…, Move to recycle bin…).
+- Toolbar icon buttons keep their 30 px look but get a transparent 36 px hit area.
+- Fixed rules: a context menu has about five items at most and no more than three groups; the destructive item (Move to recycle bin) comes last in red and keeps its confirmation dialog; the context menu hides items that do not apply, while "…" and account menus dim unavailable items and state why; context menus show no shortcuts; each view has one deep-blue primary button and Cancel is secondary; menu labels start with a verb and submenus go one level deep; the account menu order does not change. The breadcrumb keeps "STLA-TDM /" despite Apple's advice not to title with the app name.
+
+**Layout and organization (chosen from the 2026-12-10 layout preview)**
+
+- Column headings of the project file list and the experiment registration table sort on click (ascending, then descending) with an arrow on the active column; sorting the registration table needs a backend change. Both tables get faint alternating row backgrounds, resizable columns (widths remembered per Windows user) and a sticky solid header while scrolling (VD-131 supersedes the original glass material). Long file names truncate in the middle and keep the extension.
+- While the record drawer is open, its row stays highlighted with a 3 px #243882 left edge and a faint blue background.
+- Sidebar collapse state, expanded folders and the last Registration/Files view are remembered per Windows user. There is no Ctrl+B shortcut; the sidebar toggle button stays the only control.
+- Fixed rules: no bordered boxes nested inside a card (use spacing and hairline dividers); split lines are 1 px; sidebar width stays within 200–360 px; every disclosure arrow points right when collapsed and down when expanded; the existing sidebar and drawer layout does not change.
+
+**Content and charts (chosen from the 2026-12-10 content preview)**
+
+- The overview activity calendar is the only chart. Its four kinds stay in the existing colors; the dots stay 6 px circles, with no shapes added.
+- A one-sentence month summary sits under the month title, for example "本月 38 项变更：登记 12 · 上传 20 · 编辑 5 · 有效性 1 / 38 changes this month: 12 registered, 20 uploaded, 5 edited, 1 validity".
+- A day cell shows no hover or focus tooltip; its accessible label stays "date, N changes".
+- Keyboard: the calendar is one grid with a single tab stop on the current day. Arrow keys move by day or week, PageUp and PageDown change month, Home and End go to the first and last day of the month.
+- Record numbers, shared-folder paths and error messages stay selectable and get a "复制 / Copy" button beside them; copying shows a glass bar "已复制 {value} / Copied {value}".
+- Text over the login-page canvas keeps the contrast requirement. No embedded web views or image previews are added.
+
+**Undo (chosen from the 2026-12-10 undo preview)**
+
+- Deleting a project or record keeps its confirmation dialog "移入回收站？"; no undo toast is added to deletion or to moving files.
+- The record edit form gets a "还原更改 / Revert changes" action that returns all fields to their values at open in one step. It is visible only when something changed, and it does not ask for confirmation because it only reverts unsaved edits.
+- Ctrl+Z, outside text inputs, performs the action of a visible "撤销 / Undo" toast. Text inputs always keep the browser's own Ctrl+Z. Because no action shows an undo toast after this round, the shortcut has nothing to trigger until one does. It is recorded so any later undo toast follows it. No redo.
+
+**Settings (chosen from the 2026-12-10 settings preview)**
+
+- Entry: the account menu item "设置 / Settings" with a gear icon (line weight 1.65) opens Settings; the same gear also shows at the right of the account row. No keyboard shortcut is added.
+- Form: a glass dialog (level-2 material) with a left list of panes and one pane shown at a time; Esc and the close button dismiss it and return to the task. It is not a separate page.
+- Panes for everyone: Shared folder (status, path, Check now, Change folder; the existing dialog's content moves here), Notifications (VD-076 switch), Usage tips (VD-081), This computer (computer name, Windows user, data location, version, Clear recent searches, Open data location).
+- Recycle bin: the account menu no longer lists it. Administrators get a "回收站 / Recycle bin" pane in Settings, below the common panes, that states what is kept and has an "Open recycle bin" button to the existing recycle bin page; members do not see the pane. Team approval stays in the account menu.
+- The account menu keeps "共享目录 / Shared folder", which opens Settings on that pane. The page-top banner for unavailable shared storage links to the same pane.
+- Language stays in the toolbar. Task options such as sorting, filtering and view stay on their own pages. System-wide options (dark mode, zoom) are not repeated.
+
+**Search (chosen from the 2026-12-10 search preview)**
+
+- No search shortcut is added.
+- Matched terms in the results are marked with a deep-blue (`#243882`) background and white text, with the same contrast requirement as other text on blue.
+- Focusing the search box shows up to 5 recent searches with a "清除 / Clear" button. They are stored only on this computer per Windows user, never on the shared drive, and are cleared with that button.
+- The results page gets a switch "全部 / 试验记录 / 项目文件" with counts. It only filters what is shown; no backend change.
+- The scope line names the project, for example "在「整车冷启动项目」中搜索"; the box placeholder names it too.
+
+**Sound and haptic substitutes (chosen from the 2026-12-10 sound-haptics preview)**
+
+- The application plays no sounds: no notification tones and no settings switch for them. The tone style choice (S2) therefore does not apply.
+- A field that fails validation on save gets the red border and the inline message plus a 0.24 s horizontal shake of about 4 px. Under reduce motion the shake is removed and the border and message remain.
+- A finished upload shows only the green check; no expanding ring is added.
+
+**Help and onboarding (chosen from the 2026-12-10 help preview)**
+
+- Field explanations stay as always-visible inline text under the field; no "?" popovers are added.
+- No prerequisite onboarding flow or multi-step tour. Instead, the first time a person enters a feature that has a shortcut or hidden gesture (resources drag-and-drop, project reordering with Alt+Up/Down, multi-select download), one inline tip of one or two sentences shows in context with a "知道了 / Got it" button. Once dismissed, or once the feature has been used, it never returns. Tip state is stored per Windows user in the browser, and tips are never promotional.
+- Icon-only buttons show their name, and the shortcut where one exists, in a tooltip on hover and keyboard focus (same tooltip as truncated text). Every icon-only button keeps its accessible name.
+- Settings gets a "使用提示 / Usage tips" section that lists the tips with read or unread state and a "重新显示全部提示 / Show all tips again" button.
+
+**Notifications and multitasking (chosen from the 2026-12-10 notify-multitask preview)**
+
+- The browser tab title stays "STLA-TDM"; no status or counts are added to it.
+- Settings gets a switch, off by default, labeled "上传完成或失败、申请被批准或拒绝、发布失败时通知我 / Notify me when an upload finishes or fails, a request is approved or rejected, or publishing fails". The browser permission is requested only when the switch is turned on. Notifications appear only while the page is in the background, only for these events, and clicking one returns to the related record. If permission is denied the switch turns off and a line beside it explains how to allow it.
+- Closing or leaving the tab while an upload is running or a form has unsaved changes triggers the browser's native leave confirmation (`beforeunload`); it is registered only while one of those conditions holds and removed afterwards. The text is browser-controlled.
+
+**Accounts (chosen from the 2026-12-10 accounts preview)**
+
+- The sign-in page stays as it is: no explanatory sentence and no step indicator.
+- The waiting-for-approval page keeps the sent-time sentence and adds a details block (applied computer name, Windows username, application name, status), a sign-out button, and a line saying the workspace opens by itself after approval. Withdrawing a request needs a new backend operation and is a separate product decision. Account deletion stays out of scope; administrators remove members and revoke devices as the PRD describes.
+
+**Loading (chosen from the 2026-12-10 loading preview)**
+
+- Upload rows show the progress bar plus "sent / total · about N s left", refreshed at most about once per second.
+- The startup wait screen shows the wordmark and one status line that steps through connecting to the shared drive, reading the team ledger and preparing the workspace; it is a status region and static under reduce motion.
+- A page that was already viewed shows its last local data at once with a small "Updating…" note beside the title and replaces it in place; the 300 ms skeleton (see Feedback) is used only when no earlier data exists.
+
+**File management (chosen from the 2026-12-10 file-management preview)**
+
+- Pending-sync rows show an amber "Pending sync" tag after the file name (icon plus text); synced rows show nothing extra and there is no status column.
+- The resources file list gets row checkboxes and select-all. With a selection, a level-2 glass bar at the bottom center shows the count, Download, Move and Clear selection. Move is disabled with a stated reason where the user lacks write permission.
+- The move dialog has an inline "New folder" link that adds and selects the folder.
+- In-browser file preview needs a backend change and is a separate product decision.
+
+**Feedback (chosen from the 2026-12-10 feedback preview)**
+
+- Banners (error, warning, success, info) sit next to the content they describe: level-2 glass, a 3 px left bar in the semantic color (error `#b3261e`, warning `#8a5a00`, success `#2f7d4f`, info `#243882`), a 1.65 line icon, and body-color text. Color is never the only signal.
+- Loading shows nothing for the first 300 ms, then a skeleton of the content; it is static under reduce motion. Centered page spinners go away.
+- A disabled action stays focusable (aria-disabled) and its reason is permanent text under it, not only a tooltip.
+- Success is confirmed only for important outcomes (restore, publish, upload complete); routine saves use the inline "saved" text. Interrupting confirmations are only for unexpected, irreversible data loss.
+- Implemented in web/src/app/feedback.css (banners, summary, reason text), LoadingSkeleton.tsx and FormSummary.tsx. The skeleton uses the slow breathing from the motion rules, not a shimmer sweep.
+
+**Data entry (chosen from the 2026-12-10 data-entry preview)**
+
+- Validation runs when the user leaves a field, with the message next to the field. A field that already shows an error re-validates while typing and clears the message once valid. There is no format-as-you-type hint.
+- The save or submit button is never disabled for missing input. Submitting with errors focuses the first invalid field and shows a summary line listing the fields to change. The show-password icon uses the 1.65 line width.
+
+**Drag and drop (chosen from the 2026-12-10 drag-and-drop preview)**
+
+- File drop area: a valid drag outlines the whole area in `#243882` with a level-2 glass tint and the text "release to add N items", replacing the hint bar. An area that cannot accept shows gray, a dashed border, a not-allowed cursor and a text reason such as "read-only permission, cannot add". Color is never the only signal.
+- Project reordering: a 2 px `#243882` insertion line between items and the dragged item at about 30% opacity. Alt+ArrowUp / Alt+ArrowDown remain the keyboard alternative. The picker buttons remain the alternative for file drop; no extra hint sentence is added.
+
+**Files, loading and accounts (chosen from the 2026-12-10 previews, B5)**
+
+- File list: a file that is verified but not yet published shows an amber `#8a5a00` "Pending sync" tag with a line clock icon after its name; synced rows show nothing and there is no status column. Row checkboxes and a select-all box add a bottom-center level-2 glass selection bar ("N selected", Download, Move, Clear selection; Space toggles a focused row). Move is `aria-disabled` with a permanent reason line when any chosen file sits in a folder without write access.
+- Move dialog: a "+ New folder" link opens an inline name field and Create button; the new folder joins the list and is selected. Name errors use the folder-name messages.
+- Upload rows add "X of Y MB sent · about N s left", refreshed at most once a second.
+- Startup waits show the wordmark and one `role="status"` line that follows the stage (connecting, reading, preparing); it is static text. Returning to a viewed list or ledger shows the earlier data with an "Updating…" note beside the title, and the skeleton only appears when nothing was seen before. The cache is in memory and cleared on sign-out (`web/src/app/viewCache.ts`).
+- Waiting for approval shows computer name, Windows username, application name, the status "Waiting for an administrator", a sign-out button and a line that the workspace opens by itself. Withdraw request and file preview are not built (they need backend work and a product decision).
+
+**Settings, notifications and help (chosen from the 2026-12-10 previews, B6)**
+
+- Settings is a level-2 glass dialog with a left pane list (`role="tablist"`), opened by the gear (stroke 1.65) at the right of the account row or the account menu "Settings" item, and closed with Esc or the close button. No shortcut. Panes: Shared drive, Notifications, Usage tips, This computer, and an administrator-only Recycle bin pane whose "Open recycle bin" button goes to the existing page. The account menu keeps Settings, Team approval (administrators), Shared drive (opens the Shared drive pane) and Sign out; the recycle bin is no longer in the menu. The unavailable-drive banner links to the Shared drive pane. The account menu button is named "Account menu"; "Settings" names the gear. Language, task options and system-wide options stay out.
+- Notifications: a default-off switch. Permission is requested only when it is turned on; a refusal turns it off and shows an explanation. Windows notices appear only while the page is in the background (`document.hidden`): upload finished or failed, request approved or declined. A failed publish is reported through the upload failure notice. State is per browser profile, which is per Windows user (`web/src/app/preferences.ts`, `notify.ts`).
+- Leave confirmation: the native `beforeunload` prompt is registered only while an upload is running or a record form has unsaved changes (`useLeaveGuard`).
+- Usage tips: no tour and no "?" popovers. One inline tip with "Got it" appears the first time resources drag-and-drop, project reordering or multi-select download is reachable, and never returns after dismissal or use (`InlineTip`). The Usage tips pane lists them with read state and "Show all tips again". No sounds are played; the only finish cue is the green check.
+- Icon-only buttons show their accessible name and `aria-keyshortcuts` in the shared tooltip on hover and keyboard focus (`TruncationTips`).
+- This computer shows computer name, Windows user, data location and version (`GET /api/computer`), opens the data folder (`POST /api/computer/open-data`) and clears recent searches. Recent searches are the last five terms submitted with Enter in the project search.
+
+**Search, undo, content and charts (chosen from the 2026-12-10 previews, B7)**
+
+- Search: no shortcut. The box placeholder and a scope line on the results page name the project ("Search in {project}", "Searching in {project} · N matches"). Matched terms in record names and file names get a `#243882` background with white text (`<mark>`). A segmented All / Test records / Project files switch with counts filters the display only (`show` query parameter, no backend change). Focusing an empty box opens a level-2 glass panel with up to five recent searches and a Clear button; choosing one searches it.
+- Undo: deleting keeps its confirmation dialog and moves have no undo. Editing an existing record shows "Revert changes" at the left of the form actions only while a field differs from its value at open; one click restores every field with no dialog. A toast may carry an undo button (8 s); Ctrl+Z outside text inputs runs the newest visible one and text inputs keep native undo. No redo. Nothing shows such a toast yet.
+- Calendar: the four kinds stay distinguished by colour with 6 px dots; a one-sentence month summary with each kind's count sits under the month title; day cells show no tooltip. The grid has one tab stop (the selected day, today at first): arrows move by day or week, PageUp and PageDown change month, Home and End go to the first and last day of the month.
+- Copy: the vehicle identifier in record details, shared-drive and data paths, and every error alert carry a Copy button; a toast confirms ("Copied {value}", just "Copied" for long text). The record-link button keeps its own label confirmation.
+
+**Tables and layout (chosen from the 2026-12-10 previews, B8)**
+
+- Sorting: the registration columns and the project file columns have a heading button; one click sorts ascending, the next reverses, and a sort never clears. The active column shows an arrow and `aria-sort`. Registration sorts on the service across pages (`sort` and `dir` query parameters, whitelisted keys); offline waiting records stay on top of page 1; Excel export ignores the sort. File sorting is local.
+- Rows: odd rows get a faint `#f6f9fd` background. The record whose drawer is open keeps `aria-current`, a `#eaf0fb` background and a 3 px `#243882` left edge.
+- Columns: drag the handle on a heading edge, or press Alt+Left and Alt+Right on a heading button (16 px steps, 72 to 640 px). Widths are remembered per Windows user and per table (`stla-tdm-column-widths`).
+- Sticky header: the table body scrolls inside a container capped at the viewport height and the heading row stays on top. VD-131 supersedes B8's glass header background with solid `#f4f7fa` and no backdrop filter; forced colors use system colors, and the existing container, stacking and scrolling stay unchanged.
+- File names: long names shorten in the middle and keep the extension; hovering or focusing a clipped name shows the full text, and assistive technology reads the whole name.
+- Remembered per Windows user: sidebar collapse, expanded folders of each project, and the last Registration or Files view (the sidebar project link opens it). The sidebar has no keyboard shortcut; the toggle button is the only control.
+
+**Menus, navigation, presentation and input (B9)**
+
+- Record rows, file rows and sidebar projects share their context actions with their ellipsis menu. Right-click focuses the row; a file outside the current selection becomes the selection, while an already selected file keeps the batch selection. Context menus hide unavailable actions; ordinary menus state why an action is unavailable. Destructive actions stay last and keep confirmation. Menu groups use consistent 1.65 line icons, input actions end in an ellipsis, and Escape or Tab dismisses the menu and restores focus.
+- Long folder paths collapse only when their measured full width exceeds the available area: keep the root and last two folders, and list hidden parents in order in the middle menu. Project search keeps the 300 ms debounce and shows a small spinner during the request without replacing the focused input.
+- Wide tables show a faint blue right-edge fade only while columns remain hidden to the right. Closing a record and returning from search reset the list to the top and page 1 (VD-124, confirmed 2026-12-11). Toolbar icon controls have a 30 px appearance and a transparent 36 px target.
+- New registrations default to local today and the signed-in member. The executor select supports search and clearing. Battery configuration offers up to five distinct recent project values on focus and while typing, while accepting arbitrary free text. Settings switches retain their existing knob/color state with no On/Off text. Existing layout, dialog safeguards and exclusive-view segmented controls remain the baseline.
+- The developer accepted `prototype/glass/previews/tdm-b9-live.html` in the browser on 2026-12-11. Final block closure and automated evidence are recorded in [acceptance](ACCEPTANCE.md#visual-refinements-block-b9-2026-12-11).
+
+**Interface copy (from the Apple Writing guidance, confirmed 2026-12-10)**
+
+- Terms: "共享盘 / shared drive" everywhere; "这台电脑 / this computer" everywhere, never "本机". The folder-picking step may say "共享文件夹 / shared folder" because it names a concrete path. Record, entry and test wording follows the PRD terminology.
+- Empty states that the user can act on add one action sentence, for example "此文件夹还没有文件。添加或拖入文件。". Empty states with no possible action stay as they are.
+- Errors say what to change and sit next to the field. No bare "invalid" or "该值无效". Business status words such as the ledger "Invalid / 无效" state stay.
+- Possessives ("你的 / Your") are removed where the meaning holds; they stay only when the owner must be distinguished, such as request status.
+- English uses sentence case for buttons, titles and hints except proper nouns. Chinese buttons have no end punctuation; sentences keep the full stop.
+- Multi-step flows use the same labels: 继续 / Continue, 下一步 / Next, 完成 / Done.
+- The tone is plain and direct: no "我们 / we", no blame, no "oops". Zh-CN and en-US keep the same keys, and every `{placeholder}` is unchanged.
+
+**Motion additions (chosen from the 2026-12-10 motion preview)**
+
+Principle from the Apple motion guidance: motion is brief, never the only carrier of information, never blocks input, and is avoided on high-frequency interactions. All items below show only the final state under reduce motion.
+
+- Save success: only the "saved" text with a check mark appears and fades away (about 1.4 s); the row does not flash.
+- New row: the row appears, the rows below move down in about 140 ms and the new row fades in about 60 ms later.
+- Delete: the row fades out and the rows below close the gap, with a "deleted" notice toast at the top right. The toast has no undo action (developer decision 2026-12-11); the confirmation dialog stays and the item can be restored from the recycle bin.
+- Submit button: width stays fixed; it dims and is disabled with the in-progress label, then the label switches directly to a check mark. No spinner or pulse.
+- Validation error: red edge plus one small horizontal shake of 0.24 s (about 4 px each way), with an error text line. The text line carries the meaning; the shake is only emphasis and is skipped under reduce motion.
+- Menu and dropdown: fade in with a slight scale in about 120 ms from the trigger side; close in about 80 ms.
+- List loading: skeleton bars breathe slowly (cycle about 1.6 s, no flashing).
+- Progress: a linear fill that turns green once at completion.
+- Page switch: the content area fades in over 120 ms; the sidebar does not move.
+- Switch and checkbox: the thumb moves in about 140 ms while the fill turns deep blue.
+- Number change: the number rolls to the new value within 400 ms.
+- Copy and icon state: the label cross-fades to a check mark, then returns after about 1.2 s.
+- Drag to reorder: the lifted item scales slightly with a soft shadow, neighbours slide aside, and it settles in about 120 ms.
+- Keyboard focus: the 3 px ring fades in over 100 ms.
+- Filter and sort: items that stay slide smoothly into place and the others fade out in about 150 ms.
+- Scroll entry: none. List rows and cards do not animate as they scroll into view.
+- Sign-in to workspace: the sign-in panel fades out and the workspace fades in over about 260 ms.
+- Language switch: text swaps with a short fade of about 120 ms in total, with no layout jump.
+
+Shortened high-frequency motion (developer decision, 2026-12-10): the sidebar highlight moves in about 200 ms (was 320 ms) and the project card hover lifts in about 160 ms (was 280 ms). Both keep their gentle overshoot curve, only shorter. They stay interruptible, so a new hover or click takes over mid-motion. The exact curve is tuned in development and confirmed in the browser.
+
+**Fallbacks (apply to every glass surface)**
+
+1. Reduce transparency: glass surfaces become solid.
+2. Forced colors: system borders and foregrounds.
+3. Reduce motion: show the final state with no movement or fade.
+4. Edge 200% zoom and narrow windows: text stays readable with no document-level horizontal overflow. The developer uses the product in a desktop browser and rarely on a phone, so refinements confirmed here are accepted at desktop widths, at 200% zoom and in a narrow window. At 390 px they only need to avoid horizontal overflow and keep text readable; they are not compared item by item with the 390 px prototype. Existing narrow-width features stay.
+5. Text contrast is at least 4.5:1 on every glass surface.
+6. Increase contrast: keep the glass texture (surface sheen, light shadow and rounded edge) and change only three things: a denser tint, a darker edge and secondary text in the body color. Do not flatten surfaces to plain solid fills; the developer rejected that look in the 2026-12-10 preview. Confirm the final look in a preview before accepting it.
 
 ## Verification
 
@@ -104,7 +362,7 @@ On screens narrower than 1024 CSS px, a toolbar button opens navigation in a lef
 
 The project page shows its icon, name and description. Use the same icon in the project list, Overview cards and page header. New project and Edit project use one name and description form with a four-column grid of twelve single-select glyphs. Both expose localized icon names to assistive technology. Edit project also shows the localized name on hover or keyboard focus. Mark the selected glyph with a check. One segmented switch chooses Test records or Project files; project search is on the same row. Search waits 300 ms, submits immediately on Enter, pauses for IME composition and aborts superseded requests. Grouped Test records and Project files replace the active view in the same page; Clear search or Escape returns to the originating view. Existing query links resolve here.
 
-Test records exposes the section title, count, validity filter and New record. Columns are vehicle identifier, test name, date, engineer, battery configuration, validity (text and color), attachment count and shortened Comment. The service pages results; a single page has no pager. Horizontal scrolling is confined to a named focusable table region with the identifier column fixed. Closing a drawer preserves the ledger page/filter/scroll context.
+Test records exposes the section title, count, validity filter and New record. Columns are vehicle identifier, test name, date, engineer, battery configuration, validity (text and color), attachment count and shortened Comment. The service pages results; a single page has no pager. Horizontal scrolling is confined to a named focusable table region with the identifier column fixed. VD-124 supersedes the earlier position-preservation rule: closing a record or returning from search starts the list at the top and page 1; the validity filter is retained (developer confirmed 2026-12-11).
 
 Project files pairs the left folder tree and its New folder and Rename folder controls with a right-hand breadcrumb, Add files and a file table. The All project files summary includes a folder column. Select a destination when adding files from the summary. A writable folder's file pane highlights the destination only during a file drag and starts the existing upload on release. Record originals link back to their record. File menus offer Move to… and Download. Test data is a normal root folder with a deterministic identity, localized default label and rename support; it cannot be moved or archived. Archived projects disable registration, edits, judgments, folder creation/rename, uploads and file moves; reads and downloads remain available.
 

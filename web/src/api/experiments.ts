@@ -51,10 +51,17 @@ export interface ExperimentFilters {
 
 export const noFilters: ExperimentFilters = { text: '', from: '', to: '', validity: '', executorId: '', model: '' }
 
-export function listExperiments(projectId: string, categoryId: string | undefined, filters: ExperimentFilters, page: number, pageSize: number, signal?: AbortSignal, testId?: string) {
+export const getBatteryOptions = (projectId: string, signal?: AbortSignal) =>
+  apiFetch<string[]>(`/api/projects/${projectId}/experiments/battery-options`, { signal })
+
+export function listExperiments(projectId: string, categoryId: string | undefined, filters: ExperimentFilters, page: number, pageSize: number, signal?: AbortSignal, testId?: string, sort?: { key: string; order: 'ascend' | 'descend' }) {
   const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (categoryId) query.set('categoryId', categoryId)
   if (testId) query.set('testId', testId)
+  if (sort) {
+    query.set('sort', sort.key)
+    query.set('dir', sort.order === 'descend' ? 'desc' : 'asc')
+  }
   for (const [key, value] of Object.entries(filters)) if (value) query.set(key === 'text' ? 'q' : key, value)
   return apiFetch<ExperimentList>(`/api/projects/${projectId}/experiments?${query}`, { signal })
 }

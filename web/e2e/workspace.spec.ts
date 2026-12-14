@@ -36,14 +36,62 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
     await checkNavigation(page, project.id, width)
     await expect(page.locator('.topbar')).toHaveCSS('min-height', '51px')
-    await expect(page.locator('.topbar')).toHaveCSS('border-top-left-radius', '16px')
-    await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', 'blur(6px) saturate(1.1)')
-    await capture(page, testInfo.outputPath('overview-' + width + '.png'))
+    await expect(page.locator('.topbar')).toHaveCSS('border-top-left-radius', '21px')
+    await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', 'blur(1.5px) saturate(1.25)')
+    if (width === 1440) {
+      await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'blur(10px) saturate(1.25)')
+      for (const selector of ['.calendar-card']) {
+        await expect(page.locator(selector).first()).toHaveCSS('backdrop-filter', 'none')
+      }
+      await expect(page.locator('.account-avatar')).toHaveCSS('background-color', 'rgb(214, 227, 242)')
+      await expect(page.locator('.account-avatar')).toHaveCSS('border-top-left-radius', '10px')
+      await page.emulateMedia({ contrast: 'more' })
+      await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'blur(10px) saturate(1.25)')
+       await page.emulateMedia({ contrast: 'no-preference', forcedColors: 'active' })
+      await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'none')
+      await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', 'none')
+      await page.emulateMedia({ forcedColors: 'none' })
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] })
+      expect(await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches)).toBe(true)
+      await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'none')
+      await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', 'none')
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'no-preference' }] })
+      await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'blur(10px) saturate(1.25)')
+      const strokes = await page.locator('svg[stroke="currentColor"]').evaluateAll((icons) => [...new Set(icons.map((icon) => icon.getAttribute('stroke-width')))])
+      expect(strokes).toEqual(['1.65'])
+      const glassText = await page.locator('.sidebar, .topbar').evaluateAll((roots) => [...new Set(roots.flatMap((root) =>
+        [...root.querySelectorAll('*')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
+          .map((el) => getComputedStyle(el).color)))])
+      expect(glassText.filter((color) => !['rgb(28, 41, 64)', 'rgb(64, 84, 109)', 'rgb(36, 56, 130)', 'rgb(255, 255, 255)'].includes(color))).toEqual([])
+    }    await capture(page, testInfo.outputPath('overview-' + width + '.png'))
   }
   await page.setViewportSize({ width: 320, height: 844 })
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 
-  const record = await (await call('POST', '/api/projects/' + project.id + '/experiments', {
+  // 200% zoom on a 1440 px window is a 720 px viewport; 390 px only checks overflow.
+  for (const [width, height] of [[720, 500], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    for (const path of ['/overview', '/experiments/' + project.id]) {
+      await page.goto(path)
+      await expect(page.locator('.topbar')).toBeVisible()
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      if (width === 720) {
+        const small = await page.evaluate(() => [...document.querySelectorAll('main *, .sidebar *')].filter((el) =>
+          [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && parseFloat(getComputedStyle(el).fontSize) < 12).map((el) => el.className))
+        expect(small).toEqual([])
+      }
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  for (const path of ['/overview', '/experiments/' + project.id]) {
+    await page.goto(path)
+    await expect(page.locator('.topbar')).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await expect(page.locator('main h1, main h2').first()).toBeVisible()
+    await page.waitForTimeout(400)
+    await auditMaterialsAndIcons(page)
+      }  const record = await (await call('POST', '/api/projects/' + project.id + '/experiments', {
     opId: operation(), fields: { vin: 'A1', name: 'Cold start', testDate: '2026-12-02' },
   })).json()
   const original = Buffer.from('original bytes retained through the workspace')
@@ -68,12 +116,22 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     await expect(page.getByRole('button', { name: 'Cold start', exact: true })).toBeVisible()
     await checkProject(page)
     await capture(page, testInfo.outputPath('records-' + width + '.png'))
+    if (width === 1440) {
+      for (const selector of ['.ledger-panel', '.ledger-panel .ant-table', '.ant-input']) {
+        await expect(page.locator(selector).first()).toHaveCSS('backdrop-filter', 'none')
+      }
+    }
     await page.getByRole('button', { name: 'New record', exact: true }).click()
     const drawer = page.getByRole('dialog')
     await expect(drawer).toHaveAccessibleName(/^Test records /)
     await expect(drawer.getByRole('textbox', { name: /Vehicle identifier$/ })).toBeVisible()
     await expect(drawer.getByRole('button', { name: /Switch language/ })).toHaveCount(0)
     await expect(drawer).toHaveCSS('border-top-left-radius', '18px')
+    if (width === 1440) {
+      const panel = page.locator('.layer-drawer .ant-drawer-section')
+      await expect(panel).toHaveCSS('backdrop-filter', 'blur(10px) saturate(1.25)')
+      expect(await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(230, 240, 250, 0.55)')
+    }
     await expect(page.locator('.layer-drawer .ant-drawer-content-wrapper')).toHaveCSS('box-shadow', 'none')
     await expect(page.locator('.layer-drawer .ant-drawer-mask')).toHaveCSS('background-color', 'rgba(34, 54, 75, 0.19)')
     await capture(page, testInfo.outputPath('record-drawer-' + width + '.png'))
@@ -120,7 +178,7 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     await capture(page, testInfo.outputPath('files-' + width + '.png'))
   }
   await page.getByRole('button', { name: 'File actions: capture.txt', exact: true }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Move', 'Download'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Move…', 'Download'])
   const downloadReady = page.waitForEvent('download')
   await page.getByRole('menuitem', { name: 'Download', exact: true }).click()
   const download = await downloadReady
@@ -206,6 +264,16 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await projects.press('Enter')
   await expect(projects).toHaveAttribute('aria-expanded', 'true')
   await expect(chevron).toHaveCSS('transform', 'matrix(0, 1, -1, 0, 0, 0)')
+  // VD-056: while dragging, the target shows a 2 px brand insertion line and the dragged row fades to 30 %.
+  const navRow = (name: string) => row(name).locator('xpath=ancestor::*[contains(@class, "project-navigation-row")][1]')
+  const dragData = await page.evaluateHandle(() => new DataTransfer())
+  await row(initialOrder[0]!).dispatchEvent('dragstart', { dataTransfer: dragData })
+  await row(initialOrder[1]!).dispatchEvent('dragover', { dataTransfer: dragData })
+  await expect(navRow(initialOrder[1]!)).toHaveAttribute('data-drop-target', /^(before|after)$/)
+  expect(await navRow(initialOrder[1]!).evaluate((element) => { const line = getComputedStyle(element, element.getAttribute('data-drop-target') === 'before' ? '::before' : '::after'); return [line.height, line.backgroundColor] })).toEqual(['2px', 'rgb(36, 56, 130)'])
+  await expect(navRow(initialOrder[0]!)).toHaveCSS('opacity', '0.3')
+  await row(initialOrder[0]!).dispatchEvent('dragend', { dataTransfer: dragData })
+  await expect(navRow(initialOrder[1]!)).not.toHaveAttribute('data-drop-target')
   await row(initialOrder[0]!).dragTo(projectList.getByRole('link', { name: initialOrder[1]!, exact: true }))
   await expect(projectList.getByRole('link')).toHaveText(initialOrder)
   await projectList.getByRole('link', { name: 'Aero pilot', exact: true }).hover()
@@ -356,6 +424,8 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   })
   await files.dispatchEvent('dragenter', { dataTransfer: transfer })
   await expect(files.getByRole('status', { name: '' }).filter({ hasText: 'Choose a folder in the sidebar before dropping files.' })).toBeVisible()
+  await expect(files).toHaveAttribute('data-file-drop', 'blocked')
+  expect(await files.evaluate((element) => [getComputedStyle(element, '::after').borderTopStyle, getComputedStyle(element).cursor])).toEqual(['dashed', 'not-allowed'])
   await files.dispatchEvent('drop', { dataTransfer: transfer })
   await expect(files.getByRole('rowheader', { name: 'endurance-1.txt', exact: true })).toHaveCount(0)
   await addFiles.click()
@@ -369,7 +439,12 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await addFiles.click()
   await files.dispatchEvent('dragenter', { dataTransfer: transfer })
   await expect(files).toHaveAttribute('data-file-drop', 'ready')
-  await expect(files.getByText('Release to upload to Workspace check / Endurance logs')).toBeVisible()
+  await expect(files.getByText('Release to add 2 items')).toBeVisible()
+  // VD-054: the valid drop area has a solid 1.5 px brand border; VD-055: the blocked one is dashed and not-allowed.
+  const dropFrame = () => files.evaluate((element) => { const style = getComputedStyle(element, '::after'); return [style.borderTopStyle, style.borderTopWidth, style.borderTopColor, getComputedStyle(element).cursor] })
+  expect(await dropFrame()).toEqual(['solid', expect.stringMatching(/^1(\.5)?px$/), 'rgb(36, 56, 130)', 'auto'])
+  // Chromium snaps computed borders to whole device pixels, so the declared 1.5 px is read from the stylesheet.
+  expect(await files.evaluate(() => [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).some((rule) => rule instanceof CSSStyleRule && rule.selectorText.includes('ready') && rule.selectorText.includes('::after') && rule.style.borderTopWidth === '1.5px'))).toBe(true)
   await capture(page, testInfo.outputPath('project-file-drop-en-1440.png'))
   await files.dispatchEvent('drop', { dataTransfer: transfer })
   for (const name of ['endurance-1.txt', 'endurance-2.txt'])
@@ -409,6 +484,29 @@ async function checkProject(page: Page) {
   await expect(page.getByRole('searchbox')).toHaveCount(1)
   await expect(page.getByRole('radiogroup', { name: 'Project workspace', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /^(Import Excel|Export Excel|Consistency check|More filters|New category|New subcategory|New test|Move folder|Organization history)$/ })).toHaveCount(0)
+}
+
+// VD-008, 012, 014 and 015: deep blue only on interactive or selected items, line icons only, and no nudged text-button icons.
+async function auditMaterialsAndIcons(page: Page) {
+  const report = await page.evaluate(() => {
+    const interactive = 'a,button,[role=tab],[role=radio],[role=menuitem],[role=link],[aria-current],[aria-selected=true],label,.account-avatar,[class*=avatar],[class*=-icon],[class*=icon-]'
+    const staticBlue = [...document.querySelectorAll('body *')].filter((el) =>
+      [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) &&
+      getComputedStyle(el).color === 'rgb(36, 56, 130)' && !el.closest(interactive)).map((el) => el.tagName + '.' + el.className)
+    const filled = [...document.querySelectorAll('svg')].filter((svg) => !svg.closest('.project-actions') && svg.getBoundingClientRect().width > 0 &&
+      getComputedStyle(svg).fill !== 'none' && !svg.querySelector('text')).map((svg) => svg.parentElement?.parentElement?.className + ' ' + svg.outerHTML.slice(0, 60))
+    const nudged = [...document.querySelectorAll('button svg, a svg')].filter((svg) => {
+      const host = svg.closest('button,a')!
+      const hasText = !!host.textContent?.trim()
+      const style = getComputedStyle(svg)
+      return hasText && (style.translate !== 'none' || (style.transform !== 'none' && (new DOMMatrix(style.transform).e !== 0 || new DOMMatrix(style.transform).f !== 0)))
+    }).map((svg) => String(svg.getAttribute('class')))
+    const current = document.querySelector('.sidebar [aria-current="page"]')
+    const other = [...document.querySelectorAll('.sidebar a:not([aria-current])')][0]
+    const navCue = !current || !other || getComputedStyle(current).fontWeight !== getComputedStyle(other).fontWeight
+    return { staticBlue, filled, nudged, navCue }
+  })
+  expect(report).toEqual({ staticBlue: [], filled: [], nudged: [], navCue: true })
 }
 
 async function capture(page: Page, path: string, fullPage = true) {

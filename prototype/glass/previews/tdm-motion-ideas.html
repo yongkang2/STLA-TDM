@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 动效想象清单（离线预览，示例数据）</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 "Encode Sans","Microsoft YaHei",sans-serif;color:#1c2940;min-height:100vh;
+ background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),radial-gradient(700px 500px at 30% 100%,#cfe8e2,transparent),#dfe9f4}
+header{position:sticky;top:0;z-index:5;margin:12px 16px;padding:10px 16px;border-radius:21px;display:flex;gap:16px;align-items:center;
+ background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #ffffffa0;box-shadow:0 4px 18px #24388218}
+header h1{font-size:15px;margin:0;flex:1}
+label.sw{display:flex;gap:6px;align-items:center;cursor:pointer;color:#40546d}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;padding:4px 16px 80px}
+.card{border-radius:16px;padding:14px;background:#e6f0fa8c;backdrop-filter:blur(10px) saturate(125%);border:1px solid #ffffffa0;display:flex;flex-direction:column;gap:10px}
+.card h2{font-size:14px;margin:0;display:flex;gap:8px;align-items:center}
+.tag{font-size:11px;padding:1px 8px;border-radius:99px;background:#fff9;color:#40546d;border:1px solid #ffffffb0}
+.tag.rare{color:#1c5a55}.tag.often{color:#7a4a14}
+.card p{margin:0;color:#40546d;font-size:12.5px}
+.stage{height:96px;border-radius:12px;background:#f7fafd;border:1px solid #d3deea;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;border:1px solid #c5d3e3;background:#fff;border-radius:9px;padding:3px 12px;cursor:pointer;color:#1c2940}
+button.on{background:#243882;color:#fff;border-color:#243882}
+button.play{margin-left:auto;color:#243882;font-weight:600}
+.btn{background:#243882;color:#fff;border-radius:9px;padding:6px 16px;border:0}
+input.f{border:1px solid #b9c7d8;border-radius:8px;padding:6px 10px;width:170px;font:inherit}
+.item{position:absolute;left:14px;right:14px;height:26px;border-radius:7px;background:#fff;border:1px solid #d3deea;display:flex;align-items:center;padding:0 10px;font-size:12px}
+.toast{position:absolute;right:10px;top:10px;background:#1c2940;color:#fff;padding:6px 12px;border-radius:10px;font-size:12px;opacity:0}
+.menu{position:absolute;left:50%;top:12px;margin-left:-70px;width:140px;background:#e6f0fae0;backdrop-filter:blur(10px);border:1px solid #fff;border-radius:11px;box-shadow:0 8px 22px #24388226;padding:4px;opacity:0;pointer-events:none}
+.menu div{padding:4px 10px;border-radius:7px;font-size:12px}
+.sk{height:12px;border-radius:6px;background:#dfe7f1;margin:6px 24px;width:calc(100% - 48px)}
+.bar{width:70%;height:8px;border-radius:5px;background:#dfe7f1;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#243882;border-radius:5px}
+.sw2{width:42px;height:24px;border-radius:99px;background:#c5d3e3;position:relative}.sw2 i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003}
+.num{font-size:30px;font-weight:700;color:#243882;font-variant-numeric:tabular-nums}
+.chip{padding:3px 10px;border-radius:99px;background:#d6e3f2;color:#243882;font-size:12px}
+.page{position:absolute;inset:8px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:600}
+.reduce *{animation-duration:.001ms!important}
+</style></head><body>
+<header><h1>动效想象清单 · 每张卡有 2–3 种做法，点「播放」直接看</h1>
+<label class="sw"><input type="checkbox" id="rm"> 模拟「减少动态效果」</label>
+<span class="tag">选好后告诉我编号，如 M1=B</span></header>
+<main id="m"></main>
+<script>
+const $=(s,r=document)=>r.querySelector(s);
+let RM=false;$('#rm').onchange=e=>RM=e.target.checked;
+const A=(el,k,o)=>{if(RM){o={...o,duration:1};}return el.animate(k,{fill:'forwards',easing:'cubic-bezier(.2,.78,.28,1)',...o})};
+const wait=ms=>new Promise(r=>setTimeout(r,RM?5:ms));
+const cards=[
+{id:'M1',t:'保存成功反馈',f:'often',d:'表格行、表单保存后告诉你「已保存」。',
+ html:'<div class="item" style="top:35px">示例实验 A-0417 <b style="margin-left:auto;color:#1c5a55;opacity:0" data-ck>✓ 已保存</b></div>',
+ v:[['行底色淡蓝闪一下',async s=>{const r=$('.item',s);A(r,[{background:'#fff'},{background:'#d6e3f2',offset:.25},{background:'#fff'}],{duration:700})}],
+    ['只出现「✓ 已保存」再淡去',async s=>{const c=$('[data-ck]',s);A(c,[{opacity:0,transform:'translateX(-4px)'},{opacity:1,transform:'none',offset:.15},{opacity:1,offset:.8},{opacity:0}],{duration:1400})}],
+    ['不做动效（只改状态文字）',async s=>{const c=$('[data-ck]',s);c.style.opacity=1;await wait(1200);c.style.opacity=0}]]},
+{id:'M2',t:'新增一行',f:'often',d:'新建实验、成员后，行如何出现。',
+ html:'<div class="item" style="top:10px">已有行 1</div><div class="item" data-n style="top:42px;opacity:0">新建的行</div><div class="item" style="top:42px" data-o>已有行 2</div>',
+ v:[['新行淡入，下面的行下移 140 ms',async s=>{const n=$('[data-n]',s),o=$('[data-o]',s);A(o,[{transform:'none'},{transform:'translateY(32px)'}],{duration:140});A(n,[{opacity:0},{opacity:1}],{duration:200,delay:60});await wait(1500);o.getAnimations().forEach(a=>a.cancel());n.getAnimations().forEach(a=>a.cancel())}],
+    ['新行高亮一下（位置直接到位）',async s=>{const n=$('[data-n]',s),o=$('[data-o]',s);o.style.transform='translateY(32px)';n.style.opacity=1;A(n,[{background:'#d6e3f2'},{background:'#fff'}],{duration:900});await wait(1500);o.style.transform='';n.style.opacity=0}]]},
+{id:'M3',t:'删除一行 + 撤销',f:'rare',d:'删除是低频但重要的动作。',
+ html:'<div class="item" style="top:10px">行 1</div><div class="item" data-d style="top:42px">要删除的行</div><div class="item" data-u style="top:74px">行 3</div><div class="toast" data-t>已删除 · 撤销</div>',
+ v:[['行折叠淡出 + 右上提示条',async s=>{const d=$('[data-d]',s),u=$('[data-u]',s),t=$('[data-t]',s);A(d,[{opacity:1},{opacity:0}],{duration:160});A(u,[{transform:'none'},{transform:'translateY(-32px)'}],{duration:200,delay:120});A(t,[{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:180});await wait(1800);[d,u,t].forEach(e=>e.getAnimations().forEach(a=>a.cancel()))}],
+    ['行原地变灰划线，再消失',async s=>{const d=$('[data-d]',s),t=$('[data-t]',s);d.style.textDecoration='line-through';A(d,[{opacity:1},{opacity:.35}],{duration:150});A(t,[{opacity:0},{opacity:1}],{duration:150});await wait(1500);d.style.textDecoration='';[d,t].forEach(e=>e.getAnimations().forEach(a=>a.cancel()))}]]},
+{id:'M4',t:'按钮：提交中 → 成功',f:'often',d:'点击后到结果出现，按钮宽度不变。',
+ html:'<button class="btn" data-b style="width:110px">提交</button>',
+ v:[['转圈 → 对勾，文字交叉淡入',async s=>{const b=$('[data-b]',s);b.textContent='◌ 提交中';b.animate([{opacity:.6},{opacity:1}],{duration:500,iterations:2});await wait(1000);b.textContent='✓ 已提交';A(b,[{opacity:.4},{opacity:1}],{duration:160});await wait(1000);b.textContent='提交'}],
+    ['只变灰禁用，完成后文字直接换',async s=>{const b=$('[data-b]',s);b.textContent='提交中…';b.style.opacity=.55;await wait(900);b.style.opacity=1;b.textContent='✓ 已提交';await wait(900);b.textContent='提交'}]]},
+{id:'M5',t:'输入校验出错',f:'often',d:'必填项为空时提示。注意：Apple 提醒不能只靠动效传达。',
+ html:'<input class="f" data-i placeholder="实验名称（必填）">',
+ v:[['红边渐变 + 一行错误文字淡入',async s=>{const i=$('[data-i]',s);A(i,[{borderColor:'#b9c7d8'},{borderColor:'#b3261e'}],{duration:160});await wait(1400);i.getAnimations().forEach(a=>a.cancel())}],
+    ['红边 + 轻微横抖一次（约 220 ms）',async s=>{const i=$('[data-i]',s);i.style.borderColor='#b3261e';A(i,[{transform:'translateX(0)'},{transform:'translateX(-4px)'},{transform:'translateX(4px)'},{transform:'translateX(0)'}],{duration:220});await wait(1400);i.style.borderColor='';i.getAnimations().forEach(a=>a.cancel())}]]},
+{id:'M6',t:'菜单 / 下拉展开',f:'often',d:'从触发点附近出现；关闭更快。',
+ html:'<button data-b>操作 ▾</button><div class="menu" data-m><div>重命名</div><div>复制</div><div>归档</div></div>',
+ v:[['淡入 + 微缩放 120 ms（从按钮方向）',async s=>{const m=$('[data-m]',s);m.style.top='46px';A(m,[{opacity:0,transform:'scale(.96) translateY(-4px)'},{opacity:1,transform:'none'}],{duration:120});await wait(1400);A(m,[{opacity:1},{opacity:0}],{duration:80})}],
+    ['只淡入 100 ms，不缩放',async s=>{const m=$('[data-m]',s);m.style.top='46px';A(m,[{opacity:0},{opacity:1}],{duration:100});await wait(1400);A(m,[{opacity:1},{opacity:0}],{duration:80})}]]},
+{id:'M7',t:'列表加载中',f:'often',d:'数据没回来之前显示什么。',
+ html:'<div style="width:100%" data-sk><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>',
+ v:[['骨架条缓慢呼吸（周期 1.6 s，不闪）',async s=>{const k=$('[data-sk]',s);const a=A(k,[{opacity:.5},{opacity:1},{opacity:.5}],{duration:1600,iterations:2});await a.finished}],
+    ['骨架条静止，数据到了直接淡入',async s=>{const k=$('[data-sk]',s);await wait(800);A(k,[{opacity:1},{opacity:0}],{duration:140});await wait(400);k.getAnimations().forEach(a=>a.cancel())}]]},
+{id:'M8',t:'实验运行进度',f:'rare',d:'试验登记后的运行或导入进度。',
+ html:'<div class="bar"><i data-p></i></div>',
+ v:[['进度条匀速推进，结束时变绿一次',async s=>{const p=$('[data-p]',s);p.style.background='#243882';await A(p,[{width:'0%'},{width:'100%'}],{duration:1600,easing:'linear'}).finished;p.style.background='#1c5a55';await wait(600);p.getAnimations().forEach(a=>a.cancel());p.style.background=''}],
+    ['不确定进度：一段光带来回扫（周期 1.4 s）',async s=>{const p=$('[data-p]',s);p.style.width='35%';await A(p,[{transform:'translateX(-100%)'},{transform:'translateX(290%)'}],{duration:1400,iterations:1}).finished;p.getAnimations().forEach(a=>a.cancel());p.style.width=''}]]},
+{id:'M9',t:'页面切换',f:'often',d:'工作区内部切换页面（总览 ↔ 项目）。',
+ html:'<div class="page" data-pa style="background:#d6e3f2">总览</div>',
+ v:[['内容区淡入 120 ms，侧栏不动',async s=>{const p=$('[data-pa]',s);p.textContent='项目 A';A(p,[{opacity:0},{opacity:1}],{duration:120});await wait(900);p.textContent='总览'}],
+    ['淡入 + 内容上浮 6 px，160 ms',async s=>{const p=$('[data-pa]',s);p.textContent='项目 A';A(p,[{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:160});await wait(900);p.textContent='总览'}],
+    ['直接切换，不做动效',async s=>{const p=$('[data-pa]',s);p.textContent='项目 A';await wait(900);p.textContent='总览'}]]},
+{id:'M10',t:'开关 / 复选框',f:'often',d:'勾选、切换的小动作。',
+ html:'<div class="sw2" data-s><i data-k></i></div>',
+ v:[['滑块平移 140 ms，底色同步变深蓝',async s=>{const w=$('[data-s]',s),k=$('[data-k]',s);A(w,[{background:'#c5d3e3'},{background:'#243882'}],{duration:140});A(k,[{transform:'none'},{transform:'translateX(18px)'}],{duration:140});await wait(1100);[w,k].forEach(e=>e.getAnimations().forEach(a=>a.cancel()))}],
+    ['滑块按下时变宽再回弹（更像实体）',async s=>{const w=$('[data-s]',s),k=$('[data-k]',s);A(w,[{background:'#c5d3e3'},{background:'#243882'}],{duration:180});A(k,[{transform:'none',width:'20px'},{width:'26px',offset:.4},{transform:'translateX(12px)',width:'20px'}],{duration:220});await wait(1100);[w,k].forEach(e=>e.getAnimations().forEach(a=>a.cancel()))}]]},
+{id:'M11',t:'数字变化（统计、计数）',f:'often',d:'总览里的实验数量变化。',
+ html:'<div class="num" data-n>128</div>',
+ v:[['数字直接换，旧值淡出 90 ms',async s=>{const n=$('[data-n]',s);A(n,[{opacity:1},{opacity:.2},{opacity:1}],{duration:200});setTimeout(()=>n.textContent='131',100);await wait(1200);n.textContent='128'}],
+    ['数字在 400 ms 内滚动到新值',async s=>{const n=$('[data-n]',s);const t0=performance.now();await new Promise(r=>{(function f(){const k=Math.min(1,RM?1:(performance.now()-t0)/400);n.textContent=Math.round(128+3*k);k<1?requestAnimationFrame(f):r()})()});await wait(900);n.textContent='128'}]]},
+{id:'M12',t:'复制 / 小图标换状态',f:'often',d:'点复制后图标变对勾，再变回来。',
+ html:'<button data-c style="width:96px">⧉ 复制链接</button>',
+ v:[['图标和文字淡换 → 对勾 1.2 s 后还原',async s=>{const b=$('[data-c]',s);A(b,[{opacity:.3},{opacity:1}],{duration:140});b.textContent='✓ 已复制';await wait(1200);A(b,[{opacity:.3},{opacity:1}],{duration:140});b.textContent='⧉ 复制链接'}],
+    ['不做动效，只换文字',async s=>{const b=$('[data-c]',s);b.textContent='✓ 已复制';await wait(1200);b.textContent='⧉ 复制链接'}]]},
+{id:'M13',t:'拖动排序（项目、名册）',f:'rare',d:'抓起、移动、放下。动效跟着手走。',
+ html:'<div class="item" style="top:8px">项目 A</div><div class="item" data-a style="top:38px">项目 B（拖动）</div><div class="item" data-b style="top:68px">项目 C</div>',
+ v:[['抓起：轻微放大 + 阴影；放下：回落 120 ms',async s=>{const a=$('[data-a]',s),b=$('[data-b]',s);A(a,[{transform:'none',boxShadow:'none'},{transform:'scale(1.02) translateY(30px)',boxShadow:'0 8px 18px #24388233'}],{duration:260});A(b,[{transform:'none'},{transform:'translateY(-30px)'}],{duration:200,delay:60});await wait(900);A(a,[{transform:'scale(1.02) translateY(30px)'},{transform:'translateY(30px)',boxShadow:'none'}],{duration:120});await wait(900);[a,b].forEach(e=>e.getAnimations().forEach(x=>x.cancel()))}],
+    ['只显示插入位置的蓝线，不做缩放',async s=>{const a=$('[data-a]',s);const l=document.createElement('div');l.style.cssText='position:absolute;left:14px;right:14px;top:96px;height:2px;background:#243882';s.appendChild(l);A(a,[{opacity:1},{opacity:.5}],{duration:100});await wait(1200);l.remove();a.getAnimations().forEach(x=>x.cancel())}]]},
+{id:'M14',t:'键盘焦点',f:'often',d:'Tab 到按钮时的焦点环。',
+ html:'<button data-f class="btn" style="outline:0">下一步</button>',
+ v:[['焦点环 100 ms 渐显（外扩 3 px）',async s=>{const b=$('[data-f]',s);A(b,[{boxShadow:'0 0 0 0 #24388200'},{boxShadow:'0 0 0 3px #24388266'}],{duration:100});await wait(1300);b.getAnimations().forEach(a=>a.cancel())}],
+    ['焦点环直接出现',async s=>{const b=$('[data-f]',s);b.style.boxShadow='0 0 0 3px #24388266';await wait(1300);b.style.boxShadow=''}]]},
+{id:'M15',t:'筛选后列表重排',f:'often',d:'按状态筛选或排序。',
+ html:'<div class="item" data-r style="top:10px">实验 1 · 进行中</div><div class="item" data-q style="top:42px">实验 2 · 已完成</div><div class="item" data-w style="top:74px">实验 3 · 进行中</div>',
+ v:[['留下的行平滑上移，其余淡出 150 ms',async s=>{const q=$('[data-q]',s),w=$('[data-w]',s);A(q,[{opacity:1},{opacity:0}],{duration:150});A(w,[{transform:'none'},{transform:'translateY(-32px)'}],{duration:200,delay:60});await wait(1400);[q,w].forEach(e=>e.getAnimations().forEach(a=>a.cancel()))}],
+    ['直接换，不做动效',async s=>{const q=$('[data-q]',s),w=$('[data-w]',s);q.style.opacity=0;w.style.transform='translateY(-32px)';await wait(1400);q.style.opacity='';w.style.transform=''}]]},
+{id:'M16',t:'滚动时内容进入',f:'often',d:'列表和卡片滚进视野时。Apple 建议频繁交互少加动效。',
+ html:'<div class="item" data-x style="top:30px;opacity:0">滚入的卡片</div>',
+ v:[['淡入 + 上浮 8 px（只首次）',async s=>{const x=$('[data-x]',s);A(x,[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:200});await wait(1300);x.getAnimations().forEach(a=>a.cancel())}],
+    ['不做（我的推荐：频繁、无信息量）',async s=>{const x=$('[data-x]',s);x.style.opacity=1;await wait(1300);x.style.opacity=0}]]},
+{id:'M17',t:'登录成功进入工作区',f:'rare',d:'每天一两次，可以稍微有仪式感。',
+ html:'<div class="page" data-l style="background:#fff;border:1px solid #d3deea">登录</div><div class="page" data-w2 style="background:#d6e3f2;opacity:0">工作区</div>',
+ v:[['登录面板淡出，工作区淡入 260 ms',async s=>{const l=$('[data-l]',s),w=$('[data-w2]',s);A(l,[{opacity:1},{opacity:0}],{duration:200});A(w,[{opacity:0},{opacity:1}],{duration:260,delay:120});await wait(1500);[l,w].forEach(e=>e.getAnimations().forEach(a=>a.cancel()))}],
+    ['工作区从 98% 轻放大到 100% 并淡入',async s=>{const l=$('[data-l]',s),w=$('[data-w2]',s);l.style.opacity=0;A(w,[{opacity:0,transform:'scale(.98)'},{opacity:1,transform:'none'}],{duration:320});await wait(1500);l.style.opacity='';w.getAnimations().forEach(a=>a.cancel())}]]},
+{id:'M18',t:'语言切换（中 ↔ EN）',f:'rare',d:'切换后文字长度会变，布局要不跳。',
+ html:'<div class="chip" data-t style="font-size:15px;padding:6px 16px">试验登记</div>',
+ v:[['文字淡换 120 ms',async s=>{const t=$('[data-t]',s);A(t,[{opacity:1},{opacity:0}],{duration:60});await wait(60);t.textContent='Test Registry';A(t,[{opacity:0},{opacity:1}],{duration:60});await wait(1000);t.textContent='试验登记';t.getAnimations().forEach(a=>a.cancel())}],
+    ['直接换',async s=>{const t=$('[data-t]',s);t.textContent='Test Registry';await wait(1000);t.textContent='试验登记'}]]}
+];
+const m=$('#m');
+for(const c of cards){
+ const el=document.createElement('section');el.className='card';
+ el.innerHTML=`<h2>${c.id} ${c.t}<span class="tag ${c.f}">${c.f=='often'?'高频':'低频'}</span></h2><p>${c.d}</p><div class="stage">${c.html}</div><div class="row"></div>`;
+ const row=$('.row',el),st=$('.stage',el);let cur=0;
+ c.v.forEach((v,i)=>{const b=document.createElement('button');b.textContent='ABC'[i];b.title=v[0];if(!i)b.className='on';b.onclick=()=>{cur=i;row.querySelectorAll('button:not(.play)').forEach((x,j)=>x.className=j==i?'on':'');lab.textContent=v[0]};row.appendChild(b)});
+ const lab=document.createElement('span');lab.style.cssText='font-size:12px;color:#40546d;align-self:center;flex-basis:100%;order:5';lab.textContent=c.v[0][0];row.appendChild(lab);
+ const p=document.createElement('button');p.className='play';p.textContent='▶ 播放';let busy=0;p.onclick=async()=>{if(busy)return;busy=1;try{await c.v[cur][1](st)}finally{busy=0}};row.appendChild(p);
+ m.appendChild(el)}
+</script></body></html>

@@ -1,4 +1,5 @@
-import { Input, Select, Spin, Tabs } from 'antd'
+import { Input, Select, Tabs } from 'antd'
+import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
 import { useEffect, useId, useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { LayerModal } from '../../app/Layers.tsx'
@@ -22,6 +23,8 @@ type Decision =
   | { kind: 'edit' | 'remove'; member: MemberView }
 
 const roleKey = (role: Role) => role === 'admin' ? 'team.role.admin' : 'team.role.regular'
+// A person always lands on the same one of six avatar tints.
+const tintOf = (memberId: string) => [...memberId].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 6, 0)
 const effectiveDevices = (member: MemberView) => member.enabled ? member.devices.filter((device) => device.approvalState === 'approved').length : 0
 
 function MemberRow({ member, locked, onEdit, onRevoke }: {
@@ -38,11 +41,8 @@ function MemberRow({ member, locked, onEdit, onRevoke }: {
       <div className="team-roster-row">
         <button className="team-person" type="button" aria-expanded={expanded} aria-controls={devicesId} onClick={() => setExpanded(!expanded)}>
           <svg className="team-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
-          <span className="team-person-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <circle cx="10" cy="7.5" r="3" /><path d="M4 19v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 4 2" />
-              {member.role === 'admin' && <path d="m18 12 3 1.5v2.7c0 1.7-1.6 3.2-3 4-1.4-.8-3-2.3-3-4v-2.7z" />}
-            </svg>
+          <span className="team-person-icon" aria-hidden="true" data-tint={tintOf(member.memberId)}>
+            {[...member.displayName.trim()][0]?.toUpperCase() ?? '?'}
           </span>
           <span className="team-row-text"><strong>{member.displayName}</strong>{member.nickname && <span>{member.nickname}</span>}</span>
         </button>
@@ -200,7 +200,7 @@ export function TeamPage() {
         <p className="team-error" role="alert">{t(failure)}</p>
         <button className="glass-button" type="button" onClick={reload}>{t('common.retry')}</button>
       </div>}
-      {loading && <Spin aria-label={t('common.loading')} />}
+      {loading && <LoadingSkeleton />}
       <Tabs className="team-tabs" defaultActiveKey="members" items={[
         {
           key: 'members',

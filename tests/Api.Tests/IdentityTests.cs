@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using StlaTdm.Api.Features.Identity;
@@ -94,6 +94,23 @@ public class IdentityTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     private static async Task<string?> CodeAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<ApiErrorBody>())?.Code;
+
+    [Fact]
+    public async Task Computer_details_need_sign_in_and_report_this_computer()
+    {
+        var browser = new TestBrowser(factory);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/computer")).StatusCode);
+        var name = Unique();
+        await browser.RegisterAsync(name);
+        await browser.LoginAsync(name);
+
+        var response = await browser.GetAsync("/api/computer");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains(Environment.MachineName, body);
+        Assert.Contains(AppInfo.Version, body);
+    }
 
     [Fact]
     public async Task Register_stores_only_a_salted_hash()

@@ -1,0 +1,94 @@
+/* Motion block B2 (VD-022 to VD-041). Every animation here is skipped or made instant under reduced motion. */
+
+/* VD-022 saved mark */
+.saved-mark-region { display: inline-flex; min-width: 0; }
+.saved-mark { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #1c5a55; animation: saved-mark-fade 1400ms linear both; }
+.saved-mark svg { width: 14px; height: 14px; }
+@keyframes saved-mark-fade { 0% { opacity: 0; } 10% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* VD-023, VD-036, VD-041 list rows: leaving rows are inert clones */
+.row-ghost { position: absolute; left: 0; pointer-events: none; margin: 0; }
+
+/* VD-024 notice toast */
+.toast-region { position: fixed; top: 16px; right: 16px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.toast { margin: 0; padding: 10px 14px; max-width: 360px; background: #1c2940; color: #fff; font-size: 13px; line-height: 1.5; border-radius: 8px; box-shadow: 0 6px 20px rgb(28 41 64 / 0.28); animation: toast-in 180ms ease-out both; }
+.toast[data-leaving] { opacity: 0; transition: opacity 150ms linear; }
+.toast .toast-undo { margin-inline-start: 12px; padding: 0; border: 0; background: none; color: #bcd0ff; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; pointer-events: auto; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* VD-025 submit button: three labels share one cell so the width never changes */
+.submit-button > span:not(.ant-btn-icon) { display: inline-grid; }
+.submit-button { display: inline-grid; }
+.submit-button .submit-label { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; visibility: hidden; }
+.submit-button[data-phase='idle'] .submit-label[data-for='idle'],
+.submit-button[data-phase='busy'] .submit-label[data-for='busy'],
+.submit-button[data-phase='done'] .submit-label[data-for='done'] { visibility: visible; }
+.submit-button .submit-label svg { width: 14px; height: 14px; }
+.submit-button[data-phase='busy'] { opacity: 0.55; cursor: progress; }
+.ant-btn-loading-icon { display: none !important; }
+.ant-btn.ant-btn-loading { opacity: 0.55; }
+
+/* VD-033 copy button */
+.copy-button { display: inline-grid; }
+.copy-button .copy-label { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: opacity 140ms linear; }
+.copy-button .copy-label[data-for='copied'] { opacity: 0; }
+.copy-button[data-copied] .copy-label[data-for='idle'] { opacity: 0; }
+.copy-button[data-copied] .copy-label[data-for='copied'] { opacity: 1; }
+.copy-button .copy-label svg { width: 14px; height: 14px; }
+
+/* VD-026 and VD-083 validation shake is driven by motion.ts (Element.animate) */
+
+/* VD-027 menus: 120 ms in with opacity and a small scale, 80 ms out */
+html .ant-slide-up-enter.ant-slide-up-enter-active, html .ant-slide-up-appear.ant-slide-up-appear-active,
+html .ant-slide-down-enter.ant-slide-down-enter-active, html .ant-slide-down-appear.ant-slide-down-appear-active {
+  animation-name: menu-in; animation-duration: 120ms; animation-timing-function: ease-out;
+}
+html .ant-slide-up-leave.ant-slide-up-leave-active, html .ant-slide-down-leave.ant-slide-down-leave-active {
+  animation-name: menu-out; animation-duration: 80ms; animation-timing-function: linear;
+}
+html .ant-slide-up-enter, html .ant-slide-up-appear, html .ant-slide-up-leave { transform-origin: top; }
+html .ant-slide-down-enter, html .ant-slide-down-appear, html .ant-slide-down-leave { transform-origin: bottom; }
+@keyframes menu-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes menu-out { from { opacity: 1; } to { opacity: 0; } }
+.project-flyout:popover-open { animation-duration: 120ms; }
+
+/* VD-028 skeleton: a slow breathing, no shimmer sweep */
+.skeleton-bars > * { background: #dfe4ee; border-radius: 4px; animation: skeleton-breathe 1600ms ease-in-out infinite; }
+@keyframes skeleton-breathe { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+
+/* VD-029 progress: linear fill, green only at real completion */
+.ant-progress .ant-progress-bg { transition: width 400ms linear; background: #243882; }
+.ant-progress.ant-progress-status-success .ant-progress-bg { background: #1c5a55; }
+.ant-progress.ant-progress-status-active .ant-progress-bg::before { display: none; }
+
+/* VD-031 switch and checkbox */
+.ant-switch, .ant-switch .ant-switch-handle::before, .ant-checkbox-inner { transition-duration: 140ms; }
+.ant-switch.ant-switch-checked, .ant-checkbox-checked .ant-checkbox-inner { background-color: #243882; border-color: #243882; }
+
+/* VD-034 lifted project row while dragging */
+[data-lifted] { transform: scale(1.02); box-shadow: 0 6px 16px rgb(28 41 64 / 0.18); transition: transform 120ms ease-out, box-shadow 120ms ease-out; z-index: 2; }
+
+/* VD-035 focus ring grows in over 100 ms */
+:focus-visible { outline-width: 3px; animation: focus-ring-in 100ms ease-out; }
+@keyframes focus-ring-in { from { outline-color: transparent; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .saved-mark, .toast, .skeleton-bars > *, :focus-visible { animation: none; }
+  .saved-mark { opacity: 1; }
+  .toast[data-leaving], .copy-button .copy-label, .ant-progress .ant-progress-bg, [data-lifted] { transition: none; }
+  html .ant-slide-up-enter-active, html .ant-slide-up-appear-active, html .ant-slide-up-leave-active,
+  html .ant-slide-down-enter-active, html .ant-slide-down-appear-active, html .ant-slide-down-leave-active,
+  html .ant-slide-up-enter.ant-slide-up-enter-active, html .ant-slide-up-appear.ant-slide-up-appear-active,
+  html .ant-slide-up-leave.ant-slide-up-leave-active, html .ant-slide-down-enter.ant-slide-down-enter-active,
+  html .ant-slide-down-appear.ant-slide-down-appear-active, html .ant-slide-down-leave.ant-slide-down-leave-active {
+    animation-duration: 0.001ms;
+  }
+  [data-lifted] { transform: none; }
+}
+
+/* VD-038 login hand-off */
+.auth-shell[data-leaving] { opacity: 0; transition: opacity 140ms linear; }
+@media (prefers-reduced-motion: reduce) { .auth-shell[data-leaving] { transition: none; } }
+
+/* VD-048 full text of truncated labels */
+.truncation-tip { position: fixed; z-index: 2100; max-width: 320px; padding: 6px 10px; background: #1c2940; color: #fff; font-size: 13px; line-height: 1.4; border-radius: 6px; overflow-wrap: anywhere; pointer-events: none; }

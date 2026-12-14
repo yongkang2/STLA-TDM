@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STLA-TDM</title>
+<style>
+  body { font: 14px/1.5 "Segoe UI", sans-serif; color: #1c2940; background: #dfe8f3; margin: 0; padding: 24px 24px 120px; display: grid; gap: 24px; max-width: 860px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  section { background: #ffffffb3; border: 1px solid #ffffffa0; border-radius: 14px; padding: 16px; }
+  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #243882; background: #fff; color: #243882; cursor: pointer; }
+  button.primary { background: #243882; color: #fff; }
+  .meta { font-size: 13px; color: #44546b; }
+  .account { display: flex; align-items: center; gap: 4px; width: 260px; padding-top: 9px; border-top: 1px solid #52709327; }
+  .account .who { flex: 1; display: flex; gap: 12px; align-items: center; border: 0; background: none; text-align: left; color: #1c2940; height: 50px; }
+  .avatar { width: 32px; height: 32px; border-radius: 10px; background: #d6e3f2; display: grid; place-items: center; color: #243882; }
+  .icon { width: 34px; height: 34px; padding: 0; border: 0; background: none; border-radius: 10px; color: #40546d; display: grid; place-items: center; }
+  .icon:hover, .icon:focus-visible { background: #d6e3f2; }
+  svg { width: 18px; height: 18px; }
+  #tip { position: fixed; z-index: 10; max-width: 320px; padding: 6px 10px; background: #1c2940; color: #fff; font-size: 13px; border-radius: 6px; pointer-events: none; }
+  #tip[hidden] { display: none; }
+  dialog { border: 1px solid #56739126; border-radius: 16px; padding: 20px; width: min(760px, 92vw); background: #f1f6fae6; box-shadow: 0 16px 32px #29415f33; color: #1c2940; }
+  dialog::backdrop { background: #1c294040; }
+  .layout { display: grid; grid-template-columns: 180px 1fr; gap: 24px; min-height: 300px; }
+  .panes { display: flex; flex-direction: column; gap: 2px; padding-right: 16px; border-right: 1px solid #52709327; }
+  .panes button { text-align: left; border: 0; background: none; color: #1c2940; padding: 8px 12px; }
+  .panes button[aria-selected=true] { background: #d6e3f2; color: #243882; font-weight: 600; }
+  .row { display: flex; justify-content: space-between; gap: 16px; }
+  .help { margin: 2px 0 0; color: #40546d; font-size: 13px; }
+  .denied { margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: #fff3dc; color: #6b4300; font-size: 13px; }
+  .switch { width: 40px; height: 22px; border-radius: 11px; border: 0; background: #9aa8ba; position: relative; padding: 0; }
+  .switch[aria-checked=true] { background: #243882; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .switch[aria-checked=true]::after { transform: translateX(18px); }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0; } dt { color: #44546b; } dd { margin: 0; }
+  .inline-tip { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 8px 0; padding: 8px 12px; border: 1px solid #56739126; border-radius: 10px; background: #e8f0fa; font-size: 13px; }
+  .inline-tip p { margin: 0; }
+  .tips li { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 12px; } .tips { list-style: none; padding: 0; }
+  .actions { display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+  @media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } }
+</style>
+</head>
+<body>
+<section><h2>P1 / P3 Account row with gear (hover or Tab to the icons: H3 tooltip with name and shortcut)</h2>
+  <div class="account">
+    <button class="who" aria-label="Account menu"><span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/></svg></span><span>Ada<br><small>Member</small></span></button>
+    <button class="icon" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
+    <button class="icon" aria-label="Move project up" data-shortcut="Alt+ArrowUp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><path d="m6 15 6-6 6 6"/></svg></button>
+  </div>
+  <p class="meta">Click the gear to open Settings (a dialog, not a page; Esc closes it).</p>
+</section>
+<section><h2>H2 Inline tip (appears once, never again after Got it; Settings lists it as read)</h2>
+  <div class="inline-tip" id="dropTip"><p>You can drag files or folders anywhere onto this page to upload them.</p><button id="gotIt">Got it</button></div>
+  <p class="meta" id="tipGone" hidden>Dismissed. Reload this page to see it again (stored in this browser).</p></section>
+<section><h2>M1 Leave confirmation (only registered while something would be lost)</h2>
+  <label><input type="checkbox" id="busy"> An upload is running or a form has unsaved changes</label>
+  <p class="meta">Tick the box, then try to close or reload this tab: the browser asks first. Untick it and the tab leaves silently.</p></section>
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="dlg" aria-label="Settings">
+  <h2 style="margin:0 0 16px">Settings</h2>
+  <div class="layout">
+    <div class="panes" role="tablist" aria-orientation="vertical" id="panes"></div>
+    <div id="panel" role="tabpanel"></div>
+  </div>
+</dialog>
+<script>
+  const dlg = document.getElementById('dlg'), panes = document.getElementById('panes'), panel = document.getElementById('panel');
+  const tipsRead = JSON.parse(localStorage.getItem('b6-read') || '[]');
+  const names = { shared: 'Shared drive', notifications: 'Notifications', tips: 'Usage tips', computer: 'This computer', recycle: 'Recycle bin' };
+  let notifOn = false, denied = false, cleared = false;
+  const tips = [['Drag files in', 'You can drag files or folders anywhere onto this page to upload them.', 'drop'], ['Reorder projects', 'Select a project and press Alt with the up or down arrow to move it in the list.', 'reorder'], ['Download several files', 'Tick the boxes in front of items to download them together.', 'multiselect']];
+  function render(pane) {
+    panes.innerHTML = Object.keys(names).map(id => `<button role="tab" aria-selected="${id === pane}" data-pane="${id}">${names[id]}</button>`).join('');
+    let body = '';
+    if (pane === 'shared') body = '<dl><dt>Shared folder</dt><dd>Z:\\TDM</dd><dt>Status</dt><dd>Connected</dd></dl><div class="actions"><button>Check now</button><button class="primary">Change folder</button><button>Download diagnostics</button></div>';
+    if (pane === 'notifications') body = `<div class="row"><div><b>Background system notifications</b><p class="help">When this page is in the background, Windows shows a notice when an upload finishes or fails, a request is approved or rejected, or a publish fails.</p></div><button class="switch" role="switch" aria-checked="${notifOn}" id="sw" aria-label="Background system notifications"></button></div>${denied ? '<p class="denied" role="alert">Notifications are blocked for this page, so the switch stays off. Allow notifications for this site in the browser settings, then try again.</p>' : ''}<p class="help">Turning the switch on asks the browser for permission, only at that moment.</p>`;
+    if (pane === 'tips') body = `<ul class="tips">${tips.map(t => `<li><div><b>${t[0]}</b><p class="help">${t[1]}</p></div><span class="help">${tipsRead.includes(t[2]) ? 'Read' : 'Not read yet'}</span></li>`).join('')}</ul><div class="actions"><button id="showAll">Show all tips again</button></div>`;
+    if (pane === 'computer') body = `<dl><dt>Computer name</dt><dd>LAB-PC-07</dd><dt>Windows user</dt><dd>ada.lin</dd><dt>Data location</dt><dd>C:\\Users\\ada\\AppData\\Local\\STLA-TDM</dd><dt>Version</dt><dd>1.2.3</dd></dl><div class="actions"><button id="clr" ${cleared ? 'disabled' : ''}>Clear recent searches</button><button>Open data location</button></div>${cleared ? '<p class="help" role="status">Recent searches cleared.</p>' : ''}`;
+    if (pane === 'recycle') body = '<p class="help">Deleted projects and test records stay here until an administrator restores them.</p><div class="actions"><button class="primary">Open recycle bin</button></div><p class="meta">Administrator view; members do not see this pane.</p>';
+    panel.innerHTML = `<h3 style="margin:0 0 16px">${names[pane]}</h3>${body}`;
+    panes.querySelectorAll('button').forEach(b => b.onclick = () => render(b.dataset.pane));
+    const sw = document.getElementById('sw');
+    if (sw) sw.onclick = () => { if (notifOn) { notifOn = false; denied = false; } else { notifOn = false; denied = true; } render('notifications'); };
+    const all = document.getElementById('showAll');
+    if (all) all.onclick = () => { tipsRead.length = 0; localStorage.setItem('b6-read', '[]'); render('tips'); };
+    const clr = document.getElementById('clr');
+    if (clr) clr.onclick = () => { cleared = true; render('computer'); };
+  }
+  document.getElementById('gear').onclick = () => { render('notifications'); dlg.showModal(); };
+  document.getElementById('gotIt').onclick = () => { document.getElementById('dropTip').hidden = true; document.getElementById('tipGone').hidden = false; if (!tipsRead.includes('drop')) tipsRead.push('drop'); localStorage.setItem('b6-read', JSON.stringify(tipsRead)); };
+  if (tipsRead.includes('drop')) { document.getElementById('dropTip').hidden = true; document.getElementById('tipGone').hidden = false; }
+  const guard = e => { e.preventDefault(); e.returnValue = ''; };
+  document.getElementById('busy').onchange = e => e.target.checked ? addEventListener('beforeunload', guard) : removeEventListener('beforeunload', guard);
+  const tip = document.getElementById('tip');
+  const show = e => { const b = e.target.closest('button[aria-label]'); if (!b || b.textContent.trim()) return hide(); const r = b.getBoundingClientRect(); tip.textContent = b.getAttribute('aria-label') + (b.dataset.shortcut ? ' (' + b.dataset.shortcut + ')' : ''); tip.style.left = r.left + 'px'; tip.style.top = (r.bottom + 6) + 'px'; tip.hidden = false; };
+  const hide = () => tip.hidden = true;
+  document.addEventListener('pointerover', show); document.addEventListener('focusin', show); document.addEventListener('pointerout', hide); document.addEventListener('focusout', hide);
+</script>
+</body>
+</html>

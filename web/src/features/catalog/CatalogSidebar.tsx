@@ -1,9 +1,16 @@
 import { Tag, Tooltip } from 'antd'
+import { ActionMenu, MenuIcon, useContextMenu } from '../../app/ContextMenu.tsx'
+import { useTeam } from '../team/useTeam.ts'
+import { RecycleDialog } from './RecycleDialog.tsx'
+import type { RecycleTarget } from '../../api/recycle.ts'
+import { projectEditDialog } from './projectDialog.ts'
 import gsap from 'gsap'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, type LinkProps } from 'react-router'
 import type { ProjectView } from '../../api/catalog.ts'
+import { InlineTip } from '../../app/InlineTip.tsx'
 import { reducedMotion } from '../../app/motion.ts'
+import { markTipRead, useLastViews } from '../../app/preferences.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { NameDialog, type NameDialogSpec } from './NameDialog.tsx'
 import { ProjectIcon } from './ProjectIcon.tsx'
@@ -27,6 +34,7 @@ function ProjectLink({ project, current, onNavigate, ...interaction }: {
   const { t } = useI18n()
   const name = useRef<HTMLSpanElement>(null)
   const [truncated, setTruncated] = useState(false)
+  const lastView = useLastViews()[project.id] ?? 'experiments'
 
   useLayoutEffect(() => {
     const label = name.current!
@@ -41,7 +49,7 @@ function ProjectLink({ project, current, onNavigate, ...interaction }: {
     <Tooltip title={truncated ? project.name : undefined} trigger={['hover', 'focus']} placement="topLeft" mouseEnterDelay={0.35}
       getPopupContainer={(trigger) => trigger.closest<HTMLElement>('.project-flyout') ?? document.body}
       styles={{ root: { maxWidth: 'min(250px, calc(100vw - 3rem))' }, container: { overflowWrap: 'anywhere' } }}>
-      <Link {...interaction} to={'/experiments/' + encodeURIComponent(project.id)} className="project-link"
+      <Link {...interaction} to={`/${lastView}/` + encodeURIComponent(project.id)} className="project-link"
         aria-current={current ? 'page' : undefined} onClick={onNavigate}>
         <ProjectIcon icon={project.icon} />
         <span className="project-name" ref={name}>{project.name}</span>
@@ -58,14 +66,18 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
   onNavigate: () => void
 }) {
   const { t } = useI18n()
-  const { state, createProject } = useCatalog()
+  const { state, createProject, change, refresh } = useCatalog()
+  const { state: team } = useTeam()
+  const canManage = team.status === 'ready' && team.team.role === 'admin' && !team.team.offline
+  const contextMenu = useContextMenu()
+  const [recycle, setRecycle] = useState<RecycleTarget>()
   const navigate = useNavigate()
   const storageKey = 'stla-tdm.sidebar-order.' + accountId
   const [order, setOrder] = useState(() => readOrder(storageKey))
   const [groupOpen, setGroupOpen] = useState(true)
   const [flyoutOpen, setFlyoutOpen] = useState(false)
   const [dialog, setDialog] = useState<NameDialogSpec | null>(null)
-  const [dropTarget, setDropTarget] = useState<string>()
+  const [dropTarget, setDropTarget] = useState<{ id: string; side: 'before' | 'after' }>()
   const [announcement, setAnnouncement] = useState<{ name: string; position: number; total: number }>()
   const listId = useId()
   const flyoutId = useId()
@@ -115,6 +127,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
     const nextOrder = [...order.filter((old) => !next.includes(old)), ...next]
     setOrder(nextOrder)
     setAnnouncement({ name: projects[from]!.name, position: destination + 1, total: projects.length })
+    markTipRead('reorder')
     try {
       localStorage.setItem(storageKey, JSON.stringify(nextOrder))
     } catch {
@@ -137,14 +150,20 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
     <button type="button" className="glass-button project-add" aria-label={t('catalog.newVehicle')} onClick={startProject}>+</button>
   )
 
+  const projectActions = (project: ProjectView) => [
+    ...(!project.archived && canManage ? [{ key: 'edit', icon: <MenuIcon action="edit" />, label: t('project.edit') + '…', onClick: () => setDialog(projectEditDialog(project, change)) }] : []),
+    ...(canManage ? [{ key: 'recycle', icon: <MenuIcon action="delete" />, danger: true, label: t('recycle.move') + '…', onClick: () => setRecycle({ projectId: project.id, name: project.name, version: project.version }) }] : []),
+  ]
   const rows = projects.map((project, index) => (
     <div key={project.id} className="project-navigation-row" data-project-id={project.id}
-      data-drop-target={dropTarget === project.id || undefined}
+      tabIndex={-1} onContextMenu={(event) => { if (canManage) contextMenu.show(event, projectActions(project)) }}
+      data-drop-target={dropTarget?.id === project.id ? dropTarget.side : undefined}
       onDragOver={(event) => {
         if (!dragProject.current || dragProject.current === project.id) return
         event.preventDefault()
         event.dataTransfer.dropEffect = 'move'
-        setDropTarget(project.id)
+        const from = projects.findIndex((candidate) => candidate.id === dragProject.current)
+        setDropTarget({ id: project.id, side: from < index ? 'after' : 'before' })
       }}
       onDragLeave={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(undefined)
@@ -162,10 +181,13 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
         aria-keyshortcuts={projects.length > 1 ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
         onDragStart={(event) => {
           dragProject.current = project.id
+          const row = event.currentTarget.closest('.project-navigation-row')
+          row?.setAttribute('data-lifted', '')
+          requestAnimationFrame(() => row?.setAttribute('data-dragging', ''))
           event.dataTransfer.setData('text/plain', project.id)
           event.dataTransfer.effectAllowed = 'move'
         }}
-        onDragEnd={() => { dragProject.current = null; setDropTarget(undefined) }}
+        onDragEnd={() => { dragProject.current = null; setDropTarget(undefined); document.querySelectorAll('.project-navigation-row[data-lifted]').forEach((row) => { row.removeAttribute('data-lifted'); row.removeAttribute('data-dragging') }) }}
         onKeyDown={(event) => {
           if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
             (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
@@ -175,11 +197,14 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
           movedControl.current = event.currentTarget
           move(project.id, target)
         }} />
+      {canManage && <ActionMenu items={projectActions(project)}><button type="button" className="glass-button sidebar-project-actions" aria-label={t('project.actions') + ': ' + project.name}>···</button></ActionMenu>}
     </div>
   ))
 
   return (
     <div className="catalog-sidebar">
+      {contextMenu.popup}
+      {recycle && <RecycleDialog target={recycle} onClose={() => setRecycle(undefined)} onChanged={() => { void refresh() }} />}
       <div className="project-group">
         <div className="project-group-head" data-nav-active={(rail || !groupOpen) && projects.some((project) => project.id === currentProject) || undefined}>
           <button
@@ -194,12 +219,12 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
               else setGroupOpen((open) => !open)
             }}
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
               <path d="M3 7h6l2 2h10v11H3z" />
             </svg>
             <span className="navigation-label project-group-label">
               {t('nav.projects')}
-              <svg aria-hidden="true" className="project-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <svg aria-hidden="true" className="project-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
                 <path d="m9 6 6 6-6 6" />
               </svg>
             </span>
@@ -212,6 +237,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
             {rows}
           </div>
         </div>
+        {!rail && groupOpen && projects.length > 1 && <InlineTip id="reorder" />}
         {rail && (
           <div ref={flyout} id={flyoutId} className="project-list project-flyout glass-surface"
             popover="auto" onToggle={(event) => setFlyoutOpen(event.newState === 'open')}

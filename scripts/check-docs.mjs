@@ -42,6 +42,22 @@ for (const file of files) {
     if (!ids.includes(match[0])) errors.push(label + ': unknown acceptance ID ' + match[0]);
 }
 let boundaryFiles = 0;
+const register = read(path.join(root, 'docs/DESIGN-DECISIONS.md'));
+const cases = new Set([...acceptance.matchAll(/^\|\s*([^|\n]+?)\s*\|/gm)].map(m => m[1]));
+const decisionIds = [];
+for (const row of register.matchAll(/^\|\s*(VD-\d{3})\s*\|(.*)\|\s*$/gm)) {
+  const cells = row[2].split('|').map(c => c.trim());
+  const [, preview, check, testCase, status] = cells;
+  decisionIds.push(row[1]);
+  if (!cases.has(testCase)) errors.push('DESIGN-DECISIONS ' + row[1] + ': no acceptance case "' + testCase + '"');
+  if (!/^(Auto|Visual|Auto \+ Visual)$/.test(check)) errors.push('DESIGN-DECISIONS ' + row[1] + ': invalid check type');
+  if (!/^(Pending|Done)$/.test(status)) errors.push('DESIGN-DECISIONS ' + row[1] + ': invalid status');
+  const file = preview.match(/tdm-[\w-]+\.html/)?.[0];
+  if (file ? !fs.existsSync(path.join(root, 'prototype/glass/previews', file)) : preview !== 'none')
+    errors.push('DESIGN-DECISIONS ' + row[1] + ': missing preview ' + (file ?? preview));
+}
+if (new Set(decisionIds).size !== decisionIds.length) errors.push('Duplicate design decision IDs');
+if (!decisionIds.length) errors.push('No design decisions found');
 for (const layer of ['api', 'i18n']) {
   for (const file of walk(path.join(root, 'web/src', layer)).filter(p => /\.tsx?$/.test(p) && !/\.test\./.test(p))) {
     boundaryFiles++;
@@ -54,5 +70,5 @@ for (const layer of ['api', 'i18n']) {
   }
 }
 console.log('Checked ' + boundaryFiles + ' API/i18n source files for feature imports.');
-console.log('Checked ' + files.length + ' documents, ' + links + ' local links and ' + ids.length + ' acceptance IDs.');
+console.log('Checked ' + files.length + ' documents, ' + links + ' local links, ' + ids.length + ' acceptance IDs and ' + decisionIds.length + ' design decisions.');
 if (errors.length) { console.error([...new Set(errors)].join('\n')); process.exitCode = 1; }

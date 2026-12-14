@@ -1,0 +1,48 @@
+﻿<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>STLA-TDM · 呈现方式对照（离线预览，示例数据）</title>
+<style>
+@font-face{font-family:'Encode Sans';src:url('../../../web/public/fonts/EncodeSans.ttf');font-weight:100 900}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 'Encode Sans','Microsoft YaHei UI','Microsoft YaHei',sans-serif;color:#1c2940;height:100vh;overflow:hidden;background:radial-gradient(900px 500px at 10% 0,#b9d3f0,transparent),radial-gradient(800px 600px at 100% 30%,#e8d5ee,transparent),#dfe9f4}
+.main{margin-right:350px;padding:16px 22px}
+.note{font-size:12px;color:#40546d;margin:4px 0 8px}
+.box{position:relative;border:1px solid #dee6ee;border-radius:14px;background:#fcfdff;overflow:hidden}
+.sc{height:300px;overflow:auto}
+table{border-collapse:collapse;width:1100px}th,td{padding:8px 12px;text-align:left;border-bottom:1px solid #eef2f7;font-weight:400;white-space:nowrap}th{font-size:12px;color:#40546d;background:#f4f7fb;position:sticky;top:0}
+tbody tr{cursor:pointer}tbody tr:hover td{background:#2438820d}
+.fade{display:none;position:absolute;top:0;bottom:0;right:0;width:36px;pointer-events:none;background:linear-gradient(90deg,transparent,#243882 160%);opacity:.18;transition:opacity .16s}
+body[data-q2=b] .fade{display:block}.fade.off{opacity:0}
+.menu{position:fixed;display:none;min-width:190px;padding:5px;background:#f2f7fcf2;backdrop-filter:blur(14px);border:1px solid #ffffffcc;border-radius:12px;box-shadow:0 10px 30px #24388238;z-index:20}.menu.on{display:block}
+.mi{padding:6px 10px;border-radius:8px;cursor:pointer}.mi:hover{background:#243882;color:#fff}.mi.nt{display:none}body[data-q1=b] .mi.nt{display:block}
+.sep{height:1px;background:#1c294022;margin:4px 6px}.dng{color:#b3261e}
+.detail{display:none;padding:20px;height:300px}.detail button{font:inherit;border:1px solid #243882;color:#243882;background:#fff;border-radius:9px;padding:3px 14px;cursor:pointer}
+.panel{position:fixed;right:14px;top:14px;width:330px;max-height:calc(100vh - 28px);overflow:auto;background:#fffffff2;border:1px solid #c5d3e3;border-radius:14px;padding:12px;box-shadow:0 8px 28px #24388230;font-size:12.5px}
+.panel h3{margin:0 0 6px;font-size:13px}.panel .g{margin-bottom:8px}.panel b.l{display:block;color:#40546d;margin-bottom:3px;font-size:12px}
+.panel button{font:inherit;font-size:12px;border:1px solid #c5d3e3;background:#fff;border-radius:8px;padding:2px 9px;margin:0 3px 3px 0;cursor:pointer}.panel button.on{background:#243882;color:#fff;border-color:#243882}
+</style></head><body data-q1="a" data-q2="a" data-q3="a">
+<div class="main">
+ <p class="note">登记表（宽表）。向下滚动几行，再点一行进入详情，点「返回」看列表位置（Q3）。右键一行看菜单（Q1）。</p>
+ <div class="box" id="list"><div class="sc" id="sc"><table><thead><tr id="hr"></tr></thead><tbody id="tb"></tbody></table></div><div class="fade" id="fd"></div></div>
+ <div class="box detail" id="dt"><b id="dn"></b><p class="note">详情页（示例）</p><button id="bk">返回</button></div>
+</div>
+<div class="menu" id="menu"><div class="mi">打开</div><div class="mi nt">在新标签页打开</div><div class="mi">复制编号</div><div class="sep"></div><div class="mi dng">移入回收站…</div></div>
+<div class="panel"><h3>呈现方式对照（选好告诉我编号）</h3>
+<div class="g"><b class="l">Q1 记录右键菜单加「在新标签页打开」（方便并排对比两条记录）</b><button data-k="q1" data-v="a" class="on">A 不加</button><button data-k="q1" data-v="b">B 加</button></div>
+<div class="g"><b class="l">Q2 宽表还有更多列时的提示</b><button data-k="q2" data-v="a" class="on">A 无提示</button><button data-k="q2" data-v="b">B 右边缘淡蓝渐隐，滚到底后消失</button></div>
+<div class="g"><b class="l">Q3 从详情或搜索返回列表</b><button data-k="q3" data-v="a" class="on">A 回到顶部</button><button data-k="q3" data-v="b">B 回到离开时的滚动位置和页码</button></div>
+<p style="margin:6px 0 0;color:#40546d">我直接定的规则：对话框按钮最多三个，取消在左、确认在右，危险确认用红色；启动时不弹对话框，问题用页内状态行说明；同一时间只开一个气泡确认；对话框和抽屉内不再嵌套多层页面，只留一条返回路径；未保存改动被点外面关闭时仍走现有「放弃更改？」确认；列表只有一层纵向滚动，宽表只在表格区域横向滚动。<br><br>冲突说明：Apple 说可撤销的常见删除不要弹提醒，但你在撤销那章选了保留确认框（VD-096），所以不动。</p></div>
+<script>
+const B=document.body,$=i=>document.getElementById(i);
+const cols=['车辆标识','试验名称','试验日期','执行工程师','电池配置','有效性','附件','备注'];
+$('hr').innerHTML=cols.map(c=>'<th>'+c+'</th>').join('');
+const rows=Array.from({length:40},(_,i)=>['VIN'+(8800+i*7),'试验 '+(i+1),'2026-12-'+String(28-i%28).padStart(2,'0'),['李工','王工','陈工'][i%3],['NMC 90','LFP 75'][i%2],'有效',i%4,'冷机浸车后启动']);
+$('tb').innerHTML=rows.map((r,i)=>'<tr data-i="'+i+'">'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('');
+let pos=0;
+$('tb').onclick=e=>{const tr=e.target.closest('tr');if(!tr)return;pos=$('sc').scrollTop;$('list').style.display='none';$('dt').style.display='block';$('dn').textContent=rows[tr.dataset.i][1]};
+$('tb').oncontextmenu=e=>{e.preventDefault();const m=$('menu');m.style.left=e.clientX+'px';m.style.top=e.clientY+'px';m.classList.add('on')};
+addEventListener('click',()=>$('menu').classList.remove('on'));
+$('bk').onclick=()=>{$('dt').style.display='none';$('list').style.display='block';$('sc').scrollTop=B.dataset.q3==='b'?pos:0};
+$('sc').onscroll=()=>{const s=$('sc');$('fd').classList.toggle('off',s.scrollLeft+s.clientWidth>=s.scrollWidth-4)};
+document.querySelectorAll('.panel button[data-k]').forEach(b=>b.onclick=e=>{e.stopPropagation();B.dataset[b.dataset.k]=b.dataset.v;b.parentNode.querySelectorAll('button[data-k]').forEach(x=>x.classList.toggle('on',x===b))});
+</script></body></html>

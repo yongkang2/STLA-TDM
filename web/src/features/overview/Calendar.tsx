@@ -27,10 +27,20 @@ export function Calendar({ month, selected, today, days, focusSelected, onSelect
     new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2024, 0, 1 + index)))
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    let target: Date | undefined
     const step = keyMoves[event.key]
-    if (step === undefined) return
+    if (step !== undefined) target = addDays(selected, step)
+    else if (event.key === 'Home') target = new Date(selected.getFullYear(), selected.getMonth(), 1)
+    else if (event.key === 'End') target = new Date(selected.getFullYear(), selected.getMonth() + 1, 0)
+    else if (event.key === 'PageUp' || event.key === 'PageDown') {
+      const months = event.key === 'PageUp' ? -1 : 1
+      const last = new Date(selected.getFullYear(), selected.getMonth() + months + 1, 0).getDate()
+      target = new Date(selected.getFullYear(), selected.getMonth() + months, Math.min(selected.getDate(), last))
+    }
+    if (!target) return
     event.preventDefault()
-    onSelect(addDays(selected, step), true)
+    onSelect(target, true)
   }
 
   return (

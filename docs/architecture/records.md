@@ -18,7 +18,11 @@ The behaviour is verified with the multi-client API harness (`tests/Api.Tests/Re
 
 Member names come from the roster with a local copy for offline use. The project ledger spans categories; the API can still scope legacy queries, while browser links resolve to the project ledger.
 
+`GET /api/projects/{id}/experiments/battery-options` uses the authorized project ledger read, orders records by latest update, removes blank and duplicate battery configurations, and returns at most five values. The optional input suggestions include this account's local pending records; a failed suggestions read leaves free-text input available. No configuration is saved merely by selecting a suggestion.
+
 ## Ledger queries
+
+Ledger queries also accept `sort` (`vehicle`, `name`, `date`, `executor`, `battery`, `validity`, `files`, `comment`) and `dir` (`asc` or `desc`). Sorting applies across published pages with stable date/ID tie-breakers; unknown columns keep the default order. Executor sorting resolves current roster names. This account's offline waiting records remain first on page 1, and export keeps its existing order.
 
 `ExperimentIndex` (SQLite tables `experiment_index` and `scope_cursor`, migration 0007) is a rebuildable local copy of the published tests. Each listing refreshes the project log (one small file read), folds only the tests whose last receipt is newer than the stored cursor into the index in one transaction, then answers entirely from SQLite: it never reads test content from the shared drive. Indexes are `(project, category, vin)` and `(project, category, date, id)`; pages use a stable `date DESC, id` order. Filters: VIN or test name (case-insensitive substring, wildcards are literal), date range, validity, executing engineer, and vehicle model; a category filter includes its subcategories.
 

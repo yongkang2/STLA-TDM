@@ -156,6 +156,14 @@ export function installFakeApi(
       }
       return Response.json(workspace)
     }
+    if (url === '/api/computer') {
+      if (!current) return error(401, 'unauthenticated')
+      return Response.json({ computerName: 'LAB-PC-07', windowsUser: 'ada.lin', dataPath: 'C:\\Users\\ada\\AppData\\Local\\STLA-TDM', version: '1.2.3' })
+    }
+    if (url === '/api/computer/open-data') {
+      if (!current) return error(401, 'unauthenticated')
+      return new Response(null, { status: 204 })
+    }
     if (url === '/api/workspace/check') {
       Object.assign(workspace, { checkedAt: '2026-11-26T10:00:00Z', ...(checkResult === 'down' ? { state: 'disconnected' } : { state: 'connected' }) })
       return Response.json(workspace)
@@ -353,6 +361,7 @@ export function installFakeApi(
     const match = /^\/api\/projects\/([^/]+)\/experiments(?:\/([^/]+)(\/validity|\/history)?)?$/.exec(path!)
     if (!match) return error(404, 'not-found')
     const [, projectId, id, action] = match
+    if (id === 'battery-options') return Response.json([...new Set(experiments.filter((record) => record.projectId === projectId).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).map((record) => record.batteryConfig).filter(Boolean))].slice(0, 5))
     const validity = action === '/validity'
     const me = team.role === 'admin' ? 'm1' : 'm2'
     const fieldsOf = (value: unknown) => value as Record<string, string | null>

@@ -1,10 +1,12 @@
-import { Alert, Button, Pagination } from 'antd'
+import { Button, Pagination } from 'antd'
+import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { searchProject, type SearchResult } from '../../api/search.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useCatalog } from '../catalog/useCatalog.ts'
+import { Highlight } from '../../app/Highlight.tsx'
 import { UploadItemRow } from '../uploads/UploadItemRow.tsx'
 import type { SearchOrigin } from './ProjectSearchBar.tsx'
 import './search.css'
@@ -19,13 +21,15 @@ export interface ReturnTarget {
 }
 
 // Results of the project-top search: test records and project files in separate groups, each with its own paging.
-export function SearchPage() {
+export function SearchPage({ onLoadingChange }: { onLoadingChange?: (loading: boolean) => void } = {}) {
   const { t } = useI18n()
   const { projectId = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const { state: catalog } = useCatalog()
   const q = (params.get('q') ?? '').trim()
+  const show = params.get('show') === 'records' || params.get('show') === 'files' ? params.get('show') : 'all'
+  const projectName = catalog.status === 'ready' ? catalog.catalog.projects.find((project) => project.id === projectId)?.name : undefined
   const recordPage = positivePage(params.get('rp'))
   const filePage = positivePage(params.get('fp'))
   const key = `${projectId}|${q}|${recordPage}|${filePage}`
@@ -36,13 +40,14 @@ export function SearchPage() {
   useEffect(() => {
     if (q === '') return
     const controller = new AbortController()
+    onLoadingChange?.(true)
     searchProject(projectId, q, recordPage, filePage, controller.signal)
       .then((result) => { if (!controller.signal.aborted) setLoaded({ key, result }) })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) setLoaded((current) => ({ key, failure: t(errorMessageKey(error)), last: current?.result ?? current?.last }))
-      })
+      }).finally(() => { if (!controller.signal.aborted) onLoadingChange?.(false) })
     return () => controller.abort()
-  }, [projectId, q, recordPage, filePage, key, reloadKey, t])
+  }, [projectId, q, recordPage, filePage, key, reloadKey, t, onLoadingChange])
 
   const reload = useCallback(() => setReloadKey((value) => value + 1), [])
 
@@ -54,10 +59,20 @@ export function SearchPage() {
   const result = current?.result ?? loaded?.result ?? loaded?.last
   const loading = !current
   const origin = (location.state as SearchOrigin | null)?.from
-  const returnState: ReturnTarget = { returnTo: { to: `${location.pathname}${location.search}`, state: { from: origin } } }
+  const resetParams = new URLSearchParams(params)
+  resetParams.delete('rp')
+  resetParams.delete('fp')
+  const returnState: ReturnTarget = { returnTo: { to: `${location.pathname}?${resetParams}`, state: { from: origin } } }
   const page = (name: 'rp' | 'fp', value: number) => {
     const next = new URLSearchParams(params)
     next.set(name, String(value))
+    setParams(next, { replace: true, state: location.state })
+  }
+
+  const choose = (value: 'all' | 'records' | 'files') => {
+    const next = new URLSearchParams(params)
+    if (value === 'all') next.delete('show')
+    else next.set('show', value)
     setParams(next, { replace: true, state: location.state })
   }
 
@@ -95,17 +110,23 @@ export function SearchPage() {
             </div>
           ) : (
             <>
-              {group(t('search.records'), result.records.total, (
+              <p className="search-scope">{projectName ? t('search.scope', { project: projectName }) : t('search.scopeThis')} · {t('search.matches', { count: result.records.total + result.files.total })}</p>
+              <div className="search-switch" role="group" aria-label={t('search.show')}>
+                {([['all', t('search.all'), result.records.total + result.files.total], ['records', t('search.records'), result.records.total], ['files', t('search.files'), result.files.total]] as const).map(([value, label, count]) => (
+                  <button key={value} type="button" aria-pressed={show === value} onClick={() => choose(value)}>{label} <span>{count}</span></button>
+                ))}
+              </div>
+              {show !== 'files' && group(t('search.records'), result.records.total, (
                 <ul className="search-records">
                   {result.records.items.map((record) => (
                     <li key={record.id}>
-                      <Link to={`/experiments/${projectId}?test=${encodeURIComponent(record.id)}`} state={returnState}>{[record.vin, record.name].filter(Boolean).join(' · ')}</Link>
+                      <Link to={`/experiments/${projectId}?test=${encodeURIComponent(record.id)}`} state={returnState}><Highlight text={[record.vin, record.name].filter(Boolean).join(' · ')} query={result.query} /></Link>
                       <span className="upload-meta"> {record.testDate}</span>
                     </li>
                   ))}
                 </ul>
               ), recordPage, (value) => page('rp', value), t('search.noRecords'))}
-              {group(t('search.files'), result.files.total, (
+              {show !== 'records' && group(t('search.files'), result.files.total, (
                 <ul className="upload-list">
                   {result.files.items.map((file) => (
                     <UploadItemRow
@@ -113,6 +134,7 @@ export function SearchPage() {
                       projectId={projectId}
                       item={file.item}
                       matches={file.matches}
+                      query={result.query}
                       canWithdraw={false}
                       extra={file.source === 'record' && file.recordId ? (
                         <>

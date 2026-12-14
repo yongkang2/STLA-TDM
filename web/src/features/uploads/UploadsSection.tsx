@@ -1,4 +1,6 @@
-import { Alert, Button, Checkbox, Input, Progress } from 'antd'
+import { Button, Checkbox, Input, Progress } from 'antd'
+import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
+import { notifyInBackground, useLeaveGuard } from '../../app/notify.ts'
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type Ref } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { apiFetch, newOperationId } from '../../api/client.ts'
@@ -21,8 +23,32 @@ interface Row {
   itemId: string
   sent: Set<string>
   sentBytes: number
+  startedAt?: number
   status: 'queued' | 'uploading' | 'verifying' | 'failed'
   error?: string
+}
+
+// Shows bytes sent and the time left, refreshed at most once a second so the numbers stay readable.
+export function UploadProgressText({ sent, total, startedAt }: { sent: number; total: number; startedAt: number }) {
+  const { t } = useI18n()
+  const latest = useRef(sent)
+  latest.current = sent
+  const [shown, setShown] = useState({ sent, at: Date.now() })
+  useEffect(() => {
+    const timer = window.setInterval(() => setShown({ sent: latest.current, at: Date.now() }), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const elapsed = (shown.at - startedAt) / 1000
+  const values = { sent: formatBytes(shown.sent), total: formatBytes(total) }
+  if (shown.sent <= 0 || elapsed < 1) return <div className="upload-meta upload-detail">{t('uploads.progressNoEta', values)}</div>
+  const seconds = Math.max(1, Math.ceil((total - shown.sent) / (shown.sent / elapsed)))
+  return (
+    <div className="upload-meta upload-detail">
+      {seconds >= 90
+        ? t('uploads.progressDetailMinutes', { ...values, minutes: Math.ceil(seconds / 60) })
+        : t('uploads.progressDetail', { ...values, seconds })}
+    </div>
+  )
 }
 
 interface Props {
@@ -104,6 +130,7 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
       .catch((error: unknown) => setFailure(t(errorMessageKey(error))))
   }, [loadsItems, projectId, target, t])
 
+  useLeaveGuard(rows.some((row) => row.status !== 'failed'))
   useEffect(refresh, [refresh])
 
   const patch = (key: string, change: Partial<Row>) => setRows((current) => current.map((r) => (r.job.key === key ? { ...r, ...change } : r)))
@@ -111,7 +138,8 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
   const run = async (row: Row) => {
     const key = row.job.key
     try {
-      patch(key, { status: 'uploading', error: undefined })
+      patch(key, { status: 'uploading', error: undefined, startedAt: row.startedAt ?? Date.now() })
+      row.startedAt ??= Date.now()
       await beginUpload(projectId, target, row.itemId, row.job.name, row.job.kind, row.job.comment)
       for (const entry of row.job.entries) {
         if (row.sent.has(entry.path)) continue
@@ -126,8 +154,10 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
       setRows((current) => current.filter((r) => r.job.key !== key))
       refresh()
       onChanged()
+      notifyInBackground(row.job.name, t('notify.uploadDone'))
     } catch (error) {
       patch(key, { status: 'failed', error: t(errorMessageKey(error)) })
+      notifyInBackground(row.job.name, t('notify.uploadFailed'))
     }
   }
 
@@ -209,8 +239,9 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
                 <div className="upload-meta" role="status">
                   {formatBytes(total)} · {t(`uploads.status.${row.status}` as MessageKey)}
                 </div>
+                {row.status === 'uploading' && row.startedAt !== undefined && total > 0 && <UploadProgressText sent={row.sentBytes} total={total} startedAt={row.startedAt} />}
                 {row.status !== 'failed' && (
-                  <Progress aria-label={t('uploads.progress', { name: row.job.name })} percent={total === 0 ? (row.status === 'verifying' ? 100 : 0) : Math.floor((row.sentBytes / total) * 100)} size="small" showInfo={false} />
+                  <Progress aria-label={t('uploads.progress', { name: row.job.name })} percent={total === 0 ? (row.status === 'verifying' ? 100 : 0) : Math.floor((row.sentBytes / total) * 100)} size="small" status="normal" showInfo={false} />
                 )}
                 {row.status === 'failed' && (
                   <>
