@@ -55,16 +55,18 @@ public sealed class UploadService(
     public static string StagingRoot(string shared, string projectId, string itemId) =>
         Path.Combine(CommitLog.ProjectDirectory(shared, projectId), "staging", itemId);
 
-    public async Task<string> BeginAsync(Account account, string projectId, string parentKind, string parentId, string name, string kind, string? comment, string? clientItemId)
+    public async Task<UploadStart> BeginAsync(Account account, string projectId, string parentKind, string parentId, string name, string kind, string? comment, string? clientItemId, List<SourceEntry>? source)
     {
         if (kind is not ("file" or "directory")) throw new UploadException(ErrorCodes.FieldInvalid, "Unknown upload kind.", "kind");
         if (!WindowsNameRules.IsValidSegment(name)) throw new UploadException(ErrorCodes.NameInvalid, "That name cannot be used as a Windows file name.", "name");
         if (comment?.Length > 2000) throw new UploadException(ErrorCodes.FieldInvalid, "The comment is too long.", "comment");
 
+        UploadSource.Validate(kind, source);
         var itemId = Guid.TryParse(clientItemId, out var parsed) ? parsed.ToString("N") : Guid.NewGuid().ToString("N");
         if (store.Get(itemId) is { } existing)
         {
-            return existing.AccountId == account.Id ? existing.ItemId : throw new UploadException(ErrorCodes.NotFound, "Unknown upload.");
+            if (existing.AccountId != account.Id) throw new UploadException(ErrorCodes.NotFound, "Unknown upload.");
+            return UploadSource.Resume(existing, projectId, parentKind, parentId, name, kind, source, store);
         }
 
         if (parentKind is not (UploadParents.Experiment or UploadParents.Folder)) throw new UploadException(ErrorCodes.FieldInvalid, "Unknown upload target.", "parentKind");
@@ -84,8 +86,8 @@ public sealed class UploadService(
         }
 
         await SharedIo.RunAsync(() => Directory.CreateDirectory(Path.Combine(StagingRoot(shared, projectId, itemId), "data")));
-        store.Create(new UploadSession(itemId, account.Id, projectId, parentKind, parentId, name, kind, string.IsNullOrWhiteSpace(comment) ? null : comment.Trim(), UploadStates.Staging, null, time.GetUtcNow()));
-        return itemId;
+        store.Create(new UploadSession(itemId, account.Id, projectId, parentKind, parentId, name, kind, string.IsNullOrWhiteSpace(comment) ? null : comment.Trim(), UploadStates.Staging, null, time.GetUtcNow()), source);
+        return new(itemId, []);
     }
 
     public async Task<StagedEntry> PutFileAsync(Account account, string itemId, string? relPath, Stream body, CancellationToken cancellationToken)
@@ -141,9 +143,12 @@ public sealed class UploadService(
 
         var want = expected.Select(e => (Path: e.Path ?? "", e.Kind, e.Size)).ToHashSet();
         var have = recorded.Select(e => (Path: e.RelPath, Kind: e.EntryKind, e.Size)).ToHashSet();
+        var source = store.Source(itemId);
+        if (source is not null && !want.SetEquals(source.Select(e => (e.Path, e.Kind, e.Size))))
+            throw new UploadException(ErrorCodes.UploadSourceChanged, "The completion list differs from the original selection.");
         if (!want.SetEquals(have))
         {
-            if (session.State != UploadStates.Published) store.SetState(itemId, UploadStates.Failed, ErrorCodes.UploadIncomplete);
+            if (session.State is UploadStates.Staging or UploadStates.Failed) store.SetState(itemId, UploadStates.Failed, ErrorCodes.UploadIncomplete);
             var missing = want.Except(have).Select(e => e.Path).Take(5);
             throw new UploadException(ErrorCodes.UploadIncomplete, "Some items are missing or have a different size: " + string.Join(", ", missing));
         }
@@ -186,12 +191,8 @@ public sealed class UploadService(
         var payload = new PublishUpload(itemId, session.ParentKind, session.ParentId, session.Kind, session.RootName,
             recorded.Where(e => e.EntryKind == "file").Sum(e => e.Size), recorded.Count, digest, session.Comment, me.MemberId!);
         var json = ChangeStore.Serialize(payload);
-        store.SetState(itemId, UploadStates.Ready);
-        if (outbox.List(account.Id).All(o => o.OpId != itemId))
-        {
-            outbox.Enqueue(null, new OutboxOperation(itemId, account.Id, me.MemberId, session.ProjectId, UploadActions.Publish, itemId, 0, json,
-                OutboxStatus.Pending, 0, null, null, time.GetUtcNow()));
-        }
+        store.QueuePublish(new OutboxOperation(itemId, account.Id, me.MemberId, session.ProjectId, UploadActions.Publish, itemId, 0, json,
+            OutboxStatus.Pending, 0, null, null, time.GetUtcNow()));
         try
         {
             await engine.RunAsync();
@@ -200,7 +201,7 @@ public sealed class UploadService(
         {
             // Stays queued; the item shows as waiting to publish.
         }
-        var saved = outbox.List(account.Id).First(o => o.OpId == itemId);
+        var saved = outbox.Find(itemId) ?? throw new UploadException(ErrorCodes.UploadIncomplete, "Missing publish operation.");
         if (saved.Status == OutboxStatus.Conflict)
         {
             store.SetState(itemId, UploadStates.Failed, saved.LastErrorCode);
@@ -297,7 +298,7 @@ public sealed class UploadService(
     {
         var session = store.Get(itemId);
         if (session is null || session.AccountId != account.Id) throw new UploadException(ErrorCodes.NotFound, "Unknown upload.");
-        if (!allowPublished && session.State == UploadStates.Published) throw new UploadException(ErrorCodes.NameConflict, "This upload was already published.");
+        if (!allowPublished && session.State is UploadStates.Published or UploadStates.Ready) throw new UploadException(ErrorCodes.NameConflict, "This upload was already published.");
         return session;
     }
 

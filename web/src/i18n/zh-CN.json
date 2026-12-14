@@ -317,6 +317,7 @@
   "error.log-corrupt": "该项目的共享数据已损坏，发布已暂停。请联系管理员。",
   "error.field-invalid": "请检查并修改该值。",
   "error.path-invalid": "上传内容中有路径无法在共享盘上使用，请改名后重新添加。",
+  "error.upload-source-changed": "所选内容与原上传不符，请重新选择原始文件或文件夹。",
   "error.upload-incomplete": "部分文件没有完整到达，请重试上传。",
   "error.staging-missing": "该上传的临时副本已丢失，请重新添加。",
   "error.withdrawn": "该上传已被撤回，不能再下载。",

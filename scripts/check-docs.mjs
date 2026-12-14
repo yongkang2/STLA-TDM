@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkDesignBlocks, checkRetainedDecisionIds } from './design-register.mjs';
+import { execFileSync } from 'node:child_process';
+import { checkMap } from './feature-map.mjs';
+import { checkErrorCodes } from './error-codes.mjs';
 
+checkMap();
+checkErrorCodes();
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = p => fs.readFileSync(p, 'utf8');
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
@@ -43,6 +49,14 @@ for (const file of files) {
 }
 let boundaryFiles = 0;
 const register = read(path.join(root, 'docs/DESIGN-DECISIONS.md'));
+errors.push(...checkDesignBlocks(register));
+const baseline = process.env.STLA_TDM_DOCS_BASE || 'HEAD';
+try {
+  const previous = execFileSync('git', ['show', baseline + ':docs/DESIGN-DECISIONS.md'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  errors.push(...checkRetainedDecisionIds(previous, register));
+} catch (error) {
+  errors.push('Cannot verify retained decision IDs against ' + baseline + ': ' + error.message);
+}
 const cases = new Set([...acceptance.matchAll(/^\|\s*([^|\n]+?)\s*\|/gm)].map(m => m[1]));
 const decisionIds = [];
 for (const row of register.matchAll(/^\|\s*(VD-\d{3})\s*\|(.*)\|\s*$/gm)) {

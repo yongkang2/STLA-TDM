@@ -296,7 +296,10 @@ export function installFakeApi(
           rootName: String(body?.name), comment: (body?.comment as string | null) ?? null, entries: new Map(), published: false,
         })
       }
-      return Response.json({ itemId: body?.itemId }, { status: 201 })
+      const existing = uploads.find(u => u.itemId === body?.itemId)!
+      const selected = new Set((body?.source as { path: string }[] | undefined)?.map(e => e.path))
+      const missingDirectories = [...existing.entries].filter(([path, entry]) => entry.kind === 'directory' && !selected.has(path)).map(([path]) => path)
+      return Response.json({ itemId: body?.itemId, missingDirectories }, { status: 201 })
     }
     const access = /^\/api\/projects\/([^/]+)\/uploads\/([^/]+)\/(entries|withdraw|download|move)$/.exec(path!)
     if (access) {

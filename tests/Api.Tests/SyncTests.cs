@@ -118,6 +118,59 @@ public class SyncTests : IDisposable
         Assert.Single(log.Records);
     }
 
+    [Fact]
+    public async Task Lock_disconnect_and_late_callbacks_preserve_order_and_receipts()
+    {
+        var admin = await ApprovedAdminAsync();
+        var queue = Outbox(admin);
+        var scope = Guid.NewGuid().ToString("D");
+        foreach (var id in new[] { "first", "second" }) queue.Enqueue(null, Op(admin, scope, id));
+        foreach (var busy in new[] { true, false })
+        {
+            admin.Factory.Handler.Override = _ => Task.FromResult<PublishOutcome>(
+                new PublishOutcome.Retry(busy ? ErrorCodes.LockBusy : ErrorCodes.SharedDisconnected, LockBusy: busy));
+            var result = await Engine(admin).RunAsync();
+            Assert.Equal(busy, result.LockBusy);
+            Assert.Equal(!busy, result.Offline);
+            Assert.Empty(admin.Factory.Handler.Published);
+        }
+        admin.Factory.Handler.Override = null;
+        Assert.Equal(2, (await Engine(admin).RunAsync()).Published);
+        var before = queue.List();
+        Assert.Equal([2, 0], before.Select(o => o.Attempts));
+        queue.SetStatus("first", OutboxStatus.Pending);
+        queue.MarkConflict("first", ErrorCodes.NameConflict);
+        queue.RecordAttempt("first", ErrorCodes.LockBusy);
+        queue.MarkPublished("first", 999);
+        Assert.Equal(before, queue.List());
+        Assert.Equal(0, (await Engine(admin).RunAsync()).Published);
+        Assert.Equal(["first", "second"], admin.Factory.Handler.Published);
+    }
+
+    [Fact]
+    public async Task Claim_reads_only_the_requested_payload_and_releases_the_gate_on_failure()
+    {
+        var admin = await ApprovedAdminAsync();
+        var queue = Outbox(admin);
+        queue.Enqueue(null, Op(admin, opId: "target"));
+        queue.Enqueue(null, Op(admin, opId: "other", payload: new string('x', 1_000_000)));
+        using var db = admin.Services.GetRequiredService<StlaTdm.Api.Storage.StorageContext>().Database.OpenConnection();
+        using var fault = db.CreateCommand();
+        fault.CommandText = "UPDATE outbox SET created_at='invalid' WHERE op_id='target'";
+        fault.ExecuteNonQuery();
+        await Assert.ThrowsAsync<FormatException>(() => queue.ClaimAsync("target"));
+        fault.CommandText = "UPDATE outbox SET created_at=updated_at WHERE op_id='target'";
+        fault.ExecuteNonQuery();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using (var warm = await queue.ClaimAsync("target", timeout.Token)) Assert.NotNull(warm);
+        // A full queue read would allocate at least 2 MB for the unrelated UTF-16 string.
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        using var claim = await queue.ClaimAsync("target", timeout.Token);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal("target", claim!.Operation.OpId);
+        Assert.InRange(allocated, 0L, 500_000L);
+    }
+
     private static async Task<PublishOutcome> CrashAfterCommit(Computer computer, OutboxOperation operation)
     {
         var shared = computer.Services.GetRequiredService<StlaTdm.Api.Features.Workspace.WorkspaceStore>().Get()!.SharedPath;
@@ -221,6 +274,30 @@ public class SyncTests : IDisposable
 
         Assert.Equal(1, resumed.Published);
         Assert.Equal(0, Outbox(engineer).Counts(engineer.AccountId).Blocked);
+    }
+
+    [Fact]
+    public async Task Revocation_between_queued_operations_blocks_remaining_work()
+    {
+        var admin = await ApprovedAdminAsync();
+        var engineer = await Computer.StartAsync("Engineer Eve", _share.Path);
+        _computers.Add(engineer);
+        await engineer.JoinAsync();
+        await admin.ApproveAsync(Assert.Single(await admin.RequestsAsync()));
+        var member = (await engineer.StatusAsync()).MemberId;
+        var scope = Guid.NewGuid().ToString("D");
+        foreach (var id in new[] { "first", "second" })
+            Outbox(engineer).Enqueue(null, Op(engineer, scope, id) with { MemberId = member });
+        Engine(engineer).AfterPublishedAsync = async operation =>
+        {
+            if (operation.OpId == "first") await admin.RevokeAsync(engineer);
+        };
+
+        var result = await Engine(engineer).RunAsync();
+
+        Assert.Equal(1, result.Published);
+        Assert.Equal(["first"], engineer.Factory.Handler.Published);
+        Assert.Single(Outbox(engineer).List(engineer.AccountId, OutboxStatus.Blocked));
     }
 
     [Fact]

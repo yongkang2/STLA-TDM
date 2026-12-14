@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using StlaTdm.Api.Features.Sync;
 using StlaTdm.Api.Storage.Sqlite;
 
 namespace StlaTdm.Api.Features.Uploads;
@@ -14,14 +15,15 @@ public sealed class UploadStore(StateDatabase database, TimeProvider time)
 {
     private string Now() => time.GetUtcNow().ToString("O");
 
-    public void Create(UploadSession s)
+    public void Create(UploadSession s, List<SourceEntry>? source)
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO upload_session (item_id, account_id, project_id, parent_kind, parent_id, root_name, kind, comment, state, created_at, updated_at)
-            VALUES ($id, $account, $project, $parentKind, $parent, $root, $kind, $comment, 'staging', $at, $at)
+            INSERT INTO upload_session (item_id, account_id, project_id, parent_kind, parent_id, root_name, kind, comment, state, created_at, updated_at, source_json)
+            VALUES ($id, $account, $project, $parentKind, $parent, $root, $kind, $comment, 'staging', $at, $at, $source)
             """;
+        command.Parameters.AddWithValue("$source", source is null ? DBNull.Value : System.Text.Json.JsonSerializer.Serialize(source));
         command.Parameters.AddWithValue("$id", s.ItemId);
         command.Parameters.AddWithValue("$account", s.AccountId);
         command.Parameters.AddWithValue("$project", s.ProjectId);
@@ -32,6 +34,16 @@ public sealed class UploadStore(StateDatabase database, TimeProvider time)
         command.Parameters.AddWithValue("$comment", (object?)s.Comment ?? DBNull.Value);
         command.Parameters.AddWithValue("$at", Now());
         command.ExecuteNonQuery();
+    }
+
+    // Load the full selection only at begin/complete, never once per streamed file.
+    public List<SourceEntry>? Source(string itemId)
+    {
+        using var connection = database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT source_json FROM upload_session WHERE item_id = $id";
+        command.Parameters.AddWithValue("$id", itemId);
+        return command.ExecuteScalar() is string json ? System.Text.Json.JsonSerializer.Deserialize<List<SourceEntry>>(json) : null;
     }
 
     public UploadSession? Get(string itemId)
@@ -59,11 +71,37 @@ public sealed class UploadStore(StateDatabase database, TimeProvider time)
         return result;
     }
 
+    public void QueuePublish(OutboxOperation operation)
+    {
+        using var connection = database.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        using var mark = connection.CreateCommand();
+        mark.Transaction = transaction;
+        mark.CommandText = """
+            UPDATE upload_session SET state='ready', error_code=NULL, updated_at=$at
+            WHERE item_id=$id AND account_id=$account AND state IN ('staging','failed','ready')
+              AND NOT EXISTS (SELECT 1 FROM outbox WHERE op_id=$id)
+            """;
+        var now = Now();
+        mark.Parameters.AddWithValue("$id", operation.OpId);
+        mark.Parameters.AddWithValue("$account", operation.AccountId);
+        mark.Parameters.AddWithValue("$at", now);
+        if (mark.ExecuteNonQuery() == 1) OutboxStore.Insert(transaction, operation, now);
+        transaction.Commit();
+    }
+
     public void SetState(string itemId, string state, string? errorCode = null)
     {
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE upload_session SET state = $state, error_code = $code, updated_at = $at WHERE item_id = $id";
+        var allowed = state switch
+        {
+            UploadStates.Staging => "state IN ('staging','failed')",
+            UploadStates.Failed => "state IN ('staging','failed','ready')",
+            UploadStates.Published => "state IN ('ready','failed')",
+            _ => throw new ArgumentOutOfRangeException(nameof(state))
+        };
+        command.CommandText = $"UPDATE upload_session SET state = $state, error_code = $code, updated_at = $at WHERE item_id = $id AND {allowed}";
         command.Parameters.AddWithValue("$id", itemId);
         command.Parameters.AddWithValue("$state", state);
         command.Parameters.AddWithValue("$code", (object?)errorCode ?? DBNull.Value);

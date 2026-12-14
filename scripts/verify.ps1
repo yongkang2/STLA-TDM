@@ -36,7 +36,10 @@ try {
     if ($info.SdkReady) { $env:PATH = (Split-Path -Parent $info.Dotnet) + ';' + $env:PATH }
     $null = Check 'Node and npm' $true { if (-not $info.NodeReady) { throw 'Required Node/npm unavailable' } }
     $null = Check '.NET SDK' $true { if (-not $info.SdkReady) { throw 'Required SDK unavailable' } }
-    $null = Check 'Documentation' $info.NodeReady { Native 'node.exe' @('scripts/check-docs.mjs') }
+    $null = Check 'Documentation' $info.NodeReady {
+        Native 'node.exe' @('--test','scripts/*.test.mjs')
+        Native 'node.exe' @('scripts/check-docs.mjs')
+    }
     Push-Location $web
     try {
         $deps = $info.DependenciesReady

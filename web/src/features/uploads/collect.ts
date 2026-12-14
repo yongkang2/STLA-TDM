@@ -36,7 +36,12 @@ export function jobsFromFolderPicker(files: File[], comment: string | null): Pen
   for (const file of files) {
     const [root, ...rest] = (file.webkitRelativePath || file.name).split('/')
     if (rest.length === 0) continue
-    roots.set(root, [...(roots.get(root) ?? []), { path: rest.join('/'), kind: 'file', size: file.size, file }])
+    let entries = roots.get(root)
+    if (!entries) {
+      entries = []
+      roots.set(root, entries)
+    }
+    entries.push({ path: rest.join('/'), kind: 'file', size: file.size, file })
   }
   return [...roots].map(([name, entries]) => ({ key: nextKey(), name, kind: 'directory', comment, entries }))
 }

@@ -246,7 +246,14 @@ public class RegistrationRecoveryTests : IDisposable
         var published = Outbox(c.Engineer).List(c.Engineer.AccountId, OutboxStatus.Published);
         Assert.Equal(2, published.Count);
 
-        foreach (var operation in published) Outbox(c.Engineer).SetStatus(operation.OpId, OutboxStatus.Pending);
+        // Inject lost local receipts directly. Normal transitions cannot reopen a published row.
+        using (var db = c.Engineer.Services.GetRequiredService<StlaTdm.Api.Storage.StorageContext>().Database.OpenConnection())
+        using (var fault = db.CreateCommand())
+        {
+            fault.CommandText = "UPDATE outbox SET status='pending', receipt_seq=NULL WHERE account_id=$id AND status='published'";
+            fault.Parameters.AddWithValue("$id", c.Engineer.AccountId);
+            Assert.Equal(2, fault.ExecuteNonQuery());
+        }
         await SyncAsync(c.Engineer);
         await SyncAsync(c.Engineer);
 

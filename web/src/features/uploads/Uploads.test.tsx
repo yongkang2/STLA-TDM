@@ -42,8 +42,11 @@ async function openDrawer(team?: Partial<FakeTeam>, seed?: (api: ReturnType<type
     </I18nProvider>,
   )
   const user = userEvent.setup()
-  // The table ignores pointer input while it is still loading.
-  await waitFor(async () => user.click(await screen.findByRole('button', { name: '2026-03-11' })))
+  const record = await waitFor(() => {
+    const ledger = screen.getByRole('region', { name: 'Test records', busy: false })
+    return within(ledger).getByRole('button', { name: '2026-03-11' })
+  })
+  await user.click(record)
   const drawer = await screen.findByRole('dialog')
   await user.click(within(drawer).getByRole('tab', { name: /^Files ·/ }))
   return { api, user, drawer }
@@ -75,6 +78,26 @@ describe('Uploads', () => {
     expect(within(drawer).getByText('Folder')).toBeTruthy()
     expect(puts(api).map((c) => decodeURIComponent(c.url.split('path=')[1]!)).sort()).toEqual(['a.txt', 'sub/d.bin'])
     expect(api.calls.filter((c) => c.url.endsWith('/directories'))).toHaveLength(0)
+  })
+
+  it('restores a staged empty directory when the folder picker returns only files', async () => {
+    const { api, user, drawer } = await openDrawer(undefined, state => {
+      state.uploads.push({
+        itemId: 'resume', projectId: 'p1', experimentId: 'e1', kind: 'directory', rootName: 'WLTC',
+        published: false, comment: 'original', entries: new Map([['run/empty', { kind: 'directory', size: 0 }]]),
+      })
+    })
+    const picker = await within(drawer).findByLabelText('Reselect WLTC')
+    const file = relative(new File(['abc'], 'log.mf4', { lastModified: 123456 }), 'WLTC/run/log.mf4')
+    await user.upload(picker, [file])
+    await waitFor(() => expect(api.uploads[0]?.published).toBe(true))
+    expect(api.uploads).toHaveLength(1)
+    expect(api.calls.find(c => c.url === '/api/uploads')?.body).toMatchObject({
+      itemId: 'resume', comment: 'original', source: [{ path: 'run/log.mf4', kind: 'file', size: 3, lastModified: 123456 }],
+    })
+    expect(api.calls.find(c => c.url === '/api/uploads/resume/complete')?.body).toEqual({
+      entries: [{ path: 'run/log.mf4', kind: 'file', size: 3 }, { path: 'run/empty', kind: 'directory', size: 0 }],
+    })
   })
 
   it('retries only the part of a failed item that did not arrive', async () => {

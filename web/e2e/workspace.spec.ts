@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { randomUUID } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const operation = () => randomUUID().replaceAll('-', '')
 
@@ -454,6 +454,53 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await expect(droppedFile.getByRole('link', { name: 'Endurance logs', exact: true })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await capture(page, testInfo.outputPath('project-file-summary-en-390.png'))
+
+  await test.step('AC11: recover a dropped folder after interruption and reload', async () => {
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.goto('/resources/' + project.id + '/' + targetFolder.id)
+    await expect(files.getByRole('rowheader', { name: 'endurance-1.txt' })).toBeVisible()
+    const root = testInfo.outputPath('WLTC')
+    await mkdir(testInfo.outputPath('WLTC', 'run', 'empty'), { recursive: true })
+    const bytes = Buffer.from('measurement')
+    await writeFile(testInfo.outputPath('WLTC', 'run', 'log.mf4'), bytes)
+    await page.evaluate(() => {
+      const input = document.createElement('input')
+      input.type = 'file'
+      input.webkitdirectory = true
+      input.id = 'drop-source'
+      document.body.append(input)
+    })
+    await page.locator('#drop-source').setInputFiles(root)
+    await page.route(/\/api\/uploads\/[^/]+\/files\?/, route => route.abort(), { times: 1 })
+    const started = page.waitForResponse(r => r.url() === base + '/api/uploads' && r.status() === 201)
+    // Chromium exposes only files via the picker. Supply the directory reader shape of a drop.
+    await files.evaluate(element => {
+      const log = document.querySelector<HTMLInputElement>('#drop-source')!.files![0]!
+      const folder = (name: string, children: unknown[]) => ({
+        name, isDirectory: true, createReader: () => ({ readEntries: (next: (batch: unknown[]) => void) => next(children.splice(0)) }),
+      })
+      const entry = folder('WLTC', [folder('run', [folder('empty', []), { name: log.name, file: (next: (f: File) => void) => next(log) }])])
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(log)
+      Object.defineProperty(dataTransfer, 'items', { value: [{ kind: 'file', webkitGetAsEntry: () => entry }] })
+      element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }))
+    })
+    const { itemId } = await (await started).json()
+    await expect(files.getByRole('button', { name: 'Retry', exact: true })).toBeVisible()
+    await page.reload()
+    const pendingFolder = files.getByRole('listitem').filter({ hasText: 'WLTC' })
+    await expect(pendingFolder.getByRole('button', { name: 'Reselect folder' })).toBeVisible()
+    await pendingFolder.locator('input[type=file]').setInputFiles(root)
+    await expect(files.getByRole('rowheader', { name: 'WLTC', exact: true })).toBeVisible()
+    const items = await (await call('GET', '/api/projects/' + project.id + '/resource-folders/' + targetFolder.id + '/uploads')).json()
+    expect(items.filter((i: { rootName: string }) => i.rootName === 'WLTC')).toMatchObject([{ itemId, state: 'published' }])
+    const entries = await (await call('GET', '/api/projects/' + project.id + '/uploads/' + itemId + '/entries')).json()
+    expect(entries).toHaveLength(2)
+    expect(entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: 'run/empty', entryKind: 'directory', size: 0 }),
+      expect.objectContaining({ path: 'run/log.mf4', sha256: createHash('sha256').update(bytes).digest('hex').toUpperCase() }),
+    ]))
+  })
 })
 
 async function begin(request: APIRequestContext, base: string, csrf: string, projectId: string, scope: { folderId?: string; experimentId?: string }, name: string) {
