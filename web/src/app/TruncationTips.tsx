@@ -4,6 +4,7 @@ interface Tip { text: string; left: number; top: number }
 
 function truncated(target: EventTarget | null): Element | undefined {
   if (!(target instanceof Element)) return undefined
+  if (target.matches('[data-full][tabindex]')) return target
   const middle = target.closest('.mid-name')
   if (middle) {
     const head = middle.querySelector('.mid-head')

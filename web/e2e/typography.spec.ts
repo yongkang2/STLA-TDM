@@ -73,7 +73,12 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
     return small
   })
   expect(await smallest()).toEqual([])
+  await page.route('**/experiments?*', (route) => route.abort('failed'), { times: 1 })
   await page.goto(`/experiments/${encodeURIComponent(project.id)}`)
+  await expect(page.getByRole('alert')).toContainText('Cannot reach the local service')
+  await expect(page.getByRole('button', { name: 'Add first record' })).toHaveCount(0)
+  await expect(page.locator('.ledger-toolbar .search-count')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Retry' }).click()
   await expect(page.getByRole('table')).toBeVisible()
   expect(await smallest()).toEqual([])
 
@@ -101,11 +106,25 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   await page.goto(`/experiments/${encodeURIComponent(project.id)}`)
   await expect(page.getByRole('table')).toBeVisible()
   await expect(page.getByRole('tooltip')).toHaveCount(0)
-  await expect(page.locator('td span[title^="Comment that is longer"]')).toHaveAttribute('title', comment)
+  const note = page.locator('td span[data-full^="Comment that is longer"]')
+  await note.focus()
+  await expect(page.getByRole('tooltip')).toHaveText(comment)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
 
   // B9 Auto evidence reads actual overflow and hit geometry, rather than a screenshot.
   await page.setViewportSize({ width: 900, height: 700 })
   const region = page.getByRole('region', { name: 'Test records', exact: true })
+  const sort = region.getByRole('button', { name: 'Test date', exact: true })
+  await sort.press('Enter')
+  await expect(region.locator('th[aria-sort]')).toHaveAttribute('aria-sort', 'ascending')
+  await expect(sort).toBeFocused()
+  await page.getByRole('button', { name: 'New record', exact: true }).focus()
+  for (let step = 0; step < 11; step++) {
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[aria-hidden=true]')))).toBe(false)
+  }
+  await expect(page.getByRole('button', { name: 'Alpha', exact: true })).toBeFocused()
   await expect(region).toHaveAttribute('data-more-columns', '')
   await region.locator('.ant-table-content').evaluate((el) => { el.scrollLeft = el.scrollWidth })
   await expect(region).not.toHaveAttribute('data-more-columns', '')
@@ -115,8 +134,18 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   })
   expect(hit).toEqual({ width: '30px', height: '30px', top: '-3px', right: '-3px' })
   await expect(page.getByRole('button', { name: 'File actions: Alpha' })).toHaveCount(0)
-  await region.locator('tr[data-row-key]').click({ button: 'right' })
-  await expect(page.getByRole('menuitem')).toHaveCount(0)
+  const vehicle = region.locator('thead th').first()
+  expect(await vehicle.evaluate((cell) => {
+    const rect = cell.getBoundingClientRect()
+    return cell.contains(document.elementFromPoint(rect.left + 10, rect.top + 10))
+  })).toBe(true)
+  await note.hover()
+  await expect(page.getByRole('tooltip')).toHaveText(comment)
+  const row = region.locator('tr[data-row-key]')
+  await row.click({ button: 'right' })
+  await expect(page.getByRole('menuitem')).toHaveText(['View details', 'View files', 'Edit…', 'Move to recycle bin…'])
+  await page.keyboard.press('Escape')
+  await expect(row).toBeFocused()
 
   // B10: approved B changes material only; the existing sticky layout and motion stay intact.
   await page.setViewportSize({ width: 1440, height: 1000 })

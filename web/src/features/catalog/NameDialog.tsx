@@ -92,6 +92,7 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
       okText={view ? t(view.okText) : ''}
       cancelText={t('common.cancel')}
       confirmLoading={busy}
+      okButtonProps={{ className: 'name-submit' }}
       onOk={() => void submit()}
       onCancel={() => { if (!busy) onClose() }}
       afterOpenChange={(open) => { if (open) nameInput.current?.focus({ cursor: 'all' }) }}
@@ -108,7 +109,7 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
         >
           <Input ref={nameInput} id={nameId} value={name} aria-invalid={Boolean(fieldError)} aria-describedby={nameId + '-help'}
             readOnly={busy} autoComplete="off" spellCheck={false} onChange={(event) => { setName(event.target.value); if (fieldError) setFieldError(event.target.value.trim() ? undefined : 'catalog.nameRequired') }}
-            onBlur={() => { if (!name.trim() && !busy) setFieldError('catalog.nameRequired') }} />
+            onBlur={(event) => { if (!name.trim() && !busy && !event.relatedTarget?.closest('.name-submit')) setFieldError('catalog.nameRequired') }} />
         </Form.Item>
         {view?.project && (
           <>

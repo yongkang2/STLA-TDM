@@ -28,6 +28,20 @@
 }
 
 .project-search { position: relative; }
+.project-search input[type="search"]::-webkit-search-cancel-button { display: none; }
+.project-search input.ant-input::placeholder { color: #40546d; opacity: 1; }
+.project-search .search-clear {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  color: #40546d;
+  background: transparent;
+  cursor: pointer;
+}
+.project-search .search-clear:hover { color: #243882; }
 .search-recent {
   position: absolute;
   inset-block-start: calc(100% + 6px);

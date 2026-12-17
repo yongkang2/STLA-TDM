@@ -73,6 +73,9 @@ function ToastHarness({ undo }: { undo: () => void }) {
   return (
     <>
       <button type="button" onClick={() => toast.show('Moved', { undo: { label: 'Undo', run: undo } })}>show</button>
+      <button onClick={() => toast.show('Same name', { key: 'p1/r1' })}>first</button>
+      <button onClick={() => toast.show('Same name', { key: 'p2/r1' })}>second</button>
+      <button onClick={() => toast.dismiss('p1/r1')}>restore</button>
       <input aria-label="text" />
       <StatusAlert type="error" title="The folder is locked." />
     </>
@@ -90,6 +93,16 @@ describe('Undo toast and copy', () => {
     )
     return undo
   }
+
+  it('dismisses only the restored record notice, even for identical names', () => {
+    mount()
+    fireEvent.click(screen.getByText('first'))
+    fireEvent.click(screen.getByText('second'))
+    expect(screen.getAllByText('Same name')).toHaveLength(2)
+    fireEvent.click(screen.getByText('restore'))
+    fireEvent.click(screen.getByText('restore'))
+    expect(screen.getAllByText('Same name')).toHaveLength(1)
+  })
 
   it('runs the visible undo with Ctrl+Z outside text fields and leaves text fields to the browser (VD-099)', async () => {
     const undo = mount()

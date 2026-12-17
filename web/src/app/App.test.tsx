@@ -68,17 +68,17 @@ describe('Workspace shell', () => {
       expect(document.querySelector('header time')?.textContent).toMatch(/^\d{4}\.\d{2}\.\d{2}$/)
       await user.click(screen.getByRole('button', { name: locale === 'en-US' ? 'Account menu' : '账户菜单' }))
       expect(
-        await screen.findByRole('menuitem', { name: locale === 'en-US' ? 'Team approval' : '团队审批' }),
+        await screen.findByRole('menuitem', { name: locale === 'en-US' ? 'Team management' : '团队管理' }),
       ).toBeTruthy()
       await user.click(screen.getByRole('menuitem', { name: locale === 'en-US' ? 'Sign out' : '退出登录' }))
       expect(await screen.findByRole('button', { name: locale === 'en-US' ? 'Sign in' : /登\s?录/ })).toBeTruthy()
     },
   )
-  it('hides Team approval for members and reuses the shared folder dialog', async () => {
+  it('hides Team management for members and reuses the shared folder dialog', async () => {
     mount('/experiments/p1', 'en-US', 'member')
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Account menu' }))
-    expect(screen.queryByRole('menuitem', { name: 'Team approval' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: 'Team management' })).toBeNull()
     expect(screen.queryByRole('menuitem', { name: 'Shared drive' })).toBeNull()
     await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Settings' }))
@@ -147,8 +147,8 @@ describe('Workspace replacement boundaries', () => {
     const menu = await screen.findByRole('menu')
     expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual(
       locale === 'en-US'
-        ? [...(role === 'admin' ? ['Team approval'] : []), 'Sign out']
-        : [...(role === 'admin' ? ['团队审批'] : []), '退出登录'])
+        ? [...(role === 'admin' ? ['Team management'] : []), 'Sign out']
+        : [...(role === 'admin' ? ['团队管理'] : []), '退出登录'])
   })
   it.each(['/experiments/p1/import', '/experiments/p1/c1/t1/import', '/experiments/p1/c1/t1'])('resolves the old page %s without reviving its controls', async path => {
     mount(path)

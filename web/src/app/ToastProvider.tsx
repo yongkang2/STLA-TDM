@@ -5,7 +5,7 @@ export const toastMs = 4000
 export const undoToastMs = 8000
 const leaveMs = 150
 
-interface Toast { id: number; message: string; undo?: ToastOptions['undo']; leaving?: boolean }
+interface Toast { id: number; key?: string; message: string; undo?: ToastOptions['undo']; leaving?: boolean }
 
 // Ctrl+Z in a text field stays the browser's own text undo (VD-099).
 const typesText = (target: EventTarget | null) =>
@@ -23,7 +23,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((message: string, options?: ToastOptions) => {
     const id = next.current++
     const ms = options?.undo ? undoToastMs : toastMs
-    setToasts((current) => [...current.slice(-2), { id, message, undo: options?.undo }])
+    setToasts((current) => [...current.slice(-2), { id, message, key: options?.key, undo: options?.undo }])
     timers.current.add(window.setTimeout(() => setToasts((current) => current.map((toast) => toast.id === id ? { ...toast, leaving: true } : toast)), ms))
     timers.current.add(window.setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), ms + leaveMs))
   }, [])
@@ -42,7 +42,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [undo])
-  const value = useMemo(() => ({ show }), [show])
+  const dismiss = useCallback((key: string) => {
+    setToasts((current) => current.filter((toast) => toast.key !== key))
+  }, [])
+  const value = useMemo(() => ({ show, dismiss }), [show, dismiss])
   return (
     <ToastContext value={value}>
       {children}

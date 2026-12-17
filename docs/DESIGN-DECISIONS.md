@@ -28,6 +28,7 @@ For the Glass baseline, this register owns the developer-confirmed visual and in
 | B8 | Tables and layout | VD-105 to VD-113 | Done |
 | B9 | Menus, navigation, presentation, input | VD-114 to VD-129 | Done |
 | B10 | Glass edge quality and scrolling cost experiment | VD-130 to VD-131 | Done |
+| B11 | Desktop workflow corrections | VD-132 to VD-135 | Done |
 
 ## Register
 
@@ -164,4 +165,8 @@ For the Glass baseline, this register owns the developer-confirmed visual and in
 | VD-129 | Input rules: switches only in Settings rows and checkboxes elsewhere; field widths match expected length; stacked fields share one width with visual Tab order; segmented controls switch exclusive views only. | none | Visual | Selection and input | Done |
 | VD-130 | Approved B: prepend a continuous `inset 0 0 0 1px #ffffff70` highlight to the existing glass edge/shadow; retain the current level-2 tint, blur, text colors and solid content hierarchy. No layout or motion change. Developer approved production adoption on 2026-12-11. | tdm-glass-quality-live.html | Auto + Visual | Glass quality and scroll cost | Done |
 | VD-131 | Approved B: sticky table cells use solid `#f4f7fa` and `backdrop-filter: none`, superseding VD-110's glass header material only; navigation retains its existing glass. Compare identical 200-row scrolling workloads and filtered-element counts without permanent per-row layer promotion. Report measured frame intervals without claiming GPU timing. | tdm-glass-quality-live.html | Auto + Visual | Glass quality and scroll cost | Done |
+| VD-132 | Keep unknown, failed, stale and empty ledger states distinct. Retry reads in place. Restoring a record retires its move notice. | none | Auto + Visual | Feedback | Done |
+| VD-133 | Keep the fixed identifier and keyboard target visible. Skip measurement controls. Restore row menus, file Space selection, full comment tips and first-error focus per VD-048/059/066/114. | none | Auto + Visual | Menus and actions | Done |
+| VD-134 | Clear the query inside the existing search field, keeping its width and scope legible. | none | Auto + Visual | Search | Done |
+| VD-135 | Team management replaces Team approval in the administrator menu and breadcrumb. Keep VD-095 access and order. | none | Auto + Visual | Settings | Done |
 Decisions already shipped (toolbar glass, 21 px radius, breadcrumb wash, Encode Sans with Microsoft YaHei, single deep blue `#243882`, toolbar press 0.956 over 70 ms and 155 ms back) are owned by [UI.md](UI.md) and its existing acceptance cases; they are not repeated here.

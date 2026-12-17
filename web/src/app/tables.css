@@ -66,8 +66,11 @@
   backdrop-filter: none;
   border-block-end: 1px solid #dee6ee;
 }
-.ant-table-wrapper.data-table .ant-table-thead > tr > th.ant-table-cell-fix-left { z-index: 5; }
-.ant-table-wrapper.data-table .ant-table-tbody > tr > th { background: transparent; }
+.ant-table-wrapper.data-table .ant-table-thead > tr > th.ant-table-cell-fix-start { z-index: 5; }
+/* Keep the sizing pass, but never tab into its duplicate controls. */
+.data-table .ant-table-measure-row * { visibility: hidden; }
+.ledger-panel .ant-table-content { scroll-padding-inline-start: var(--vehicle-width); }
+.ant-table-wrapper.data-table .ant-table-tbody > tr > th:not(.ant-table-cell-fix-start) { background: transparent; }
 .ant-table-wrapper.data-table .ant-table-tbody > tr.row-alt > :is(td, th) { background: #f8fafe; }
 .ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > :is(td, th) { background: #eaf0fb; }
 .ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > :is(td, th):first-child { box-shadow: inset 3px 0 0 #243882; }

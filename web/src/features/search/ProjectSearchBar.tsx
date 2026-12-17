@@ -1,4 +1,4 @@
-import { Button, Input, Spin } from 'antd'
+import { Button, Input, Spin, type InputRef } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { clearRecentSearches, rememberSearch, useRecentSearches } from '../../app/preferences.ts'
@@ -18,6 +18,7 @@ const searchPath = (projectId: string, q: string) => `/search/${projectId}?${new
 export function ProjectSearchBar({ projectId, searching = false }: { projectId: string; searching?: boolean }) {
   const { t } = useI18n()
   const navigate = useNavigate()
+  const input = useRef<InputRef>(null)
   const location = useLocation()
   const [params] = useSearchParams()
   const onResults = location.pathname.startsWith('/search/')
@@ -55,6 +56,7 @@ export function ProjectSearchBar({ projectId, searching = false }: { projectId: 
   const clear = () => {
     window.clearTimeout(timer.current)
     submitted.current = ''
+    input.current?.focus()
     setDraft('')
     if (onResults) void navigate(origin ?? `/experiments/${projectId}`)
   }
@@ -67,12 +69,18 @@ export function ProjectSearchBar({ projectId, searching = false }: { projectId: 
   return (
     <search className="project-search" onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false) }}>
       <Input
+        ref={input}
         type="search"
         role="searchbox"
         value={draft}
         aria-label={t('search.label')}
         placeholder={projectName ? t('search.placeholderIn', { project: projectName }) : t('search.placeholder')}
-        suffix={<span style={{ visibility: searching ? 'visible' : 'hidden' }} role={searching ? 'status' : undefined} aria-label={searching ? t('common.loading') : undefined}><Spin size="small" /></span>}
+        suffix={<>
+          {searching && <span role="status" aria-label={t('common.loading')}><Spin size="small" /></span>}
+          {draft !== '' && <button type="button" className="search-clear" aria-label={t('search.clear')} onClick={clear}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>}
+        </>}
         onChange={(event) => {
           setDraft(event.target.value)
           schedule(event.target.value)
@@ -94,7 +102,6 @@ export function ProjectSearchBar({ projectId, searching = false }: { projectId: 
           else if (event.key === 'Escape') setFocused(false)
         }}
       />
-      {draft !== '' && <Button type="text" onClick={clear}>{t('search.clear')}</Button>}
       {focused && draft === '' && recent.length > 0 && (
         <div className="search-recent" role="group" aria-label={t('search.recent')}>
           <div className="search-recent-head">

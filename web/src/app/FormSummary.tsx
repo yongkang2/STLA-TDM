@@ -8,7 +8,7 @@ export function FormSummary({ labels }: { labels: string[] }) {
   return (
     <p className="form-summary" role="alert">
       <StatusIcon type="error" />
-      {t('form.summary', { count: labels.length, fields: labels.join(t('form.fieldSeparator')) })}
+      {t(labels.length === 1 ? 'form.singleError' : 'form.summary', { count: labels.length, fields: labels.join(t('form.fieldSeparator')) })}
     </p>
   )
 }
