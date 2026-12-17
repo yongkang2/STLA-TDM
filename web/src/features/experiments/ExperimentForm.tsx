@@ -50,17 +50,7 @@ export function ExperimentForm({ mode, initial, fixedName, members, memberId, ba
     comment: initial?.comment ?? '',
   }
 
-  const submit = async () => {
-    const values = await form.validateFields().catch((failure: { errorFields?: { name: (string | number)[] }[] }) => {
-      const names = (failure.errorFields ?? []).map((field) => String(field.name[0]))
-      setSummary(names)
-      if (names.length > 0) form.focusField(names[0] as keyof ExperimentFields)
-      return undefined
-    })
-    if (!values) {
-      shakeInvalid(root.current)
-      return
-    }
+  const submit = async (values: ExperimentFields) => {
     setSummary([])
     if (busy) return
     setBusy(true)
@@ -103,7 +93,12 @@ export function ExperimentForm({ mode, initial, fixedName, members, memberId, ba
         onDirtyChange(isDirty)
         setChanged(isDirty)
       }}
-      onFinish={() => void submit()}
+      onFinish={submit}
+      onFinishFailed={({ errorFields }) => {
+        setSummary(errorFields.map((field) => String(field.name[0])))
+        if (errorFields.length) form.scrollToField(errorFields[0].name, { focus: true, block: 'nearest' })
+        shakeInvalid(root.current)
+      }}
     >
       {summary.length > 0 && <FormSummary labels={summary.map((name) => labels[name] ?? name)} />}
       {formError && <Alert type="error" showIcon title={formError} role="alert" style={{ marginBottom: 12 }} />}

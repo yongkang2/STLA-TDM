@@ -125,6 +125,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
       rootClassName="record-drawer"
       context={form ? testName : t('project.registration')}
       onClose={() => { if (!recycleOpen) requestClose('drawer') }}
+      autoFocus={!recycleOpen}
       keyboard={!recycleOpen}
       closable={!recycleOpen}
       size={form ? 560 : 480}

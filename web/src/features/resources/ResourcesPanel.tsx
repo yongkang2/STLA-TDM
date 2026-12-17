@@ -430,7 +430,11 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
           <div ref={tableBox} style={{ position: 'relative' }}>
           {published.length > 1 && <InlineTip id="multiselect" />}
           <Table<UploadItem>
-            onRow={(item) => ({ tabIndex: 0, onContextMenu: (event) => {
+            onRow={(item) => ({ tabIndex: 0, onKeyDown: (event: React.KeyboardEvent<HTMLTableRowElement>) => {
+              if (event.key !== ' ' || event.target !== event.currentTarget) return
+              event.preventDefault()
+              if (!event.repeat) event.currentTarget.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click()
+            }, onContextMenu: (event) => {
               const multi = chosen.length > 1 && chosen.some((row) => row.itemId === item.itemId)
               if (!multi) setSelection({ folder: selectedId, ids: [item.itemId] })
               contextMenu.show(event, multi ? [

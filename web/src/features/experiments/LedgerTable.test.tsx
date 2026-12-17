@@ -38,15 +38,20 @@ function renderLedger() {
 }
 
 describe('Registration table columns', () => {
-  it('has no row action menu; edit and recycle live in the drawer, and the project keeps its context menu', async () => {
+  it('shares record actions between right-click and the row menu and keeps project actions separate', async () => {
     renderLedger()
     const user = userEvent.setup()
     const record = await screen.findByRole('button', { name: 'Cold start' })
     const row = record.closest('tr')!
     expect(screen.queryByRole('button', { name: /File actions/ })).toBeNull()
     fireEvent.contextMenu(row, { clientX: 150, clientY: 150 })
-    expect(document.querySelector('[data-context-menu]')).toBeNull()
-    await user.click(record)
+    const actions = ['View details', 'View files', 'Edit…', 'Move to recycle bin…']
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(actions)
+    await user.keyboard('{Escape}')
+    expect(document.activeElement).toBe(row)
+    await user.click(within(row).getByRole('button', { name: 'Record actions: Cold start' }))
+    await waitFor(() => expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(actions))
+    await user.click(screen.getByRole('menuitem', { name: 'View details' }))
     expect(await screen.findByRole('button', { name: /^Edit/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /recycle bin/i })).toBeTruthy()
     await user.keyboard('{Escape}')

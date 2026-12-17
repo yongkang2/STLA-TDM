@@ -1,4 +1,6 @@
 import { Button, Select, Table } from 'antd'
+import { ActionMenu, MenuIcon, useContextMenu } from '../../app/ContextMenu.tsx'
+import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
 import { useTableOverflow } from '../../app/TableOverflow.tsx'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useListMotion } from '../../app/motion.ts'
@@ -63,11 +65,11 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const viewKey = `ledger/${projectId}/${categoryId}/${testId}/${page}/${JSON.stringify(filters)}/${sort.key}${sort.order}`
   const cached = readViewCache<{ items: Experiment[]; total: number; stale: boolean }>(viewKey)
   const [items, setItems] = useState<Experiment[]>(cached?.items ?? [])
-  const [total, setTotal] = useState(cached?.total ?? 0)
+  const [total, setTotal] = useState(cached?.total)
   const [stale, setStale] = useState(cached?.stale ?? false)
-  const [loading, setLoading] = useState(!cached)
-  // Earlier data stays on screen with an "Updating…" note until the new data replaces it.
-  const [updating, setUpdating] = useState(Boolean(cached))
+  const [pending, setPending] = useState(true)
+  const loading = pending && total === undefined
+  const updating = pending && total !== undefined
   const [failure, setFailure] = useState<string>()
   const [members, setMembers] = useState<MemberView[]>([])
   const [batteryOptions, setBatteryOptions] = useState<string[]>([])
@@ -96,18 +98,20 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   useTableOverflow(regionRef, items)
   const listIntent = useListMotion(regionRef, `${projectId}/${categoryId}/${testId}/${page}`, `${sort.key}${sort.order}`)
   const toast = useToast()
+  const contextMenu = useContextMenu()
   const navigate = useNavigate()
   const location = useLocation()
 
   useEffect(() => {
     const controller = new AbortController()
     const earlier = readViewCache<{ items: Experiment[]; total: number; stale: boolean }>(viewKey)
+    // Keep the last table mounted while a sort refreshes so the active header retains keyboard focus.
+    setPending(true)
+    setFailure(undefined)
     if (earlier) {
       setItems(earlier.items)
       setTotal(earlier.total)
       setStale(earlier.stale)
-      setLoading(false)
-      setUpdating(true)
     }
     const load = () =>
       listExperiments(projectId, categoryId, filters, page, pageSize, controller.signal, testId, sort)
@@ -123,7 +127,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         .catch((error: unknown) => {
           if (!controller.signal.aborted) setFailure(t(errorMessageKey(error)))
         })
-        .finally(() => { if (!controller.signal.aborted) { setLoading(false); setUpdating(false) } })
+        .finally(() => { if (!controller.signal.aborted) setPending(false) })
 
     void load()
     const stop = startPolling(() => void load(), pollIntervalMs)
@@ -210,6 +214,20 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
     setLinkFailure(undefined)
     setOpened(row)
   }
+  const recycleRecord = (row: Experiment) => setRecycle({ recordId: row.id, projectId, name: row.name, version: row.version })
+  const actions = (row: Experiment) => {
+    const reason = me?.offline ? t('menu.offlineReason') : row.version <= 0 ? t('ledger.publishFirst') : undefined
+    return [
+      { key: 'details', icon: <MenuIcon action="open" />, label: t('ledger.viewDetails'), onClick: () => openRecord(row) },
+      { key: 'files', icon: <MenuIcon action="folder" />, label: t('ledger.viewFiles'), onClick: () => openRecord(row, 'files') },
+      { key: 'edit', icon: <MenuIcon action="edit" />, disabled: !canRegister,
+        label: canRegister ? t('ledger.edit') + '…' : t('ledger.edit') + '… · ' + t('menu.archivedReason'),
+        onClick: () => { openRecord(row); setForm(row) } },
+      ...(isAdmin ? [{ key: 'recycle', icon: <MenuIcon action="delete" />, danger: true, disabled: Boolean(reason),
+        label: t('recycle.move') + '…' + (reason ? ' · ' + reason : ''),
+        onClick: () => { openRecord(row); recycleRecord(row) } }] : []),
+    ]
+  }
   const closeDrawer = () => {
     // VD-124 supersedes the earlier keep-position convention.
     setPage(1)
@@ -233,7 +251,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   return (
     <div className="ledger-panel">
       <div className="ledger-toolbar">
-        <h2>{t('project.registration')} <span className="search-count" role="status"><RollingText format={(n) => t('ledger.count', { count: n })} values={[total]} /></span>{updating && <span className="updating-note" role="status">{t('common.updating')}</span>}</h2>
+        <h2>{t('project.registration')} {total !== undefined && <span className="search-count" role="status"><RollingText format={(n) => t('ledger.count', { count: n })} values={[total]} /></span>}{updating && <span className="updating-note" role="status">{t('common.updating')}</span>}</h2>
         <Select aria-label={t('ledger.col.validity')} style={{ minWidth: 140 }} value={filters.validity} onChange={(validity: Validity | '') => change({ validity })} options={[{ value: '', label: t('ledger.all') }, ...(Object.keys(validityText) as Validity[]).map(v => ({ value: v, label: t(validityText[v]) }))]} />
         <Button type="primary" disabled={!canRegister} onClick={openRegistration}>{t('ledger.register')}</Button>
       </div>
@@ -250,23 +268,29 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
       )}
       {linkFailure && <Alert type="error" title={t(linkFailure)} role="alert" />}
       {stale && <Alert type="warning" showIcon title={t('ledger.staleNote')} style={{ margin: '12px 0' }} />}
-      {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ margin: '12px 0' }} />}
+      {failure && <Alert type="error" title={total === undefined ? failure : t('ledger.refreshFailed') + ' ' + failure}
+        action={<Button onClick={reload}>{t('common.retry')}</Button>} role="alert" style={{ margin: '12px 0' }} />}
       <div ref={regionRef} role="region" aria-label={t('project.registration')} aria-busy={loading} tabIndex={0} style={{ position: 'relative' }}>
-        <Table<Experiment>
+        {loading && <LoadingSkeleton />}
+        {total !== undefined && <Table<Experiment>
           className="data-table"
+          style={{ '--vehicle-width': columns.width('vehicle') + 'px' } as React.CSSProperties}
           tableLayout="fixed"
           components={{ header: { cell: ResizableHeaderCell } }}
-          scroll={{ x: columns.total(Object.keys(ledgerWidths)) }}
+          scroll={{ x: columns.total(Object.keys(ledgerWidths)) + 56 }}
           rowKey="id"
           rowClassName={(row, index) => [index % 2 ? 'row-alt' : '', row.id === open?.id ? 'row-open' : ''].filter(Boolean).join(' ')}
-          onRow={(row) => ({ tabIndex: 0, 'aria-current': row.id === open?.id ? true : undefined })}
+          onRow={(row) => ({
+            tabIndex: 0, 'aria-current': row.id === open?.id ? true : undefined,
+            onContextMenu: (event) => contextMenu.show(event, actions(row)),
+          })}
           dataSource={items}
           pagination={{ current: page, pageSize, total, showSizeChanger: false, hideOnSinglePage: true, onChange: setPage }}
-          locale={{ emptyText: (
+          locale={{ emptyText: failure || updating ? <></> : (
             <div className="ledger-empty">
-              <p role="status">{t(loading ? 'common.loading' : active ? 'ledger.noMatch' : test ? 'ledger.noRecords' : 'ledger.noEntries')}</p>
-              {!loading && (active ? <Button onClick={() => change({ validity: '' })}>{t('ledger.clearFilter')}</Button>
-                : canRegister && <Button onClick={openRegistration}>{t('ledger.addFirst')}</Button>)}
+              <p role="status">{t(active ? 'ledger.noMatch' : test ? 'ledger.noRecords' : 'ledger.noEntries')}</p>
+              {active ? <Button onClick={() => change({ validity: '' })}>{t('ledger.clearFilter')}</Button>
+                : canRegister && <Button onClick={openRegistration}>{t('ledger.addFirst')}</Button>}
             </div>
           ) }}
           columns={[
@@ -312,11 +336,21 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
             },
             {
               ...column('comment', t('ledger.field.comment')), dataIndex: 'comment',
-              render: (comment: string | null) => comment && (comment.length > 80 ? <span title={comment}>{`${comment.slice(0, 80)}…`}</span> : comment),
+              render: (comment: string | null) => comment && (comment.length > 80 ? <span tabIndex={0} data-full={comment} aria-label={comment}>{`${comment.slice(0, 80)}…`}</span> : comment),
+            },
+            {
+              key: 'actions', width: 56,
+              title: <span className="sr-only">{t('ledger.actions')}</span>,
+              render: (_, row) => (
+                <ActionMenu items={actions(row)}>
+                  <Button type="text" size="small" aria-label={t('ledger.actions') + ': ' + row.name}>···</Button>
+                </ActionMenu>
+              ),
             },
           ]}
-        />
+        />}
       </div>
+      {contextMenu.popup}
 
       <ExperimentDrawer
         experiment={editing ?? open}
@@ -347,12 +381,12 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         recycleConfirmation={recycle && <RecycleDialog inline target={recycle} onClose={() => setRecycle(undefined)} onChanged={(committed) => {
           if (committed) {
             listIntent.current = 'delete'
-            toast.show(t('recycle.moved', { name: recycle.name }))
+            toast.show(t('recycle.moved', { name: recycle.name }), { key: projectId + '/' + recycle.recordId })
             closeDrawer()
           }
           reload()
         }} />}
-        onRecycle={canRecycle ? () => setRecycle({ recordId: open.id, projectId, name: open.name, version: open.version }) : undefined}
+        onRecycle={canRecycle ? () => recycleRecord(open) : undefined}
         onClose={closeDrawer}
         onUploaded={reload}
         onEdit={() => setForm(open)}

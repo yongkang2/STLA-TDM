@@ -95,7 +95,7 @@ test('uses two independent profiles to connect, approve, decline, revoke and rec
     const menu = admin.locator('.ant-dropdown .ant-dropdown-menu')
     await expect(menu).toHaveCSS('backdrop-filter', 'blur(10px) saturate(1.25)')
     expect(await menu.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(230, 240, 250, 0.55)')
-    await admin.getByRole('menuitem', { name: 'Team approval' }).click()
+    await admin.getByRole('menuitem', { name: 'Team management' }).click()
     await expect(admin.getByRole('heading', { name: 'Team management' })).toBeVisible()
     await expect(admin.getByRole('tab', { name: 'Members & devices' })).toHaveAttribute('aria-selected', 'true')
     await expect(admin.locator('.team-card').first()).toHaveCSS('backdrop-filter', 'none')

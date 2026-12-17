@@ -82,7 +82,9 @@ describe('Test ledger', () => {
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: /保\s?存/ }))
 
-    expect(await within(dialog).findAllByText('必填')).toHaveLength(2)
+    await waitFor(() => expect(within(dialog).getAllByText('必填')).toHaveLength(2))
+    expect(within(dialog).getByRole('alert').textContent).toContain('车辆标识')
+    expect(document.activeElement).toBe(within(dialog).getByLabelText('车辆标识'))
     expect(api.experiments).toHaveLength(0)
   })
 

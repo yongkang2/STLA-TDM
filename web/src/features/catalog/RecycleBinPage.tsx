@@ -1,4 +1,5 @@
 import { Button } from 'antd'
+import { useToast } from '../../app/useToast.ts'
 import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useEffect, useRef, useState } from 'react'
@@ -11,6 +12,7 @@ import { useCatalog } from './useCatalog.ts'
 import './recycle.css'
 
 export function RecycleBinPage() {
+  const toast = useToast()
   const { t, locale } = useI18n()
   const { refresh: refreshCatalog } = useCatalog()
   const [bin, setBin] = useState<RecycleBin>()
@@ -41,6 +43,7 @@ export function RecycleBinPage() {
     setNotice('')
     try {
       await changeRecycled(target, false, operationId)
+      if (target.recordId) toast.dismiss(target.projectId + '/' + target.recordId)
       operations.current.delete(key)
       setBin((current) => {
         if (!current) return current
