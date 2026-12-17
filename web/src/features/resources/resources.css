@@ -8,21 +8,6 @@
 .folder-tree-toolbar button.folder-tool, button.file-row-actions { width: 32px; padding: 0; }
 .folder-tool svg { width: 17px; height: 17px; }
 .project-files .files-folder-toggle { display: none; }
-.project-file-root {
-  display: block;
-  width: 100%;
-  min-height: 32px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.project-file-root:hover { background: #e9eff7; }
-.project-file-root[aria-current] { background: #dce5f8; color: var(--brand); }
 .folder-tree-scroll { max-block-size: min(55vh, 31rem); overflow: auto; margin-block-start: 4px; }
 .files-tree .ant-tree { background: transparent; }
 .files-tree .ant-tree-treenode { width: 100%; min-width: 0; }
@@ -35,7 +20,6 @@
   color: var(--brand);
 }
 @media (forced-colors: active) {
-  .project-file-root[aria-current],
   .files-tree .ant-tree-node-content-wrapper.ant-tree-node-selected { outline: 1px solid Highlight; outline-offset: -1px; }
 }
 .project-files .files-content { position: relative; }
@@ -67,7 +51,7 @@
   pointer-events: none;
 }
 .files-content[data-file-drop='blocked'] .file-drop-hint { color: var(--text); }
-.project-file-table { overflow-x: auto; }
+.project-file-table { overflow: visible; }
 .project-file-empty {
   min-block-size: 82px;
   display: flex;

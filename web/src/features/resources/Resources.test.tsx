@@ -76,11 +76,11 @@ describe('Project files', () => {
     expect(screen.getByText('2 selected')).toBeTruthy()
   })
   it('sorts files by a heading, reverses on the second click and marks the active column', async () => {
-    const api = mount('/resources/p1', 'en-US')
+    const api = mount('/resources/p1/f1', 'en-US')
     for (const [i, name] of ['b-log.bin', 'a-log.bin', 'c-log.bin'].entries())
       api.uploads.push({
-        itemId: `u${i}`, projectId: 'p1', experimentId: 'e1', kind: 'file', rootName: name, comment: null,
-        entries: new Map([['', { kind: 'file', size: 3 }]]), published: true, folder: false,
+        itemId: `u${i}`, projectId: 'p1', experimentId: 'f1', kind: 'file', rootName: name, comment: null,
+        entries: new Map([['', { kind: 'file', size: 3 }]]), published: true, folder: true,
       })
     const user = userEvent.setup()
     const names = () => screen.getAllByRole('checkbox', { name: /^Select .*\.bin$/ }).map((box) => box.getAttribute('aria-label'))
@@ -95,10 +95,10 @@ describe('Project files', () => {
   })
 
   it('shows a selection bar for checked files and clears it', async () => {
-    const api = mount('/resources/p1', 'en-US')
+    const api = mount('/resources/p1/f1', 'en-US')
     api.uploads.push({
-      itemId: 'u1', projectId: 'p1', experimentId: 'e1', kind: 'file', rootName: 'capture.bin', comment: null,
-      entries: new Map([['', { kind: 'file', size: 3 }]]), published: true, folder: false,
+      itemId: 'u1', projectId: 'p1', experimentId: 'f1', kind: 'file', rootName: 'capture.bin', comment: null,
+      entries: new Map([['', { kind: 'file', size: 3 }]]), published: true, folder: true,
     })
     const user = userEvent.setup()
     await user.click(await screen.findByRole('checkbox', { name: 'Select capture.bin' }))
@@ -108,35 +108,19 @@ describe('Project files', () => {
     expect(screen.queryByRole('region', { name: 'Selected files' })).toBeNull()
   })
 
-  it.each(['en-US', 'zh-CN'] as const)(
-    'shows the Test data tree, folder actions and file record links in %s',
-    async (locale) => {
-      const api = mount('/resources/p1', locale)
-      api.uploads.push({
-        itemId: 'u1',
-        projectId: 'p1',
-        experimentId: 'e1',
-        kind: 'file',
-        rootName: 'capture.bin',
-        comment: null,
-        entries: new Map([['', { kind: 'file', size: 3 }]]),
-        published: true,
-        folder: false,
-      })
-      expect(await screen.findByText('capture.bin')).toBeTruthy()
-      expect(
-        screen.getByRole('link', { name: locale === 'en-US' ? 'Open record' : '打开记录' }).getAttribute('href'),
-      ).toBe('/experiments/p1?test=e1')
-      expect(screen.getAllByText(locale === 'en-US' ? 'Test data' : '试验数据').length).toBeGreaterThan(0)
-      expect(screen.queryByText(/Organization history|Record originals|组织历史|登记原件/)).toBeNull()
-      const user = userEvent.setup()
-      await user.click(
-        screen.getByRole('button', { name: `${locale === 'en-US' ? 'File actions' : '文件操作'}: capture.bin` }),
-      )
-      expect(await screen.findByRole('menuitem', { name: locale === 'en-US' ? 'Download' : '下载' })).toBeTruthy()
-      expect(screen.queryByText(/Withdraw|撤回/)).toBeNull()
-    },
-  )
+  it('keeps the Test data folder and registration files out of Project files', async () => {
+    const api = mount('/resources/p1', 'en-US')
+    api.projects[0]!.testDataFolderId = 'test-data-p1'
+    api.projects[0]!.folders.push({ id: 'test-data-p1', parentId: null, name: 'Test data', directoryName: 'data', archived: false, version: 1 })
+    api.uploads.push({
+      itemId: 'u1', projectId: 'p1', experimentId: 'e1', kind: 'file', rootName: 'capture.bin', comment: null,
+      entries: new Map([['', { kind: 'file', size: 3 }]]), published: true, folder: false,
+    })
+    await screen.findByRole('region', { name: 'Files' })
+    expect(screen.queryByText('capture.bin')).toBeNull()
+    expect(screen.queryByText('Test data')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Open record' })).toBeNull()
+  })
   it.each([['/resources/p1', 'failed'], ['/resources/p1/f1', 'staging']] as const)('resumes a persisted folder upload from %s with the same identity', async (path, state) => {
     const api = mount(path)
     api.uploads.push({ itemId: 'unfinished', projectId: 'p1', experimentId: 'f1', folder: true,
@@ -146,27 +130,6 @@ describe('Project files', () => {
     await waitFor(() => expect(api.uploads.find(u => u.itemId === 'unfinished')?.published).toBe(true))
     expect(api.uploads.filter(u => u.rootName === 'pending.bin')).toHaveLength(1)
     expect(screen.queryByText(/Withdraw/)).toBeNull()
-  })
-  it.each([['Test data', '试验数据'], ['Test data (2)', '试验数据 (2)'], ['Raw captures', 'Raw captures']])('displays %s move destinations and ancestor paths without translating user names', async (name, displayed) => {
-    const api = mount('/resources/p1', 'zh-CN')
-    api.projects[0]!.testDataFolderId = 'test-data-p1'
-    api.projects[0]!.folders.push(
-      { id: 'test-data-p1', parentId: null, name, directoryName: 'data', archived: false, version: 1 },
-      { id: 'child', parentId: 'test-data-p1', name: 'Captures', directoryName: 'child', archived: false, version: 1 })
-    api.uploads.push({ itemId: 'u1', projectId: 'p1', experimentId: 'f1', folder: true,
-      kind: 'file', rootName: 'capture.bin', comment: null, entries: new Map(), published: true })
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: '文件操作: capture.bin' }))
-    await user.click(await screen.findByRole('menuitem', { name: '移动…' }))
-    expect(await screen.findByRole('radio', { name: displayed })).toBeTruthy()
-    expect(screen.getByRole('radio', { name: `${displayed} / Captures` })).toBeTruthy()
-    expect(screen.queryByRole('radio', { name: 'Test data / Captures' })).toBeNull()
-  })
-  it('opens a record-originals link without a record at the Test data folder', async () => {
-    mount('/resources/p1/records')
-    await waitFor(() => expect(screen.getAllByText('Test data').length).toBeGreaterThan(0))
-    expect(await screen.findByRole('button', { name: 'Rename folder' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Add files' })).toHaveProperty('disabled', false)
   })
   it('keeps file browsing but disables writes in archived projects', async () => {
     mount('/resources/p1/f1', 'en-US', 'admin', true)

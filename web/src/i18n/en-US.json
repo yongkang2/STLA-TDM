@@ -344,8 +344,6 @@
   "error.unavailable": "Cannot reach the local service. Check that STLA-TDM is still running.",
   "error.unknown": "The operation could not be completed. Try again.",
   "diagnostics.download": "Download diagnostics",
-  "ledger.copyLink": "Copy record link",
-  "ledger.linkCopied": "Link copied",
   "ledger.history.uploaded": "File uploaded",
   "ledger.history.withdrawn": "File withdrawn",
   "uploads.fileName": "File name",
@@ -356,7 +354,6 @@
   "ledger.history.empty": "(empty)",
   "ledger.history.none": "No history has been published yet.",
   "ledger.judge.submitterOnly": "Only the submitting member, {name}, can change validity.",
-  "ledger.copyLinkFailed": "Could not copy the record link.",
   "health.update": "Version {version} is available. Get it from the team’s package distribution location.",
   "uploads.batchDownload": "Download selected ({count})",
   "uploads.batchUnavailable": "Unavailable uploads: {names}",
@@ -531,6 +528,9 @@
   "copy.copiedValue": "Copied {value}",
   "copy.failed": "Could not copy. Select the text and copy it by hand.",
   "ledger.form.revert": "Revert changes",
-  "overview.monthSummary": "{count} changes this month: {detail}",
-  "overview.monthNone": "No changes this month"
+  "overview.prevYear": "Previous year",
+  "overview.nextYear": "Next year",
+  "overview.prevYears": "Previous 12 years",
+  "overview.nextYears": "Next 12 years",
+  "ledger.all": "All"
 }

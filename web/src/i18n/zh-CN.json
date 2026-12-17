@@ -344,8 +344,6 @@
   "error.unavailable": "无法连接这台电脑上的服务。请确认 STLA-TDM 仍在运行。",
   "error.unknown": "操作未能完成，请重试。",
   "diagnostics.download": "下载诊断包",
-  "ledger.copyLink": "复制记录链接",
-  "ledger.linkCopied": "已复制链接",
   "ledger.history.uploaded": "已上传文件",
   "ledger.history.withdrawn": "已撤回文件",
   "uploads.fileName": "文件名称",
@@ -356,7 +354,6 @@
   "ledger.history.empty": "（空）",
   "ledger.history.none": "尚无已发布的历史记录。",
   "ledger.judge.submitterOnly": "只有提交人 {name} 可以更改有效性。",
-  "ledger.copyLinkFailed": "无法复制记录链接。",
   "health.update": "可更新至 {version}。请从团队的安装包分发位置获取。",
   "uploads.batchDownload": "下载所选项（{count}）",
   "uploads.batchUnavailable": "无法下载的上传项为 {names}",
@@ -531,6 +528,9 @@
   "copy.copiedValue": "已复制 {value}",
   "copy.failed": "无法复制。请选中文字后手动复制。",
   "ledger.form.revert": "还原更改",
-  "overview.monthSummary": "本月 {count} 项变更：{detail}",
-  "overview.monthNone": "本月没有变更"
+  "overview.prevYear": "上一年",
+  "overview.nextYear": "下一年",
+  "overview.prevYears": "前 12 年",
+  "overview.nextYears": "后 12 年",
+  "ledger.all": "全部"
 }

@@ -28,7 +28,7 @@ export function ProjectHeading({ project }: { project: ProjectView }) {
         <div className="project-identity">
           <span className="project-identity-icon"><ProjectIcon icon={project.icon} /></span>
           <div>
-            <h1>{project.name}</h1>
+            <h1 tabIndex={0}>{project.name}</h1>
             <p className="project-description">{project.description || t('project.noDescription')}</p>
           </div>
         </div>

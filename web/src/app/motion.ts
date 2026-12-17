@@ -48,8 +48,9 @@ interface RowSnapshot { top: number; height: number; width: number; cells: numbe
  * Rows are matched by `data-row-key`; a change of `resetKey` (page, project) only records the new rows.
  * The container must be positioned.
  */
-export function useListMotion(container: RefObject<HTMLElement | null>, resetKey: string) {
+export function useListMotion(container: RefObject<HTMLElement | null>, resetKey: string, softKey = '') {
   const intent = useRef<ListIntent>('filter')
+  const soft = useRef({ key: softKey, since: 0 })
   const previous = useRef<{ key: string; rows: Map<string, RowSnapshot> }>(null)
   useLayoutEffect(() => {
     const root = container.current
@@ -67,9 +68,27 @@ export function useListMotion(container: RefObject<HTMLElement | null>, resetKey
     })
     const before = previous.current
     previous.current = { key: resetKey, rows }
+    if (soft.current.key !== softKey) soft.current = { key: softKey, since: Date.now() }
     const mode = intent.current
     if (!before || before.key !== resetKey) {
       intent.current = 'filter'
+      return
+    }
+    const reordered = [...before.rows.keys()].join('|') !== [...rows.keys()].join('|')
+    const sorting = soft.current.since > 0 && Date.now() - soft.current.since < 4000
+    if (sorting && reordered) soft.current.since = 0
+    const resized = [...rows].some(([key, now]) => {
+      const old = before.rows.get(key)
+      return old !== undefined && (Math.abs(old.width - now.width) > 1 || old.cells.some((w, i) => Math.abs(w - now.cells[i]) > 1))
+    })
+    // Column resizing re-wraps cells; a changed sort order is one calm crossfade, not per-row slides.
+    if (resized) return
+    if (sorting && reordered) {
+      intent.current = 'filter'
+      if (reducedMotion() || !root.animate) return
+      live().slice(0, 12).forEach((row, index) => {
+        row.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, delay: index * 12, easing: 'ease-out', fill: 'backwards' })
+      })
       return
     }
     const removed = [...before.rows].filter(([key]) => !rows.has(key))

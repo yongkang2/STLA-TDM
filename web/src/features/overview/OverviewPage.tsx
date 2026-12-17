@@ -1,6 +1,6 @@
 import { RollingNumber, RollingText } from '../../app/RollingNumber.tsx'
 import { Button, Select } from 'antd'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { activityHref, getActivity, type ActivityItem, type OverviewActivity } from '../../api/overview.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
@@ -30,6 +30,9 @@ export function OverviewPage() {
   const [today] = useState(() => new Date())
   const [selected, setSelected] = useState(() => new Date(today.getFullYear(), today.getMonth(), today.getDate()))
   const [month, setMonth] = useState(() => startOfMonth(today))
+  const [picker, setPicker] = useState<'months' | 'years'>()
+  const [year, setYear] = useState(today.getFullYear())
+  const monthButton = useRef<HTMLButtonElement>(null)
   const [projectId, setProjectId] = useState<string | undefined>()
   const [focusSelected, setFocusSelected] = useState(false)
   const [response, setResponse] = useState<{ key: string; data?: OverviewActivity }>()
@@ -95,29 +98,30 @@ export function OverviewPage() {
   const allProjects = state.status === 'ready' ? state.catalog.projects : []
 
   const choose = (date: Date, byKeyboard: boolean) => {
+    setPicker(undefined)
     setSelected(date)
     setMonth(startOfMonth(date))
     setFocusSelected(byKeyboard)
   }
-  const shift = (months: number) => {
-    const target = new Date(month.getFullYear(), month.getMonth() + months, 1)
+  const chooseMonth = (target: Date) => {
     choose(sameMonth(target, today) ? new Date(today.getFullYear(), today.getMonth(), today.getDate()) : target, false)
+  }
+  const shift = (months: number) => {
+    if (picker) {
+      setYear(year + months * (picker === 'months' ? 1 : 12))
+      return
+    }
+    chooseMonth(new Date(month.getFullYear(), month.getMonth() + months, 1))
   }
 
   const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' })
-  const monthTitle = new Intl.DateTimeFormat(locale, { month: 'long' }).format(month)
   const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(month)
   const dayTitle = new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric', weekday: 'long' }).format(selected)
   const expanded = expandedActivity === selectedKey
-  // One sentence under the month title: the month's changes and how many of each kind (VD-101).
-  const monthItems = items.filter((item) => sameMonth(new Date(item.at), month))
-  const monthSummary = !result ? '' : monthItems.length === 0
-    ? t('overview.monthNone')
-    : t('overview.monthSummary', {
-      count: monthItems.length,
-      detail: kinds.map((kind) => ({ kind, n: monthItems.filter((item) => item.kind === kind).length }))
-        .filter(({ n }) => n > 0).map(({ kind, n }) => `${t(`overview.legend.${kind}`)} ${n}`).join(' · '),
-    })
+  const firstYear = Math.floor(year / 12) * 12
+  const title = picker === 'years' ? `${firstYear}–${firstYear + 11}` : picker
+    ? new Intl.DateTimeFormat(locale, { year: 'numeric' }).format(new Date(year, 0)) : monthLabel
+  const shortMonth = new Intl.DateTimeFormat(locale, { month: 'short' })
 
   return (
     <div className="overview">
@@ -144,21 +148,44 @@ export function OverviewPage() {
         </p>
       )}
       <div className="calendar-card">
-        <section className="calendar-pane" role="region" aria-label={t('overview.calendar')}>
+        <section className="calendar-pane" role="region" aria-label={t('overview.calendar')} onKeyDown={event => {
+          if (picker && event.key === 'Escape') {
+            setPicker(undefined)
+            monthButton.current?.focus()
+          }
+        }}>
           <div className="calendar-bar">
-            <h2 aria-label={monthLabel}>{monthTitle} <small>{month.getFullYear()}</small></h2>
+            <h2>
+              <button type="button" ref={monthButton} className="calendar-title" aria-expanded={!!picker}
+                onClick={() => {
+                  if (!picker) setYear(month.getFullYear())
+                  setPicker(picker === 'months' ? 'years' : 'months')
+                }}>{title}<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
+            </h2>
             <div className="calendar-nav">
               <button type="button" className="ghost" onClick={() => choose(new Date(today.getFullYear(), today.getMonth(), today.getDate()), false)}>{t('overview.today')}</button>
-              <button type="button" className="ghost icon" aria-label={t('overview.prevMonth')} onClick={() => shift(-1)}>
+              <button type="button" className="ghost icon" aria-label={t(picker === 'years' ? 'overview.prevYears' : picker ? 'overview.prevYear' : 'overview.prevMonth')} onClick={() => shift(-1)}>
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="m15 6-6 6 6 6" /></svg>
               </button>
-              <button type="button" className="ghost icon" aria-label={t('overview.nextMonth')} onClick={() => shift(1)}>
+              <button type="button" className="ghost icon" aria-label={t(picker === 'years' ? 'overview.nextYears' : picker ? 'overview.nextYear' : 'overview.nextMonth')} onClick={() => shift(1)}>
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="m9 6 6 6-6 6" /></svg>
               </button>
             </div>
           </div>
-          <p className="calendar-summary" role="status">{monthSummary}</p>
-          <Calendar month={month} selected={selected} today={today} days={days} focusSelected={focusSelected} onSelect={choose} />
+          {picker ? <div className="calendar-picker">
+            {Array.from({ length: 12 }, (_, index) => {
+              const date = new Date(year, index, 1)
+              return <button type="button" key={index}
+                aria-pressed={picker === 'years' ? year === firstYear + index : sameMonth(date, month)}
+                onClick={() => {
+                  if (picker === 'years') {
+                    setYear(firstYear + index)
+                    setPicker('months')
+                  } else chooseMonth(date)
+                  monthButton.current?.focus()
+                }}>{picker === 'years' ? firstYear + index : shortMonth.format(date)}</button>
+            })}
+          </div> : <Calendar month={month} selected={selected} today={today} days={days} focusSelected={focusSelected} onSelect={choose} />}
           <ul className="calendar-legend">
             {kinds.map((kind) => (
               <li key={kind}><i className={`dot dot-${kind}`} aria-hidden="true" />{t(`overview.legend.${kind}`)}</li>

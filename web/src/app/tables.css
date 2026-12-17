@@ -1,4 +1,4 @@
-/* Shared table behaviour: sortable and resizable headings, faint rows, open-row marker, sticky glass header (VD-105 to VD-110). */
+/* Shared table behaviour: sortable and resizable headings, faint rows, open-row marker, solid sticky header (VD-105 to VD-110). */
 /* VD-123: a stationary edge hint disappears once the final column is visible. */
 [data-more-columns]::after {
   content: '';
@@ -56,7 +56,7 @@
   max-block-size: max(20rem, calc(100dvh - var(--bar) - 15rem));
   overflow: auto !important;
 }
-.ant-table-wrapper.data-table .ant-table-tbody > tr > td { overflow-wrap: anywhere; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr > :is(td, th) { overflow-wrap: anywhere; }
 .ant-table-wrapper.data-table .ant-table-thead > tr > th {
   position: sticky;
   top: 0;
@@ -67,9 +67,26 @@
   border-block-end: 1px solid #dee6ee;
 }
 .ant-table-wrapper.data-table .ant-table-thead > tr > th.ant-table-cell-fix-left { z-index: 5; }
-.ant-table-wrapper.data-table .ant-table-tbody > tr.row-alt > td { background: #f6f9fd; }
-.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > td { background: #eaf0fb; }
-.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > td:first-child { box-shadow: inset 3px 0 0 #243882; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr > th { background: transparent; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-alt > :is(td, th) { background: #f8fafe; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > :is(td, th) { background: #eaf0fb; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > :is(td, th):first-child { box-shadow: inset 3px 0 0 #243882; }
+
+/* Keep column edges fixed through hover and selection. */
+.ant-table-wrapper.data-table table {
+  font-variant-numeric: tabular-nums;
+}
+.ant-table-wrapper.data-table .ant-table-tbody > tr:not(.row-open, .ant-table-row-selected):hover > :is(td, th) {
+  background: #edf3fc;
+}
+.ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row-selected > :is(td, th) {
+  background: #dce8fc;
+}
+.ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row-selected:hover > :is(td, th) {
+  background: #d2e2fb;
+}
+
+button.link-button.record-name { flex: 1 1 auto; min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; text-align: start; padding-block: 2px; }
 
 .mid-name { position: relative; display: flex; min-inline-size: 0; }
 .mid-head { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -78,7 +95,7 @@
 .file-name-cell .mid-name { flex: 1 1 auto; }
 
 @media (forced-colors: active) {
-  .ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > td:first-child { border-inline-start: 3px solid Highlight; }
+  .ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > :is(td, th):first-child { border-inline-start: 3px solid Highlight; }
 }
 @media (forced-colors: active), (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .ant-table-wrapper.data-table .ant-table-thead > tr > th { background: Canvas; backdrop-filter: none; }

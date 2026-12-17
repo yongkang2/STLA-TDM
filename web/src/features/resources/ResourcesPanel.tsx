@@ -7,10 +7,10 @@ import { markTipRead, readOpenFolders, rememberOpenFolders } from '../../app/pre
 import type { DataNode } from 'antd/es/tree'
 import { useEffect, useId, useRef, useState, type DragEvent, type Key } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { categoryTrail, ensureTestDataFolder, type NodeView } from '../../api/catalog.ts'
+import { categoryTrail } from '../../api/catalog.ts'
 import { readViewCache, writeViewCache } from '../../app/viewCache.ts'
-import { apiFetch } from '../../api/client.ts'
-import { downloadUrl, listUploadEntries, listUploads, moveUpload, type UploadItem } from '../../api/uploads.ts'
+import { downloadItems } from '../uploads/download.ts'
+import { listUploads, moveUpload, type UploadItem } from '../../api/uploads.ts'
 import { MiddleName, ResizableHeaderCell, SortHeader, headerCell, nextSort, useResizableColumns, type SortState } from '../../app/TableColumns.tsx'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { useListMotion } from '../../app/motion.ts'
@@ -34,11 +34,11 @@ interface Props {
 }
 
 const emptyItems: UploadItem[] = []
-const defaultDataName = /^Test data( \(\d+\))?$/
 const filePageSize = 25
 
 type FileColumn = 'name' | 'folder' | 'size' | 'uploader' | 'time'
-const fileWidths: Record<FileColumn | 'actions', number> = { name: 300, folder: 200, size: 100, uploader: 130, time: 170, actions: 90 }
+const fileLimits: Record<string, [number, number]> = { name: [180, 560], folder: [120, 360], size: [80, 160], uploader: [100, 220], time: [140, 240], actions: [84, 120] }
+const fileWidths: Record<FileColumn | 'actions', number> = { name: 230, folder: 160, size: 80, uploader: 120, time: 150, actions: 84 }
 
 function hasFiles(event: DragEvent<HTMLElement>) {
   return event.dataTransfer.types.includes('Files')
@@ -47,15 +47,15 @@ function hasFiles(event: DragEvent<HTMLElement>) {
 export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload, archived }: Props) {
   const { t, locale } = useI18n()
   const contextMenu = useContextMenu()
-  const { state, retry, createFolder, change } = useCatalog()
+  const { state, createFolder, change } = useCatalog()
   const { state: team } = useTeam()
   const navigate = useNavigate()
   const project = state.status === 'ready' ? state.catalog.projects.find((p) => p.id === projectId) : undefined
-  const folders = project?.folders ?? []
-  const [ensured, setEnsured] = useState<string>()
+  // Record originals live in the project's test-data folder, which belongs to the registration, not to Project files.
+  const dataId = project?.testDataFolderId ?? undefined
+  const folders = (project?.folders ?? []).filter((folder) => folder.id !== dataId)
   const [failure, setFailure] = useState<string>()
   const [inventory, setInventory] = useState<{ folder: string | undefined; items: UploadItem[]; failed?: string[]; retrying?: boolean }>()
-  const [dataVisibility, setDataVisibility] = useState<{ id: string; visible: boolean }>()
   const [revision, setRevision] = useState(0)
   const tableBox = useRef<HTMLDivElement>(null)
   useTableOverflow(tableBox, inventory)
@@ -74,7 +74,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const [foldersOpen, setFoldersOpen] = useState(false)
   const [fileSort, setFileSort] = useState<SortState<FileColumn>>()
   const [filePage, setFilePage] = useState(1)
-  const columns = useResizableColumns('files', fileWidths)
+  const columns = useResizableColumns('files', fileWidths, fileLimits)
   const [activeFolder, setActiveFolder] = useState<Key | null>(null)
   const [expansion, setExpansion] = useState<{ path: string; keys: Key[] }>(() => ({ path: '', keys: readOpenFolders(projectId) }))
   const folderPanelId = useId()
@@ -82,9 +82,9 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const folderPanel = useRef<HTMLElement>(null)
   const online = team.status === 'ready' && !team.team.offline
   const writable = canUpload && !archived && online
-  const dataId = ensured ?? project?.testDataFolderId
-  const selectedId = legacyOriginals ? dataId ?? undefined : folderId
-  useListMotion(tableBox, `/${selectedId ?? ''}`)
+  const hiddenRoute = legacyOriginals || (folderId !== undefined && folderId === dataId)
+  const selectedId = hiddenRoute ? undefined : folderId
+  useListMotion(tableBox, `/${selectedId ?? ''}`, `${fileSort?.key ?? ''}${fileSort?.order ?? ''}`)
   const trail = selectedId ? categoryTrail(folders, selectedId) : []
   const current = trail.at(-1)
   const path = trail.map((folder) => folder.id).join('/')
@@ -101,23 +101,16 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   // Earlier data of a folder already viewed stays on screen with an "Updating…" note while the new data loads (VD-071).
   const earlier = loading ? readViewCache<{ items: UploadItem[] }>(filesKey) : undefined
   const items = loading ? (earlier?.items ?? emptyItems) : inventory.items
-  const displayName = (node: NodeView) => {
-    const defaultName = defaultDataName.exec(node.name)
-    return node.id === dataId && defaultName ? t('files.testData') + (defaultName[1] ?? '') : node.name
-  }
   const failedFolders = loading ? undefined : inventory.failed
   const readError = failedFolders?.length ? t('resources.folderReadFailed', {
-    folders: failedFolders.map((id) => {
-      const folder = folders.find((item) => item.id === id)
-      return folder ? displayName(folder) : id
-    }).join(', '),
+    folders: failedFolders.map((id) => folders.find((item) => item.id === id)?.name ?? id).join(', '),
   }) : undefined
   // A verified upload that is not yet published to the shared drive stays listed and is tagged (VD-065).
   const published = items.filter((item) => item.state === 'published' || item.state === 'ready')
   const chosen = selection.folder === selectedId ? published.filter((item) => selection.ids.includes(item.itemId)) : []
   useEffect(() => {
-    if (legacyOriginals && dataId) void navigate(`/resources/${projectId}/${dataId}`, { replace: true })
-  }, [legacyOriginals, dataId, projectId, navigate])
+    if (hiddenRoute && project) void navigate(`/resources/${projectId}`, { replace: true })
+  }, [hiddenRoute, project, projectId, navigate])
   const signature = folders.map((n) => n.id).join('|')
   useEffect(() => {
     // Only folders that still exist are remembered, so a deleted folder cannot leave a stale entry.
@@ -125,22 +118,6 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
     const existing = new Set(signature.split('|'))
     rememberOpenFolders(projectId, expansion.keys.map(String).filter((key) => existing.has(key)))
   }, [projectId, signature, expansion.keys])
-  useEffect(() => {
-    if (!writable) return
-    let cancelled = false
-    ensureTestDataFolder(projectId)
-      .then((node) => {
-        if (cancelled) return
-        setEnsured(node.id)
-        if (!signature.split('|').includes(node.id)) retry()
-      })
-      .catch((error) => {
-        if (!cancelled) setFailure(t(errorMessageKey(error)))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [projectId, writable, signature, retry, t])
   useEffect(() => {
     const controller = new AbortController()
     const folderIds = signature.split('|').filter(Boolean)
@@ -155,18 +132,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
         return list
       })
     }
-    const dataRead = dataId && folderIds.includes(dataId) ? readFolder(dataId) : undefined
-    if (dataId && dataRead) {
-      void dataRead.then(
-        (list) => {
-          if (!controller.signal.aborted) setDataVisibility({ id: dataId, visible: list.some((item) => !item.withdrawn) })
-        },
-        () => {
-          if (!controller.signal.aborted) setDataVisibility({ id: dataId, visible: true })
-        },
-      )
-    }
-    Promise.allSettled(ids.map((id) => id === dataId && dataRead ? dataRead : readFolder(id)))
+    Promise.allSettled(ids.map(readFolder))
       .then((results) => {
         if (controller.signal.aborted) return
         const failed = results.flatMap((result, index) => result.status === 'rejected' ? [ids[index]!] : [])
@@ -181,7 +147,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
         })
       })
     return () => controller.abort()
-  }, [projectId, selectedId, dataId, signature, revision, filesKey, t])
+  }, [projectId, selectedId, signature, revision, filesKey, t])
   useEffect(() => {
     if (!foldersOpen || dialog) return
     const dismiss = (event: PointerEvent) => {
@@ -201,7 +167,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const uploadFolders = [...new Set([...recoveryFolders, ...queuedFolders, ...(current ? [current.id] : [])])]
   const label = (id: string) =>
     categoryTrail(folders, id)
-      .map(displayName)
+      .map((folder) => folder.name)
       .join(' / ')
   const compare = (a: UploadItem, b: UploadItem, key: FileColumn) => {
     const text = (x: string, y: string) => x.localeCompare(y, locale, { numeric: true, sensitivity: 'base' })
@@ -226,28 +192,16 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
     width: columns.width(key),
     onHeaderCell: () => headerCell(columns.resize(key), fileSort?.key === key ? fileSort.order : undefined),
   })
-  const dataFolder = folders.find((folder) => folder.id === dataId)
-  const canHideDataFolder = dataFolder && dataFolder.version === 1 && defaultDataName.test(dataFolder.name)
-    && !trail.some((folder) => folder.id === dataId)
-    && !folders.some((folder) => folder.parentId === dataId)
-    && !queuedFolders.includes(dataFolder.id)
-  const dataVisibilityKnown = dataVisibility?.id === dataId
   const tree = (parent: string | null): DataNode[] =>
     folders
-      .filter((n) => n.parentId === parent && (
-        n.id !== dataId || !canHideDataFolder || dataVisibility?.visible
-      ))
-      .map((n) => {
-        const name = displayName(n)
-        return {
-          key: n.id,
-          'aria-label': name,
-          title: <FolderName name={name} active={activeFolder === n.id} />,
-          children: tree(n.id),
-        }
-      })
-  // Show the initial rows together so the default folder cannot shift a row under the pointer.
-  const folderTree = canHideDataFolder && !dataVisibilityKnown ? [] : tree(null)
+      .filter((n) => n.parentId === parent)
+      .map((n) => ({
+        key: n.id,
+        'aria-label': n.name,
+        title: <FolderName name={n.name} active={activeFolder === n.id} />,
+        children: tree(n.id),
+      }))
+  const folderTree = tree(null)
   const closeFolders = () => {
     if (foldersOpen) folderToggle.current?.focus()
     setFoldersOpen(false)
@@ -270,7 +224,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const canMoveItem = (item: UploadItem) => writable && Boolean(item.folderId) && writableFolders.some((folder) => folder.id === item.folderId)
   const moveBlocked = chosen.length > 0 && !chosen.every(canMoveItem)
   const folderCreator = async (name: string, parentId: string | null) => (await createFolder(projectId, name, parentId ?? undefined)).id
-  const summaryLoading = !selectedId && (loading || (canHideDataFolder && !dataVisibilityKnown))
+  const summaryLoading = !selectedId && loading
   const needsFirstFolder = !selectedId && !summaryLoading && !readError && !items.length && !folderTree.length
   const canStartFolderOnDrop = writable && needsFirstFolder && !dialog
   const chooseUploadFolder = () => {
@@ -317,35 +271,11 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
     ? t(dragCount === 1 ? 'resources.releaseToAddOne' : 'resources.releaseToAdd', { count: dragCount })
     : t(canStartFolderOnDrop ? 'resources.releaseToCreateFolder' : blockedReason)
 
-  const download = async (item: UploadItem) => {
-    try {
-      await listUploadEntries(projectId, item.itemId)
-      const a = document.createElement('a')
-      a.href = downloadUrl(projectId, item.itemId)
-      a.download = ''
-      document.body.append(a)
-      a.click()
-      a.remove()
-    } catch (error) {
-      setFailure(t(errorMessageKey(error)))
-    }
-  }
-  const downloadChosen = async () => {
-    if (chosen.length === 1) return download(chosen[0]!)
-    const url = `/api/projects/${projectId}/uploads/batch-download?${new URLSearchParams(chosen.map((item) => ['item', item.itemId]))}`
+  const download = async (items: UploadItem[]) => {
     setDownloading(true)
     try {
-      const { unavailable } = await apiFetch<{ unavailable: string[] }>(url + '&check=true')
-      if (unavailable.length > 0) {
-        setFailure(t('uploads.batchUnavailable', { names: chosen.filter((item) => unavailable.includes(item.itemId)).map((item) => item.rootName).join(', ') }))
-        return
-      }
-      const a = document.createElement('a')
-      a.href = url
-      a.download = ''
-      document.body.append(a)
-      a.click()
-      a.remove()
+      const unavailable = await downloadItems(projectId, items)
+      if (unavailable.length) setFailure(t('uploads.batchUnavailable', { names: unavailable.join(', ') }))
     } catch (error) {
       setFailure(t(errorMessageKey(error)))
     } finally {
@@ -369,7 +299,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
       onClick: () => setMoving({ title: t('resources.moveItemTitle', { name: item.rootName }), note: t('resources.moveNote'),
         options: writableFolders.map((n) => ({ id: n.id, label: label(n.id), current: n.id === item.folderId })), createFolder: folderCreator,
         submit: async (destination) => { await moveUpload(projectId, item.itemId, destination!); setRevision((n) => n + 1) } }) },
-    { key: 'download', icon: <MenuIcon action="download" />, label: t('uploads.download'), onClick: () => void download(item) },
+    { key: 'download', icon: <MenuIcon action="download" />, label: t('uploads.download'), onClick: () => void download([item]) },
   ]
 
   return (
@@ -416,10 +346,6 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
             )}
           </div>
         </div>
-        <button type="button" className="project-file-root" aria-current={selectedId ? undefined : 'location'}
-          onClick={() => go()}>
-          {t('resources.root')}
-        </button>
         {folderTree.length > 0 && (
           <div className="folder-tree-scroll">
             <Tree blockNode virtual={false} expandedKeys={expansion.keys}
@@ -450,7 +376,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
         onDrop={acceptDrop}>
         <div className="resource-heading">
           <nav aria-label={t('resources.path')} className="resource-path">
-            <FolderBreadcrumb root={{ label: t('resources.root'), to: `/resources/${projectId}` }} items={trail.map((n) => ({ id: n.id, label: displayName(n), to: `/resources/${projectId}/${n.id}` }))} />
+            <FolderBreadcrumb root={{ label: t('resources.root'), to: `/resources/${projectId}` }} items={trail.map((n) => ({ id: n.id, label: n.name, to: `/resources/${projectId}/${n.id}` }))} />
           </nav>
           {loading && earlier && <span className="updating-note" role="status">{t('common.updating')}</span>}
           <Button type="primary" className={addReason ? 'ant-btn-disabled' : undefined}
@@ -508,7 +434,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
               const multi = chosen.length > 1 && chosen.some((row) => row.itemId === item.itemId)
               if (!multi) setSelection({ folder: selectedId, ids: [item.itemId] })
               contextMenu.show(event, multi ? [
-                { key: 'download', icon: <MenuIcon action="download" />, label: t('resources.downloadSelected'), onClick: () => void downloadChosen() },
+                { key: 'download', icon: <MenuIcon action="download" />, label: t('resources.downloadSelected'), onClick: () => void download(chosen) },
                 { key: 'move', icon: <MenuIcon action="move" />, label: t('resources.move') + '…', disabled: moveBlocked, onClick: moveChosen },
               ] : fileActions(item))
             } })}
@@ -534,8 +460,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
                 dataIndex: 'rootName',
                 rowScope: 'row',
                 render: (name, item) => (
-                  <>
-                    <div className="file-name-cell">
+                  <div className="file-name-cell">
                       <MiddleName name={name} />
                       {item.state === 'ready' && (
                         <span className="pending-sync-tag">
@@ -543,13 +468,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
                           {t('resources.pendingSync')}
                         </span>
                       )}
-                    </div>
-                    {item.recordId && (
-                      <div>
-                        <Link to={`/experiments/${projectId}?test=${item.recordId}`}>{t('resources.openRecord')}</Link>
-                      </div>
-                    )}
-                  </>
+                  </div>
                 ),
               },
               ...(selectedId ? [] : [{
@@ -587,7 +506,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
       {chosen.length > 0 && (
         <div className="selection-bar" role="region" aria-label={t('resources.selection')}>
           <strong role="status">{t('resources.selectedCount', { count: chosen.length })}</strong>
-          <Button loading={downloading} onClick={() => void downloadChosen()}>{t('uploads.download')}</Button>
+          <Button loading={downloading} onClick={() => void download(chosen)}>{t('uploads.download')}</Button>
           <Button className={moveBlocked ? 'ant-btn-disabled' : undefined} aria-disabled={moveBlocked || undefined}
             aria-describedby={moveBlocked ? 'selection-move-reason' : undefined}
             onClick={() => { if (!moveBlocked) moveChosen() }}>{t('resources.move')}</Button>

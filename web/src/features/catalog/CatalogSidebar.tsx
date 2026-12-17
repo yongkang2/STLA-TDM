@@ -1,5 +1,5 @@
 import { Tag, Tooltip } from 'antd'
-import { ActionMenu, MenuIcon, useContextMenu } from '../../app/ContextMenu.tsx'
+import { MenuIcon, useContextMenu } from '../../app/ContextMenu.tsx'
 import { useTeam } from '../team/useTeam.ts'
 import { RecycleDialog } from './RecycleDialog.tsx'
 import type { RecycleTarget } from '../../api/recycle.ts'
@@ -197,7 +197,6 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
           movedControl.current = event.currentTarget
           move(project.id, target)
         }} />
-      {canManage && <ActionMenu items={projectActions(project)}><button type="button" className="glass-button sidebar-project-actions" aria-label={t('project.actions') + ': ' + project.name}>···</button></ActionMenu>}
     </div>
   ))
 

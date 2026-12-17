@@ -56,12 +56,11 @@ describe('Settings dialog (VD-090 to VD-095)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('opens from the account menu item and from the Shared drive item on its pane', async () => {
+  it('opens the Shared drive tab from the gear', async () => {
     mount('member')
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Account menu' }))
-    await user.click(await screen.findByRole('menuitem', { name: 'Shared drive' }))
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await openSettings(user)
+    await user.click(within(dialog).getByRole('tab', { name: 'Shared drive' }))
     expect(within(dialog).getByRole('tab', { name: 'Shared drive' }).getAttribute('aria-selected')).toBe('true')
     expect(await within(dialog).findByText('Z:\\TDM')).toBeTruthy()
   })

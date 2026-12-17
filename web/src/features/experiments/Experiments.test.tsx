@@ -199,7 +199,7 @@ describe('Test ledger', () => {
     expect(await within(drawer).findByRole('form', { name: '编辑试验记录' })).toBeTruthy()
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     await user.click(within(drawer).getByRole('button', { name: /取\s?消/ }))
-    expect(await within(drawer).findByRole('button', { name: '复制记录链接' })).toBeTruthy()
+    expect(await within(drawer).findByRole('button', { name: /编\s?辑/ })).toBeTruthy()
   })
 
   it('lets only the submitting member judge, even when the executing engineer or an administrator opens the record', async () => {
@@ -324,7 +324,7 @@ describe('Test ledger', () => {
     const row = await screen.findByRole('button', { name: 'Cold start' })
     await waitFor(() => expect(window.getComputedStyle(row).pointerEvents).not.toBe('none'))
     await user.click(row)
-    expect(await screen.findByRole('button', { name: /编\s?辑/ })).toBeTruthy()
+    expect((await screen.findAllByRole('button', { name: /编\s?辑/ })).length).toBeGreaterThan(0)
   })
 
 

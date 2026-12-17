@@ -1,9 +1,7 @@
-import { ConfigProvider } from 'antd'
 import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
 import { StartupScreen } from '../../app/StartupScreen.tsx'
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { getHealth, type HealthResponse } from '../../api/health.ts'
-import { lightAntdTheme } from '../../app/theme.ts'
 
 const RecoveryPage = lazy(() => import('./RecoveryPage.tsx').then((module) => ({ default: module.RecoveryPage })))
 
@@ -26,13 +24,11 @@ export function RecoveryGate({ children }: { children: ReactNode }) {
     return <StartupScreen stage="connecting" />
   }
   if (health !== 'unknown' && health.recovery) return (
-    <ConfigProvider theme={lightAntdTheme}>
-      <div className="light-recovery">
-        <Suspense fallback={<LoadingSkeleton />}>
-          <RecoveryPage code={health.recovery.code} message={health.recovery.message} />
-        </Suspense>
-      </div>
-    </ConfigProvider>
+    <div className="light-recovery">
+      <Suspense fallback={<LoadingSkeleton />}>
+        <RecoveryPage code={health.recovery.code} message={health.recovery.message} />
+      </Suspense>
+    </div>
   )
   return <>{children}</>
 }

@@ -9,12 +9,9 @@ param()
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $web = Join-Path $repo 'web'
-$dotnet = (Get-Command dotnet -ErrorAction SilentlyContinue).Source
-$localSdk = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet\dotnet.exe'
-if (-not $dotnet -or -not (& $dotnet --list-sdks)) {
-    if (-not (Test-Path -LiteralPath $localSdk)) { throw 'The .NET 10 SDK is required.' }
-    $dotnet = $localSdk
-}
+$environment = & (Join-Path $PSScriptRoot 'check-environment.ps1') -ReportOnly
+if (-not $environment.SdkReady) { throw 'The repository .NET SDK is required.' }
+$dotnet = $environment.Dotnet
 $runner = Join-Path $web 'node_modules\.bin\playwright.cmd'
 if (-not (Test-Path -LiteralPath $runner)) { throw 'Run npm ci in web first.' }
 
@@ -104,5 +101,7 @@ finally {
     $target = [IO.Path]::GetFullPath($run)
     if ([IO.Path]::GetDirectoryName($target) -ne $tempRoot -or
         [IO.Path]::GetFileName($target) -notmatch '^stla-tdm-browser-[0-9a-f]{32}$') { throw 'Unsafe browser cleanup target.' }
-    Remove-Item -LiteralPath $target -Recurse -Force
+    # The long-name typography fixture exceeds MAX_PATH on Windows PowerShell.
+    $extended = if ($target.StartsWith('\\')) { '\\?\UNC\' + $target.Substring(2) } else { '\\?\' + $target }
+    Remove-Item -LiteralPath $extended -Recurse -Force
 }

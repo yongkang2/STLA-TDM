@@ -1,5 +1,4 @@
 import { Button, Radio, Tabs } from 'antd'
-import { CopyButton } from '../../app/CopyButton.tsx'
 import { CopyValueButton } from '../../app/CopyValueButton.tsx'
 import { useLeaveGuard } from '../../app/notify.ts'
 import { SavedMark } from '../../app/SavedMark.tsx'
@@ -82,12 +81,6 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
   if (open && (shown.experiment !== liveExperiment || shown.form !== liveForm)) setShown({ experiment: liveExperiment, form: liveForm })
   const { experiment, form } = open ? { experiment: liveExperiment, form: liveForm } : shown
 
-  const linkText = (test: Experiment) => {
-    const url = new URL(`/experiments/${test.projectId}`, window.location.origin)
-    url.searchParams.set('test', test.id)
-    return url.href
-  }
-
   const format = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
   const published = experiment !== undefined && experiment.version > 0
   const selected = choice ?? experiment?.validity
@@ -136,9 +129,6 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
       closable={!recycleOpen}
       size={form ? 560 : 480}
       title={form ? t(form === 'create' ? 'ledger.form.registerTitle' : 'ledger.form.editTitle') : experiment?.name}
-      extra={!recycleOpen && !form && experiment && published && (
-        <CopyButton size="small" label={t('ledger.copyLink')} getText={() => linkText(experiment)} onFailure={() => setFailure(t('ledger.copyLinkFailed'))} />
-      )}
     >
       {recycleConfirmation ?? (form ? (
         <>
@@ -172,7 +162,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
           </div>
         </>
       ) : experiment && (
-        <div>
+        <div className="record-view">
           {experiment.syncState !== 'synced' && (
             <Alert type="warning" showIcon title={t(syncMessageKey(experiment.syncState, experiment.syncError))} style={{ marginBottom: 16 }} />
           )}
@@ -182,7 +172,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
               {published && onRecycle && <Button ref={recycleButton} danger onClick={onRecycle}>{t('recycle.move')}</Button>}
             </div>
           )}
-          <Tabs key={experiment.id} className="record-tabs" activeKey={tab} onChange={setTab}
+          <Tabs animated={false} key={experiment.id} className="record-tabs" activeKey={tab} onChange={setTab}
             style={{ '--record-tab': tab === 'files' ? 1 : tab === 'history' ? 2 : 0 } as CSSProperties}
             items={[{ key: 'details', label: t('record.details'), children: <>
           <dl className="status-details">

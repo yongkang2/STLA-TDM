@@ -28,14 +28,6 @@
 .ant-btn-loading-icon { display: none !important; }
 .ant-btn.ant-btn-loading { opacity: 0.55; }
 
-/* VD-033 copy button */
-.copy-button { display: inline-grid; }
-.copy-button .copy-label { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; transition: opacity 140ms linear; }
-.copy-button .copy-label[data-for='copied'] { opacity: 0; }
-.copy-button[data-copied] .copy-label[data-for='idle'] { opacity: 0; }
-.copy-button[data-copied] .copy-label[data-for='copied'] { opacity: 1; }
-.copy-button .copy-label svg { width: 14px; height: 14px; }
-
 /* VD-026 and VD-083 validation shake is driven by motion.ts (Element.animate) */
 
 /* VD-027 menus: 120 ms in with opacity and a small scale, 80 ms out */
@@ -75,7 +67,7 @@ html .ant-slide-down-enter, html .ant-slide-down-appear, html .ant-slide-down-le
 @media (prefers-reduced-motion: reduce) {
   .saved-mark, .toast, .skeleton-bars > *, :focus-visible { animation: none; }
   .saved-mark { opacity: 1; }
-  .toast[data-leaving], .copy-button .copy-label, .ant-progress .ant-progress-bg, [data-lifted] { transition: none; }
+  .toast[data-leaving], .ant-progress .ant-progress-bg, [data-lifted] { transition: none; }
   html .ant-slide-up-enter-active, html .ant-slide-up-appear-active, html .ant-slide-up-leave-active,
   html .ant-slide-down-enter-active, html .ant-slide-down-appear-active, html .ant-slide-down-leave-active,
   html .ant-slide-up-enter.ant-slide-up-enter-active, html .ant-slide-up-appear.ant-slide-up-appear-active,
@@ -92,3 +84,17 @@ html .ant-slide-down-enter, html .ant-slide-down-appear, html .ant-slide-down-le
 
 /* VD-048 full text of truncated labels */
 .truncation-tip { position: fixed; z-index: 2100; max-width: 320px; padding: 6px 10px; background: #1c2940; color: #fff; font-size: 13px; line-height: 1.4; border-radius: 6px; overflow-wrap: anywhere; pointer-events: none; }
+
+/* Press without moving adjacent cells or the keyboard focus ring. */
+@media (prefers-reduced-motion: no-preference) {
+  html.shell-light :is(.team-page, .layer-modal, .layer-drawer, .team-entry-shell) button.glass-button,
+  html.shell-light button.ant-btn:not(.ant-btn-link, .ant-btn-text, .ant-btn-loading) {
+    transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease,
+      box-shadow 120ms ease, scale 155ms cubic-bezier(.2, .78, .28, 1);
+  }
+  html.shell-light :is(.team-page, .layer-modal, .layer-drawer, .team-entry-shell) button.glass-button:not(:disabled):active,
+  html.shell-light button.ant-btn:not(.ant-btn-link, .ant-btn-text, .ant-btn-loading, :disabled):active {
+    scale: .975;
+    transition-duration: 80ms;
+  }
+}

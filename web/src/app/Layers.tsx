@@ -42,6 +42,8 @@ function useLayerMotion(open: boolean, layerClass: string, panelSelector: string
       shown.current = false
       setMounted(false)
     }
+    // Cancel the pending close callback even when motion preferences change mid-flight.
+    gsap.killTweensOf(targets)
     if (!panel || reducedMotion()) {
       if (panel) gsap.set(targets, { clearProps: 'transform,opacity' })
       if (open) shown.current = true
@@ -50,14 +52,13 @@ function useLayerMotion(open: boolean, layerClass: string, panelSelector: string
     }
     scope.current ??= gsap.context(() => undefined)
     scope.current.add(() => {
-      gsap.killTweensOf(targets)
       if (open) {
         if (!shown.current) {
           gsap.set(panel, { ...from, opacity: 0 })
           if (mask) gsap.set(mask, { opacity: 0 })
         }
         shown.current = true
-        gsap.to(panel, { x: 0, y: 0, xPercent: 0, scale: 1, duration: timing.open, ease: timing.openEase })
+        gsap.to(panel, { x: 0, y: 0, xPercent: 0, scale: 1, clearProps: 'transform,transformOrigin', duration: timing.open, ease: timing.openEase })
         gsap.to(targets, { opacity: 1, duration: timing.fade, ease: fadeEase })
       } else {
         gsap.to(panel, { ...from, duration: timing.close, ease: closeEase, onComplete: finish })

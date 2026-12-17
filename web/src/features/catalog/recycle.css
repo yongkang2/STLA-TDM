@@ -1,8 +1,8 @@
-.recycle-bin { display: grid; gap: 16px; }
-.recycle-group { border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.recycle-bin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.recycle-group { border: 1px solid var(--panel-border); border-radius: 16px; background: var(--panel-bg); box-shadow: var(--panel-shadow); padding: 16px; }
 .recycle-group h2 { margin: 0 0 12px; }
 .recycle-group ul { margin: 0; padding: 0; list-style: none; }
 .recycle-group li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0; }
-.recycle-group li + li { border-top: 1px solid var(--border); }
+.recycle-group li + li { border-top: 1px solid var(--panel-border); }
 .recycle-group li div { overflow-wrap: anywhere; min-width: 0; }
 .recycle-group p { margin: 4px 0; }

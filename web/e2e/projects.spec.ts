@@ -132,7 +132,7 @@ test('shares project metadata and rejects edits from members and stale administr
     await member.getByRole('button', { name: 'Switch language: 中文' }).click()
     await expect(member.getByText(/低温复测范围/)).toBeVisible()
     await expect(member.getByRole('button', { name: '项目操作' })).toHaveCount(0)
-    expect(await member.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+    expect(await member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await member.screenshot({ path: testInfo.outputPath('project-member-zh-390.png'), fullPage: true })
   } finally {
     await peer.close()

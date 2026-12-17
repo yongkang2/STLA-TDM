@@ -82,6 +82,7 @@ export function SharedPane({ onClose }: { onClose: () => void }) {
         <dd>{format(sync?.lastSuccessAt ?? null)}</dd>
       </dl>
       <div className="layer-actions pane-actions">
+        <Button href="/api/diagnostics/download">{t('diagnostics.download')}</Button>
         <button className="glass-button" type="button" onClick={() => void runCheck()} disabled={!workspace.configured || checking}>
           {t(checking ? 'shared.state.checking' : 'shared.checkNow')}
         </button>
@@ -95,7 +96,6 @@ export function SharedPane({ onClose }: { onClose: () => void }) {
         >
           {t('shared.change')}
         </button>
-        <Button href="/api/diagnostics/download">{t('diagnostics.download')}</Button>
       </div>
       {failure && <p role="alert" className="team-error">{t(failure)}</p>}
     </>

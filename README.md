@@ -2,7 +2,7 @@
 
 Windows test data management for calibration teams. Each engineer runs a local browser application; published records and originals live on the approved SMB share.
 
-The current development baseline is the approved [Glass prototype](prototype/glass/index.html) and the working application. Released versions are available in Git history. Double-click [Start.cmd](Start.cmd) to open the current source using the existing local profile. Double-click [Create-Desktop-Shortcut.cmd](Create-Desktop-Shortcut.cmd) once to add a development shortcut. See [development](docs/DEVELOPMENT.md#run-from-source) for preview and stop instructions.
+The current development baseline is the approved [Glass prototype](prototype/glass/index.html) and the working application. Released versions are available in Git history. Double-click [Start.cmd](Start.cmd) to open the current source using the existing local profile. Use [Start-Fast.cmd](Start-Fast.cmd) for a cached preview without live reload. Double-click [Create-Desktop-Shortcut.cmd](Create-Desktop-Shortcut.cmd) once to add a development shortcut. See [development](docs/DEVELOPMENT.md#run-from-source) for preview and stop instructions.
 
 Run relevant local checks with the pinned development tools. [GitHub CI is the authoritative complete automated acceptance gate](docs/DEVELOPMENT.md#engineering-verification) before merging; company deployment and human visual acceptance remain separate.
 
@@ -12,7 +12,7 @@ Run relevant local checks with the pinned development tools. [GitHub CI is the a
 | --- | --- |
 | Features, fields, permissions, compatibility and terms | [PRD](docs/PRD.md) |
 | Appearance, navigation, interaction and routes | [UI](docs/UI.md) |
-| Confirmed visual and motion values awaiting development, one numbered row each | [Design decisions](docs/DESIGN-DECISIONS.md) |
+| Confirmed Glass visual and motion decisions, one numbered row each | [Design decisions](docs/DESIGN-DECISIONS.md) |
 | Module boundaries and technical contracts | [Architecture](docs/ARCHITECTURE.md#read-by-change) |
 | Setup, contribution, issues, release and replacement procedure | [Development](docs/DEVELOPMENT.md) |
 | Verification procedures, results and environment limits | [Acceptance](docs/ACCEPTANCE.md) |
