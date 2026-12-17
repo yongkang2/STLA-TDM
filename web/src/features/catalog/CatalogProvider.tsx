@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import * as api from '../../api/catalog.ts'
 import { ApiError } from '../../api/client.ts'
+import { keepIfEqual, startPolling } from '../../app/polling.ts'
 import { useTeam } from '../team/useTeam.ts'
 import { CatalogContext, type CatalogState, type CatalogValue } from './catalogContext.ts'
 
@@ -19,16 +20,16 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
     const load = (initial: boolean) =>
       api
         .getCatalog(controller.signal)
-        .then((catalog) => setState({ status: 'ready', catalog }))
+        .then((catalog) => setState((prev) => prev.status === 'ready' && keepIfEqual(prev.catalog, catalog) === prev.catalog ? prev : { status: 'ready', catalog }))
         .catch((error: unknown) => {
           if (!controller.signal.aborted && initial) setState({ status: 'error', error })
         })
 
     void load(true)
-    const timer = window.setInterval(() => void load(false), pollIntervalMs)
+    const stop = startPolling(() => void load(false), pollIntervalMs)
     return () => {
       controller.abort()
-      window.clearInterval(timer)
+      stop()
     }
   }, [approved, attempt])
 

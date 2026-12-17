@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router'
 import { activityHref, getActivity, type ActivityItem, type OverviewActivity } from '../../api/overview.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { keepIfEqual, startPolling } from '../../app/polling.ts'
 import { useCatalog } from '../catalog/useCatalog.ts'
 import { NameDialog, type NameDialogSpec } from '../catalog/NameDialog.tsx'
 import { ProjectIcon } from '../catalog/ProjectIcon.tsx'
@@ -63,17 +64,17 @@ export function OverviewPage() {
       current = controller
       void getActivity(new Date(gridStart), new Date(gridEnd), activeProjectId, controller.signal)
         .then((result) => {
-          if (!controller.signal.aborted) setResponse({ key: requestKey, data: result })
+          if (!controller.signal.aborted) setResponse((prev) => prev?.key === requestKey && keepIfEqual(prev.data, result) === prev.data ? prev : { key: requestKey, data: result })
         })
         .catch(() => {
           if (!controller.signal.aborted) setResponse({ key: requestKey })
         })
     }
     load()
-    const timer = window.setInterval(load, pollIntervalMs)
+    const stop = startPolling(load, pollIntervalMs)
     return () => {
       current.abort()
-      window.clearInterval(timer)
+      stop()
     }
   }, [gridStart, gridEnd, activeProjectId, requestKey])
 

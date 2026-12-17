@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getSync, retrySync, type SyncStatus } from '../../api/sync.ts'
+import { keepIfEqual, startPolling } from '../../app/polling.ts'
 import { SyncContext, type SyncValue } from './syncContext.ts'
 
 const pollIntervalMs = 15_000
@@ -12,14 +13,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     const load = () =>
       getSync(controller.signal)
-        .then(setStatus)
+        .then((next) => setStatus((prev) => keepIfEqual(prev, next)))
         .catch(() => undefined)
 
     void load()
-    const timer = window.setInterval(() => void load(), pollIntervalMs)
+    const stop = startPolling(() => void load(), pollIntervalMs)
     return () => {
       controller.abort()
-      window.clearInterval(timer)
+      stop()
     }
   }, [])
 
