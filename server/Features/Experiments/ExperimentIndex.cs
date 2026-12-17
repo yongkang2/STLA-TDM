@@ -185,7 +185,10 @@ public sealed class ExperimentIndex(StateDatabase database)
             "comment" => "COALESCE(comment, '') COLLATE NOCASE",
             _ => null,
         };
-        return column is null ? "test_date DESC, id" : $"{column} {(q.Descending ? "DESC" : "ASC")}, test_date DESC, id";
+        if (column is null) return "test_date DESC, created_at DESC, id";
+        var direction = q.Descending ? "DESC" : "ASC";
+        // Same-day records keep a stable order that follows the requested direction.
+        return q.Sort == "date" ? $"test_date {direction}, created_at {direction}, id" : $"{column} {direction}, test_date DESC, created_at DESC, id";
     }
 
     public Experiment? Find(string projectId, string id)

@@ -13,27 +13,31 @@ export function nextSort<K extends string>(current: SortState<K> | undefined, ke
 export const columnMin = 72
 export const columnMax = 640
 const keyboardStep = 16
-const clampWidth = (width: number) => Math.min(columnMax, Math.max(columnMin, Math.round(width)))
 
-interface ResizeProps { width: number; onDrag: (width: number) => void; onCommit: (width: number) => void }
+interface ResizeProps { reset: () => void; width: number; onDrag: (width: number) => void; onCommit: (width: number) => void }
 
 // Column widths belong to the Windows user, so they are kept with the other preferences of this browser profile.
-export function useResizableColumns(table: string, defaults: Record<string, number>) {
+export function useResizableColumns(table: string, defaults: Record<string, number>, limits: Record<string, [number, number]> = {}) {
   const stored = useColumnWidths(table)
   const [drag, setDrag] = useState<{ key: string; width: number }>()
-  const width = (key: string) => (drag?.key === key ? drag.width : clampWidth(stored[key] ?? defaults[key]!))
+  const clamp = (key: string, value: number) => {
+    const [min, max] = limits[key] ?? [columnMin, columnMax]
+    return Math.min(max, Math.max(min, Math.round(value)))
+  }
+  const width = (key: string) => (drag?.key === key ? drag.width : clamp(key, stored[key] ?? defaults[key]!))
   return {
     width,
     total: (keys: string[]) => keys.reduce((sum, key) => sum + width(key), 0),
     resize: (key: string): ResizeProps => ({
       width: width(key),
-      onDrag: (next) => setDrag({ key, width: clampWidth(next) }),
+      reset: () => rememberColumnWidth(table, key, defaults[key]!),
+      onDrag: (next) => setDrag({ key, width: clamp(key, next) }),
       onCommit: (next) => {
         setDrag(undefined)
-        rememberColumnWidth(table, key, clampWidth(next))
+        rememberColumnWidth(table, key, clamp(key, next))
       },
     }),
-    nudge: (key: string, delta: number) => rememberColumnWidth(table, key, clampWidth(width(key) + delta)),
+    nudge: (key: string, delta: number) => rememberColumnWidth(table, key, clamp(key, width(key) + delta)),
   }
 }
 
@@ -55,14 +59,14 @@ export function ResizableHeaderCell({ resize, children, ...rest }: ThHTMLAttribu
   }
   const move = (event: PointerEvent<HTMLSpanElement>) => {
     if (!start.current) return
-    start.current.latest = clampWidth(start.current.width + event.clientX - start.current.x)
+    start.current.latest = start.current.width + event.clientX - start.current.x
     resize.onDrag(start.current.latest)
   }
   return (
     <th {...rest}>
       {children}
       <span className="column-resizer" aria-hidden="true" onClick={(event) => event.stopPropagation()}
-        onPointerDown={down} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} />
+        onDoubleClick={resize.reset} onPointerDown={down} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} />
     </th>
   )
 }
@@ -79,14 +83,15 @@ export function headerCell(resize: ResizeProps | undefined, order: SortOrder | u
 export function SortHeader({ label, order, onSort, onNudge }: {
   label: string
   order?: SortOrder
-  onSort: () => void
+  onSort?: () => void
   onNudge?: (delta: number) => void
 }) {
-  const keydown = (event: KeyboardEvent<HTMLButtonElement>) => {
+  const keydown = (event: KeyboardEvent<HTMLElement>) => {
     if (!onNudge || !event.altKey || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
     event.preventDefault()
     onNudge(event.key === 'ArrowLeft' ? -keyboardStep : keyboardStep)
   }
+  if (!onSort) return <span tabIndex={0} onKeyDown={keydown} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight">{label}</span>
   return (
     <button type="button" className="sort-head" onClick={onSort} onKeyDown={keydown}
       aria-keyshortcuts={onNudge ? 'Alt+ArrowLeft Alt+ArrowRight' : undefined}>

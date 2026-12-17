@@ -1,4 +1,5 @@
-import { ConfigProvider, Dropdown } from 'antd'
+import { Dropdown } from 'antd'
+import { Glass } from 'glisse'
 import { MenuIcon } from './ContextMenu.tsx'
 import { StatusAlert as Alert } from './StatusAlert.tsx'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
@@ -20,7 +21,6 @@ import { NavigationHighlight } from './NavigationHighlight.tsx'
 import { notifyInBackground } from './notify.ts'
 import { SidebarResize } from './SidebarResize.tsx'
 import { reducedMotion, revealSection, signInHandoff, workspaceFadeInMs } from './motion.ts'
-import { lightAntdTheme } from './theme.ts'
 import { setSidebarCollapsed, useSidebarCollapsed } from './preferences.ts'
 
 export function AppShell() {
@@ -119,17 +119,15 @@ export function AppShell() {
       }
     }
     return (
-      <ConfigProvider theme={lightAntdTheme}>
-        <div className="team-entry-shell">
-          <header className="team-entry-header">
-            {signOutError && <p className="team-error" role="alert">{t(signOutError)}</p>}
-            {approved
-              ? <Link className="team-entry-link" to="/overview">{t('nav.overview')}</Link>
-              : <button type="button" className="glass-button" disabled={signingOut} onClick={() => void leave()}>{t('auth.signOut')}</button>}
-          </header>
-          <main className="team-entry-main"><Outlet /></main>
-        </div>
-      </ConfigProvider>
+      <div className="team-entry-shell">
+        <header className="team-entry-header">
+          {signOutError && <p className="team-error" role="alert">{t(signOutError)}</p>}
+          {approved
+            ? <Link className="team-entry-link" to="/overview">{t('nav.overview')}</Link>
+            : <button type="button" className="glass-button" disabled={signingOut} onClick={() => void leave()}>{t('auth.signOut')}</button>}
+        </header>
+        <main className="team-entry-main"><Outlet /></main>
+      </div>
     )
   }
   const navigation = (
@@ -169,7 +167,6 @@ export function AppShell() {
           trigger={['click']}
           menu={{
             items: [
-              { key: 'settings', label: t('account.settings'), icon: <span className="menu-gear">{gearIcon}</span>, onClick: () => openSettings('notifications') },
               ...(administrator
                 ? [
                     {
@@ -184,7 +181,6 @@ export function AppShell() {
                     },
                   ]
                 : []),
-              { key: 'shared', icon: <MenuIcon action="folder" />, label: t('shared.drive'), onClick: () => openSettings('shared') },
               { key: 'out', icon: <MenuIcon action="logout" />, label: t('auth.signOut'), onClick: () => void signOut().catch(() => undefined) },
             ],
           }}
@@ -211,7 +207,7 @@ export function AppShell() {
     </>
   )
   return (
-    <ConfigProvider theme={lightAntdTheme}>
+    <>
       <div className="prototype-workspace" data-rail={rail || undefined} data-resizing={resizing || undefined}
         style={{ '--workspace-nav-width': `${narrow ? 0 : rail ? 64 : sidebarWidth}px` } as CSSProperties}>
         {!narrow && (
@@ -222,6 +218,7 @@ export function AppShell() {
         )}
         <div className="workspace-content">
           <header ref={toolbar} className="topbar glass-surface">
+            <Glass className="toolbar-material" variant="regular" data-theme="light" aria-hidden="true" />
             {narrow && (
               <button
                 type="button"
@@ -237,7 +234,7 @@ export function AppShell() {
             <nav className="toolbar-crumb" aria-label={t('workspace.breadcrumb')}>
               <span>STLA-TDM</span>
               <span aria-hidden="true">/</span>
-              <span>{project?.name ?? t(pathname === '/team' ? 'nav.team' : pathname === '/recycle-bin' ? 'nav.recycleBin' : 'nav.overview')}</span>
+              <span tabIndex={project ? 0 : undefined}>{project?.name ?? t(pathname === '/team' ? 'nav.team' : pathname === '/recycle-bin' ? 'nav.recycleBin' : 'nav.overview')}</span>
             </nav>
             <div className="header-right">
               <time dateTime={date.replaceAll('.', '-')}>{date}</time>
@@ -271,6 +268,6 @@ export function AppShell() {
         <SettingsDialog open={settings.open} pane={settings.pane} isAdmin={admin}
           onPane={(pane) => setSettings({ open: true, pane })} onClose={() => setSettings((s) => ({ ...s, open: false }))} />
       )}
-    </ConfigProvider>
+    </>
   )
 }

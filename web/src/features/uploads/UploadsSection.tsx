@@ -3,7 +3,8 @@ import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { notifyInBackground, useLeaveGuard } from '../../app/notify.ts'
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type Ref } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
-import { apiFetch, newOperationId } from '../../api/client.ts'
+import { downloadItems } from './download.ts'
+import { newOperationId } from '../../api/client.ts'
 import {
   beginUpload,
   completeUpload,
@@ -91,24 +92,11 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
   const live = items.filter((item) => item.state === 'published' && !item.withdrawn)
   const selectedItems = live.filter((item) => selected.includes(item.itemId))
   const batchDownload = async () => {
-    const query = new URLSearchParams(selectedItems.map((item) => ['item', item.itemId]))
-    const url = `/api/projects/${projectId}/uploads/batch-download?${query}`
     setDownloading(true)
     setNotice(undefined)
     try {
-      const { unavailable } = await apiFetch<{ unavailable: string[] }>(url + '&check=true')
-      if (unavailable.length > 0) {
-        setNotice(t('uploads.batchUnavailable', {
-          names: selectedItems.filter((item) => unavailable.includes(item.itemId)).map((item) => item.rootName).join(', '),
-        }))
-        return
-      }
-      const link = document.createElement('a')
-      link.href = url
-      link.download = ''
-      document.body.append(link)
-      link.click()
-      link.remove()
+      const unavailable = await downloadItems(projectId, selectedItems)
+      if (unavailable.length) setNotice(t('uploads.batchUnavailable', { names: unavailable.join(', ') }))
     } catch (error) {
       setNotice(t(errorMessageKey(error)))
     } finally {
@@ -232,7 +220,7 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
       )}
 
       {rows.length > 0 && (
-        <ul className="upload-list" aria-label={t('uploads.inProgress')}>
+        <ul className="upload-list upload-progress" aria-label={t('uploads.inProgress')}>
           {rows.map((row) => {
             const total = row.job.entries.reduce((sum, e) => sum + e.size, 0)
             return (
@@ -260,9 +248,9 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
         </ul>
       )}
 
-      {!hideItems && live.length > 1 && (
+      {!hideItems && live.length > 0 && (
         <div className="setup-actions">
-          <Button loading={downloading} disabled={selectedItems.length < 2} onClick={() => void batchDownload()}>
+          <Button loading={downloading} disabled={selectedItems.length === 0} onClick={() => void batchDownload()}>
             {t('uploads.batchDownload', { count: selectedItems.length })}
           </Button>
         </div>
@@ -275,7 +263,7 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
               key={item.itemId}
               projectId={projectId}
               item={item}
-              selection={live.length > 1 && live.includes(item) && (
+              selection={live.includes(item) && (
                 <Checkbox
                   aria-label={t('uploads.select', { name: item.rootName })}
                   checked={selected.includes(item.itemId)}
@@ -283,7 +271,6 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
                   onChange={(event) => setSelected((current) => event.target.checked
                     ? [...current, item.itemId]
                     : current.filter((id) => id !== item.itemId))}
-                  style={{ marginInlineEnd: 8 }}
                 />
               )}
               canWithdraw={false}

@@ -154,6 +154,15 @@ describe('Download and withdrawal', () => {
     await waitFor(() => expect(clicked).toEqual([`/api/projects/p1/uploads/${api.uploads[0]!.itemId}/download`]))
   })
 
+  it('downloads one checked attachment as the original without a batch request', async () => {
+    const { api, user, drawer } = await uploaded()
+    const region = attachments(drawer)
+    await user.click(await region.findByRole('checkbox'))
+    await user.click(region.getByRole('button', { name: 'Download selected (1)' }))
+    await waitFor(() => expect(clicked).toEqual([`/api/projects/p1/uploads/${api.uploads[0]!.itemId}/download`]))
+    expect(api.calls.some(c => c.url.includes('batch-download'))).toBe(false)
+  })
+
   it('lists the files of a folder with a download for each and marks empty folders', async () => {
     const { api, user, drawer } = await openDrawer()
     await user.upload(within(drawer).getByLabelText('Add folder'), [relative(new File(['1'], 'a.txt'), 'raw/sub/a.txt')])

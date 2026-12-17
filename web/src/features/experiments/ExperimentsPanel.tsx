@@ -1,5 +1,4 @@
 import { Button, Select, Table } from 'antd'
-import { ActionMenu, MenuIcon, useContextMenu } from '../../app/ContextMenu.tsx'
 import { useTableOverflow } from '../../app/TableOverflow.tsx'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useListMotion } from '../../app/motion.ts'
@@ -40,23 +39,27 @@ const pollIntervalMs = 20_000
 const pageSize = 25
 
 type LedgerColumn = 'vehicle' | 'name' | 'date' | 'executor' | 'battery' | 'validity' | 'files' | 'comment'
-const ledgerWidths: Record<LedgerColumn, number> = { vehicle: 190, name: 180, date: 120, executor: 140, battery: 140, validity: 120, files: 90, comment: 210 }
+const ledgerWidths: Record<LedgerColumn, number> = { vehicle: 190, name: 260, date: 120, executor: 140, battery: 140, validity: 120, files: 90, comment: 210 }
+
+const ledgerLimits: Record<LedgerColumn, [number, number]> = {
+  vehicle: [120, 320], name: [180, 480], date: [120, 180], executor: [110, 240],
+  battery: [120, 320], validity: [110, 160], files: [80, 120], comment: [140, 480],
+}
 
 // Project ledger, with the legacy test scope retained for existing links and registration.
 export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: string; test?: TestDefinition; canRegister: boolean }) {
   const categoryId = test?.categoryId
   const testId = test?.id
   const { t } = useI18n()
-  const contextMenu = useContextMenu()
   const [link, setLink] = useSearchParams()
   const linkedId = link.get('test')
   const { state: team } = useTeam()
   const me = team.status === 'ready' ? team.team : undefined
   const [filters, setFilters] = useState<ExperimentFilters>(noFilters)
   const [page, setPage] = useState(1)
-  const [sort, setSort] = useState<SortState<LedgerColumn>>()
-  const columns = useResizableColumns('ledger', ledgerWidths)
-  const viewKey = `ledger/${projectId}/${categoryId}/${testId}/${page}/${JSON.stringify(filters)}/${sort?.key ?? ''}${sort?.order ?? ''}`
+  const [sort, setSort] = useState<SortState<LedgerColumn>>({ key: 'date', order: 'descend' })
+  const columns = useResizableColumns('ledger', ledgerWidths, ledgerLimits)
+  const viewKey = `ledger/${projectId}/${categoryId}/${testId}/${page}/${JSON.stringify(filters)}/${sort.key}${sort.order}`
   const cached = readViewCache<{ items: Experiment[]; total: number; stale: boolean }>(viewKey)
   const [items, setItems] = useState<Experiment[]>(cached?.items ?? [])
   const [total, setTotal] = useState(cached?.total ?? 0)
@@ -90,7 +93,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   }
   const regionRef = useRef<HTMLDivElement>(null)
   useTableOverflow(regionRef, items)
-  const listIntent = useListMotion(regionRef, `${projectId}/${categoryId}/${testId}/${page}`)
+  const listIntent = useListMotion(regionRef, `${projectId}/${categoryId}/${testId}/${page}`, `${sort.key}${sort.order}`)
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
@@ -182,15 +185,15 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
     setPage(1)
   }
   const active = Boolean(filters.validity)
-  const changeSort = (key: LedgerColumn) => {
-    setSort((current) => nextSort(current, key))
+  const changeSort = () => {
+    setSort((current) => nextSort(current, 'date'))
     setPage(1)
   }
   const column = (key: LedgerColumn, label: string) => ({
     key,
-    title: <SortHeader label={label} order={sort?.key === key ? sort.order : undefined} onSort={() => changeSort(key)} onNudge={(delta) => columns.nudge(key, delta)} />,
+    title: <SortHeader label={label} order={sort.key === key ? sort.order : undefined} onSort={key === 'date' ? changeSort : undefined} onNudge={(delta) => columns.nudge(key, delta)} />,
     width: columns.width(key),
-    onHeaderCell: () => headerCell(columns.resize(key), sort?.key === key ? sort.order : undefined),
+    onHeaderCell: () => headerCell(columns.resize(key), sort.key === key ? sort.order : undefined),
   })
   const open = opened
   const editing = typeof form === 'object' ? form : undefined
@@ -226,17 +229,11 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
     }
   }
 
-  const recordActions = (row: Experiment) => [
-    { key: 'open', icon: <MenuIcon action="open" />, label: t('resources.openRecord'), onClick: () => openRecord(row) },
-    { key: 'edit', icon: <MenuIcon action="edit" />, disabled: !canRegister, label: <>{t('ledger.edit')}…{!canRegister && <small className="disabled-reason">{t('menu.archivedReason')}</small>}</>, onClick: () => { setOpened(row); setForm(row) } },
-    ...(isAdmin && !me?.offline && row.version > 0 ? [{ key: 'recycle', icon: <MenuIcon action="delete" />, danger: true, label: t('recycle.move') + '…', onClick: () => { setOpened(row); setRecycle({ recordId: row.id, projectId, name: row.name, version: row.version }) } }] : []),
-  ]
-
   return (
     <div className="ledger-panel">
       <div className="ledger-toolbar">
         <h2>{t('project.registration')} <span className="search-count" role="status"><RollingText format={(n) => t('ledger.count', { count: n })} values={[total]} /></span>{updating && <span className="updating-note" role="status">{t('common.updating')}</span>}</h2>
-        <Select aria-label={t('ledger.col.validity')} style={{ minWidth: 140 }} value={filters.validity} onChange={(validity: Validity | '') => change({ validity })} options={[{ value: '', label: t('ledger.col.validity') }, ...(Object.keys(validityText) as Validity[]).map(v => ({ value: v, label: t(validityText[v]) }))]} />
+        <Select aria-label={t('ledger.col.validity')} style={{ minWidth: 140 }} value={filters.validity} onChange={(validity: Validity | '') => change({ validity })} options={[{ value: '', label: t('ledger.all') }, ...(Object.keys(validityText) as Validity[]).map(v => ({ value: v, label: t(validityText[v]) }))]} />
         <Button type="primary" disabled={!canRegister} onClick={openRegistration}>{t('ledger.register')}</Button>
       </div>
       {notice && (
@@ -253,7 +250,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
       {linkFailure && <Alert type="error" title={t(linkFailure)} role="alert" />}
       {stale && <Alert type="warning" showIcon title={t('ledger.staleNote')} style={{ margin: '12px 0' }} />}
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ margin: '12px 0' }} />}
-      <div ref={regionRef} role="region" aria-label={t('project.registration')} aria-busy={loading} tabIndex={0} style={{ overflowX: 'auto', position: 'relative' }}>
+      <div ref={regionRef} role="region" aria-label={t('project.registration')} aria-busy={loading} tabIndex={0} style={{ position: 'relative' }}>
         <Table<Experiment>
           className="data-table"
           tableLayout="fixed"
@@ -261,7 +258,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
           scroll={{ x: columns.total(Object.keys(ledgerWidths)) }}
           rowKey="id"
           rowClassName={(row, index) => [index % 2 ? 'row-alt' : '', row.id === open?.id ? 'row-open' : ''].filter(Boolean).join(' ')}
-          onRow={(row) => ({ tabIndex: 0, 'aria-current': row.id === open?.id ? true : undefined, onContextMenu: (event) => contextMenu.show(event, recordActions(row)) })}
+          onRow={(row) => ({ tabIndex: 0, 'aria-current': row.id === open?.id ? true : undefined })}
           dataSource={items}
           pagination={{ current: page, pageSize, total, showSizeChanger: false, hideOnSinglePage: true, onChange: setPage }}
           locale={{ emptyText: (
@@ -277,8 +274,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               ...column('name', t('ledger.col.name')), dataIndex: 'name',
               render: (name: string, row) => (
                 <>
-                  <button type="button" className="link-button" onClick={() => openRecord(row)}>{name}</button>
-                  <ActionMenu items={recordActions(row)}><Button type="text" size="small" aria-label={t('files.actions') + ': ' + name}>···</Button></ActionMenu>
+                  <button type="button" className="link-button record-name" onClick={() => openRecord(row)}>{name}</button>
                   {row.syncState !== 'synced' && <div className="upload-meta">{syncText(row)}</div>}
                 </>
               ),
@@ -321,7 +317,6 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         />
       </div>
 
-      {contextMenu.popup}
       <ExperimentDrawer
         experiment={editing ?? open}
         initialTab={initialTab}

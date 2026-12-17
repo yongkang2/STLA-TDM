@@ -24,16 +24,24 @@ export function NavigationHighlight() {
       highlight.style.height = `${box.height}px`
     }
 
+    let settle = 0
     const mutations = new MutationObserver(update)
     mutations.observe(navigation, {
       subtree: true, childList: true, attributes: true,
       attributeFilter: ['aria-current', 'data-nav-active', 'hidden', 'popover'],
     })
-    const resize = new ResizeObserver(update)
+    const resize = new ResizeObserver(() => {
+      // While the sidebar width animates, the highlight must follow every frame instead of easing behind it.
+      highlight.dataset.tracking = ''
+      window.clearTimeout(settle)
+      settle = window.setTimeout(() => delete highlight.dataset.tracking, 120)
+      update()
+    })
     resize.observe(navigation)
     navigation.addEventListener('scroll', update, true)
     update()
     return () => {
+      window.clearTimeout(settle)
       resize.disconnect()
       mutations.disconnect()
       navigation.removeEventListener('scroll', update, true)

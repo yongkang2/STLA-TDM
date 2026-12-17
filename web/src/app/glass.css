@@ -1,12 +1,56 @@
+.topbar .toolbar-material {
+  display: none;
+}
+
+/* One backdrop pass. Keep the header and its controls outside the optical layer. */
+@supports (backdrop-filter: blur(1px)) {
+  @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
+    .prototype-workspace .topbar.glass-surface {
+      background: transparent;
+      backdrop-filter: none;
+    }
+
+    .topbar .toolbar-material {
+      display: block;
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      border-radius: inherit;
+      --lg-glass: rgb(249 252 255 / 37%);
+      --lg-blur: 5px;
+      --lg-saturate: 1.25;
+      --lg-drop: transparent;
+      --lg-edge: transparent;
+      --lg-filter: saturate(var(--lg-saturate));
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .topbar .toolbar-material { transition: background-color 140ms ease-out; }
+    }
+
+    .topbar[data-scrolled] .toolbar-material {
+      --lg-glass: rgb(249 252 255 / 79%);
+    }
+  }
+}
+
 :root {
-  --glass-wash: linear-gradient(148deg, #ffffff36, #f7fbff26 43%, #e7f1fa33 76%, #ffffff30);
+  --panel-shadow: 0 1px 3px #142d5010, 0 12px 32px -18px #213c642e;
+  --panel-border: #d7e0ed;
+  --panel-bg: #fff;
+  --pane-bg: #f7f9fd;
+  --control-track: #dfe6f0;
+  --control-thumb-shadow: 0 1px 2px #1c355522, 0 2px 5px #1c355515;
+  --focus-halo: 0 0 0 3px #366bc82e;
+  --glass-wash: linear-gradient(148deg, #ffffff94, #f7fbff66 43%, #e7f1fa50 76%, #ffffff80);
   --glass-glint:
     radial-gradient(ellipse 26% 3px at 28% 0%, #ffffff73, transparent),
     radial-gradient(ellipse 3px 19% at 0% 22%, #ffffff38, transparent);
   --glass-edge: inset 0 0 0 1px #506f8c19;
   /* VD-130: approved B material, independent of the existing dark edge and lift. */
   --glass-highlight: inset 0 0 0 1px #ffffff70;
-  --glass-lift: 0 3px 7px -4px #253f5b35, 0 19px 34px -14px #29415f45, 0 35px 65px -32px #3b536a2e;
+  --glass-lift: 0 2px 6px #2039590f, 0 18px 46px -12px #21385738;
   --glass-filter: blur(6px) saturate(110%);
   --glass-tint: #e6f0faa6;
   --glass-l2-tint: #e6f0fa8c;
@@ -58,18 +102,20 @@ button.glass-button:hover:not(:disabled) {
 
 button.glass-button-primary {
   min-height: 2.75rem;
-  background: #243882;
+  background: linear-gradient(#324c9e, #243882);
+  box-shadow: inset 0 1px #ffffff42, 0 2px 5px #162a5624;
+  border-radius: 12px;
   color: white;
   font-weight: 600;
 }
 
 button.glass-button-primary:hover:not(:disabled) {
-  background: #33479a;
+  background: linear-gradient(#3b56ad, #2a418e);
   color: white;
 }
 
 button.glass-button:disabled {
-  opacity: 0.55;
+  opacity: 0.65;
   cursor: default;
 }
 
@@ -87,6 +133,13 @@ button.glass-button:disabled {
     scale: 0.956;
     transition-duration: var(--feedback-duration), 70ms;
     transition-timing-function: ease, cubic-bezier(.5, 1, .89, 1);
+  }
+}
+
+@media (forced-colors: none) {
+  button.glass-button-primary:active:not(:disabled) {
+    background: #192d70;
+    box-shadow: inset 0 1px 3px #0f204455;
   }
 }
 

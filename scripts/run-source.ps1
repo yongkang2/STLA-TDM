@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$NoBrowser,
+    [switch]$Fast,
     [switch]$Stop,
     [string]$ProfileDir = (Join-Path $env:LOCALAPPDATA 'STLA-TDM'),
     [switch]$Worker
@@ -133,13 +134,33 @@ function Invoke-PreviewWorker {
         $env:NO_COLOR = '1'
         $backendLog = Join-Path $logs 'backend.log'
         $frontendLog = Join-Path $logs 'frontend.log'
-        $backendArgs = @('watch', '--project', ('"' + (Join-Path $repo 'server\StlaTdm.Api.csproj') + '"'),
-            'run', '--no-launch-profile', '--', "--Kestrel:Endpoints:Http:Url=$backendUrl",
+        $serviceArgs = @("--Kestrel:Endpoints:Http:Url=$backendUrl",
             ('"--Storage:ProfileDir=' + $profile + '"'), '--Launch:OpenBrowser=false', '--Launch:CreateDesktopShortcut=false')
+        if ($Fast) {
+            $output = Join-Path $env:ArtifactsPath 'preview'
+            $dll = Join-Path $output 'StlaTdm.Api.dll'
+            $stamp = Join-Path $output 'source.sha256'
+            $fingerprint = & node.exe scripts/preview-hash.mjs
+            if ($LASTEXITCODE -ne 0 -or -not $fingerprint) { throw 'Could not check the preview inputs.' }
+            if (-not (Test-Path $dll) -or -not (Test-Path "$output\wwwroot\index.html") -or
+                -not (Test-Path $stamp) -or (Get-Content $stamp -Raw).Trim() -ne $fingerprint) {
+                if (Test-Path $stamp) { Remove-Item -LiteralPath $stamp }
+                & $environment.Dotnet build server/StlaTdm.Api.csproj -c Release --output $output -p:UseAppHost=false
+                if ($LASTEXITCODE -ne 0) { throw 'API build failed.' }
+                & npm.cmd --prefix web run build -- --outDir "$output\wwwroot"
+                if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
+                Set-Content $stamp $fingerprint -Encoding ASCII
+            } else { Write-Host 'Reusing the fast preview build.' }
+            $backendArgs = @(('"' + $dll + '"')) + $serviceArgs
+        } else {
+            $backendArgs = @('watch', '--project', ('"' + (Join-Path $repo 'server\StlaTdm.Api.csproj') + '"'),
+                'run', '--no-launch-profile', '--') + $serviceArgs
+        }
         $children += Start-Process $environment.Dotnet -ArgumentList $backendArgs -WorkingDirectory $repo -WindowStyle Hidden -PassThru -RedirectStandardOutput $backendLog -RedirectStandardError (Join-Path $logs 'backend.err.log')
-        $vite = Join-Path $web 'node_modules\vite\bin\vite.js'
-        $children += Start-Process 'node.exe' -ArgumentList @('"' + $vite + '"', '--host', '127.0.0.1', '--port', '5184', '--clearScreen', 'false') -WorkingDirectory $web -WindowStyle Hidden -PassThru -RedirectStandardOutput $frontendLog -RedirectStandardError (Join-Path $logs 'frontend.err.log')
-
+        if (-not $Fast) {
+            $vite = Join-Path $web 'node_modules\vite\bin\vite.js'
+            $children += Start-Process 'node.exe' -ArgumentList @('"' + $vite + '"', '--host', '127.0.0.1', '--port', '5184', '--clearScreen', 'false') -WorkingDirectory $web -WindowStyle Hidden -PassThru -RedirectStandardOutput $frontendLog -RedirectStandardError (Join-Path $logs 'frontend.err.log')
+        }
         $deadline = [DateTime]::UtcNow.AddMinutes(2)
         $url = $null
         while (-not $stopEvent.WaitOne(250)) {
@@ -147,9 +168,14 @@ function Invoke-PreviewWorker {
                 if ($child.HasExited) { throw "A development process exited ($($child.ExitCode)). See $logs." }
             }
             if ($url) { continue }
-            $localUrl = Select-String -LiteralPath $frontendLog -Pattern 'Local:\s+(http://127\.0\.0\.1:\d+)/' | Select-Object -First 1
-            if ($localUrl -and (Select-String -LiteralPath $backendLog -SimpleMatch "Now listening on: $backendUrl" -Quiet)) {
+            if ([DateTime]::UtcNow -ge $deadline) { throw "Preview did not start. See $logs." }
+            $candidate = $backendUrl
+            if (-not $Fast) {
+                $localUrl = Select-String -LiteralPath $frontendLog -Pattern 'Local:\s+(http://127\.0\.0\.1:\d+)/' | Select-Object -First 1
+                if (-not $localUrl) { continue }
                 $candidate = $localUrl.Matches[0].Groups[1].Value
+            }
+            if ($Fast -or (Select-String -LiteralPath $backendLog -SimpleMatch "Now listening on: $backendUrl" -Quiet)) {
                 if (Test-Preview $candidate) {
                     Set-Content -LiteralPath "$urlFile.tmp" -Value $candidate -Encoding ASCII
                     Move-Item -LiteralPath "$urlFile.tmp" -Destination $urlFile -Force
@@ -157,7 +183,6 @@ function Invoke-PreviewWorker {
                     Write-Host "Ready: $url (API: $backendUrl)"
                 }
             }
-            if (-not $url -and [DateTime]::UtcNow -ge $deadline) { throw "Preview did not start. See $logs." }
         }
     } finally {
         $stopEvent.Dispose()
@@ -232,6 +257,7 @@ try {
         $workerArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $PSCommandPath + '"'),
             '-Worker', '-ProfileDir', ('"' + $profile + '"'))
         $workerInput = Join-Path $logs 'launcher.stdin'
+        if ($Fast) { $workerArgs += '-Fast' }
         [IO.File]::WriteAllText($workerInput, '')
         $process = Start-Process $powershell -ArgumentList $workerArgs -WorkingDirectory $repo -WindowStyle Hidden -PassThru -RedirectStandardInput $workerInput -RedirectStandardOutput (Join-Path $logs 'launcher.log') -RedirectStandardError $launcherError
         # Keep launches serialized until the worker publishes its process identity.

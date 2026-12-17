@@ -2,7 +2,9 @@ import { Button } from 'antd'
 import { useState, type ReactNode } from 'react'
 import { Highlight } from '../../app/Highlight.tsx'
 import { errorMessageKey } from '../../api/errorMessages.ts'
-import { downloadUrl, listUploadEntries, type UploadEntry, type UploadItem } from '../../api/uploads.ts'
+import { MiddleName } from '../../app/TableColumns.tsx'
+import { downloadItems } from './download.ts'
+import { listUploadEntries, type UploadEntry, type UploadItem } from '../../api/uploads.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { formatBytes } from './collect.ts'
@@ -39,13 +41,7 @@ export function UploadItemRow({ projectId, item, selection, location, matches, q
   const download = async (path?: string) => {
     onFailure(undefined)
     try {
-      await listUploadEntries(projectId, item.itemId)
-      const link = document.createElement('a')
-      link.href = downloadUrl(projectId, item.itemId, path)
-      link.download = ''
-      document.body.append(link)
-      link.click()
-      link.remove()
+      await downloadItems(projectId, [item], path)
     } catch (error) {
       onFailure(t(errorMessageKey(error)))
       onChanged()
@@ -65,35 +61,42 @@ export function UploadItemRow({ projectId, item, selection, location, matches, q
     }
   }
 
-  const summary =
-    item.state === 'published'
-      ? `${formatBytes(item.byteSize)} · ${t('uploads.entries', { count: item.entryCount })} · ${item.uploadedByName} · ${format(item.uploadedAt)}`
-      : `${formatBytes(item.byteSize)} · ${t('uploads.entries', { count: item.entryCount })}`
+  const summary = [
+    formatBytes(item.byteSize),
+    item.kind === 'directory' && t('uploads.entries', { count: item.entryCount }),
+    item.state === 'published' && item.uploadedByName,
+    item.state === 'published' && format(item.uploadedAt),
+  ].filter(Boolean).join(' · ')
 
   return (
-    <li className={item.withdrawn ? 'upload-withdrawn' : undefined}>
-      <div className="upload-name">
-        {selection}
-        {query ? <Highlight text={item.rootName} query={query} /> : item.rootName}
-        {item.kind === 'directory' && <span className="upload-tag">{t('uploads.folder')}</span>}
-      </div>
-      {location && <div className="upload-meta">{t('resources.inFolder', { name: location })}</div>}
-      <div className="upload-meta">{summary}</div>
-      {matches?.map((path) => (
-        <div className="upload-meta" key={path}>
-          {t('resources.matchedFile', { path })}
+    <li className="upload-item" data-withdrawn={item.withdrawn || undefined}>
+      {selection}
+      <svg className="upload-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round">
+        <path d={item.kind === 'directory' ? 'M3 7h6l2 2h10v11H3z' : 'M6 3h8l5 5v13H6z M14 3v6h5'} />
+      </svg>
+      <div className="upload-info">
+        <div className="upload-name">
+          {query ? <Highlight text={item.rootName} query={query} /> : <MiddleName name={item.rootName} />}
+          {item.kind === 'directory' && <span className="upload-tag">{t('uploads.folder')}</span>}
         </div>
-      ))}
-      {item.state !== 'published' && <div className="upload-meta">{t(`uploads.state.${item.state}` as MessageKey)}</div>}
-      {item.withdrawn && (
-        <div className="upload-meta">{t('uploads.withdrawnBy', { name: item.withdrawnByName ?? '', time: item.withdrawnAt ? format(item.withdrawnAt) : '' })}</div>
-      )}
-      {item.withdrawalPending && <div className="upload-meta">{t('uploads.withdrawalPending')}</div>}
-      {item.comment && <div className="upload-comment">{item.comment}</div>}
-      {extra}
+        {location && <div className="upload-meta">{t('resources.inFolder', { name: location })}</div>}
+        <div className="upload-meta">{summary}</div>
+        {matches?.map((path) => (
+          <div className="upload-meta" key={path}>
+            {t('resources.matchedFile', { path })}
+          </div>
+        ))}
+        {item.state !== 'published' && <div className="upload-meta">{t(`uploads.state.${item.state}` as MessageKey)}</div>}
+        {item.withdrawn && (
+          <div className="upload-meta">{t('uploads.withdrawnBy', { name: item.withdrawnByName ?? '', time: item.withdrawnAt ? format(item.withdrawnAt) : '' })}</div>
+        )}
+        {item.withdrawalPending && <div className="upload-meta">{t('uploads.withdrawalPending')}</div>}
+        {item.comment && <div className="upload-comment">{item.comment}</div>}
+        {extra}
+      </div>
 
       {live && (
-        <div className="setup-actions">
+        <div className="upload-actions">
           <Button size="small" onClick={() => void download()}>
             {item.kind === 'directory' ? t('uploads.downloadZip') : t('uploads.download')}
           </Button>

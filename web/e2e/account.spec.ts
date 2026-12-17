@@ -103,7 +103,7 @@ test('glass account forms fit both widths and languages and honor reduced motion
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/login')
     const capture = async (name: string) => {
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
       for (const input of await page.locator('.login-field input').all()) {
         await expect(input).toHaveCSS('border-top-left-radius', '10px')
         expect(await input.evaluate((field: HTMLInputElement) =>

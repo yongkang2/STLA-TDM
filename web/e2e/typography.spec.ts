@@ -114,13 +114,9 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
     return { width: style.width, height: style.height, top: target.top, right: target.right }
   })
   expect(hit).toEqual({ width: '30px', height: '30px', top: '-3px', right: '-3px' })
-  await page.getByRole('button', { name: 'File actions: Alpha' }).click()
-  const actions = await page.getByRole('menuitem').allTextContents()
-  expect(actions).toEqual(['Open record', 'Edit…', 'Move to recycle bin…'])
-  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'File actions: Alpha' })).toHaveCount(0)
   await region.locator('tr[data-row-key]').click({ button: 'right' })
-  await expect(page.getByRole('menuitem')).toHaveText(actions)
-  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menuitem')).toHaveCount(0)
 
   // B10: approved B changes material only; the existing sticky layout and motion stay intact.
   await page.setViewportSize({ width: 1440, height: 1000 })
@@ -131,7 +127,8 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   }))
   expect(material).toHaveLength(2)
   for (const surface of material) expect(surface.edge).toContain('rgba(255, 255, 255, 0.44) 0px 0px 0px 1px inset')
-  expect(material.map((surface) => surface.filter).sort()).toEqual(['blur(1.5px) saturate(1.25)', 'blur(10px) saturate(1.25)'].sort())
+  expect(material.map((surface) => surface.filter).sort()).toEqual(['blur(10px) saturate(1.25)', 'none'])
+  await expect(page.locator('.topbar .toolbar-material')).toHaveCSS('backdrop-filter', /^blur\(5px\).*saturate\(1\.25\)$/)
   const headers = await region.locator('thead th').evaluateAll((cells) => cells.map((el) => {
     const style = getComputedStyle(el)
     return { filter: style.backdropFilter, background: style.backgroundColor, position: style.position, color: style.color }

@@ -79,7 +79,10 @@ describe('Workspace shell', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Account menu' }))
     expect(screen.queryByRole('menuitem', { name: 'Team approval' })).toBeNull()
-    await user.click(screen.getByRole('menuitem', { name: 'Shared drive' }))
+    expect(screen.queryByRole('menuitem', { name: 'Shared drive' })).toBeNull()
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Settings' }))
+    await user.click(await screen.findByRole('tab', { name: 'Shared drive' }))
     expect(await within(await screen.findByRole('dialog')).findByText('Z:\\TDM')).toBeTruthy()
     expect(document.querySelector('header')?.textContent).toContain('byd01')
   })
@@ -144,8 +147,8 @@ describe('Workspace replacement boundaries', () => {
     const menu = await screen.findByRole('menu')
     expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual(
       locale === 'en-US'
-        ? ['Settings', ...(role === 'admin' ? ['Team approval'] : []), 'Shared drive', 'Sign out']
-        : ['设置', ...(role === 'admin' ? ['团队审批'] : []), '共享盘', '退出登录'])
+        ? [...(role === 'admin' ? ['Team approval'] : []), 'Sign out']
+        : [...(role === 'admin' ? ['团队审批'] : []), '退出登录'])
   })
   it.each(['/experiments/p1/import', '/experiments/p1/c1/t1/import', '/experiments/p1/c1/t1'])('resolves the old page %s without reviving its controls', async path => {
     mount(path)

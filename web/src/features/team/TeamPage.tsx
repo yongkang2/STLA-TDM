@@ -1,6 +1,6 @@
 import { Input, Select, Tabs } from 'antd'
 import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { LayerModal } from '../../app/Layers.tsx'
 import {
@@ -89,6 +89,8 @@ export function TeamPage() {
   const [enabled, setEnabled] = useState(true)
   const [reason, setReason] = useState('')
   const [confirmed, setConfirmed] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchButton = useRef<HTMLButtonElement>(null)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
@@ -201,16 +203,30 @@ export function TeamPage() {
         <button className="glass-button" type="button" onClick={reload}>{t('common.retry')}</button>
       </div>}
       {loading && <LoadingSkeleton />}
-      <Tabs className="team-tabs" defaultActiveKey="members" items={[
+      <Tabs className="team-tabs" animated={{ inkBar: true, tabPane: false }} defaultActiveKey="members" items={[
         {
           key: 'members',
           label: t('team.membersDevices'),
           children: <>
             <div className="team-roster-toolbar">
-              <Input type="search" aria-label={t('team.member.search')} placeholder={t('team.member.search')}
-                prefix={<svg className="team-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5" /><path d="m12 12 4 4" /></svg>}
-                value={query} onChange={(event) => setQuery(event.target.value)} />
               {!loading && <span>{t('team.roster.summary', { count: filtered.length, devices: filtered.reduce((sum, member) => sum + effectiveDevices(member), 0) })}</span>}
+              <div className="team-search" data-open={searchOpen || undefined}>
+                <button type="button" className="glass-button icon" aria-label={t('team.member.search')}
+                  ref={searchButton} aria-expanded={searchOpen} onClick={() => setSearchOpen(true)}>
+                  <svg className="team-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5" /><path d="m12 12 4 4" /></svg>
+                </button>
+                {searchOpen && <Input type="search" autoFocus allowClear aria-label={t('team.member.search')}
+                  placeholder={t('team.member.search')} value={query} onChange={event => setQuery(event.target.value)}
+                  onBlur={() => { if (!query) setSearchOpen(false) }}
+                  onKeyDown={event => {
+                    if (event.key !== 'Escape') return
+                    if (query) setQuery('')
+                    else {
+                      setSearchOpen(false)
+                      requestAnimationFrame(() => searchButton.current?.focus())
+                    }
+                  }} />}
+              </div>
             </div>
             <div className="team-card team-roster">
               <div aria-hidden="true" className="team-roster-row team-roster-head">

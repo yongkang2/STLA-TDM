@@ -34,12 +34,12 @@ Administrators can remove regular members with a reason and explicit confirmatio
 | Feature | Requirement | Acceptance |
 | --- | --- | --- |
 | Accounts and devices | Preserve sign-in, registration, remember login, approval and revocation. | AC01, AC02 |
-| Overview | Full month calendar, keyboard day navigation, daily activity, project filter and project cards with description, counts and last update. | AC03, AC07, AC17 |
+| Overview | Full month calendar with direct month and year selection, keyboard day navigation, daily activity, project filter and project cards with description, counts and last update. | AC03, AC07, AC17 |
 | Projects | Approved members can create projects from the sidebar or Overview with a required name, optional description and project icon. Online administrators can edit all three fields together on an active project with one version check. Existing projects default to the folder icon. Archived projects remain listed. Project pages offer Test records, Project files and one unified search. | AC03 |
 | Test records | Only vehicle identifier and test name required; save without files, supplement later. Expose validity filter and server paging. | AC04, AC07 |
 | Editing and validity | Any approved member edits basic information; only the submitter judges validity. Record history shows operator, time and before/after values. | AC05, AC12, AC13 |
 | Project files | Browse nested folders and manage them in the left pane. The right pane shows the selected folder's files or the project-wide file summary. Add files or drop onto a writable folder's file pane to upload. The summary requires a destination for Add files and prompts for a folder on drop. Move, download, retry and record links use the existing IDs and operations. | AC08, AC11 |
-| Test data folder | One deterministic root folder per project. Unplaced record originals appear here without storage migration. Rename permitted; move, archive and nesting of this folder refused. | AC08, AC13 |
+| Test data folder | One deterministic root folder per project, kept on disk for record originals and hidden in the interface. Move, archive and nesting of this folder refused. | AC08, AC13 |
 | Project search | Search vehicle identifier, test name and file name; show grouped results in the page. | AC07 |
 | Offline work | Preserve local drafts, recovery, retry identities, sync and lock handling. | AC10 |
 | Recycle and restore | Online administrators recycle and restore projects and published records; permanent deletion is deferred. | AC18 |
@@ -57,7 +57,7 @@ Closing a record form with unsaved changes offers a choice to continue editing o
 
 ### 3.3 Uploading and Browsing Project Files
 
-Choose Project files, select a folder and upload materials. Create nested subfolders, rename the current folder, or use a file's Move to… and Download menu. Moving an original retains its owning record and original bytes. Record uploads first appear in Test data until placed elsewhere. Existing projects gain that folder on the first online writable Project files open. Archived projects are readable/downloadable and offer no writes.
+Choose Project files, select a folder and upload materials. Create nested subfolders, rename the current folder, or use a file's Move to… and Download menu. Moving an original retains its owning record and original bytes. The Test data folder still exists on disk for record originals, but the interface hides it: Project files shows only user-placed materials, and record uploads stay with their record. Existing projects gain that folder on the first online writable Project files open. Archived projects are readable/downloadable and offer no writes.
 
 ### 3.4 Offline Field Registration
 
@@ -157,7 +157,7 @@ A **Project**'s materials, organized in **Project folders**. Together with **Tes
 _Avoid_: Project Resources
 
 **Test data folder (试验数据)**:
-The **Project folder** that every **Project** has from the start, where a **Test record**'s uploaded originals first appear in **Project files**. It can be renamed like any folder, and its originals can be moved to other folders while they still belong to their **Test record**.
+The **Project folder** that every **Project** has from the start, where a **Test record**'s uploaded originals are stored. The interface hides it from **Project files**, so originals are reached through their **Test record**.
 _Avoid_: Record originals view, date folder
 
 **Test category**:
@@ -211,9 +211,9 @@ When domain-modeling resolves a term, update `docs/PRD.md#glossary`. Keep implem
 | Folder move | None; files still have Move to… |
 | Organization-history panel | None; record history remains |
 | Virtual record-originals view | Deterministic Test data folder plus record backlinks |
-| Permanent shared-status control and top account controls | Account settings menu, shared-folder dialog and unavailable-drive banner |
+| Permanent shared-status control and top account controls | Settings gear, Shared drive pane and unavailable-drive banner |
 
-The Test data folder is created through existing folder-create publication for new projects and backfilled on the first writable online Project files open for existing projects. Unplaced record originals are projected into it without changing storage or record ownership. The folder can be renamed but not moved, nested or archived. Ordinary materials may be uploaded there; collision checks include unplaced originals.
+The Test data folder is created through existing folder-create publication for new projects and backfilled on the first writable online Project files open for existing projects. Unplaced record originals are projected into it without changing storage or record ownership. The folder can be renamed through the API but not moved, nested or archived; the interface hides it. Ordinary materials may be uploaded there; collision checks include unplaced originals.
 
 Account sign-in/registration, device approval, shared-folder setup/monitoring, roster and project locks, outbox, sync and recovery retain their contracts. Removed browser features' server endpoints, reducers, receipt formats and storage remain available. Company two-computer/SMB and deployment acceptance are outside this implementation scope.
 

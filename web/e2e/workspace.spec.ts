@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 
 const operation = () => randomUUID().replaceAll('-', '')
 
@@ -37,7 +37,13 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     await checkNavigation(page, project.id, width)
     await expect(page.locator('.topbar')).toHaveCSS('min-height', '51px')
     await expect(page.locator('.topbar')).toHaveCSS('border-top-left-radius', '21px')
-    await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', 'blur(1.5px) saturate(1.25)')
+    await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', 'none')
+    const material = page.locator('.topbar .toolbar-material')
+    await expect(material).toHaveCount(1)
+    await expect(material).toBeVisible()
+    await expect(material).toHaveAttribute('aria-hidden', 'true')
+    await expect(material).toHaveCSS('pointer-events', 'none')
+    await expect(material).toHaveCSS('backdrop-filter', /^blur\(5px\).*saturate\(1\.25\)$/)
     if (width === 1440) {
       await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'blur(10px) saturate(1.25)')
       for (const selector of ['.calendar-card']) {
@@ -46,14 +52,17 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
       await expect(page.locator('.account-avatar')).toHaveCSS('background-color', 'rgb(214, 227, 242)')
       await expect(page.locator('.account-avatar')).toHaveCSS('border-top-left-radius', '10px')
       await page.emulateMedia({ contrast: 'more' })
+      await expect(material).toBeHidden()
       await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'blur(10px) saturate(1.25)')
-       await page.emulateMedia({ contrast: 'no-preference', forcedColors: 'active' })
+      await page.emulateMedia({ contrast: 'no-preference', forcedColors: 'active' })
+      await expect(material).toBeHidden()
       await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'none')
       await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', 'none')
       await page.emulateMedia({ forcedColors: 'none' })
       const cdp = await page.context().newCDPSession(page)
       await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] })
       expect(await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches)).toBe(true)
+      await expect(material).toBeHidden()
       await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'none')
       await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', 'none')
       await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'no-preference' }] })
@@ -64,10 +73,11 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
         [...root.querySelectorAll('*')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
           .map((el) => getComputedStyle(el).color)))])
       expect(glassText.filter((color) => !['rgb(28, 41, 64)', 'rgb(64, 84, 109)', 'rgb(36, 56, 130)', 'rgb(255, 255, 255)'].includes(color))).toEqual([])
-    }    await capture(page, testInfo.outputPath('overview-' + width + '.png'))
+    }
+    await capture(page, testInfo.outputPath('overview-' + width + '.png'))
   }
   await page.setViewportSize({ width: 320, height: 844 })
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   // 200% zoom on a 1440 px window is a 720 px viewport; 390 px only checks overflow.
   for (const [width, height] of [[720, 500], [390, 844]]) {
@@ -101,8 +111,9 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await call('POST', '/api/uploads/' + uploaded + '/complete', {
     entries: [{ path: '', kind: 'file', size: original.length }],
   })
-  const pending = await begin(request, base, csrf, project.id, { folderId: project.testDataFolderId }, 'resume.txt')
-  const failed = await begin(request, base, csrf, project.id, { folderId: project.testDataFolderId }, 'retry.txt')
+  const specs = await (await call('POST', '/api/projects/' + project.id + '/resource-folders', { opId: operation(), name: 'Specs' })).json()
+  const pending = await begin(request, base, csrf, project.id, { folderId: specs.id }, 'resume.txt')
+  const failed = await begin(request, base, csrf, project.id, { folderId: specs.id }, 'retry.txt')
   const incomplete = await request.post('/api/uploads/' + failed + '/complete', {
     headers: { Origin: base, 'X-CSRF-TOKEN': csrf },
     data: { entries: [{ path: '', kind: 'file', size: 10 }] },
@@ -157,7 +168,9 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   }
 
   await page.goto('/resources/' + project.id + '/records')
-  await expect(page).toHaveURL(base + '/resources/' + project.id + '/' + project.testDataFolderId)
+  await expect(page).toHaveURL(base + '/resources/' + project.id)
+  await page.goto('/resources/' + project.id + '/' + specs.id)
+  await expect(page.getByRole('listitem').filter({ hasText: 'resume.txt' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('listitem').filter({ hasText: 'resume.txt' }).getByRole('button', { name: 'Reselect file' })).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'retry.txt' }).getByRole('button', { name: 'Reselect file' })).toBeVisible()
@@ -166,7 +179,7 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
       name: name!, mimeType: 'text/plain', buffer: Buffer.from('resumed original'),
     })
     await expect(page.getByRole('rowheader', { name: name!, exact: true })).toBeVisible()
-    const listed = await (await call('GET', '/api/projects/' + project.id + '/resource-folders/' + project.testDataFolderId + '/uploads')).json()
+    const listed = await (await call('GET', '/api/projects/' + project.id + '/resource-folders/' + specs.id + '/uploads')).json()
     const matches = listed.filter((item: { rootName: string }) => item.rootName === name)
     expect(matches).toHaveLength(1)
     expect(matches[0]).toMatchObject({ itemId: id, state: 'published' })
@@ -177,21 +190,15 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     await checkProject(page)
     await capture(page, testInfo.outputPath('files-' + width + '.png'))
   }
-  await page.getByRole('button', { name: 'File actions: capture.txt', exact: true }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Move…', 'Download'])
-  const downloadReady = page.waitForEvent('download')
-  await page.getByRole('menuitem', { name: 'Download', exact: true }).click()
-  const download = await downloadReady
-  const path = testInfo.outputPath('capture.txt')
-  await download.saveAs(path)
-  expect(await readFile(path)).toEqual(original)
-  await page.getByRole('link', { name: 'Open record', exact: true }).click()
-  await expect(page).toHaveURL(base + '/experiments/' + project.id + '?test=' + record.id)
-  await expect(page.getByRole('dialog').getByRole('tab', { name: 'Record history', exact: true })).toBeVisible()
+  await page.goto('/resources/' + project.id)
+  await expect(page.getByRole('rowheader', { name: 'resume.txt', exact: true })).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: 'capture.txt', exact: true })).toHaveCount(0)
+  await expect(page.getByText('Test data', { exact: true })).toHaveCount(0)
 
   const second = await (await call('POST', '/api/projects', { opId: operation(), name: 'Aero pilot' })).json()
+  const docs = await (await call('POST', '/api/projects/' + second.id + '/resource-folders', { opId: operation(), name: 'Docs' })).json()
   const fileName = 'Overview instructions.txt'
-  const file = await begin(request, base, csrf, second.id, { folderId: second.testDataFolderId }, fileName)
+  const file = await begin(request, base, csrf, second.id, { folderId: docs.id }, fileName)
   await call('PUT', '/api/uploads/' + file + '/files', original)
   await call('POST', '/api/uploads/' + file + '/complete', {
     entries: [{ path: '', kind: 'file', size: original.length }],
@@ -203,6 +210,14 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await expect(activity.getByRole('link', { name: /^Cold start/ })).toBeVisible()
   await expect(activity.getByRole('link', { name: /Overview instructions/ })).toBeVisible()
   await capture(page, testInfo.outputPath('overview-populated-en-1440.png'))
+  const toolbarGlass = page.locator('.topbar .toolbar-material')
+  await expect(toolbarGlass).toHaveCSS('background-color', 'rgba(249, 252, 255, 0.37)')
+  await page.setViewportSize({ width: 1440, height: 480 })
+  await page.evaluate(() => window.scrollTo(0, 120))
+  await expect(toolbarGlass).toHaveCSS('background-color', 'rgba(249, 252, 255, 0.79)')
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(toolbarGlass).toHaveCSS('background-color', 'rgba(249, 252, 255, 0.37)')
+  await page.setViewportSize({ width: 1440, height: 1000 })
   await activity.getByRole('link', { name: /^Cold start/ }).click()
   await expect(page).toHaveURL(base + '/experiments/' + project.id + '?test=' + record.id)
   await expect(page.getByRole('dialog').getByRole('tab', { name: 'Record history' })).toBeVisible()
@@ -213,7 +228,7 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   const cards = page.getByRole('region', { name: 'Projects', exact: true })
   await expect(cards.getByRole('link')).toHaveCount(1)
   await activity.getByRole('link', { name: /Overview instructions/ }).click()
-  await expect(page).toHaveURL(base + '/resources/' + second.id + '/' + second.testDataFolderId)
+  await expect(page).toHaveURL(base + '/resources/' + second.id + '/' + docs.id)
   await expect(page.getByRole('rowheader', { name: fileName })).toBeVisible()
   await page.goto('/overview')
   await page.locator('.calendar-day[aria-current="date"]').press('ArrowRight')
@@ -336,6 +351,10 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   const clipped = () => name.evaluate((label) => label.scrollWidth > label.clientWidth)
   const fullName = page.getByRole('tooltip').filter({ hasText: longName })
   await resize.press('Home')
+  await expect(sidebar.locator('.sidebar-project-actions')).toHaveCount(0)
+  const mark = await sidebar.locator('.brand-mark').boundingBox()
+  const toggle = await sidebar.locator('.sidebar-toggle').boundingBox()
+  expect(mark!.x + mark!.width).toBeLessThan(toggle!.x)
   await expect(name).toHaveCSS('white-space', 'nowrap')
   await expect(name).toHaveCSS('text-overflow', 'ellipsis')
   await expect.poll(clipped).toBe(true)

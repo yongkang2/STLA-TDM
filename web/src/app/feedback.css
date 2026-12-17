@@ -61,4 +61,3 @@
 
 .copy-value { margin-inline-start: 6px; color: var(--link); }
 .layer-actions .revert-changes { margin-inline-end: auto; padding-inline: 0; }
-.calendar-summary { margin: 0 0 var(--space-sm); color: var(--muted); font-size: 0.875rem; }

@@ -139,12 +139,11 @@ describe('Overview', () => {
     expect(await screen.findByRole('heading', { name: 'November 2026' })).toBeTruthy()
   })
 
-  it('summarises the month, keeps day cells free of tooltips, and moves by Home, End, PageUp and PageDown (VD-101, VD-102, VD-104)', async () => {
+  it('keeps day cells free of tooltips, and moves by Home, End, PageUp and PageDown (VD-102, VD-104)', async () => {
     renderAt('/')
     const user = userEvent.setup()
     const today = await dayButton('2026-12-02, 4 changes')
 
-    expect(await screen.findByText('5 changes this month: Registered 2 · Uploaded 2 · Validity changed 1')).toBeTruthy()
     expect(today.hasAttribute('title')).toBe(false)
     expect(document.querySelectorAll('.calendar-day[title], .calendar-day [title]')).toHaveLength(0)
     const tabStops = document.querySelectorAll('.calendar-day[tabindex="0"]')
@@ -159,10 +158,21 @@ describe('Overview', () => {
     await user.keyboard('{PageUp}')
     expect(await screen.findByRole('heading', { name: 'November 2026' })).toBeTruthy()
     expect(document.activeElement?.getAttribute('aria-label')).toBe('2026-11-01, 0 changes')
-    expect(await screen.findByText('1 changes this month: Edited 1')).toBeTruthy()
     await user.keyboard('{PageDown}{PageDown}')
     expect(await screen.findByRole('heading', { name: 'January 2027' })).toBeTruthy()
-    expect(await screen.findByText('No changes this month')).toBeTruthy()
+  })
+
+  it('selects a year and month directly without a monthly summary', async () => {
+    renderAt('/')
+    const user = userEvent.setup()
+    const title = await screen.findByRole('button', { name: 'December 2026' })
+    expect(screen.queryByText(/changes this month/)).toBeNull()
+    await user.click(title)
+    await user.click(title)
+    await user.click(screen.getByRole('button', { name: '2027' }))
+    await user.click(screen.getByRole('button', { name: 'Feb' }))
+    expect(await screen.findByRole('heading', { name: 'February 2027' })).toBeTruthy()
+    expect(await dayButton('2027-02-01, 0 changes')).toBeTruthy()
   })
 
   it('says so when the activity cannot be read, and retries', async () => {

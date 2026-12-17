@@ -159,7 +159,7 @@
   padding: 8px 10px;
   border: 1px solid #cad8e8;
   border-radius: 8px;
-  background: #fcfdff;
+  background: var(--panel-bg);
   color: inherit;
   font: inherit;
   min-width: 0;
@@ -181,23 +181,27 @@
 .team-page > h1 { margin-bottom: 0; }
 .team-page > .team-help { margin: 7px 0 20px; }
 .team-tabs > .ant-tabs-nav::before { border-bottom: 0; }
-.team-tabs > .ant-tabs-nav .ant-tabs-ink-bar { display: none; }
+.team-tabs > .ant-tabs-nav .ant-tabs-ink-bar {
+  z-index: 0;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--panel-bg);
+  box-shadow: var(--control-thumb-shadow);
+}
+.team-tabs > .ant-tabs-nav .ant-tabs-tab { z-index: 1; }
 .team-tabs > .ant-tabs-nav .ant-tabs-nav-list {
   gap: 3px;
   padding: 3px;
   border: 1px solid #dce6f2;
   border-radius: 12px;
-  background: #e7eef7;
+  background: var(--control-track);
 }
 .team-tabs > .ant-tabs-nav .ant-tabs-tab {
   margin: 0;
   padding: 7px 12px;
   border-radius: 8px;
 }
-.team-tabs > .ant-tabs-nav .ant-tabs-tab-active {
-  background: #fff;
-  box-shadow: 0 1px 4px #2c4f781e;
-}
+
 .team-request-count {
   display: inline-grid;
   place-items: center;
@@ -217,7 +221,17 @@
   margin-bottom: var(--space-sm);
   color: var(--muted);
 }
-.team-roster-toolbar > .ant-input-affix-wrapper { width: min(100%, 18rem); border-radius: 9px; }
+.team-search { position: relative; width: 36px; margin-inline-start: auto; }
+.team-search[data-open] { width: min(100%, 20rem); }
+.team-search[data-open] > button.icon { display: none; }
+.team-search button.icon { display: grid; place-items: center; padding: 0; width: 36px; height: 36px; }
+@media (prefers-reduced-motion: no-preference) {
+  .team-search { transition: width 220ms var(--workspace-settle); }
+  .team-chevron { transition: transform 155ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-tabs .ant-tabs-ink-bar { transition: none; }
+}
 .team-search-icon, .team-chevron, .team-person-icon svg {
   width: 16px;
   height: 16px;
@@ -231,10 +245,10 @@
 
 .team-card {
   padding: var(--space-md) var(--space-lg);
-  border: 1px solid #dbe5ef;
+  border: 1px solid var(--panel-border);
   border-radius: 1rem;
-  background: #fcfdff;
-  box-shadow: 0 2px 7px #2c45620a, 0 9px 25px -19px #30486648;
+  background: var(--panel-bg);
+  box-shadow: var(--panel-shadow);
 }
 
 .team-card.team-roster { padding: 0; overflow: hidden; }
@@ -403,7 +417,8 @@ button.glass-button.team-danger {
 @media (max-width: 680px) {
   .team-roster-head { display: none; }
   .team-roster-toolbar { flex-wrap: wrap; }
-  .team-roster-toolbar > .ant-input-affix-wrapper { width: 100%; }
+  .team-roster-toolbar:has(.team-search[data-open]) > span { display: none; }
+  .team-search[data-open] { width: 100%; }
   .team-roster-row { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; padding: 10px; gap: 5px 8px; }
   .team-roster-row .team-person { grid-column: span 3; }
   .team-roster-row > .glass-button { grid-column: 4; grid-row: 1 / 3; }

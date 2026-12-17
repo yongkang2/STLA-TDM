@@ -80,8 +80,8 @@ describe('Shared folder setup', () => {
 })
 
 async function openShared(user: ReturnType<typeof userEvent.setup>, english = false) {
-  await user.click(await screen.findByRole('button', { name: english ? 'Account menu' : '账户菜单' }))
-  await user.click(await screen.findByRole('menuitem', { name: english ? 'Shared drive' : '共享盘' }))
+  await user.click(await screen.findByRole('button', { name: english ? 'Settings' : '设置' }))
+  await user.click(await screen.findByRole('tab', { name: english ? 'Shared drive' : '共享盘' }))
 }
 
 describe('Shared drive status', () => {

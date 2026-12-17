@@ -9,10 +9,16 @@ function truncated(target: EventTarget | null): Element | undefined {
     const head = middle.querySelector('.mid-head')
     return head && isClipped(head) ? head : undefined
   }
-  const candidates = [target, ...target.querySelectorAll('*')].slice(0, 40)
-  const own = candidates.find((el) => isClipped(el))
-  if (own) return own
-  for (let el = target.parentElement, depth = 0; el && depth < 4; el = el.parentElement, depth++) {
+  // Inspect descendants only for the control receiving focus or hover.
+  // Walking a page container would show a nearby clipped title over empty space.
+  if (target.matches('a, button, [tabindex]')) {
+    const walker = document.createTreeWalker(target, NodeFilter.SHOW_ELEMENT)
+    for (let i = 0; i < 40 && walker.nextNode(); i++) {
+      const el = walker.currentNode as Element
+      if (isClipped(el)) return el
+    }
+  }
+  for (let el: Element | null = target, depth = 0; el && depth < 4; el = el.parentElement, depth++) {
     if (isClipped(el)) return el
   }
   return undefined

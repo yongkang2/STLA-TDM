@@ -38,42 +38,39 @@ function renderLedger() {
 }
 
 describe('Registration table columns', () => {
-  it('shares record and project context actions with ellipsis menus, closes on Escape, and keeps destructive actions last (VD-114, VD-116, VD-122)', async () => {
+  it('has no row action menu; edit and recycle live in the drawer, and the project keeps its context menu', async () => {
     renderLedger()
     const user = userEvent.setup()
     const record = await screen.findByRole('button', { name: 'Cold start' })
     const row = record.closest('tr')!
-    const contextItems = () => within(document.querySelector<HTMLElement>('[data-context-menu]')!).getAllByRole('menuitem')
-    await user.click(screen.getByRole('button', { name: 'File actions: Cold start' }))
-    const expected = screen.getAllByRole('menuitem').map((item) => item.textContent)
-    expect(expected.at(-1)).toBe('Move to recycle bin…')
-    expect(expected).not.toContain('Open in new tab')
-    await user.keyboard('{Escape}')
-    await waitFor(() => expect(screen.getByRole('button', { name: 'File actions: Cold start' }).closest('[data-menu-open]')?.getAttribute('data-menu-open')).toBe('false'))
+    expect(screen.queryByRole('button', { name: /File actions/ })).toBeNull()
     fireEvent.contextMenu(row, { clientX: 150, clientY: 150 })
-    await waitFor(() => expect(contextItems().map((item) => item.textContent)).toEqual(expected))
+    expect(document.querySelector('[data-context-menu]')).toBeNull()
+    await user.click(record)
+    expect(await screen.findByRole('button', { name: /^Edit/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /recycle bin/i })).toBeTruthy()
     await user.keyboard('{Escape}')
-    await waitFor(() => expect(document.activeElement).toBe(row))
     const project = document.querySelector<HTMLElement>('.project-navigation-row')!
     fireEvent.contextMenu(project, { clientX: 50, clientY: 200 })
-    await waitFor(() => expect(contextItems().map((item) => item.textContent)).toEqual(['Edit project…', 'Move to recycle bin…']))
+    await waitFor(() => expect(within(document.querySelector<HTMLElement>('[data-context-menu]')!).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit project…', 'Move to recycle bin…']))
   })
-  it('sorts by a heading through the service, reverses on the second click and marks the active column', async () => {
+  it('sorts only by date through the service, reverses on the second click and marks the active column', async () => {
     const api = renderLedger()
     const user = userEvent.setup()
-    const heading = () => screen.getByRole('columnheader', { name: 'Test name' })
+    const heading = () => screen.getByRole('columnheader', { name: 'Test date' })
     await screen.findByRole('button', { name: 'Cold start' })
-    expect(heading().getAttribute('aria-sort')).toBeNull()
+    expect(heading().getAttribute('aria-sort')).toBe('descending')
+    expect(screen.getAllByRole('columnheader').filter(h => h.querySelector('button'))).toEqual([heading()])
 
     await user.click(within(heading()).getByRole('button'))
     await waitFor(() => expect(heading().getAttribute('aria-sort')).toBe('ascending'))
-    expect(api.calls.some((c) => c.url.includes('sort=name') && c.url.includes('dir=asc'))).toBe(true)
+    expect(api.calls.some((c) => c.url.includes('sort=date') && c.url.includes('dir=asc'))).toBe(true)
     expect(heading().querySelector('.sort-arrow')).not.toBeNull()
     expect(screen.getAllByRole('columnheader').filter((h) => h.querySelector('.sort-arrow'))).toHaveLength(1)
 
     await user.click(within(heading()).getByRole('button'))
     await waitFor(() => expect(heading().getAttribute('aria-sort')).toBe('descending'))
-    expect(api.calls.some((c) => c.url.includes('sort=name') && c.url.includes('dir=desc'))).toBe(true)
+    expect(api.calls.some((c) => c.url.includes('sort=date') && c.url.includes('dir=desc'))).toBe(true)
   })
 
   it('shows alternating rows and resizes a column from the keyboard, remembering the width', async () => {
@@ -84,13 +81,18 @@ describe('Registration table columns', () => {
     expect(rows[0]!.classList.contains('row-alt')).toBe(false)
     expect(rows[1]!.classList.contains('row-alt')).toBe(true)
 
-    const sortButton = within(screen.getByRole('columnheader', { name: 'Test name' })).getByRole('button')
-    expect(sortButton.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowLeft Alt+ArrowRight')
-    sortButton.focus()
+    const resizeLabel = within(screen.getByRole('columnheader', { name: 'Test name' })).getByText('Test name')
+    expect(resizeLabel.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowLeft Alt+ArrowRight')
+    resizeLabel.focus()
     await user.keyboard('{Alt>}{ArrowRight}{/Alt}')
 
-    expect(JSON.parse(localStorage.getItem('stla-tdm-column-widths') ?? '{}')).toEqual({ ledger: { name: 196 } })
-    await waitFor(() => expect(document.querySelector('colgroup col:nth-child(2)')?.getAttribute('style')).toContain('196px'))
+    expect(JSON.parse(localStorage.getItem('stla-tdm-column-widths') ?? '{}')).toEqual({ ledger: { name: 276 } })
+    const width = () => document.querySelector('colgroup col:nth-child(2)')?.getAttribute('style')
+    await waitFor(() => expect(width()).toContain('276px'))
+    await user.keyboard('{Alt>}{ArrowLeft>10/}{/Alt}')
+    await waitFor(() => expect(width()).toContain('180px'))
+    await user.dblClick(resizeLabel.closest('th')!.querySelector('.column-resizer')!)
+    await waitFor(() => expect(width()).toContain('260px'))
   })
 
   it('keeps the opened record highlighted while its drawer is open', async () => {

@@ -6,13 +6,13 @@ import { LoginPage } from '../features/account/LoginPage.tsx'
 import { RequireAuth } from '../features/account/RequireAuth.tsx'
 import { CatalogProvider } from '../features/catalog/CatalogProvider.tsx'
 import { SyncProvider } from '../features/sync/SyncProvider.tsx'
-import { JoinPage } from '../features/team/JoinPage.tsx'
 import { RequireTeam } from '../features/team/RequireTeam.tsx'
 import { TeamProvider } from '../features/team/TeamProvider.tsx'
-import { SetupPage } from '../features/workspace/SetupPage.tsx'
 import { WorkspaceProvider } from '../features/workspace/WorkspaceProvider.tsx'
-import { NotFoundPage } from './NotFoundPage.tsx'
 
+const JoinPage = lazy(() => import('../features/team/JoinPage.tsx').then((module) => ({ default: module.JoinPage })))
+const SetupPage = lazy(() => import('../features/workspace/SetupPage.tsx').then((module) => ({ default: module.SetupPage })))
+const NotFoundPage = lazy(() => import('./NotFoundPage.tsx').then((module) => ({ default: module.NotFoundPage })))
 const RecycleBinPage = lazy(() => import('../features/catalog/RecycleBinPage.tsx').then((module) => ({ default: module.RecycleBinPage })))
 const ScopePage = lazy(() => import('../features/catalog/ScopePage.tsx').then((module) => ({ default: module.ScopePage })))
 const OverviewPage = lazy(() => import('../features/overview/OverviewPage.tsx').then((module) => ({ default: module.OverviewPage })))
@@ -53,8 +53,8 @@ export function App() {
               </RequireTeam>
             }
           />
-          <Route path="setup" element={<SetupPage />} />
-          <Route path="join" element={<JoinPage />} />
+          <Route path="setup" element={<PageLoading><SetupPage /></PageLoading>} />
+          <Route path="join" element={<PageLoading><JoinPage /></PageLoading>} />
           <Route path="recycle-bin" element={<RequireTeam admin><PageLoading><RecycleBinPage /></PageLoading></RequireTeam>} />
           <Route
             path="team"
@@ -104,7 +104,7 @@ export function App() {
               </RequireTeam>
             }
           />
-          <Route path="*" element={<NotFoundPage />} />
+          <Route path="*" element={<PageLoading><NotFoundPage /></PageLoading>} />
         </Route>
       </Routes>
       </Suspense>

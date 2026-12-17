@@ -1,6 +1,6 @@
 # Design Decisions Register
 
-This register owns the developer-confirmed visual and interaction choices. Each row records its exact value, reference preview, verification method and status. [UI.md](UI.md#confirmed-pending-development) explains the reasoning; if a row and the prose differ, the row wins and the prose must be corrected.
+For the Glass baseline, this register owns the developer-confirmed visual and interaction choices. Each row records its exact value, reference preview, verification method and status. [UI.md](UI.md#glass-design-baseline) explains the reasoning; if a row and the prose differ, the row wins and the prose must be corrected.
 
 ## Rules for development
 
@@ -34,7 +34,7 @@ This register owns the developer-confirmed visual and interaction choices. Each 
 | ID | Decision (exact) | Preview | Check | Case | Status |
 |---|---|---|---|---|---|
 | VD-001 | Sidebar and drawer use level-2 glass: tint `#e6f0fa8c`, blur 10 px, saturate 125%, with the shared sheen, edge and shadow. | tdm-sidebar-glass.html, level 2 | Auto + Visual | Sidebar and drawer material | Done |
-| VD-002 | Toolbar stays the clear high-transparency glass, 21 px radius. | tdm-sidebar-glass.html | Auto | Sidebar and drawer material | Done |
+| VD-002 | Original clear toolbar, 21 px radius. Tahoe retains the radius and replaces the standard fill as described in [Overlay Levels](UI.md#overlay-levels). | tdm-sidebar-glass.html | Auto | Sidebar and drawer material | Done |
 | VD-003 | Menus and dropdowns use the same level-2 glass. | tdm-sidebar-glass.html | Visual | Solid content | Done |
 | VD-004 | Confirmation panels are the most opaque level, about `#f1f6faed`. | tdm-sidebar-glass.html | Auto | Solid content | Done |
 | VD-005 | Tables, forms, calendars and project cards stay solid or high-opacity, never glass. | tdm-sidebar-glass.html | Auto | Solid content | Done |
