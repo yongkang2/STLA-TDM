@@ -28,6 +28,7 @@ import { getMembers, type MemberView } from '../../api/team.ts'
 import type { RecycleTarget } from '../../api/recycle.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
+import { keepIfEqual, startPolling } from '../../app/polling.ts'
 import { useTeam } from '../team/useTeam.ts'
 import type { ReturnTarget } from '../search/SearchPage.tsx'
 import { RecycleDialog } from '../catalog/RecycleDialog.tsx'
@@ -113,11 +114,11 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         .then((list) => {
           if (controller.signal.aborted) return
           writeViewCache(viewKey, { items: list.items, total: list.total, stale: list.stale })
-          setItems(list.items)
+          setItems((current) => keepIfEqual(current, list.items))
           setTotal(list.total)
           setStale(list.stale)
           setFailure(undefined)
-          setOpened((current) => (current ? (list.items.find((e) => e.id === current.id) ?? current) : current))
+          setOpened((current) => (current ? keepIfEqual(current, list.items.find((e) => e.id === current.id) ?? current) : current))
         })
         .catch((error: unknown) => {
           if (!controller.signal.aborted) setFailure(t(errorMessageKey(error)))
@@ -125,10 +126,10 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         .finally(() => { if (!controller.signal.aborted) { setLoading(false); setUpdating(false) } })
 
     void load()
-    const timer = window.setInterval(() => void load(), pollIntervalMs)
+    const stop = startPolling(() => void load(), pollIntervalMs)
     return () => {
       controller.abort()
-      window.clearInterval(timer)
+      stop()
     }
   }, [projectId, categoryId, filters, page, reloadKey, testId, viewKey, t, sort])
 
@@ -165,7 +166,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   useEffect(() => {
     if (!viewedId) return
     const controller = new AbortController()
-    const timer = window.setInterval(() => {
+    const stop = startPolling(() => {
       void getExperiment(projectId, viewedId, controller.signal).catch((error: unknown) => {
         if (controller.signal.aborted || !(error instanceof ApiError) || error.status !== 404) return
         setOpened((current) => current?.id === viewedId ? undefined : current)
@@ -175,7 +176,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
     }, pollIntervalMs)
     return () => {
       controller.abort()
-      window.clearInterval(timer)
+      stop()
     }
   }, [projectId, viewedId])
 

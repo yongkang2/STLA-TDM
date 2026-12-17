@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createTeam, getTeam, joinTeam } from '../../api/team.ts'
+import { keepIfEqual, startPolling } from '../../app/polling.ts'
 import { TeamContext, type TeamState, type TeamValue } from './teamContext.ts'
 
 const pollIntervalMs = 20_000
@@ -13,16 +14,16 @@ export function TeamProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     const load = (initial: boolean) =>
       getTeam(controller.signal)
-        .then((team) => setState({ status: 'ready', team }))
+        .then((team) => setState((prev) => prev.status === 'ready' && keepIfEqual(prev.team, team) === prev.team ? prev : { status: 'ready', team }))
         .catch((error: unknown) => {
           if (!controller.signal.aborted && initial) setState({ status: 'error', error })
         })
 
     void load(true)
-    const timer = window.setInterval(() => void load(false), pollIntervalMs)
+    const stop = startPolling(() => void load(false), pollIntervalMs)
     return () => {
       controller.abort()
-      window.clearInterval(timer)
+      stop()
     }
   }, [attempt])
 
