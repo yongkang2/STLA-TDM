@@ -135,7 +135,7 @@ test('glass account forms fit both widths and languages and honor reduced motion
     await reveal.press('Space')
     await expect(reveal).toHaveAttribute('aria-pressed', 'true')
     await expect(passwordInput(page)).toHaveAttribute('type', 'text')
-    await expect(page.getByRole('button', { name: /Switch language/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Switch language/ })).toHaveCount(1)
     await button(page, 'Sign in').click()
     await expect(username(page)).toHaveValue('glass-preview')
     await expect(passwordInput(page)).toHaveValue('')

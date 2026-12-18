@@ -100,7 +100,8 @@ test('shares project metadata and rejects edits from members and stale administr
     await expect(edit.getByRole('textbox', { name: 'Name', exact: true })).toHaveAccessibleDescription('The shared folder keeps its current name.')
     await expect(edit.getByRole('radio', { name: 'Cold test', exact: true })).toBeChecked()
     await edit.getByRole('radio', { name: 'Cold test', exact: true }).focus()
-    await expect(admin.getByRole('tooltip', { name: 'Cold test' })).toBeVisible()
+    // UX-006: Icon picker retains accessible radio labels with no floating text tooltip.
+    await expect(admin.getByRole('tooltip', { name: 'Cold test' })).toHaveCount(0)
     await edit.getByRole('radio', { name: 'Energy', exact: true }).check()
     await edit.getByRole('textbox', { name: 'Project description (optional)' }).fill('Proposed stale description')
     await edit.getByRole('textbox', { name: 'Name', exact: true }).fill('Proposed stale name')

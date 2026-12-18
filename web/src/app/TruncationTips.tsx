@@ -38,6 +38,11 @@ function candidateElement(target: EventTarget | null): { el: Element; text?: str
   }
   const tagged = target.closest('[data-full]')
   if (tagged) return { el: tagged, isIcon: false }
+  const accountTrigger = target.closest('.account-trigger')
+  if (accountTrigger) {
+    const label = accountTrigger.querySelector('.navigation-label')
+    if (label) return { el: label, isIcon: false }
+  }
   const crumb = target.closest('.toolbar-crumb span:last-child, .project-identity h1, .project-card-name, .account-trigger .navigation-label, td, th')
   if (crumb) return { el: crumb, isIcon: false }
   return undefined
@@ -58,6 +63,7 @@ export function TruncationTips() {
   const [tip, setTip] = useState<Tip>()
   const warmUntil = useRef(0)
   const timer = useRef(0)
+  const pointerDown = useRef(false)
 
   useEffect(() => {
     const clearPending = () => {
@@ -66,8 +72,8 @@ export function TruncationTips() {
     }
     const showOnKeyboardFocus = (event: Event) => {
       clearPending()
-      // REL-002: Only show focus tooltips for keyboard focus (:focus-visible), never on pointer click.
-      if (!(event.target instanceof Element) || !event.target.matches(':focus-visible')) {
+      // REL-002: Suppress focus tooltips triggered by pointer click; allow keyboard/programmatic focus.
+      if (pointerDown.current) {
         setTip(undefined)
         return
       }
@@ -77,8 +83,12 @@ export function TruncationTips() {
       setTip(next)
     }
     const onPointerDown = () => {
+      pointerDown.current = true
       clearPending()
       setTip(undefined)
+    }
+    const onPointerUp = () => {
+      window.setTimeout(() => { pointerDown.current = false }, 0)
     }
     const onPointerOver = (event: Event) => {
       clearPending()
@@ -101,6 +111,7 @@ export function TruncationTips() {
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') hide() }
     document.addEventListener('pointerover', onPointerOver, { passive: true })
     document.addEventListener('pointerdown', onPointerDown, { passive: true })
+    document.addEventListener('pointerup', onPointerUp, { passive: true })
     document.addEventListener('focusin', showOnKeyboardFocus)
     document.addEventListener('pointerout', hide, { passive: true })
     document.addEventListener('focusout', hide)
@@ -109,6 +120,7 @@ export function TruncationTips() {
       clearPending()
       document.removeEventListener('pointerover', onPointerOver)
       document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('pointerup', onPointerUp)
       document.removeEventListener('focusin', showOnKeyboardFocus)
       document.removeEventListener('pointerout', hide)
       document.removeEventListener('focusout', hide)

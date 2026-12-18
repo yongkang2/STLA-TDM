@@ -7,13 +7,15 @@ test('the wordmark PNG declares the sRGB color space right after its header', as
   expect(png.subarray(afterHeader + 4, afterHeader + 8).toString('latin1')).toBe('sRGB')
 })
 
-// VD-007: the confirmed drawer motion is frozen; the live panel motion is covered by the workspace journey.
+// FL-005 C & FL-011 C (superseding VD-007): velocity-preserving spring drawer and directional tab fade.
 test('drawer motion keeps the confirmed timings', async () => {
   const layers = await readFile('src/app/Layers.tsx', 'utf8')
-  expect(layers).toContain('drawerTiming: LayerTiming = { open: 0.3, close: 0.22, fade: 0.2,')
-  expect(layers).toContain("rightDrawerFrom = { xPercent: 40, scale: 0.985, transformOrigin: '100% 50%' }")
-  expect(layers).toContain("leftDrawerFrom = { xPercent: -40, scale: 0.985, transformOrigin: '0% 50%' }")
+  const spring = await readFile('src/app/spring.ts', 'utf8')
+  expect(layers).toContain('openSpring: springPresets.drawerOpen')
+  expect(layers).toContain('closeSpring: springPresets.drawerClose')
+  expect(spring).toContain('drawerOpen: { response: 0.26, dampingRatio: 0.95 }')
+  expect(spring).toContain('drawerClose: { response: 0.20, dampingRatio: 0.95 }')
   const css = await readFile('src/index.css', 'utf8')
-  expect(css).toContain('.record-tabs .ant-tabs-content-active { animation: record-tab-in 100ms ease-out; }')
+  expect(css).toContain('.record-tabs .ant-tabs-content-active { animation: record-tab-in 130ms cubic-bezier(0.22, 1, 0.36, 1); }')
   expect(css).not.toMatch(/\.layer-drawer[^{]*\.ant-drawer-header[^{]*\{[^}]*(mask-image|backdrop-filter)/)
 })
