@@ -63,7 +63,13 @@ export function ProjectSearchBar({ projectId, searching = false }: { projectId: 
 
   const schedule = (value: string) => {
     window.clearTimeout(timer.current)
-    if (!composing.current) timer.current = window.setTimeout(() => submit(value), debounceMs)
+    if (composing.current) return
+    // FL-017: Clearing the search field returns immediately with 0 ms debounce.
+    if (value.trim() === '') {
+      submit('')
+      return
+    }
+    timer.current = window.setTimeout(() => submit(value), debounceMs)
   }
 
   return (

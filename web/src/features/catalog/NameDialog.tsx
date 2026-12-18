@@ -1,4 +1,4 @@
-import { Form, Input, Tooltip } from 'antd'
+import { Form, Input } from 'antd'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useEffect, useId, useRef, useState, type ComponentRef } from 'react'
 import type { ProjectDetails } from '../../api/catalog.ts'
@@ -121,18 +121,16 @@ export function NameDialog({ spec, onClose }: { spec: NameDialogSpec | null; onC
               <legend>{t('project.icon')}</legend>
               <div className="project-icon-grid">
                 {projectIconIds.map((id) => (
-                  <Tooltip key={id} title={view.title === 'project.edit' ? t(`project.icons.${id}`) : undefined} trigger={['hover', 'focus']}>
-                    <label>
-                      <input type="radio" name={iconGroup} value={id} checked={id === icon}
-                        aria-label={t(`project.icons.${id}`)} onChange={() => setIcon(id)} />
-                      <ProjectIcon icon={id} />
-                      {id === icon && (
-                        <svg className="project-icon-check" aria-hidden="true" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.65">
-                          <path d="m2.5 6 2.2 2.2 4.6-4.6" />
-                        </svg>
-                      )}
-                    </label>
-                  </Tooltip>
+                  <label key={id}>
+                    <input type="radio" name={iconGroup} value={id} checked={id === icon}
+                      aria-label={t(`project.icons.${id}`)} onChange={() => setIcon(id)} />
+                    <ProjectIcon icon={id} />
+                    {id === icon && (
+                      <svg className="project-icon-check" aria-hidden="true" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.65">
+                        <path d="m2.5 6 2.2 2.2 4.6-4.6" />
+                      </svg>
+                    )}
+                  </label>
                 ))}
               </div>
             </fieldset>

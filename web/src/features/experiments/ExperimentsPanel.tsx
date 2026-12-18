@@ -3,7 +3,7 @@ import { ActionMenu, MenuIcon, useContextMenu } from '../../app/ContextMenu.tsx'
 import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
 import { useTableOverflow } from '../../app/TableOverflow.tsx'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
-import { useListMotion } from '../../app/motion.ts'
+import { useDelayedBusy, useListMotion } from '../../app/motion.ts'
 import { RollingText } from '../../app/RollingNumber.tsx'
 import { ResizableHeaderCell, SortHeader, headerCell, nextSort, useResizableColumns, type SortState } from '../../app/TableColumns.tsx'
 import { useToast } from '../../app/useToast.ts'
@@ -69,7 +69,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const [stale, setStale] = useState(cached?.stale ?? false)
   const [pending, setPending] = useState(true)
   const loading = pending && total === undefined
-  const updating = pending && total !== undefined
+  const updating = useDelayedBusy(pending && total !== undefined, 250, 300)
   const [failure, setFailure] = useState<string>()
   const [members, setMembers] = useState<MemberView[]>([])
   const [batteryOptions, setBatteryOptions] = useState<string[]>([])
@@ -87,6 +87,18 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const [initialTab, setInitialTab] = useState<'details' | 'files'>('details')
   const [recycle, setRecycle] = useState<RecycleTarget>()
   const [notice, setNotice] = useState<'published' | 'local'>()
+  // FL-006: Reset project-scoped transient UI state cleanly without unmounting the table shell.
+  const prevProject = useRef(projectId)
+  useEffect(() => {
+    if (prevProject.current === projectId) return
+    prevProject.current = projectId
+    setFilters(noFilters)
+    setPage(1)
+    setForm(undefined)
+    setOpened(undefined)
+    setRecycle(undefined)
+    setNotice(undefined)
+  }, [projectId])
   // One operation ID per registration form, so retrying a save after a failure cannot register the entry twice.
   const registrationOp = useRef('')
   const openRegistration = () => {
@@ -208,8 +220,12 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const canEdit = canRegister && open !== undefined
   const canJudge = canRegister && open !== undefined && me?.memberId === open.registeredBy
 
+  const drawerTrigger = useRef<HTMLElement | null>(null)
   const syncText = (row: Experiment) => (row.syncState === 'synced' ? undefined : t(syncMessageKey(row.syncState, row.syncError)))
   const openRecord = (row: Experiment, tab: 'details' | 'files' = 'details') => {
+    if (!opened && document.activeElement instanceof HTMLElement) {
+      drawerTrigger.current = document.activeElement
+    }
     setInitialTab(tab)
     setLinkFailure(undefined)
     setOpened(row)
@@ -229,13 +245,15 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
     ]
   }
   const closeDrawer = () => {
-    // VD-124 supersedes the earlier keep-position convention.
-    setPage(1)
-    regionRef.current?.querySelectorAll<HTMLElement>('.ant-table-content').forEach((element) => { element.scrollTop = 0 })
-    if (document.scrollingElement) document.scrollingElement.scrollTop = 0
+    // UX-005 & FL-019 B: Preserve exact page, table scroll, window scroll, and restore focus to entry trigger.
     setInitialTab('details')
     setOpened(undefined)
     setForm(undefined)
+    const trigger = drawerTrigger.current
+    drawerTrigger.current = null
+    if (trigger?.isConnected) {
+      requestAnimationFrame(() => trigger.focus({ preventScroll: true }))
+    }
     if (linkedId) {
       const back = (location.state as ReturnTarget | null)?.returnTo
       if (back) {

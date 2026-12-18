@@ -120,7 +120,7 @@ describe('Sign-in and registration', () => {
     expect(document.activeElement).toBe(screen.getByLabelText('账号'))
   })
 
-  it('keeps the language control off account forms and resets the password between modes', async () => {
+  it('offers the language control on account forms and resets the password between modes', async () => {
     renderAt('/login')
     const user = userEvent.setup()
 
@@ -136,7 +136,7 @@ describe('Sign-in and registration', () => {
     await user.keyboard('[Space]')
     expect(password.getAttribute('type')).toBe('text')
 
-    expect(screen.queryByRole('button', { name: /切换语言/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /切换语言/ })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: '登录' }))
     expect((screen.getByLabelText('账号') as HTMLInputElement).value).toBe('grace')
     expect((screen.getByLabelText('密码') as HTMLInputElement).value).toBe('')

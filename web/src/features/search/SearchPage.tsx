@@ -1,9 +1,10 @@
 import { Button, Pagination } from 'antd'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { searchProject, type SearchResult } from '../../api/search.ts'
+import { Spring1D, springPresets } from '../../app/spring.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useCatalog } from '../catalog/useCatalog.ts'
 import { Highlight } from '../../app/Highlight.tsx'
@@ -36,6 +37,45 @@ export function SearchPage({ onLoadingChange }: { onLoadingChange?: (loading: bo
   const [loaded, setLoaded] = useState<{ key: string; result?: SearchResult; failure?: string; last?: SearchResult }>()
   const [notice, setNotice] = useState<string>()
   const [reloadKey, setReloadKey] = useState(0)
+  const switchRef = useRef<HTMLDivElement>(null)
+  const thumbRef = useRef<HTMLSpanElement>(null)
+  const thumbSpringX = useRef<Spring1D | null>(null)
+  const thumbSpringW = useRef<Spring1D | null>(null)
+  const thumbInit = useRef(false)
+
+  useEffect(() => () => {
+    thumbSpringX.current?.stop()
+    thumbSpringW.current?.stop()
+  }, [])
+
+  // REL-003: Spring sliding thumb for SearchPage filter switch (all/records/files).
+  useLayoutEffect(() => {
+    const bar = switchRef.current
+    const thumb = thumbRef.current
+    if (!bar || !thumb) return
+    const active = bar.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!active) return
+    const barRect = bar.getBoundingClientRect()
+    const box = active.getBoundingClientRect()
+    if (box.width === 0) return
+    const nextX = box.left - barRect.left
+    const nextW = box.width
+    thumb.style.height = `${box.height}px`
+    thumb.style.opacity = '1'
+    let curX = nextX
+    if (!thumbSpringX.current) thumbSpringX.current = new Spring1D(nextX, { ...springPresets.tabElastic, precision: 0.1 })
+    if (!thumbSpringW.current) thumbSpringW.current = new Spring1D(nextW, { ...springPresets.tabElastic, precision: 0.1 })
+    thumbSpringX.current.onUpdate((v) => { curX = v; thumb.style.transform = `translate3d(${curX.toFixed(1)}px, 0, 0)` })
+    thumbSpringW.current.onUpdate((w) => { thumb.style.width = `${w.toFixed(1)}px` })
+    if (!thumbInit.current) {
+      thumbInit.current = true
+      thumbSpringX.current.setImmediate(nextX)
+      thumbSpringW.current.setImmediate(nextW)
+    } else {
+      thumbSpringX.current.setTarget(nextX)
+      thumbSpringW.current.setTarget(nextW)
+    }
+  }, [show, loaded])
 
   useEffect(() => {
     if (q === '') return
@@ -111,7 +151,8 @@ export function SearchPage({ onLoadingChange }: { onLoadingChange?: (loading: bo
           ) : (
             <>
               <p className="search-scope">{projectName ? t('search.scope', { project: projectName }) : t('search.scopeThis')} · {t('search.matches', { count: result.records.total + result.files.total })}</p>
-              <div className="search-switch" role="group" aria-label={t('search.show')}>
+              <div ref={switchRef} className="search-switch" role="group" aria-label={t('search.show')}>
+                <span ref={thumbRef} className="search-switch-thumb" aria-hidden="true" />
                 {([['all', t('search.all'), result.records.total + result.files.total], ['records', t('search.records'), result.records.total], ['files', t('search.files'), result.files.total]] as const).map(([value, label, count]) => (
                   <button key={value} type="button" aria-pressed={show === value} onClick={() => choose(value)}>{label} <span>{count}</span></button>
                 ))}

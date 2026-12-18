@@ -1,36 +1,85 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { reducedMotion } from './motion.ts'
 import { ToastContext, type ToastOptions } from './toastContext.ts'
 
 export const toastMs = 4000
 export const undoToastMs = 8000
 const leaveMs = 150
 
-interface Toast { id: number; key?: string; message: string; undo?: ToastOptions['undo']; leaving?: boolean }
+interface Toast { id: number; key?: string; message: string; undo?: ToastOptions['undo']; leaving?: boolean; ms: number }
 
 // Ctrl+Z in a text field stays the browser's own text undo (VD-099).
 const typesText = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
-// Notice toasts (VD-024) sit at the top right above every layer and never take focus or block input.
+// Notice toasts (VD-024 & FL-014 C): glass cards with 240 ms spring-like FLIP reflow and hover pause.
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const next = useRef(0)
-  const timers = useRef(new Set<number>())
+  const region = useRef<HTMLDivElement>(null)
+  const prevTops = useRef<Map<number, number>>(new Map())
+  const timers = useRef<Map<number, number>>(new Map())
+
+  const clearTimer = useCallback((id: number) => {
+    const t = timers.current.get(id)
+    if (t !== undefined) {
+      window.clearTimeout(t)
+      timers.current.delete(id)
+    }
+  }, [])
+
+  const armDismiss = useCallback((id: number, ms: number) => {
+    clearTimer(id)
+    const t = window.setTimeout(() => {
+      setToasts((current) => current.map((toast) => toast.id === id ? { ...toast, leaving: true } : toast))
+      const t2 = window.setTimeout(() => {
+        timers.current.delete(id)
+        setToasts((current) => current.filter((toast) => toast.id !== id))
+      }, leaveMs)
+      timers.current.set(id, t2)
+    }, ms)
+    timers.current.set(id, t)
+  }, [clearTimer])
+
   useEffect(() => {
     const pending = timers.current
-    return () => pending.forEach((timer) => window.clearTimeout(timer))
+    return () => { pending.forEach((timer) => window.clearTimeout(timer)); pending.clear() }
   }, [])
+
+  // FL-014: Smooth 240 ms FLIP reflow when an upper toast exits.
+  useLayoutEffect(() => {
+    const root = region.current
+    if (!root) return
+    const nextTops = new Map<number, number>()
+    const nodes = Array.from(root.querySelectorAll<HTMLElement>('[data-toast-id]'))
+    for (const node of nodes) {
+      const id = Number(node.dataset.toastId)
+      const top = node.getBoundingClientRect().top
+      nextTops.set(id, top)
+      const oldTop = prevTops.current.get(id)
+      if (oldTop !== undefined && Math.abs(oldTop - top) > 1 && !reducedMotion() && node.animate) {
+        node.animate([{ transform: `translate3d(0, ${oldTop - top}px, 0)` }, { transform: 'none' }], {
+          duration: 240,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        })
+      }
+    }
+    prevTops.current = nextTops
+  }, [toasts])
+
   const show = useCallback((message: string, options?: ToastOptions) => {
     const id = next.current++
     const ms = options?.undo ? undoToastMs : toastMs
-    setToasts((current) => [...current.slice(-2), { id, message, key: options?.key, undo: options?.undo }])
-    timers.current.add(window.setTimeout(() => setToasts((current) => current.map((toast) => toast.id === id ? { ...toast, leaving: true } : toast)), ms))
-    timers.current.add(window.setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), ms + leaveMs))
-  }, [])
+    setToasts((current) => [...current.slice(-2), { id, message, key: options?.key, undo: options?.undo, ms }])
+    armDismiss(id, ms)
+  }, [armDismiss])
+
   const undo = useCallback((toast: Toast) => {
+    clearTimer(toast.id)
     setToasts((current) => current.filter((item) => item.id !== toast.id))
     toast.undo?.run()
-  }, [])
+  }, [clearTimer])
+
   const latest = useRef<Toast>(undefined)
   latest.current = toasts.findLast((toast) => toast.undo && !toast.leaving)
   useEffect(() => {
@@ -42,16 +91,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [undo])
+
   const dismiss = useCallback((key: string) => {
     setToasts((current) => current.filter((toast) => toast.key !== key))
   }, [])
   const value = useMemo(() => ({ show, dismiss }), [show, dismiss])
+
   return (
     <ToastContext value={value}>
       {children}
-      <div className="toast-region">
+      <div ref={region} className="toast-region">
         {toasts.map((toast) => (
-          <p key={toast.id} role="status" className="toast" data-leaving={toast.leaving || undefined}>
+          <p
+            key={toast.id}
+            data-toast-id={toast.id}
+            role="status"
+            className="toast"
+            data-leaving={toast.leaving || undefined}
+            onPointerEnter={() => { if (!toast.leaving) clearTimer(toast.id) }}
+            onPointerLeave={() => { if (!toast.leaving) armDismiss(toast.id, Math.min(toast.ms, 1800)) }}
+          >
             {toast.message}
             {toast.undo && <button type="button" className="toast-undo" onClick={() => undo(toast)}>{toast.undo.label}</button>}
           </p>

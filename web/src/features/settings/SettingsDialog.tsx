@@ -1,9 +1,10 @@
 import { Switch } from 'antd'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { getComputer, openDataLocation, type ComputerDetails } from '../../api/computer.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { LayerModal } from '../../app/Layers.tsx'
+import { Spring1D, springPresets } from '../../app/spring.ts'
 import { tipText } from '../../app/InlineTip.tsx'
 import {
   clearRecentSearches, setNotificationsEnabled, showAllTips, tipIds,
@@ -127,10 +128,61 @@ export function SettingsDialog({ open, pane, onPane, onClose, isAdmin }: {
   const navigate = useNavigate()
   const panes: SettingsPane[] = ['shared', 'notifications', 'tips', 'computer', ...(isAdmin ? ['recycle' as const] : [])]
   const current = panes.includes(pane) ? pane : 'shared'
+  const listRef = useRef<HTMLDivElement>(null)
+  const highlightRef = useRef<HTMLSpanElement>(null)
+  const springY = useRef<Spring1D | null>(null)
+  const springX = useRef<Spring1D | null>(null)
+  const initialized = useRef(false)
+
+  useEffect(() => () => {
+    springY.current?.stop()
+    springX.current?.stop()
+  }, [])
+
+  // UX-002: Critically damped spring sliding indicator for Settings sidebar tabs.
+  useLayoutEffect(() => {
+    if (!open) {
+      initialized.current = false
+      return
+    }
+    const list = listRef.current
+    const hl = highlightRef.current
+    if (!list || !hl) return
+    const active = list.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!active) return
+    const listRect = list.getBoundingClientRect()
+    const box = active.getBoundingClientRect()
+    if (box.width === 0 || box.height === 0) return
+    const nextX = box.left - listRect.left
+    const nextY = box.top - listRect.top
+    hl.style.width = `${box.width}px`
+    hl.style.height = `${box.height}px`
+    hl.style.opacity = '1'
+
+    let curX = nextX
+    let curY = nextY
+    const apply = () => { hl.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0)` }
+
+    if (!springY.current) springY.current = new Spring1D(nextY, { ...springPresets.criticalNav, precision: 0.1 })
+    if (!springX.current) springX.current = new Spring1D(nextX, { ...springPresets.criticalNav, precision: 0.1 })
+    springX.current.onUpdate((v) => { curX = v; apply() })
+    springY.current.onUpdate((v) => { curY = v; apply() })
+
+    if (!initialized.current) {
+      initialized.current = true
+      springX.current.setImmediate(nextX)
+      springY.current.setImmediate(nextY)
+    } else {
+      springX.current.setTarget(nextX)
+      springY.current.setTarget(nextY)
+    }
+  }, [open, current])
+
   return (
     <LayerModal open={open} rootClassName="settings-dialog" title={t('account.settings')} footer={null} width={760} onCancel={onClose}>
       <div className="settings-layout">
-        <div role="tablist" aria-orientation="vertical" aria-label={t('settings.panes')} className="settings-panes">
+        <div ref={listRef} role="tablist" aria-orientation="vertical" aria-label={t('settings.panes')} className="settings-panes">
+          <span ref={highlightRef} className="settings-pane-highlight" aria-hidden="true" />
           {panes.map((id) => (
             <button key={id} type="button" role="tab" id={`settings-tab-${id}`} aria-selected={id === current}
               aria-controls="settings-panel" className="settings-pane-tab" onClick={() => onPane(id)}>
@@ -138,7 +190,7 @@ export function SettingsDialog({ open, pane, onPane, onClose, isAdmin }: {
             </button>
           ))}
         </div>
-        <div role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${current}`} className="settings-panel">
+        <div key={current} role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${current}`} className="settings-panel">
           <h3>{t(paneTitle[current])}</h3>
           {current === 'shared' && <SharedPane onClose={onClose} />}
           {current === 'notifications' && <NotificationsPane />}

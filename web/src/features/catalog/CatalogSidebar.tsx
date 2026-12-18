@@ -4,7 +4,6 @@ import { useTeam } from '../team/useTeam.ts'
 import { RecycleDialog } from './RecycleDialog.tsx'
 import type { RecycleTarget } from '../../api/recycle.ts'
 import { projectEditDialog } from './projectDialog.ts'
-import gsap from 'gsap'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, type LinkProps } from 'react-router'
 import type { ProjectView } from '../../api/catalog.ts'
@@ -36,21 +35,19 @@ function ProjectLink({ project, current, onNavigate, ...interaction }: {
   const [truncated, setTruncated] = useState(false)
   const lastView = useLastViews()[project.id] ?? 'experiments'
 
-  useLayoutEffect(() => {
-    const label = name.current!
-    const measure = () => setTruncated(label.scrollWidth > label.clientWidth)
-    const observer = new ResizeObserver(measure)
-    observer.observe(label)
-    measure()
-    return () => observer.disconnect()
-  }, [project.name])
+  // UX-001: Check truncation lazily on hover/focus instead of running a ResizeObserver per project row during sidebar collapse.
+  const checkTruncation = () => {
+    const label = name.current
+    if (label) setTruncated(label.scrollWidth > label.clientWidth + 1)
+  }
 
   return (
     <Tooltip title={truncated ? project.name : undefined} trigger={['hover', 'focus']} placement="topLeft" mouseEnterDelay={0.35}
       getPopupContainer={(trigger) => trigger.closest<HTMLElement>('.project-flyout') ?? document.body}
       styles={{ root: { maxWidth: 'min(250px, calc(100vw - 3rem))' }, container: { overflowWrap: 'anywhere' } }}>
       <Link {...interaction} to={`/${lastView}/` + encodeURIComponent(project.id)} className="project-link"
-        aria-current={current ? 'page' : undefined} onClick={onNavigate}>
+        aria-current={current ? 'page' : undefined} onClick={onNavigate}
+        onPointerEnter={checkTruncation} onFocus={checkTruncation}>
         <ProjectIcon icon={project.icon} />
         <span className="project-name" ref={name}>{project.name}</span>
         {project.archived && <Tag>{t('catalog.archivedTag')}</Tag>}
@@ -101,7 +98,12 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
       const top = before.get(row.dataset.projectId!)
       if (top === undefined) continue
       const offset = top - row.getBoundingClientRect().top
-      if (offset) gsap.fromTo(row, { y: offset }, { y: 0, duration: 0.15, ease: 'ease-out', clearProps: 'transform' })
+      if (offset && row.animate) {
+        row.animate([{ transform: `translate3d(0, ${offset}px, 0)` }, { transform: 'none' }], {
+          duration: 180,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        })
+      }
     }
   }, [order, visibleList])
 
@@ -116,8 +118,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
       const positions = new Map<string, number>()
       for (const row of visibleList.current?.querySelectorAll<HTMLElement>('[data-project-id]') ?? []) {
         positions.set(row.dataset.projectId!, row.getBoundingClientRect().top)
-        gsap.killTweensOf(row)
-        gsap.set(row, { clearProps: 'transform' })
+        row.getAnimations?.().forEach((a) => a.cancel())
       }
       previousTop.current = positions
     }

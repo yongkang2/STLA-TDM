@@ -145,7 +145,7 @@ test('glass account forms fit both widths and languages and honor reduced motion
     await page.getByLabel('账号', { exact: true }).fill('glass-preview')
     await page.getByLabel('姓名', { exact: true }).fill('Glass Preview')
     const localizedPassword = page.getByLabel('密码', { exact: true })
-    await expect(page.getByRole('button', { name: /切换语言/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /切换语言/ })).toHaveCount(1)
     await localizedPassword.fill('')
     await button(page, '注册').click()
     await expect(localizedPassword).toHaveAccessibleDescription('请输入密码')
