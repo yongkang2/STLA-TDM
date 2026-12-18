@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STLA-TDM 最终组合体验版 · Final Selected Version</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    html, body { overflow: hidden; height: 100%; }
+    .final-shell { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+    .final-bar {
+      flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      padding: 8px 16px; background: rgba(248, 251, 255, 0.94); border-bottom: 1px solid #d3dfee;
+      backdrop-filter: blur(12px); z-index: 60;
+    }
+    .final-bar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .final-badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+      background: #dce5f8; color: var(--brand); font-size: 12px; font-weight: 700;
+    }
+    .final-badge.baseline { background: #eef1f6; color: var(--muted); }
+    .final-shell.pure .final-bar { display: none; }
+    .final-app-host { flex: 1; position: relative; overflow: hidden; }
+    .final-workspace {
+      position: relative; display: flex; height: 100%; width: 100%; overflow: hidden;
+    }
+    /* FL-007: Independent fixed backdrop layer (no background-attachment: fixed) */
+    .final-bg-layer {
+      position: absolute; inset: 0; z-index: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse 66% 78% at 0% 0%, #b5ceee, transparent 85%),
+        radial-gradient(ellipse 52% 58% at 96% -10%, #d6dcfb, transparent 88%),
+        radial-gradient(ellipse 60% 78% at 4% 105%, #cce8ec, transparent 86%),
+        #f2f5fa;
+    }
+    .final-sidebar {
+      position: relative; z-index: 8; flex: none; width: 238px;
+      margin: 12px 0 12px 12px; padding: 12px 9px 10px; border-radius: 21px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .final-main {
+      position: relative; z-index: 4; flex: 1; min-width: 0;
+      display: flex; flex-direction: column; padding: 12px 24px 0; overflow: hidden;
+    }
+    .final-topbar {
+      flex: none; height: 51px; padding: 0 20px; border-radius: 21px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      z-index: 12; transition: background-color 160ms ease, box-shadow 160ms ease;
+    }
+    .final-page-scroll {
+      flex: 1; overflow-y: auto; padding: 18px 2px 36px; transform-origin: center top;
+    }
+    .final-tooltip {
+      position: fixed; z-index: 250; padding: 5px 10px; border-radius: 7px;
+      background: #1c2940; color: #fff; font-size: 12px; pointer-events: none;
+      opacity: 0; white-space: nowrap; box-shadow: 0 6px 18px rgba(20, 32, 56, 0.24);
+    }
+    .final-ctx-menu {
+      position: fixed; z-index: 220; width: 176px; padding: 6px; border-radius: 13px;
+      display: none; flex-direction: column; gap: 2px;
+    }
+    .final-ctx-item {
+      border: 0; background: transparent; padding: 7px 10px; border-radius: 8px;
+      text-align: left; font-size: 13px; color: var(--text);
+      transition: background-color 90ms ease;
+    }
+    .final-ctx-item:hover { background: #e2ebfc; color: var(--brand); }
+    .final-ctx-item.danger { color: var(--danger); }
+    .final-ctx-item.danger:hover { background: #fdecec; color: var(--danger); }
+    .final-toast-stack {
+      position: fixed; top: 64px; right: 20px; z-index: 240;
+      display: flex; flex-direction: column; gap: 8px; width: 268px; pointer-events: none;
+    }
+    .final-shell.pure .final-toast-stack { top: 18px; }
+    .final-drawer-scrim, .final-modal-scrim {
+      position: fixed; inset: 0; background: var(--glass-scrim); z-index: 150;
+      opacity: 0; pointer-events: none;
+    }
+    .final-drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 92vw);
+      border-radius: 18px 0 0 18px; padding: 20px; z-index: 151;
+      display: flex; flex-direction: column; gap: 14px;
+      opacity: 0; pointer-events: none; transform-origin: 100% 50%;
+    }
+    .final-modal-scrim { display: none; place-items: center; z-index: 170; opacity: 1; pointer-events: auto; }
+    .final-modal { width: min(680px, 92vw); border-radius: 18px; padding: 20px; }
+  </style>
+</head>
+<body>
+  <div id="final-root" class="final-shell">
+    <header class="final-bar">
+      <div class="final-bar-group">
+        <a href="./index.html" class="lab-chip-btn" style="text-decoration:none;display:inline-flex;align-items:center;">← 返回 A/B/C 实验室</a>
+        <span id="final-mode-badge" class="final-badge">Final Selected Version (15C + 5B)</span>
+        <div class="lab-variant-group" role="radiogroup" aria-label="最终组合 vs 基准对比">
+          <button type="button" class="lab-seg-btn active" data-fmode="final">最终选定组合 (20项)</button>
+          <button type="button" class="lab-seg-btn" data-fmode="baseline">当前正式版基准 (A)</button>
+        </div>
+      </div>
+      <div class="final-bar-group">
+        <button type="button" class="lab-chip-btn" data-run-wf="wf-1">演练流程一</button>
+        <button type="button" class="lab-chip-btn" data-run-wf="wf-2">演练流程二</button>
+        <button type="button" class="lab-chip-btn" data-run-wf="wf-3">演练流程三</button>
+        <button type="button" class="lab-chip-btn" data-run-wf="wf-4">演练流程四</button>
+        <button type="button" class="lab-chip-btn" id="f-btn-interrupt">抽屉打断压测</button>
+        <label class="lab-speed-select">
+          <span>速度</span>
+          <select id="f-speed">
+            <option value="0.1">0.1x</option>
+            <option value="0.25">0.25x</option>
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2x</option>
+          </select>
+        </label>
+        <button type="button" class="lab-chip-btn" id="f-btn-hud">性能 HUD (P)</button>
+        <button type="button" class="lab-chip-btn" id="f-btn-pure">全屏沉浸 (F)</button>
+      </div>
+    </header>
+
+    <button type="button" id="f-exit-pure" class="lab-exit-pure" hidden>退出沉浸模式 (Esc) · 按 B 切换 最终组合 / 当前基准</button>
+
+    <!-- Performance HUD (off by default) -->
+    <div id="perf-hud" class="perf-hud" hidden>
+      <div class="perf-hud-head">
+        <strong>实时性能观察</strong>
+        <button type="button" id="f-perf-reset" class="perf-hud-mini">清零</button>
+        <button type="button" id="f-perf-close" class="perf-hud-mini">关闭</button>
+      </div>
+      <div class="perf-hud-grid">
+        <div><small>FPS</small><strong id="hud-fps">60</strong></div>
+        <div><small>Frame</small><strong id="hud-frame">16.7ms</strong></div>
+        <div><small>P95</small><strong id="hud-p95">16.7ms</strong></div>
+        <div><small>P99</small><strong id="hud-p99">16.7ms</strong></div>
+        <div><small>掉帧(&gt;16.7)</small><strong id="hud-drops">0</strong></div>
+        <div><small>LongTask</small><strong id="hud-lt">0</strong></div>
+        <div><small>输入响应</small><strong id="hud-input">-</strong></div>
+        <div><small>DOM节点</small><strong id="hud-nodes">0</strong></div>
+      </div>
+      <canvas id="hud-sparkline" width="248" height="36"></canvas>
+      <p class="perf-hud-note">注：测量基于浏览器 rAF 调度间隔与 PerformanceObserver(longtask)，反映主线程帧稳定性，不等同于独立 GPU 着色耗时。</p>
+    </div>
+
+    <div id="final-app-host" class="final-app-host"></div>
+    <div id="final-tooltip" class="final-tooltip"></div>
+    <div id="final-ctx-menu" class="final-ctx-menu tdm-glass-l2"></div>
+    <div id="final-toast-stack" class="final-toast-stack"></div>
+    <div id="final-drawer-scrim" class="final-drawer-scrim"></div>
+    <aside id="final-drawer" class="final-drawer tdm-glass-l2"></aside>
+    <div id="final-modal-scrim" class="final-modal-scrim">
+      <div id="final-modal" class="final-modal tdm-glass-dense"></div>
+    </div>
+  </div>
+
+  <script src="./engine.js"></script>
+  <script src="./catalog.js"></script>
+  <script src="./final.js"></script>
+</body>
+</html>

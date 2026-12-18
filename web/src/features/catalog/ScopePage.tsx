@@ -13,6 +13,8 @@ import { SearchPage } from '../search/SearchPage.tsx'
 import { ProjectHeading } from './ProjectHeading.tsx'
 import { useCatalog } from './useCatalog.ts'
 
+const sectionScrollCache = new Map<string, number>()
+
 export function ScopePage({ section }: { section: 'experiments' | 'resources' | 'search' }) {
   const { t } = useI18n()
   const { state, retry } = useCatalog()
@@ -22,9 +24,17 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
   const location = useLocation()
   const content = useRef<HTMLElement>(null)
   const [searching, setSearching] = useState(false)
+  const scrollKey = `${projectId ?? ''}:${section}`
+  // FL-019 B: Preserve and restore scroll position per project & section before paint.
   useLayoutEffect(() => {
-    if (document.scrollingElement) document.scrollingElement.scrollTop = 0
-  }, [section])
+    const scroller = document.scrollingElement
+    if (!scroller) return
+    const saved = sectionScrollCache.get(scrollKey)
+    scroller.scrollTop = saved ?? 0
+    return () => {
+      sectionScrollCache.set(scrollKey, scroller.scrollTop)
+    }
+  }, [scrollKey])
   const active =
     section === 'search'
       ? (location.state as { from?: string } | null)?.from?.startsWith('/resources/')
@@ -58,7 +68,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
     return <Navigate to={`/experiments/${projectId}?test=${encodeURIComponent(query.get('record')!)}`} replace />
   return (
     <section className="project-page">
-      <ProjectHeading key={'heading-' + project.id} project={project} />
+      <ProjectHeading project={project} />
       <div className="project-toolbar">
         <Segmented
           className="project-segments"
@@ -71,14 +81,13 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
           ]}
           onChange={(value) => void navigate(`/${value}/${project.id}`)}
         />
-      <ProjectSearchBar key={'search-' + project.id} projectId={project.id} searching={section === 'search' && searching} />
+      <ProjectSearchBar projectId={project.id} searching={section === 'search' && searching} />
       </div>
       <section ref={content} className="project-content">
       {section === 'search' ? (
         <SearchPage key={'results-' + project.id} onLoadingChange={setSearching} />
       ) : section === 'resources' ? (
         <ResourcesPanel
-          key={project.id}
           projectId={project.id}
           folderId={itemId === 'records' ? undefined : itemId}
           legacyOriginals={itemId === 'records'}
@@ -86,7 +95,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
           archived={project.archived}
         />
       ) : (
-        <ExperimentsPanel key={project.id} projectId={project.id} canRegister={!project.archived} />
+        <ExperimentsPanel projectId={project.id} canRegister={!project.archived} />
       )}
       </section>
     </section>

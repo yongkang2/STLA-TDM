@@ -345,8 +345,9 @@ describe('Test ledger', () => {
     await user.click(screen.getByRole('button', { name: '2026-04-26' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /close/i }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(await screen.findByRole('button', { name: '2026-04-01' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '2026-04-26' })).toBeNull()
+    // UX-005 & FL-019 B: Closing the record drawer preserves the page and scroll position from when it was opened.
+    expect(await screen.findByRole('button', { name: '2026-04-26' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '2026-04-01' })).toBeNull()
   })
   it('is translated in English', async () => {
     renderAt('/experiments/p1/c1/t1', { locale: 'en-US', experiments: [existing] })

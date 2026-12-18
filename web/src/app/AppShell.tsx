@@ -1,5 +1,4 @@
 import { Dropdown } from 'antd'
-import { Glass } from 'glisse'
 import { MenuIcon } from './ContextMenu.tsx'
 import { StatusAlert as Alert } from './StatusAlert.tsx'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
@@ -23,6 +22,16 @@ import { SidebarResize } from './SidebarResize.tsx'
 import { reducedMotion, revealSection, signInHandoff, workspaceFadeInMs } from './motion.ts'
 import { setSidebarCollapsed, useSidebarCollapsed } from './preferences.ts'
 
+function ToolbarDate() {
+  const [today, setToday] = useState(() => new Date())
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(new Date()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const date = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`
+  return <time dateTime={date.replaceAll('.', '-')}>{date}</time>
+}
+
 export function AppShell() {
   const { t } = useI18n()
   const { state, signOut } = useAuth()
@@ -43,7 +52,6 @@ export function AppShell() {
   const [settings, setSettings] = useState<{ open: boolean; pane: SettingsPane }>({ open: false, pane: 'shared' })
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState<MessageKey>()
-  const [today, setToday] = useState(() => new Date())
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 1023px)').matches)
   const toolbar = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
@@ -61,10 +69,8 @@ export function AppShell() {
       setNavOpen(false)
     }
     media.addEventListener('change', change)
-    const timer = window.setInterval(() => setToday(new Date()), 60_000)
     return () => {
       media.removeEventListener('change', change)
-      window.clearInterval(timer)
     }
   }, [])
   useLayoutEffect(() => {
@@ -96,11 +102,22 @@ export function AppShell() {
   const admin = administrator && !team.team.offline
   const canCollapse = !narrow && 'popover' in HTMLElement.prototype
   const rail = canCollapse && collapsed
-  const toggleSidebar = () => setSidebarCollapsed(!collapsed)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const toggleSidebar = () => {
+    const nextCollapsed = !collapsed
+    const delta = nextCollapsed ? sidebarWidth - 64 : 64 - sidebarWidth
+    setSidebarCollapsed(nextCollapsed)
+    // UX-001: Single layout pass + pure GPU compositor slide on workspace content (0 per-frame table reflows).
+    if (!reducedMotion() && contentRef.current?.animate) {
+      contentRef.current.animate(
+        [{ transform: `translate3d(${delta}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
+        { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      )
+    }
+  }
   const displayName = state.status === 'authenticated' ? state.account.displayName : ''
   const role = t(administrator ? 'team.role.admin' : 'team.role.member')
   const project = catalog.status === 'ready' ? catalog.catalog.projects.find((p) => p.id === projectId) : undefined
-  const date = `${today.getFullYear()}.${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`
   const openSettings = (pane: SettingsPane) => {
     setNavOpen(false)
     setSettings({ open: true, pane })
@@ -216,9 +233,8 @@ export function AppShell() {
             {!rail && <SidebarResize width={sidebarWidth} onResize={setSidebarWidth} onDrag={setResizing} />}
           </aside>
         )}
-        <div className="workspace-content">
+        <div ref={contentRef} className="workspace-content">
           <header ref={toolbar} className="topbar glass-surface">
-            <Glass className="toolbar-material" variant="regular" data-theme="light" aria-hidden="true" />
             {narrow && (
               <button
                 type="button"
@@ -237,7 +253,7 @@ export function AppShell() {
               <span tabIndex={project ? 0 : undefined}>{project?.name ?? t(pathname === '/team' ? 'nav.team' : pathname === '/recycle-bin' ? 'nav.recycleBin' : 'nav.overview')}</span>
             </nav>
             <div className="header-right">
-              <time dateTime={date.replaceAll('.', '-')}>{date}</time>
+              <ToolbarDate />
               <LanguageToggle />
             </div>
           </header>

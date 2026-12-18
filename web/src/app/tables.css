@@ -60,32 +60,47 @@
 .ant-table-wrapper.data-table .ant-table-thead > tr > th {
   position: sticky;
   top: 0;
-  z-index: 4;
+  /* UX-004: Stay above Ant Design 6 tbody fixed-left sticky cells (z-index: 11). */
+  z-index: 14;
   /* VD-131 supersedes the B8 header material without changing sticky positioning. */
   background: #f4f7fa;
   backdrop-filter: none;
   border-block-end: 1px solid #dee6ee;
+  transition: box-shadow 120ms ease-out;
 }
-.ant-table-wrapper.data-table .ant-table-thead > tr > th.ant-table-cell-fix-start { z-index: 5; }
+[data-scrolled-y] .ant-table-wrapper.data-table .ant-table-thead > tr > th {
+  box-shadow: 0 4px 12px rgb(24 48 82 / 0.08);
+}
+[data-scrolled-x] .ant-table-wrapper.data-table .ant-table-cell-fix-start {
+  box-shadow: 4px 0 10px -2px rgb(24 48 82 / 0.09);
+}
+.ant-table-wrapper.data-table .ant-table-thead > tr > th.ant-table-cell-fix-start { z-index: 15; }
 /* Keep the sizing pass, but never tab into its duplicate controls. */
 .data-table .ant-table-measure-row * { visibility: hidden; }
 .ledger-panel .ant-table-content { scroll-padding-inline-start: var(--vehicle-width); }
 .ant-table-wrapper.data-table .ant-table-tbody > tr > th:not(.ant-table-cell-fix-start) { background: transparent; }
-.ant-table-wrapper.data-table .ant-table-tbody > tr.row-alt > :is(td, th) { background: #f8fafe; }
-.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > :is(td, th) { background: #eaf0fb; }
+/* UX: Fixed vehicle column matches alternating white / faint-gray row striping instead of solid header gray. */
+.ant-table-wrapper.data-table .ant-table-tbody > tr > th.ant-table-cell-fix-start { background: #ffffff; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-alt > :is(td, th),
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-alt > th.ant-table-cell-fix-start { background: #f8fafe; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > :is(td, th),
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > th.ant-table-cell-fix-start { background: #eaf0fb; }
 .ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > :is(td, th):first-child { box-shadow: inset 3px 0 0 #243882; }
 
 /* Keep column edges fixed through hover and selection. */
 .ant-table-wrapper.data-table table {
   font-variant-numeric: tabular-nums;
 }
-.ant-table-wrapper.data-table .ant-table-tbody > tr:not(.row-open, .ant-table-row-selected):hover > :is(td, th) {
+.ant-table-wrapper.data-table .ant-table-tbody > tr:not(.row-open, .ant-table-row-selected):hover > :is(td, th),
+.ant-table-wrapper.data-table .ant-table-tbody > tr:not(.row-open, .ant-table-row-selected):hover > th.ant-table-cell-fix-start {
   background: #edf3fc;
 }
-.ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row-selected > :is(td, th) {
+.ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row-selected > :is(td, th),
+.ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row-selected > th.ant-table-cell-fix-start {
   background: #dce8fc;
 }
-.ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row-selected:hover > :is(td, th) {
+.ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row-selected:hover > :is(td, th),
+.ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row-selected:hover > th.ant-table-cell-fix-start {
   background: #d2e2fb;
 }
 

@@ -147,7 +147,7 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   await page.keyboard.press('Escape')
   await expect(row).toBeFocused()
 
-  // B10: approved B changes material only; the existing sticky layout and motion stay intact.
+  // FL-007 C: Pure CSS Liquid Glass toolbar + level-2 glass sidebar, with continuous 1 px light inner edge.
   await page.setViewportSize({ width: 1440, height: 1000 })
   await expect(page.locator('.sidebar')).toBeVisible()
   const material = await page.locator('.topbar, .sidebar').evaluateAll((surfaces) => surfaces.map((el) => {
@@ -155,9 +155,9 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
     return { edge: style.boxShadow, filter: style.backdropFilter, radius: style.borderRadius }
   }))
   expect(material).toHaveLength(2)
-  for (const surface of material) expect(surface.edge).toContain('rgba(255, 255, 255, 0.44) 0px 0px 0px 1px inset')
-  expect(material.map((surface) => surface.filter).sort()).toEqual(['blur(10px) saturate(1.25)', 'none'])
-  await expect(page.locator('.topbar .toolbar-material')).toHaveCSS('backdrop-filter', /^blur\(5px\).*saturate\(1\.25\)$/)
+  expect(material[0]!.edge).toContain('rgba(255, 255, 255, 0.44) 0px 0px 0px 1px inset')
+  expect(material[1]!.edge).toContain('rgba(255, 255, 255, 0.82) 0px 0px 0px 1px inset')
+  expect(material.map((surface) => surface.filter).sort()).toEqual(['blur(10px) saturate(1.25)', 'blur(10px) saturate(1.65)'])
   const headers = await region.locator('thead th').evaluateAll((cells) => cells.map((el) => {
     const style = getComputedStyle(el)
     return { filter: style.backdropFilter, background: style.backgroundColor, position: style.position, color: style.color }

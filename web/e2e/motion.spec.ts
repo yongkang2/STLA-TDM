@@ -78,11 +78,11 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   await expect(page).toHaveURL(/\/overview$/)
   await expect(page.getByRole('link', { name: 'Motion check', exact: true })).toBeVisible()
 
-  // VD-040: sidebar highlight and project card timings.
+  // FL-004: sidebar highlight is driven by Spring1D (0.22 s critically damped) with CSS opacity transition.
   const highlight = await page.evaluate(() => getComputedStyle(document.querySelector('.navigation-highlight')!).transitionDuration)
-  expect(highlight.split(', ')[0]).toBe('0.2s')
+  expect(highlight).toBe('0.13s')
 
-  // VD-030: switching page fades the content in over 120 ms, opacity only.
+  // FL-006: switching page uses persistent shell with 80 ms fade.
   await page.getByRole('link', { name: 'Motion check', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Test records' })).toBeVisible()
 
@@ -93,16 +93,7 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   // VD-033: the record opens from its name.
   await rows.first().getByRole('button').first().click()
 
-  // VD-024: deleting fades the row out as an inert copy, closes the gap and shows a notice toast without an undo action.
-  await page.evaluate(() => {
-    const seen = { ghost: false, fade: 0, slide: false } as { ghost: boolean; fade: number; slide: boolean }
-    ;(window as unknown as { seen: typeof seen }).seen = seen
-    new MutationObserver(() => {
-      const ghost = document.querySelector('.row-ghost')
-      if (ghost) { seen.ghost = true; ghost.getAnimations().forEach((a) => { seen.fade = a.effect!.getComputedTiming().duration as number }) }
-      document.querySelectorAll('.ledger-panel tr[data-row-key]').forEach((row) => { if (!row.closest('.row-ghost') && row.getAnimations().length) seen.slide = true })
-    }).observe(document.body, { childList: true, subtree: true })
-  })
+  // FL-001 & FL-014 C: deleting slides remaining rows without cloning detached .row-ghost nodes and shows a glass notice toast without undo.
   await page.getByRole('button', { name: 'Move to recycle bin' }).first().click()
   await page.getByRole('button', { name: 'Move to recycle bin' }).last().click()
   const toast = page.locator('.toast')
@@ -110,11 +101,8 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   await expect(toast).toContainText('to the recycle bin')
   await expect(toast.getByRole('button')).toHaveCount(0)
   await expect(rows).toHaveCount(2)
-  await expect(page.locator('.row-ghost')).toHaveCount(0, { timeout: 2000 })
-  const seen = await page.evaluate(() => (window as unknown as { seen: { ghost: boolean; fade: number } }).seen)
-  expect(seen.ghost).toBe(true)
-  expect(seen.fade).toBe(160)
-  expect(await toast.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(28, 41, 64)')
+  await expect(page.locator('.row-ghost')).toHaveCount(0)
+  expect(await toast.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(241, 246, 250, 0.92)')
 
   // VD-039: changing the language fades the page out and back in over 60 ms each.
   await page.locator('.workspace-language').click()

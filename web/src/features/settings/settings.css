@@ -8,12 +8,27 @@
 .prototype-workspace[data-rail] .account-row > .account-gear { align-self: center; }
 
 .settings-dialog .settings-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-lg); min-height: min(400px, 60dvh); }
-.settings-panes { display: flex; flex-direction: column; gap: 2px; padding-inline-end: var(--space-md); border-inline-end: 1px solid #52709327; }
-.settings-pane-tab { text-align: start; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
-.settings-pane-tab:hover { background: #e2ebfc; }
-.settings-pane-tab[aria-selected="true"] { background: #dce5f8; color: var(--brand); font-weight: 600; }
+.settings-panes { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 2px; padding-inline-end: var(--space-md); border-inline-end: 1px solid #52709327; }
+.settings-pane-highlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  border-radius: 10px;
+  background: #dce5f8;
+  box-shadow: inset 0 1px #ffffffc8, 0 1px 3px #12356414;
+  opacity: 0;
+  pointer-events: none;
+}
+.settings-pane-tab { position: relative; z-index: 1; text-align: start; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; cursor: pointer; transition: background-color 110ms ease, color 110ms ease; }
+.settings-pane-tab:hover:not([aria-selected="true"]) { background: #e2ebfc88; }
+.settings-pane-tab[aria-selected="true"] { background: transparent; color: var(--brand); font-weight: 600; }
 .settings-pane-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .settings-panel { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .settings-panel { animation: settings-pane-in 120ms cubic-bezier(0.22, 1, 0.36, 1); }
+}
+@keyframes settings-pane-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .settings-panel h3 { margin: 0 0 var(--space-md); font-size: 16px; font-weight: 600; }
 .settings-panel .pane-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-xs); margin-top: auto; padding-top: var(--space-lg); }
 

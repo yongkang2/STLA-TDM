@@ -96,6 +96,17 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   }
   const canWriteHere = writable && !trail.some((n) => n.archived)
   const canDrop = canWriteHere && current !== undefined
+  const prevProject = useRef(projectId)
+  useEffect(() => {
+    if (prevProject.current === projectId) return
+    prevProject.current = projectId
+    cachedFolders.current.clear()
+    setInventory(undefined)
+    setSelection({ folder: undefined, ids: [] })
+    setFilePage(1)
+    setPickerFolder(undefined)
+    setExpansion({ path: '', keys: readOpenFolders(projectId) })
+  }, [projectId])
   const loading = !inventory || inventory.folder !== selectedId
   const filesKey = `files/${projectId}/${selectedId ?? ''}`
   // Earlier data of a folder already viewed stays on screen with an "Updating…" note while the new data loads (VD-071).

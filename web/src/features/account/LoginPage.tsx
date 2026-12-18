@@ -8,6 +8,7 @@ import { BrandScene } from '../../app/BrandScene.tsx'
 import { FormSummary } from '../../app/FormSummary.tsx'
 import { reducedMotion, shake, signInHandoff, signInFadeMs } from '../../app/motion.ts'
 import { StatusIcon } from '../../app/StatusAlert.tsx'
+import { LanguageToggle } from '../../i18n/LanguageToggle.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { AuthField } from './AuthField.tsx'
@@ -146,7 +147,8 @@ export function LoginPage() {
   }
 
   const replay = (event: MouseEvent) => {
-    if (!(event.target as HTMLElement).closest('.auth-content')) setReplayKey((n) => n + 1)
+    const target = event.target as HTMLElement
+    if (!target.closest('.auth-content, .auth-language')) setReplayKey((n) => n + 1)
   }
 
   const bind = (name: FieldName) => (element: HTMLInputElement | null) => {
@@ -157,6 +159,9 @@ export function LoginPage() {
   return (
     <main className="auth-shell" data-leaving={authed || undefined} onClick={replay}>
       <BrandScene animate replayKey={replayKey} className="auth-scene" />
+      <div className="auth-language glass-surface">
+        <LanguageToggle />
+      </div>
       <div className="auth-content glass-surface">
         <span className="brand-mark login-brand" role="img" aria-label={t('brand.stellantis')}>
           <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />

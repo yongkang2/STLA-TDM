@@ -42,9 +42,14 @@ export function useResizableColumns(table: string, defaults: Record<string, numb
 }
 
 export function ResizableHeaderCell({ resize, children, ...rest }: ThHTMLAttributes<HTMLTableCellElement> & { resize?: ResizeProps }) {
-  const start = useRef<{ x: number; width: number; latest: number }>(null)
+  const start = useRef<{ x: number; width: number; latest: number; col: HTMLElement | null; table: HTMLTableElement | null; tableWidth: number }>(null)
+  const raf = useRef(0)
   if (!resize) return <th {...rest}>{children}</th>
   const finish = () => {
+    if (raf.current) {
+      cancelAnimationFrame(raf.current)
+      raf.current = 0
+    }
     if (!start.current) return
     const { latest } = start.current
     start.current = null
@@ -55,12 +60,40 @@ export function ResizableHeaderCell({ resize, children, ...rest }: ThHTMLAttribu
     event.preventDefault()
     event.stopPropagation()
     event.currentTarget.setPointerCapture?.(event.pointerId)
-    start.current = { x: event.clientX, width: resize.width, latest: resize.width }
+    const th = event.currentTarget.closest('th')
+    const table = th?.closest('table') ?? null
+    const colIndex = th ? th.cellIndex : -1
+    const col = table && colIndex >= 0 ? table.querySelectorAll<HTMLElement>('colgroup col')[colIndex] ?? null : null
+    start.current = {
+      x: event.clientX,
+      width: resize.width,
+      latest: resize.width,
+      col,
+      table,
+      tableWidth: table ? table.getBoundingClientRect().width : 0,
+    }
   }
   const move = (event: PointerEvent<HTMLSpanElement>) => {
-    if (!start.current) return
-    start.current.latest = start.current.width + event.clientX - start.current.x
-    resize.onDrag(start.current.latest)
+    const active = start.current
+    if (!active) return
+    const next = Math.max(columnMin, Math.min(columnMax, Math.round(active.width + event.clientX - active.x)))
+    active.latest = next
+    // FL-002 C: Direct <col> width update via rAF — zero per-move AntD Table re-renders.
+    if (active.col) {
+      if (!raf.current) {
+        raf.current = requestAnimationFrame(() => {
+          raf.current = 0
+          if (!start.current?.col) return
+          const delta = start.current.latest - start.current.width
+          start.current.col.style.width = `${start.current.latest}px`
+          if (start.current.table && start.current.tableWidth > 0) {
+            start.current.table.style.width = `${Math.round(start.current.tableWidth + delta)}px`
+          }
+        })
+      }
+      return
+    }
+    resize.onDrag(next)
   }
   return (
     <th {...rest}>

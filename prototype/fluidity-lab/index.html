@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STLA-TDM 流畅性与交互品质体验实验室</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="lab-root" class="lab-shell">
+    <!-- Left Navigation Panel -->
+    <aside id="lab-nav" class="lab-nav" aria-label="实验室导航">
+      <div class="lab-nav-header">
+        <div class="lab-brand">
+          <span class="lab-brand-dot" aria-hidden="true"></span>
+          <div>
+            <strong>STLA-TDM</strong>
+            <small>流畅性体验实验室</small>
+          </div>
+        </div>
+        <button type="button" class="lab-icon-btn" id="btn-collapse-left" title="收起左侧导航 ([)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>
+      </div>
+
+      <div class="lab-progress-card">
+        <div class="lab-progress-row">
+          <span>决策进度</span>
+          <strong id="decision-progress-text">0 / 20</strong>
+        </div>
+        <div class="lab-progress-track"><div id="decision-progress-fill" class="lab-progress-fill"></div></div>
+        <div class="lab-progress-meta">
+          <span id="stat-decided">已选 0</span>
+          <span id="stat-discuss">待讨论 0</span>
+          <span id="stat-undecided">未选 20</span>
+        </div>
+      </div>
+
+      <div class="lab-nav-tabs" role="tablist" aria-label="视图维度">
+        <button type="button" role="tab" class="lab-nav-tab active" data-nav-mode="scenarios">体验场景 (12)</button>
+        <button type="button" role="tab" class="lab-nav-tab" data-nav-mode="workflows">业务流程 (4)</button>
+        <button type="button" role="tab" class="lab-nav-tab" data-nav-mode="fl">FL 清单 (20)</button>
+      </div>
+
+      <div id="fl-filters" class="lab-fl-filters" hidden>
+        <select id="filter-priority" aria-label="按优先级筛选">
+          <option value="all">全部优先级</option>
+          <option value="P0">P0 基础架构/性能</option>
+          <option value="P1">P1 显著手感提升</option>
+          <option value="P2">P2 自然度/精致度</option>
+          <option value="P3">P3 高级体验探索</option>
+        </select>
+        <select id="filter-status" aria-label="按决策状态筛选">
+          <option value="all">全部状态</option>
+          <option value="decided">已选择</option>
+          <option value="undecided">未选择</option>
+          <option value="discuss">待讨论</option>
+        </select>
+        <select id="filter-category" aria-label="按验证分类筛选">
+          <option value="all">全部类别</option>
+          <option value="interactive">1. 独立交互原型</option>
+          <option value="combined">2. 多组件联合体验</option>
+          <option value="perf-exp">3. 真实性能实验</option>
+          <option value="arch-only">4. 纯底层技术优化</option>
+        </select>
+      </div>
+
+      <nav id="lab-nav-list" class="lab-nav-list"></nav>
+
+      <div class="lab-nav-footer">
+        <button type="button" class="lab-btn lab-btn-primary" id="btn-export-md">导出 Markdown</button>
+        <div class="lab-nav-footer-row">
+          <button type="button" class="lab-btn" id="btn-export-json">导出 JSON</button>
+          <button type="button" class="lab-btn" id="btn-copy-decisions">一键复制决定</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Stage Area -->
+    <div class="lab-center">
+      <!-- Top Lab Control Bar -->
+      <header id="lab-controls" class="lab-controls">
+        <div class="lab-controls-left">
+          <button type="button" class="lab-icon-btn" id="btn-expand-left" title="展开左侧导航 ([)" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+          </button>
+          <div class="lab-variant-group" role="radiogroup" aria-label="方案切换 (快捷键 1/2/3/4)">
+            <button type="button" class="lab-seg-btn" data-variant="A">A 当前</button>
+            <button type="button" class="lab-seg-btn active" data-variant="B">B 推荐</button>
+            <button type="button" class="lab-seg-btn" data-variant="C">C 极致</button>
+            <button type="button" class="lab-seg-btn" data-variant="custom">自定义</button>
+          </div>
+          <div class="lab-mode-group" role="group" aria-label="对比模式">
+            <button type="button" class="lab-chip-btn active" data-view-mode="single">单独体验</button>
+            <button type="button" class="lab-chip-btn" data-view-mode="compare">A/B/C 并排</button>
+          </div>
+        </div>
+
+        <div class="lab-controls-right">
+          <div class="lab-action-group">
+            <button type="button" class="lab-chip-btn" id="btn-replay" title="重复播放 / 同步触发 (Space)">重播</button>
+            <button type="button" class="lab-chip-btn" id="btn-interrupt" title="自动模拟动画中途反向/打断">打断测试</button>
+            <button type="button" class="lab-chip-btn" id="btn-loop" title="自动循环播放">自动循环</button>
+            <button type="button" class="lab-chip-btn" id="btn-reset" title="恢复初始状态 (R)">重置</button>
+          </div>
+          <label class="lab-speed-select" title="播放速度">
+            <span>速度</span>
+            <select id="select-speed" aria-label="播放速度">
+              <option value="0.1">0.1x</option>
+              <option value="0.25">0.25x</option>
+              <option value="0.5">0.5x</option>
+              <option value="1" selected>1x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2x</option>
+            </select>
+          </label>
+          <button type="button" class="lab-chip-btn" id="btn-perf-hud" title="显示/隐藏实时性能监控 (P)">性能 HUD</button>
+          <button type="button" class="lab-chip-btn" id="btn-pure-mode" title="纯净沉浸体验模式 (F / Esc退出)">纯净模式</button>
+          <button type="button" class="lab-icon-btn" id="btn-toggle-right" title="收起/展开右侧决策与参数面板 (])">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Floating Exit Pure Mode Pill -->
+      <button type="button" id="btn-exit-pure" class="lab-exit-pure" hidden>退出纯净模式 (Esc) · 快捷切换: 1=A / 2=B / 3=C</button>
+
+      <!-- Performance Monitor Floating HUD (Off by default) -->
+      <div id="perf-hud" class="perf-hud" hidden>
+        <div class="perf-hud-head">
+          <strong>实时性能观察</strong>
+          <button type="button" id="btn-perf-reset" class="perf-hud-mini">清零</button>
+          <button type="button" id="btn-perf-close" class="perf-hud-mini">关闭</button>
+        </div>
+        <div class="perf-hud-grid">
+          <div><small>FPS</small><strong id="hud-fps">60</strong></div>
+          <div><small>Frame</small><strong id="hud-frame">16.7ms</strong></div>
+          <div><small>P95</small><strong id="hud-p95">16.7ms</strong></div>
+          <div><small>P99</small><strong id="hud-p99">16.7ms</strong></div>
+          <div><small>掉帧(&gt;16.7)</small><strong id="hud-drops">0</strong></div>
+          <div><small>LongTask</small><strong id="hud-lt">0</strong></div>
+          <div><small>输入响应</small><strong id="hud-input">-</strong></div>
+          <div><small>DOM节点</small><strong id="hud-nodes">0</strong></div>
+        </div>
+        <canvas id="hud-sparkline" width="248" height="36"></canvas>
+        <p class="perf-hud-note">注：测量基于浏览器 rAF 调度间隔与 PerformanceObserver(longtask)，反映主线程帧稳定性，不等同于独立 GPU 着色耗时。</p>
+      </div>
+
+      <!-- High-Fidelity Interactive Stage -->
+      <main id="lab-stage" class="lab-stage" tabindex="-1"></main>
+    </div>
+
+    <!-- Right Inspector & Decision Panel -->
+    <aside id="lab-inspector" class="lab-inspector" aria-label="方案说明、参数与决策面板">
+      <div class="lab-inspector-tabs" role="tablist">
+        <button type="button" role="tab" class="lab-insp-tab active" data-insp-tab="decision">方案与决策</button>
+        <button type="button" role="tab" class="lab-insp-tab" data-insp-tab="params">实时参数调节</button>
+        <button type="button" role="tab" class="lab-insp-tab" data-insp-tab="matrix">FL 覆盖矩阵</button>
+      </div>
+      <div id="lab-inspector-body" class="lab-inspector-body"></div>
+    </aside>
+  </div>
+
+  <!-- Export / Toast Feedback -->
+  <div id="lab-toast-region" class="lab-toast-region" aria-live="polite"></div>
+
+  <script src="./engine.js"></script>
+  <script src="./catalog.js"></script>
+  <script src="./scenarios-core.js"></script>
+  <script src="./scenarios-data.js"></script>
+  <script src="./workflows.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
