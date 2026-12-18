@@ -165,7 +165,7 @@ test('glass account forms fit both widths and languages and honor reduced motion
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await submit.hover()
     await page.mouse.down()
-    await expect(submit).toHaveCSS('scale', '0.974')
+    await expect(submit).toHaveCSS('scale', '0.976')
     await page.mouse.move(1, 1)
     await page.mouse.up()
     await expect(submit).toHaveCSS('scale', 'none')

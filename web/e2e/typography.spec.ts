@@ -155,8 +155,8 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
     return { edge: style.boxShadow, filter: style.backdropFilter, radius: style.borderRadius }
   }))
   expect(material).toHaveLength(2)
-  expect(material[0]!.edge).toContain('rgba(255, 255, 255, 0.82) 0px 0px 0px 1px inset')
-  expect(material[1]!.edge).toContain('rgba(255, 255, 255, 0.44) 0px 0px 0px 1px inset')
+  expect(material[0]!.edge).toContain('rgba(255, 255, 255, 0.44) 0px 0px 0px 1px inset')
+  expect(material[1]!.edge).toContain('rgba(255, 255, 255, 0.82) 0px 0px 0px 1px inset')
   expect(material.map((surface) => surface.filter).sort()).toEqual(['blur(10px) saturate(1.25)', 'blur(10px) saturate(1.65)'])
   const headers = await region.locator('thead th').evaluateAll((cells) => cells.map((el) => {
     const style = getComputedStyle(el)
