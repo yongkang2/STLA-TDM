@@ -1,78 +1,126 @@
 import { ConfigProvider, Drawer, Modal, type DrawerProps, type ModalProps } from 'antd'
-import gsap from 'gsap'
-import { CustomEase } from 'gsap/CustomEase'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { reducedMotion } from './motion.ts'
+import { Spring1D, springPresets, type SpringOptions } from './spring.ts'
 
 /*
- * Overlay layers, chosen by how much the content holds and whether the page must stay readable beside it:
- *   - LayerDrawer (level 1): details, record forms and result lists that are read against the page; a light scrim keeps the ledger visible.
- *   - LayerModal (level 2): short decisions that block until answered; the most opaque surface.
- *   - Long multi-step work gets its own route instead of an overlay.
- * Ant Design keeps focus, Escape and the scrim; GSAP drives the entrance and exit so a quick close-and-reopen continues from where it is.
- * The layer stays mounted while it animates out, so callers keep rendering the last content until it is gone.
+ * Overlay layers (FL-005 C):
+ *   - LayerDrawer (level 1): velocity-preserving spring (0.26s open / 0.20s close, damping 0.95),
+ *     28% edge offset, 0.985 scale, subtle 0.015 depth push scoped strictly to <main class="page">,
+ *     and immediate pointer-events release on close so underlying ledger rows stay clickable.
+ *   - LayerModal (level 2): critically damped spring (0.20s open / 0.16s close, damping 1.0),
+ *     8px lift and 0.965 scale with no overshoot.
  */
 
 const noAntdMotion = { token: { motion: false } }
-gsap.registerPlugin(CustomEase)
-const openEase = CustomEase.create('glass-open', '.22,1.32,.32,1')
-const closeEase = CustomEase.create('glass-close', '.2,.74,.18,1')
-const fadeEase = CustomEase.create('glass-fade', '.25,.1,.25,1')
-const drawerOpenEase = CustomEase.create('glass-drawer-open', '.22,.9,.3,1')
 
-interface LayerTiming { open: number, close: number, fade: number, openEase: gsap.EaseString | gsap.EaseFunction }
-const modalTiming: LayerTiming = { open: 0.22, close: 0.22, fade: 0.15, openEase }
-const drawerTiming: LayerTiming = { open: 0.3, close: 0.22, fade: 0.2, openEase: drawerOpenEase }
+interface LayerPhysics {
+  openSpring: SpringOptions
+  closeSpring: SpringOptions
+  apply: (panel: HTMLElement, mask: HTMLElement | null, progress: number) => void
+  cleanup?: () => void
+}
 
-function useLayerMotion(open: boolean, layerClass: string, panelSelector: string, from: gsap.TweenVars, timing: LayerTiming = modalTiming) {
+function drawerPhysics(direction: 1 | -1): LayerPhysics {
+  const applyBgDepth = (progress: number) => {
+    const page = document.querySelector<HTMLElement>('.prototype-workspace main .page')
+    if (!page) return
+    if (progress <= 0.002) {
+      page.style.transform = ''
+      page.style.transformOrigin = ''
+    } else {
+      page.style.transformOrigin = 'center top'
+      page.style.transform = `scale(${(1 - 0.015 * Math.min(1, progress)).toFixed(4)})`
+    }
+  }
+  return {
+    openSpring: springPresets.drawerOpen,
+    closeSpring: springPresets.drawerClose,
+    apply(panel, mask, progress) {
+      const clamped = Math.max(0, Math.min(1.06, progress))
+      const tx = direction * (1 - progress) * 28
+      const sc = 0.985 + 0.015 * Math.min(1, progress)
+      panel.style.transformOrigin = direction === 1 ? '100% 50%' : '0% 50%'
+      panel.style.transform = `translate3d(${tx.toFixed(2)}%, 0, 0) scale(${sc.toFixed(4)})`
+      panel.style.opacity = Math.max(0, Math.min(1, clamped * 1.15)).toFixed(3)
+      if (mask) mask.style.opacity = Math.max(0, Math.min(1, clamped)).toFixed(3)
+      applyBgDepth(progress)
+    },
+    cleanup() {
+      applyBgDepth(0)
+    },
+  }
+}
+
+const modalPhysics: LayerPhysics = {
+  openSpring: springPresets.modalOpen,
+  closeSpring: springPresets.modalClose,
+  apply(panel, mask, progress) {
+    const clamped = Math.max(0, Math.min(1.04, progress))
+    const ty = (1 - progress) * 8
+    const sc = 0.965 + 0.035 * Math.min(1, progress)
+    panel.style.transform = `translate3d(0, ${ty.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`
+    panel.style.opacity = Math.max(0, Math.min(1, clamped * 1.15)).toFixed(3)
+    if (mask) mask.style.opacity = Math.max(0, Math.min(1, clamped)).toFixed(3)
+  },
+}
+
+const rightDrawerPhysics = drawerPhysics(1)
+const leftDrawerPhysics = drawerPhysics(-1)
+
+function useLayerMotion(open: boolean, layerClass: string, panelSelector: string, physics: LayerPhysics) {
   const [mounted, setMounted] = useState(open)
-  const shown = useRef(false)
-  const scope = useRef<gsap.Context | null>(null)
+  const springRef = useRef<Spring1D | null>(null)
   if (open && !mounted) setMounted(true)
 
-  useEffect(() => () => scope.current?.revert(), [])
+  useEffect(() => () => {
+    springRef.current?.stop()
+    physics.cleanup?.()
+  }, [physics])
 
   useLayoutEffect(() => {
     if (!mounted) return
-    const root = document.querySelector(`.${layerClass}`)
-    const panel = root?.querySelector(panelSelector)
-    const mask = root?.querySelector('.ant-drawer-mask, .ant-modal-mask')
-    const targets = [panel, mask].filter(Boolean) as Element[]
-    const finish = () => {
-      shown.current = false
-      setMounted(false)
-    }
-    // Cancel the pending close callback even when motion preferences change mid-flight.
-    gsap.killTweensOf(targets)
+    const root = document.querySelector<HTMLElement>(`.${layerClass}`)
+    const panel = root?.querySelector<HTMLElement>(panelSelector) ?? null
+    const mask = root?.querySelector<HTMLElement>('.ant-drawer-mask, .ant-modal-mask') ?? null
+    const wrap = root?.querySelector<HTMLElement>('.ant-drawer-content-wrapper, .ant-modal-wrap') ?? null
+
+    // Release pointer-events on frame 1 of close so users never wait for exit to finish.
+    const pe = open ? '' : 'none'
+    if (mask) mask.style.pointerEvents = pe
+    if (wrap) wrap.style.pointerEvents = pe
+    if (panel) panel.style.pointerEvents = pe
+
     if (!panel || reducedMotion()) {
-      if (panel) gsap.set(targets, { clearProps: 'transform,opacity' })
-      if (open) shown.current = true
-      else finish()
+      springRef.current?.stop()
+      if (panel) {
+        panel.style.transform = ''
+        panel.style.opacity = ''
+      }
+      if (mask) mask.style.opacity = ''
+      physics.cleanup?.()
+      if (!open) setMounted(false)
       return
     }
-    scope.current ??= gsap.context(() => undefined)
-    scope.current.add(() => {
-      if (open) {
-        if (!shown.current) {
-          gsap.set(panel, { ...from, opacity: 0 })
-          if (mask) gsap.set(mask, { opacity: 0 })
-        }
-        shown.current = true
-        gsap.to(panel, { x: 0, y: 0, xPercent: 0, scale: 1, clearProps: 'transform,transformOrigin', duration: timing.open, ease: timing.openEase })
-        gsap.to(targets, { opacity: 1, duration: timing.fade, ease: fadeEase })
-      } else {
-        gsap.to(panel, { ...from, duration: timing.close, ease: closeEase, onComplete: finish })
-        gsap.to(targets, { opacity: 0, duration: timing.fade, ease: fadeEase })
+
+    const spring = springRef.current ?? new Spring1D(0, { ...physics.openSpring, precision: 0.002 })
+    springRef.current = spring
+    spring.onUpdate((v) => physics.apply(panel, mask, v))
+    spring.onRest((v) => {
+      if (!open && v <= 0.01) {
+        physics.cleanup?.()
+        setMounted(false)
+      } else if (open && v >= 0.99) {
+        panel.style.transform = ''
+        panel.style.opacity = ''
       }
     })
-  }, [open, mounted, layerClass, panelSelector, from, timing])
+    spring.configure(open ? physics.openSpring : physics.closeSpring)
+    spring.setTarget(open ? 1 : 0)
+  }, [open, mounted, layerClass, panelSelector, physics])
 
   return mounted
 }
-
-const rightDrawerFrom = { xPercent: 40, scale: 0.985, transformOrigin: '100% 50%' }
-const leftDrawerFrom = { xPercent: -40, scale: 0.985, transformOrigin: '0% 50%' }
-const modalFrom = { y: 8, scale: 0.978 }
 
 export interface LayerDrawerProps extends Omit<DrawerProps, 'title' | 'open'> {
   open: boolean
@@ -83,7 +131,7 @@ export interface LayerDrawerProps extends Omit<DrawerProps, 'title' | 'open'> {
 
 export function LayerDrawer({ open, title, context, children, extra, footer, rootClassName, size = 480, ...rest }: LayerDrawerProps) {
   const layerClass = `layer-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const mounted = useLayerMotion(open, layerClass, '.ant-drawer-content-wrapper', rest.placement === 'left' ? leftDrawerFrom : rightDrawerFrom, drawerTiming)
+  const mounted = useLayerMotion(open, layerClass, '.ant-drawer-content-wrapper', rest.placement === 'left' ? leftDrawerPhysics : rightDrawerPhysics)
   return (
     <ConfigProvider theme={noAntdMotion}>
       <Drawer
@@ -108,7 +156,7 @@ export function LayerDrawer({ open, title, context, children, extra, footer, roo
 
 export function LayerModal({ open, rootClassName, children, title, footer, ...rest }: Omit<ModalProps, 'open'> & { open: boolean }) {
   const layerClass = `layer-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const mounted = useLayerMotion(open, layerClass, '.ant-modal', modalFrom)
+  const mounted = useLayerMotion(open, layerClass, '.ant-modal', modalPhysics)
   return (
     <ConfigProvider theme={noAntdMotion}>
       <Modal

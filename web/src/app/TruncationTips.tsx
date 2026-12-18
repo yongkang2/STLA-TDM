@@ -1,29 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface Tip { text: string; left: number; top: number }
 
-function truncated(target: EventTarget | null): Element | undefined {
-  if (!(target instanceof Element)) return undefined
-  if (target.matches('[data-full][tabindex]')) return target
-  const middle = target.closest('.mid-name')
-  if (middle) {
-    const head = middle.querySelector('.mid-head')
-    return head && isClipped(head) ? head : undefined
-  }
-  // Inspect descendants only for the control receiving focus or hover.
-  // Walking a page container would show a nearby clipped title over empty space.
-  if (target.matches('a, button, [tabindex]')) {
-    const walker = document.createTreeWalker(target, NodeFilter.SHOW_ELEMENT)
-    for (let i = 0; i < 40 && walker.nextNode(); i++) {
-      const el = walker.currentNode as Element
-      if (isClipped(el)) return el
-    }
-  }
-  for (let el: Element | null = target, depth = 0; el && depth < 4; el = el.parentElement, depth++) {
-    if (isClipped(el)) return el
-  }
-  return undefined
-}
+const enterDelayMs = 320
+const warmupDelayMs = 50
+const warmupWindowMs = 450
 
 // Project links and folder names already carry their own tooltip.
 const covered = '.project-link, .folder-name'
@@ -33,38 +14,102 @@ function isClipped(el: Element) {
   return el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow === 'ellipsis'
 }
 
-// An icon-only control (VD-080) names itself and its shortcut on hover and keyboard focus.
-function iconButtonTip(target: EventTarget | null): { el: Element; text: string } | undefined {
+// FL-003: Scoped candidate lookup without document-wide 40-node TreeWalker on every pointerover.
+function candidateElement(target: EventTarget | null): { el: Element; text?: string; isIcon: boolean } | undefined {
   if (!(target instanceof Element)) return undefined
-  const el = target.closest('button[aria-label], a[aria-label]')
-  const name = el?.getAttribute('aria-label')?.trim()
-  if (!el || !name || el.textContent?.trim() || el.closest('.ant-modal-close, .ant-drawer-close')) return undefined
-  const shortcut = el.getAttribute('aria-keyshortcuts')
-  return { el, text: shortcut ? `${name} (${shortcut})` : name }
+  const icon = target.closest('button[aria-label], a[aria-label]')
+  // UX-006 & REL-002: Exclude menu triggers (.project-actions, [aria-haspopup="menu"]) so clicking/hovering them never spawns a dark tooltip box.
+  if (
+    icon &&
+    !icon.textContent?.trim() &&
+    !icon.closest('.ant-modal-close, .ant-drawer-close, .project-actions') &&
+    icon.getAttribute('aria-haspopup') !== 'menu'
+  ) {
+    const name = icon.getAttribute('aria-label')?.trim()
+    if (name) {
+      const shortcut = icon.getAttribute('aria-keyshortcuts')
+      return { el: icon, text: shortcut ? `${name} (${shortcut})` : name, isIcon: true }
+    }
+  }
+  const middle = target.closest('.mid-name')
+  if (middle) {
+    const head = middle.querySelector('.mid-head')
+    if (head) return { el: head, isIcon: false }
+  }
+  const tagged = target.closest('[data-full]')
+  if (tagged) return { el: tagged, isIcon: false }
+  const crumb = target.closest('.toolbar-crumb span:last-child, .project-identity h1, .project-card-name, .account-trigger .navigation-label, td, th')
+  if (crumb) return { el: crumb, isIcon: false }
+  return undefined
 }
 
-// Truncated text (VD-048) shows its full text on hover and on keyboard focus, so it never has to be guessed.
+function resolveTip(candidate: { el: Element; text?: string; isIcon: boolean }): Tip | undefined {
+  if (!candidate.isIcon && !candidate.el.matches('[data-full][tabindex]') && !isClipped(candidate.el)) {
+    return undefined
+  }
+  const text = candidate.text ?? candidate.el.closest('[data-full]')?.getAttribute('data-full') ?? candidate.el.textContent?.trim()
+  if (!text) return undefined
+  const rect = candidate.el.getBoundingClientRect()
+  return { text, left: Math.max(8, Math.min(rect.left, window.innerWidth - 328)), top: rect.bottom + 6 }
+}
+
+// Truncated text (VD-048) and icon buttons (VD-080) with FL-003 hover intent (320 ms / 50 ms warm-up).
 export function TruncationTips() {
   const [tip, setTip] = useState<Tip>()
+  const warmUntil = useRef(0)
+  const timer = useRef(0)
+
   useEffect(() => {
-    const show = (event: Event) => {
-      const icon = iconButtonTip(event.target)
-      const el = icon?.el ?? truncated(event.target)
-      const text = icon?.text ?? el?.closest('[data-full]')?.getAttribute('data-full') ?? el?.textContent?.trim()
-      if (!el || !text) return setTip(undefined)
-      const rect = el.getBoundingClientRect()
-      setTip({ text, left: Math.max(8, Math.min(rect.left, window.innerWidth - 328)), top: rect.bottom + 6 })
+    const clearPending = () => {
+      window.clearTimeout(timer.current)
+      timer.current = 0
     }
-    const hide = () => setTip(undefined)
+    const showOnKeyboardFocus = (event: Event) => {
+      clearPending()
+      // REL-002: Only show focus tooltips for keyboard focus (:focus-visible), never on pointer click.
+      if (!(event.target instanceof Element) || !event.target.matches(':focus-visible')) {
+        setTip(undefined)
+        return
+      }
+      const candidate = candidateElement(event.target)
+      const next = candidate ? resolveTip(candidate) : undefined
+      if (next) warmUntil.current = performance.now() + warmupWindowMs
+      setTip(next)
+    }
+    const onPointerDown = () => {
+      clearPending()
+      setTip(undefined)
+    }
+    const onPointerOver = (event: Event) => {
+      clearPending()
+      const candidate = candidateElement(event.target)
+      if (!candidate) {
+        setTip(undefined)
+        return
+      }
+      const delay = performance.now() < warmUntil.current ? warmupDelayMs : enterDelayMs
+      timer.current = window.setTimeout(() => {
+        const next = resolveTip(candidate)
+        if (next) warmUntil.current = performance.now() + warmupWindowMs
+        setTip(next)
+      }, delay)
+    }
+    const hide = () => {
+      clearPending()
+      setTip(undefined)
+    }
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') hide() }
-    document.addEventListener('pointerover', show)
-    document.addEventListener('focusin', show)
-    document.addEventListener('pointerout', hide)
+    document.addEventListener('pointerover', onPointerOver, { passive: true })
+    document.addEventListener('pointerdown', onPointerDown, { passive: true })
+    document.addEventListener('focusin', showOnKeyboardFocus)
+    document.addEventListener('pointerout', hide, { passive: true })
     document.addEventListener('focusout', hide)
     document.addEventListener('keydown', escape)
     return () => {
-      document.removeEventListener('pointerover', show)
-      document.removeEventListener('focusin', show)
+      clearPending()
+      document.removeEventListener('pointerover', onPointerOver)
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('focusin', showOnKeyboardFocus)
       document.removeEventListener('pointerout', hide)
       document.removeEventListener('focusout', hide)
       document.removeEventListener('keydown', escape)

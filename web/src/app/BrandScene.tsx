@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-const duration = 2800
+const duration = 2200
 const rings = [
   { tilt: -0.5, major: 1.62, minor: 0.5, count: 130, light: 1 },
   { tilt: 0.62, major: 1.36, minor: 0.82, count: 104, light: 0.8 },
@@ -22,32 +22,34 @@ function seeded(seed: number) {
 }
 
 // Draws the star-orbit scene at progress p (0 to 1); p = 1 is the still picture.
-function drawOrbit(g: CanvasRenderingContext2D, w: number, h: number, p: number) {
+function drawOrbit(g: CanvasRenderingContext2D, w: number, h: number, p: number, skipBackdrop = false) {
   const size = Math.min(w, h * 1.5) * 0.3
   const ox = w * 0.5
   const oy = h * 0.5
 
-  const base = g.createLinearGradient(0, 0, w, h)
-  base.addColorStop(0, '#c5d7e8')
-  base.addColorStop(0.55, '#e6eef6')
-  base.addColorStop(1, '#f4f6fa')
-  g.fillStyle = base
-  g.fillRect(0, 0, w, h)
+  if (!skipBackdrop) {
+    const base = g.createLinearGradient(0, 0, w, h)
+    base.addColorStop(0, '#c5d7e8')
+    base.addColorStop(0.55, '#e6eef6')
+    base.addColorStop(1, '#f4f6fa')
+    g.fillStyle = base
+    g.fillRect(0, 0, w, h)
 
-  const glow = g.createRadialGradient(ox, oy, 0, ox, oy, size * 2.2)
-  glow.addColorStop(0, 'rgba(139, 166, 201, .32)')
-  glow.addColorStop(0.5, 'rgba(139, 166, 201, .1)')
-  glow.addColorStop(1, 'rgba(139, 166, 201, 0)')
-  g.fillStyle = glow
-  g.fillRect(0, 0, w, h)
+    const glow = g.createRadialGradient(ox, oy, 0, ox, oy, size * 2.2)
+    glow.addColorStop(0, 'rgba(139, 166, 201, .32)')
+    glow.addColorStop(0.5, 'rgba(139, 166, 201, .1)')
+    glow.addColorStop(1, 'rgba(139, 166, 201, 0)')
+    g.fillStyle = glow
+    g.fillRect(0, 0, w, h)
 
-  const washX = ox - size * 0.58
-  const washY = oy + size * 0.08
-  const wash = g.createRadialGradient(washX, washY, 0, washX, washY, size * 1.18)
-  wash.addColorStop(0, 'rgba(102, 146, 192, .42)')
-  wash.addColorStop(1, 'rgba(102, 146, 192, 0)')
-  g.fillStyle = wash
-  g.fillRect(0, 0, w, h)
+    const washX = ox - size * 0.58
+    const washY = oy + size * 0.08
+    const wash = g.createRadialGradient(washX, washY, 0, washX, washY, size * 1.18)
+    wash.addColorStop(0, 'rgba(102, 146, 192, .42)')
+    wash.addColorStop(1, 'rgba(102, 146, 192, 0)')
+    g.fillStyle = wash
+    g.fillRect(0, 0, w, h)
+  }
 
   const rand = seeded(11)
   for (let i = 0; i < 90; i++) {
@@ -115,21 +117,70 @@ export function BrandScene({ animate = false, replayKey = 0, className = 'brand-
     }
 
     let frame = 0
-    const render = () => {
+    let width = 0
+    let height = 0
+    let backdrop: HTMLCanvasElement | null = null
+
+    const buildBackdrop = (w: number, h: number, scale: number) => {
+      const off = document.createElement('canvas')
+      off.width = Math.max(1, Math.round(w * scale))
+      off.height = Math.max(1, Math.round(h * scale))
+      const og = off.getContext('2d')
+      if (!og) return null
+      og.setTransform(scale, 0, 0, scale, 0, 0)
+      const size = Math.min(w, h * 1.5) * 0.3
+      const ox = w * 0.5
+      const oy = h * 0.5
+      const base = og.createLinearGradient(0, 0, w, h)
+      base.addColorStop(0, '#c5d7e8')
+      base.addColorStop(0.55, '#e6eef6')
+      base.addColorStop(1, '#f4f6fa')
+      og.fillStyle = base
+      og.fillRect(0, 0, w, h)
+      const glow = og.createRadialGradient(ox, oy, 0, ox, oy, size * 2.2)
+      glow.addColorStop(0, 'rgba(139, 166, 201, .32)')
+      glow.addColorStop(0.5, 'rgba(139, 166, 201, .1)')
+      glow.addColorStop(1, 'rgba(139, 166, 201, 0)')
+      og.fillStyle = glow
+      og.fillRect(0, 0, w, h)
+      const wash = og.createRadialGradient(ox - size * 0.58, oy + size * 0.08, 0, ox - size * 0.58, oy + size * 0.08, size * 1.18)
+      wash.addColorStop(0, 'rgba(102, 146, 192, .42)')
+      wash.addColorStop(1, 'rgba(102, 146, 192, 0)')
+      og.fillStyle = wash
+      og.fillRect(0, 0, w, h)
+      return off
+    }
+
+    // FL-008: Allocate canvas backing store only when dimensions change, never per animation frame.
+    const syncSize = () => {
       const box = canvas.getBoundingClientRect()
       const scale = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.width = Math.round(box.width * scale)
-      canvas.height = Math.round(box.height * scale)
-      g.setTransform(scale, 0, 0, scale, 0, 0)
-      drawOrbit(g, box.width, box.height, progress.current)
+      const nextW = Math.max(1, Math.round(box.width * scale))
+      const nextH = Math.max(1, Math.round(box.height * scale))
+      if (canvas.width !== nextW || canvas.height !== nextH || width !== box.width || height !== box.height) {
+        width = box.width
+        height = box.height
+        canvas.width = nextW
+        canvas.height = nextH
+        g.setTransform(scale, 0, 0, scale, 0, 0)
+        backdrop = buildBackdrop(width, height, scale)
+      }
+    }
+
+    const render = () => {
+      if (width === 0 || height === 0) syncSize()
+      if (backdrop) g.drawImage(backdrop, 0, 0, width, height)
+      drawOrbit(g, width, height, progress.current, Boolean(backdrop))
     }
 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const showStill = () => {
       cancelAnimationFrame(frame)
       progress.current = 1
+      syncSize()
       render()
     }
+    syncSize()
     if (animate && !motion.matches) {
       progress.current = 0
       const start = performance.now()
@@ -146,7 +197,10 @@ export function BrandScene({ animate = false, replayKey = 0, className = 'brand-
     }
     motion.addEventListener('change', showStill)
 
-    const observer = new ResizeObserver(render)
+    const observer = new ResizeObserver(() => {
+      syncSize()
+      render()
+    })
     observer.observe(canvas)
     return () => {
       cancelAnimationFrame(frame)

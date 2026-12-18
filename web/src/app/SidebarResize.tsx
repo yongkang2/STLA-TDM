@@ -1,5 +1,6 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { useI18n } from '../i18n/useI18n.ts'
+import { Spring1D, rubberband, springPresets } from './spring.ts'
 
 export const sidebarMin = 200
 export const sidebarMax = 360
@@ -10,20 +11,54 @@ export function SidebarResize({ width, onResize, onDrag }: {
   onDrag: (dragging: boolean) => void
 }) {
   const { t } = useI18n()
-  const drag = useRef<{ x: number; width: number }>(null)
-  const resize = (value: number) => onResize(Math.min(sidebarMax, Math.max(sidebarMin, value)))
+  const drag = useRef<{ x: number; width: number; latest: number; workspace: HTMLElement | null }>(null)
+  const raf = useRef(0)
+  const spring = useRef<Spring1D | null>(null)
+  const clamp = (value: number) => Math.min(sidebarMax, Math.max(sidebarMin, Math.round(value)))
+  const resize = (value: number) => onResize(clamp(value))
+
+  useEffect(() => () => {
+    if (raf.current) cancelAnimationFrame(raf.current)
+    spring.current?.stop()
+  }, [])
+
+  const applyDirectWidth = (workspace: HTMLElement | null, value: number) => {
+    if (workspace) workspace.style.setProperty('--workspace-nav-width', `${value.toFixed(1)}px`)
+  }
 
   const start = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || !event.isPrimary) return
+    spring.current?.stop()
     event.currentTarget.focus()
     event.currentTarget.setPointerCapture(event.pointerId)
-    drag.current = { x: event.clientX, width }
+    const workspace = event.currentTarget.closest<HTMLElement>('.prototype-workspace')
+    drag.current = { x: event.clientX, width, latest: width, workspace }
     onDrag(true)
   }
-  const finish = () => {
+
+  const finish = (cancelled = false) => {
+    const active = drag.current
+    if (!active) return
     drag.current = null
+    if (raf.current) {
+      cancelAnimationFrame(raf.current)
+      raf.current = 0
+    }
+    const target = cancelled ? active.width : clamp(active.latest)
     onDrag(false)
+    if (!cancelled && active.workspace && Math.abs(active.latest - target) > 0.5) {
+      spring.current?.stop()
+      const ws = active.workspace
+      spring.current = new Spring1D(active.latest, { ...springPresets.criticalNav, precision: 0.2 })
+        .onUpdate((v) => applyDirectWidth(ws, v))
+        .onRest(() => onResize(target))
+        .setTarget(target)
+    } else {
+      applyDirectWidth(active.workspace, target)
+      onResize(target)
+    }
   }
+
   const keydown = (event: KeyboardEvent<HTMLDivElement>) => {
     const values: Record<string, number> = {
       ArrowLeft: width - 8, ArrowRight: width + 8, Home: sidebarMin, End: sidebarMax,
@@ -40,15 +75,24 @@ export function SidebarResize({ width, onResize, onDrag }: {
       aria-valuemin={sidebarMin} aria-valuemax={sidebarMax} aria-valuenow={width}
       onKeyDown={keydown} onPointerDown={start}
       onPointerMove={(event) => {
-        if (drag.current && event.currentTarget.hasPointerCapture(event.pointerId)) {
-          resize(drag.current.width + event.clientX - drag.current.x)
+        const active = drag.current
+        if (!active || !event.currentTarget.hasPointerCapture(event.pointerId)) return
+        const raw = active.width + event.clientX - active.x
+        // FL-002: Direct rAF CSS-var update (zero per-move React re-renders) + Apple 0.55 boundary rubber-banding.
+        active.latest = raw < sidebarMin
+          ? sidebarMin - rubberband(sidebarMin - raw, 90, 0.55)
+          : raw > sidebarMax
+            ? sidebarMax + rubberband(raw - sidebarMax, 90, 0.55)
+            : raw
+        if (!raf.current) {
+          raf.current = requestAnimationFrame(() => {
+            raf.current = 0
+            if (drag.current) applyDirectWidth(drag.current.workspace, drag.current.latest)
+          })
         }
       }}
-      onPointerCancel={() => {
-        if (drag.current) onResize(drag.current.width)
-        finish()
-      }}
-      onLostPointerCapture={finish}
+      onPointerCancel={() => finish(true)}
+      onLostPointerCapture={() => finish(false)}
     />
   )
 }

@@ -1,12 +1,12 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 export function reducedMotion(): boolean {
   return typeof window === 'undefined' || typeof window.matchMedia !== 'function' ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** Page and tab switch: the content area fades in over 120 ms (VD-030); the sidebar is not part of it. */
-export const pageFadeMs = 120
+/** Page and tab switch fade duration (FL-006: 80 ms lightweight content crossfade). */
+export const pageFadeMs = 80
 
 export function revealSection(target: Element | null) {
   if (!target || reducedMotion() || !target.animate) return
@@ -34,102 +34,142 @@ export function shakeInvalid(root: ParentNode | null) {
   })
 }
 
-/** Durations for rows that appear, leave or move (VD-023, VD-024, VD-036). */
-export const rowMotion = { insertMs: 140, fadeInMs: 200, fadeInDelayMs: 60, deleteFadeMs: 160, filterFadeMs: 150, slideMs: 200 }
+/** Durations for rows that appear, leave or move (FL-001: critically damped 200 ms, 30 ms insert fade delay). */
+export const rowMotion = { insertMs: 200, fadeInMs: 180, fadeInDelayMs: 30, deleteFadeMs: 150, filterFadeMs: 140, slideMs: 200 }
 
 export type ListIntent = 'filter' | 'delete'
 
-interface RowSnapshot { top: number; height: number; width: number; cells: number[]; node: HTMLElement }
+interface RowPosition { top: number; height: number }
 
 /**
- * Animates the table rows inside `container` whenever their set changes, without touching the data flow:
- * rows that stay slide into place, a new row fades in a little after the rows below start moving, and a
- * removed row fades out as a non-interactive copy. Set `intent.current` to 'delete' before a delete reloads.
- * Rows are matched by `data-row-key`; a change of `resetKey` (page, project) only records the new rows.
- * The container must be positioned.
+ * Animates visible table rows inside `container` only when their row-key order actually changes (FL-001).
+ * Avoids forced synchronous layout and `cloneNode(true)` on unrelated renders (hover, selection, drawer open, resize).
  */
 export function useListMotion(container: RefObject<HTMLElement | null>, resetKey: string, softKey = '') {
   const intent = useRef<ListIntent>('filter')
   const soft = useRef({ key: softKey, since: 0 })
-  const previous = useRef<{ key: string; rows: Map<string, RowSnapshot> }>(null)
+  const previous = useRef<{ key: string; signature: string; rows: Map<string, RowPosition> } | null>(null)
+
   useLayoutEffect(() => {
     const root = container.current
     if (!root) return
-    const rootTop = root.getBoundingClientRect().top - root.scrollTop
-    const live = () => Array.from(root.querySelectorAll<HTMLElement>('tr[data-row-key]')).filter((row) => !row.closest('.row-ghost'))
-    const rows = new Map<string, RowSnapshot>()
-    live().forEach((row) => {
-      const rect = row.getBoundingClientRect()
-      rows.set(row.dataset.rowKey!, {
-        top: rect.top - rootTop, height: rect.height, width: rect.width,
-        cells: Array.from((row as HTMLTableRowElement).cells, (cell) => cell.getBoundingClientRect().width),
-        node: row.cloneNode(true) as HTMLElement,
-      })
-    })
-    const before = previous.current
-    previous.current = { key: resetKey, rows }
+    const liveNodes = Array.from(root.querySelectorAll<HTMLElement>('tr[data-row-key]'))
+    const signature = liveNodes.map((row) => row.dataset.rowKey!).join('|')
+
     if (soft.current.key !== softKey) soft.current = { key: softKey, since: Date.now() }
+
+    const before = previous.current
+    // Fast path: identical row keys within the same scope — skip all getBoundingClientRect() calls!
+    if (before && before.key === resetKey && before.signature === signature) {
+      return
+    }
+
+    const scroller = root.querySelector<HTMLElement>('.ant-table-content') ?? root
+    const scrollerRect = scroller.getBoundingClientRect()
+    const rootTop = root.getBoundingClientRect().top - root.scrollTop
+    const rows = new Map<string, RowPosition>()
+
+    // Viewport-only measurement for large tables (FL-001)
+    for (const row of liveNodes) {
+      const rect = row.getBoundingClientRect()
+      if (liveNodes.length > 40 && (rect.bottom < scrollerRect.top - 80 || rect.top > scrollerRect.bottom + 80)) {
+        continue
+      }
+      rows.set(row.dataset.rowKey!, { top: rect.top - rootTop, height: rect.height })
+    }
+
+    previous.current = { key: resetKey, signature, rows }
     const mode = intent.current
     if (!before || before.key !== resetKey) {
       intent.current = 'filter'
       return
     }
-    const reordered = [...before.rows.keys()].join('|') !== [...rows.keys()].join('|')
+
     const sorting = soft.current.since > 0 && Date.now() - soft.current.since < 4000
-    if (sorting && reordered) soft.current.since = 0
-    const resized = [...rows].some(([key, now]) => {
-      const old = before.rows.get(key)
-      return old !== undefined && (Math.abs(old.width - now.width) > 1 || old.cells.some((w, i) => Math.abs(w - now.cells[i]) > 1))
-    })
-    // Column resizing re-wraps cells; a changed sort order is one calm crossfade, not per-row slides.
-    if (resized) return
-    if (sorting && reordered) {
+    if (sorting) {
+      soft.current.since = 0
       intent.current = 'filter'
       if (reducedMotion() || !root.animate) return
-      live().slice(0, 12).forEach((row, index) => {
-        row.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, delay: index * 12, easing: 'ease-out', fill: 'backwards' })
+      liveNodes.slice(0, 12).forEach((row, index) => {
+        row.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 160, delay: index * 10, easing: 'ease-out', fill: 'backwards' })
       })
       return
     }
-    const removed = [...before.rows].filter(([key]) => !rows.has(key))
-    const added = [...rows.keys()].filter((key) => !before.rows.has(key))
-    // A render that changes no rows (for example closing the drawer) must not use up a pending delete.
-    if (removed.length || added.length) intent.current = 'filter'
+
+    let removedCount = 0
+    for (const key of before.rows.keys()) {
+      if (!rows.has(key)) removedCount++
+    }
+    let addedCount = 0
+    for (const key of rows.keys()) {
+      if (!before.rows.has(key)) addedCount++
+    }
+
+    if (removedCount || addedCount) intent.current = 'filter'
     if (reducedMotion() || !root.animate) return
-    const fade = mode === 'delete' ? rowMotion.deleteFadeMs : rowMotion.filterFadeMs
-    const slideDelay = removed.length ? (mode === 'delete' ? 120 : rowMotion.fadeInDelayMs) : 0
-    const easing = 'cubic-bezier(.2,.78,.28,1)'
-    live().forEach((row) => {
+
+    const slideDelay = removedCount ? (mode === 'delete' ? 60 : rowMotion.fadeInDelayMs) : 0
+    const easing = 'cubic-bezier(0.22, 1, 0.36, 1)'
+
+    for (const row of liveNodes) {
       const key = row.dataset.rowKey!
+      const now = rows.get(key)
+      if (!now) continue
       const old = before.rows.get(key)
-      const now = rows.get(key)!
       if (!old) {
-        row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: rowMotion.fadeInMs, delay: rowMotion.fadeInDelayMs, easing: 'ease-out', fill: 'backwards' })
-        return
+        row.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: rowMotion.fadeInMs,
+          delay: rowMotion.fadeInDelayMs,
+          easing: 'ease-out',
+          fill: 'backwards',
+        })
+        continue
       }
       const dy = old.top - now.top
-      if (Math.abs(dy) < 1) return
-      row.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], {
-        duration: removed.length ? rowMotion.slideMs : added.length ? rowMotion.insertMs : rowMotion.slideMs,
-        delay: slideDelay, easing, fill: 'backwards',
+      if (Math.abs(dy) < 1) continue
+      row.animate([{ transform: `translate3d(0, ${dy}px, 0)` }, { transform: 'none' }], {
+        duration: rowMotion.slideMs,
+        delay: slideDelay,
+        easing,
+        fill: 'backwards',
       })
-    })
-    for (const [, old] of removed) {
-      const table = document.createElement('table')
-      table.className = 'row-ghost'
-      table.setAttribute('aria-hidden', 'true')
-      table.style.cssText = `top:${old.top}px;width:${old.width}px;height:${old.height}px`
-      const body = document.createElement('tbody')
-      Array.from((old.node as HTMLTableRowElement).cells).forEach((cell, index) => { cell.style.width = `${old.cells[index]}px` })
-      body.append(old.node)
-      table.append(body)
-      root.append(table)
-      const gone = table.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, easing: 'ease-out', fill: 'forwards' })
-      gone.finished.then(() => table.remove(), () => table.remove())
     }
   })
+
   return intent
 }
+
+/**
+ * Anti-flicker loading state (FL-017): waits `delayMs` before showing, and once shown stays
+ * visible for at least `minShowMs` so fast SMB responses never flash a transient indicator.
+ */
+export function useDelayedBusy(busy: boolean, delayMs = 250, minShowMs = 300): boolean {
+  const [visible, setVisible] = useState(false)
+  const shownAt = useRef(0)
+
+  useEffect(() => {
+    if (busy) {
+      if (visible) return
+      const timer = window.setTimeout(() => {
+        shownAt.current = performance.now()
+        setVisible(true)
+      }, delayMs)
+      return () => window.clearTimeout(timer)
+    }
+    if (!visible) return
+    const elapsed = performance.now() - shownAt.current
+    const remaining = Math.max(0, minShowMs - elapsed)
+    if (remaining === 0) {
+      setVisible(false)
+      return
+    }
+    const timer = window.setTimeout(() => setVisible(false), remaining)
+    return () => window.clearTimeout(timer)
+  }, [busy, visible, delayMs, minShowMs])
+
+  return visible
+}
+
 /** Sign-in hand-off (VD-038): the login panel fades out over 140 ms, then the workspace fades in over 260 ms. */
 export const signInFadeMs = 140
 export const workspaceFadeInMs = 260
