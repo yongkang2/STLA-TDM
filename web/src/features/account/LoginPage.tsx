@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from 'react'
+import { Action } from '../../app/Action.tsx'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { ApiError } from '../../api/client.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
@@ -6,7 +7,7 @@ import { register } from '../../api/session.ts'
 import wordmark from '../../assets/stellantis-wordmark-light.png'
 import { BrandScene } from '../../app/BrandScene.tsx'
 import { FormSummary } from '../../app/FormSummary.tsx'
-import { reducedMotion, shake, signInHandoff, signInFadeMs } from '../../app/motion.ts'
+import { reducedMotion, shake } from '../../app/motion.ts'
 import { StatusIcon } from '../../app/StatusAlert.tsx'
 import { LanguageToggle } from '../../i18n/LanguageToggle.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
@@ -39,17 +40,22 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const authed = state.status === 'authenticated'
-  const alreadyAuthed = useRef(authed)
-  const [gone, setGone] = useState(false)
-  useEffect(() => {
-    if (!authed || alreadyAuthed.current) return
-    if (reducedMotion()) {
-      setGone(true)
-      return
-    }
-    const timer = window.setTimeout(() => setGone(true), signInFadeMs)
-    return () => window.clearTimeout(timer)
-  }, [authed])
+  const [submitted, setSubmitted] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
+  const previousHeight = useRef(0)
+  const changeMode = (next: Mode) => {
+    previousHeight.current = panel.current?.getBoundingClientRect().height ?? 0
+    setMode(next)
+  }
+  useLayoutEffect(() => {
+    const el = panel.current
+    const height = previousHeight.current
+    if (!el || !height || !el.animate || reducedMotion()) return
+    previousHeight.current = 0
+    const animation = el.animate([{ height: height + 'px' }, { height: el.offsetHeight + 'px' }],
+      { duration: 190, easing: 'cubic-bezier(.2,.75,.25,1)' })
+    return () => animation.cancel()
+  }, [mode])
   const fields = useRef<Record<FieldName, HTMLInputElement | null>>({ username: null, displayName: null, password: null })
 
   useLayoutEffect(() => {
@@ -59,15 +65,14 @@ export function LoginPage() {
   if (state.status === 'loading' || state.status === 'error') {
     return <StatusScreen state={state} retry={retry} />
   }
-  if (authed && (gone || alreadyAuthed.current)) {
-    const from = (location.state as { from?: string } | null)?.from
-    return <Navigate to={from ?? '/overview'} replace />
-  }
+  const from = (location.state as { from?: string } | null)?.from
+  const destination = authed && <Navigate to={from ?? '/overview'} replace />
+  if (authed && !submitted) return <>{destination}<StatusScreen state={{ status: 'loading' }} retry={retry} stage="preparing" /></>
 
   const registering = mode === 'register'
 
   const switchMode = () => {
-    setMode(registering ? 'signIn' : 'register')
+    changeMode(registering ? 'signIn' : 'register')
     setErrors({})
     setSummary([])
     setNotice(undefined)
@@ -123,14 +128,15 @@ export function LoginPage() {
     try {
       if (registering) {
         await register(username.trim(), displayName.trim(), password)
-        setMode('signIn')
+        changeMode('signIn')
         setPassword('')
         setNotice({ kind: 'info', key: 'auth.registered' })
       } else {
-        signInHandoff.pending = true
+        setSubmitted(true)
         await signIn(username.trim(), password, remember)
       }
     } catch (error) {
+      setSubmitted(false)
       const registrationUnconfirmed = registering && (
         !(error instanceof ApiError) || error.code === 'unavailable' || error.status >= 500
       )
@@ -140,7 +146,6 @@ export function LoginPage() {
       const field = error instanceof ApiError ? error.field : undefined
       if (field === 'username' || field === 'displayName' || field === 'password') fail({ [field]: key })
       else setNotice({ kind: 'error', key })
-      signInHandoff.pending = false
     } finally {
       setBusy(false)
     }
@@ -157,12 +162,12 @@ export function LoginPage() {
   const message = (name: FieldName) => (errors[name] ? t(errors[name]) : undefined)
 
   return (
-    <main className="auth-shell" data-leaving={authed || undefined} onClick={replay}>
+    <main className="auth-shell" inert={authed} onClick={replay}>
       <BrandScene animate replayKey={replayKey} className="auth-scene" />
-      <div className="auth-language glass-surface">
+      <div className="auth-language">
         <LanguageToggle />
       </div>
-      <div className="auth-content glass-surface">
+      <div ref={panel} className="auth-content glass-surface">
         <span className="brand-mark login-brand" role="img" aria-label={t('brand.stellantis')}>
           <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
         </span>
@@ -216,19 +221,20 @@ export function LoginPage() {
             </label>
           )}
           {notice?.kind === 'error' && <p className="auth-notice auth-notice-error" role="alert"><StatusIcon type="error" />{t(notice.key)}</p>}
-          <button className="glass-button glass-button-primary auth-submit submit-button" type="submit" aria-disabled={busy || undefined} data-phase={authed ? 'done' : busy ? 'busy' : 'idle'}>
+          <Action intent="primary" size="large" className="auth-submit submit-button" type="submit" aria-disabled={busy || undefined} data-phase={authed ? 'done' : busy ? 'busy' : 'idle'}>
             <span className="submit-label" data-for="idle" aria-hidden={busy || authed}>{registering ? t('auth.register') : t('auth.signIn')}</span>
             <span className="submit-label" data-for="busy" aria-hidden={!busy || authed}>{t('auth.signingIn')}</span>
             <span className="submit-label" data-for="done" aria-hidden={!authed}>{t('auth.signedIn')}</span>
-          </button>
+          </Action>
         </form>
         <p className="auth-footer">
           <span>{registering ? t('auth.haveAccount') : t('auth.noAccount')}</span>{' '}
-          <button type="button" className="glass-button" onClick={switchMode} disabled={busy}>
+          <Action intent="secondary" onClick={switchMode} disabled={busy}>
             {registering ? t('auth.signIn') : t('auth.register')}
-          </button>
+          </Action>
         </p>
       </div>
+      {destination}
     </main>
   )
 }

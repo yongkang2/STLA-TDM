@@ -99,6 +99,7 @@ function useLayerMotion(open: boolean, layerClass: string, panelSelector: string
       }
       if (mask) mask.style.opacity = ''
       physics.cleanup?.()
+      // oxlint-disable-next-line react/set-state-in-effect -- Reduced motion closes the measured layer before paint.
       if (!open) setMounted(false)
       return
     }

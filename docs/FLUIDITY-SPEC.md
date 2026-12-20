@@ -2,6 +2,8 @@
 
 This document records the STLA-TDM fluidity, motion, material, and rendering-performance upgrade plan (exported `2026-12-17 17:21:33`, 20/20 items decided: 15 Ultimate `C`, 5 Recommended `B`, 0 Retained `A`, 0 Pending).
 
+The [Phase 6 gate](POLISH-PLAN.md) updates FL-006 and the previous login, breadcrumb, hover and locale timings. New route content settles over 170 ms. Keep the workspace frame visible across page changes.
+
 ## Authority and Precedence (Updated 2026-12-17)
 
 Production implementation strictly follows this precedence order:
@@ -16,6 +18,8 @@ Production implementation strictly follows this precedence order:
 
 Where a confirmed `FL-*` decision supersedes a historical Glass baseline entry in [Design Decisions](DESIGN-DECISIONS.md) (`VD-001` to `VD-135`) or [UI](UI.md), the supersession is recorded explicitly below so that historical and new rules are never simultaneously active. Historical rows remain preserved in `DESIGN-DECISIONS.md` for traceability and will receive follow-up `VD-*` entries when each implementation batch lands.
 
+**Material update (VD-136, 2026-12-18).** Material Lab C supersedes the historical FL-007 surface values and the removal of Glisse below. See [Overlay Levels](UI.md#overlay-levels). The fixed backdrop, toolbar displacement exclusion and dependency-free spring remain in effect.
+
 | FL ID | Priority | Selection | Prototype Source | Supersedes Historical Rule | Exact Confirmed Parameters |
 | --- | --- | --- | --- | --- | --- |
 | FL-001 | P0 | C (Ultimate) | `scenarios-data.js` (`sc-07`), `final.js` | None (preserves VD-023/024/036 semantics) | `duration: 200ms`, `fadeDelay: 30ms`, `viewportOnly: "on"`, `response: 0.20s`, `dampingRatio: 1.0` |
@@ -26,7 +30,7 @@ Where a confirmed `FL-*` decision supersedes a historical Glass baseline entry i
 | FL-006 | P0 | C (Ultimate) | `scenarios-core.js` (`sc-06`), `final.js` | Supersedes VD-030 120ms full-page fade on project switch | `mode: "shared-element"`, `fadeMs: 80ms`, `prefetchMs: 100ms`, persistent `ExperimentsPanel`/`ResourcesPanel` shell |
 | FL-007 | P0 | C (Ultimate) | `scenarios-data.js` (`sc-12`), `final.js` | Supersedes [UI.md](UI.md#overlay-levels) Glisse SVG displacement toolbar | `blur: 10px` (calibrated from `16px` in Phase 5 for Windows iGPU collapse fluidity), `saturate: 165%`, `tintAlpha: 0.50`, `scrolledAlpha: 0.86`, `highlightAlpha: 0.82`, `svgRefract: false`, `specular: true`, independent `position: fixed` background layer |
 | FL-008 | P1 | B (Recommended) | `catalog.js`, `BrandScene.tsx` | None (preserves VD-038) | `reallocPerFrame: "off"`, `duration: 2200ms`, resize-only canvas allocation + offscreen static backdrop |
-| FL-009 | P1 | C (Ultimate) | `scenarios-core.js` (`sc-01`), `scenarios-data.js` (`sc-08`), `final.js` | Supersedes [UI.md](UI.md#motion) toolbar press (`0.956`, 70/155ms) & `1.32` button overshoot | `btnScale: 0.976`, `iconScale: 0.93`, `pressMs: 50ms`, `releaseMs: 165ms`, `overshoot: 1.0`, `springMicro: true`, Switch press stretch `+4px`, Checkbox `140ms` SVG stroke draw |
+| FL-009 | P1 | C (Ultimate) | `scenarios-core.js` (`sc-01`), `scenarios-data.js` (`sc-08`), `final.js` | Supersedes [UI.md](UI.md#motion) toolbar press (`0.956`, 70/155ms) & `1.32` button overshoot | VD-139 supersedes primary button motion with P2 inset feedback (45 ms press, 135 ms release) and switch growth with desktop A2. Checkbox `140ms` SVG stroke draw |
 | FL-010 | P1 | B (Recommended) | `scenarios-core.js` (`sc-02`), `final.js` | Supersedes VD-056 static 2px insertion line only | `mode: "pointer-spring"`, `dragThreshold: 6px`, `liftScale: 1.015`, `response: 0.18s`, `dampingRatio: 1.0`, retains `Alt+ArrowUp/Down` |
 | FL-011 | P1 | C (Ultimate) | `scenarios-core.js` (`sc-04`), `scenarios-data.js` (`sc-08`/`sc-10`), `final.js` | Supersedes VD-007 in-place 100ms tab fade & `1.32` thumb overshoot | `mode: "spring-stretch"`, `response: 0.22s`, `dampingRatio: 0.92`, `contentShift: 12px` directional crossfade (`140ms`) |
 | FL-012 | P1 | C (Ultimate) | `scenarios-data.js` (`sc-07`), `final.js` | None (preserves VD-131 solid `#f4f7fa` sticky headers) | `virtualize: "auto (>60 rows)"` (confirmed 2026-12-17: standard DOM `<= 60` rows for wrapped notes & FL-001 FLIP; virtualized `> 60` rows), `edgeShadow: "on"`, `passive` + `rAF` scroll shadows, lazy row `<ActionMenu>`, `contain: layout style` |
@@ -58,7 +62,7 @@ All four cross-selection coordination points identified against Apple HIG / WWDC
 - **Spring Presets**:
   - `spring.criticalFast`: `response: 0.18s`, `dampingRatio: 1.0` (`stiffness ≈ 1218`, `damping ≈ 69.8`) — Drag neighbor displacement (`FL-010`).
   - `spring.criticalNav`: `response: 0.22s`, `dampingRatio: 1.0` (`stiffness ≈ 816`, `damping ≈ 57.1`) — Sidebar collapse/expand, `NavigationHighlight`, list FLIP (`FL-001`, `FL-004`).
-  - `spring.microRelease`: `response: 0.165s`, `dampingRatio: 0.94` — Button & icon press release (`FL-009`).
+  - VD-139 replaces the FL-009 fixed button release spring.
   - `spring.tabElastic`: `response: 0.22s`, `dampingRatio: 0.92` — Segmented / Drawer Tab / Search / Settings sliding indicator (`FL-011`).
   - `spring.drawerOpen`: `response: 0.26s`, `dampingRatio: 0.95` — Drawer open & background depth push (`FL-005`).
   - `spring.drawerClose`: `response: 0.20s`, `dampingRatio: 0.95` — Drawer close (`FL-005`).
@@ -86,8 +90,8 @@ All four cross-selection coordination points identified against Apple HIG / WWDC
 
 | Component | Confirmed Motion & Material Contract | Reduced Motion |
 | --- | --- | --- |
-| **Button** | Press `50ms` `scale(0.976)`; release `spring.microRelease` (`0.165s / 0.94`); drag-out cancels cleanly (`FL-009`) | Color/border change only |
-| **Icon Button** | Press `50ms` `scale(0.93)` + background darken; release `spring.microRelease`; 30px visual / 36px hit area (`FL-009`, VD-117) | Background change only |
+| **Button** | Primary only uses P2 inset shading, all hold fixed bounds (VD-139). Cancel on drag-out. | Immediate state |
+| **Icon Button** | Change tint immediately with no underline, lift or inset. Keep the compact toolbar hit target. | Immediate state |
 | **Toolbar** | Pure CSS Liquid Glass: `blur(16px) saturate(175%)`, tint `0.50 -> 0.86` at `scrollY > 12`, `inset 0 0 0 1px rgba(255,255,255,0.82)`, specular top sheen, `160ms` tint/shadow transition (`FL-007`) | Instant solid tint switch |
 | **Sidebar** | `spring.criticalNav` (`0.22s / 1.0`) collapse `238px <-> 64px`; label fade out `60ms`, fade in `120ms` after `70ms` delay; `rAF` 1:1 drag resize `[200, 360]px` with `0.55` rubber-banding (`FL-002`, `FL-004`) | Instant width switch |
 | **Navigation** | `NavigationHighlight` pure `transform: translate3d()` driven by `spring.criticalNav` (`0.22s / 1.0`), zero overshoot (`FL-004`) | Instant jump |
@@ -97,7 +101,7 @@ All four cross-selection coordination points identified against Apple HIG / WWDC
 | **Input** | Focus border + `3px` halo `120ms`; validation error `240ms ±4px` horizontal shake (`FL-009`, VD-026) | No shake; instant border |
 | **Select** | Same focus halo as Input; dropdown panel follows Dropdown contract (`FL-013`) | Instant open/close |
 | **Checkbox** | Background `110ms`; checkmark SVG `stroke-dashoffset` draw `140ms` (`FL-009`) | Instant state |
-| **Switch** | Pointer-down knob stretch `+4px`; toggle `160ms cubic-bezier(0.22,1,0.36,1)` (`FL-009`) | Instant toggle |
+| **Switch** | Glisse desktop A2 thumb with one quarter of the added growth | Immediate state |
 | **Dropdown** | Dynamic quadrant `transform-origin`, `150ms` `scale(0.92 -> 1)` in / `80ms` out (`FL-013`) | Instant show/hide |
 | **Popover** | Trigger-anchored `150ms` `scale(0.92 -> 1)` in / `80ms` out, `pointer-events: none` on exit (`FL-013`) | Instant show/hide |
 | **Tooltip** | `320ms` first-hover intent, `50ms` warm-up within `450ms`, `130ms` opacity + `5px` lift + `140ms` horizontal follow (`FL-003`) | Instant show/hide after delay |
@@ -186,7 +190,7 @@ Every `FL-001` ~ `FL-020` must pass side-by-side comparison against [final.html]
 - **FL-006**: Rapidly switching 8 projects keeps table frame mounted, `0` LoAFs, `100ms` hover prefetch hits cache cleanly.
 - **FL-007**: Toolbar uses pure CSS `16px` blur / `175%` saturate / `0.82` inner highlight; contrast `>= 4.5:1` over light & dark scrolled content; solid fallback under `prefers-reduced-transparency: reduce`.
 - **FL-008**: `BrandScene` allocates canvas once per resize, `0` per-frame reallocations, cancels `rAF` immediately on sign-in handoff.
-- **FL-009**: Every button/icon responds on `pointerdown` (`50ms`), releases with spring (`165ms`), drag-out cancels cleanly; Switch stretches on press; Checkbox draws SVG stroke.
+- **FL-009**: Check P2 press without scale or lift, drag-out and desktop A2 switch growth. Checkbox draws SVG stroke.
 - **FL-010**: `6px` threshold prevents accidental drag on click; dragged project follows pointer 1:1 (`1.015` scale); neighbors displace smoothly (`0.18s`); `Alt+ArrowUp/Down` works identically.
 - **FL-011**: Segmented, Drawer Tabs, Search Tabs, and Settings Panes all share `0.22s / 0.92` spring indicator with `12px` directional content fade; rapid 10-click reversal never stalls.
 - **FL-012**: 200 / 1,000-row scroll shows dynamic header/fixed-column shadows (`passive` + `rAF`), zero fixed-column jitter, lazy row context menus.

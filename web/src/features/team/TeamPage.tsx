@@ -1,4 +1,6 @@
-import { Input, Select, Tabs } from 'antd'
+import { WidgetButton, Action } from '../../app/Action.tsx'
+import { Input, Select } from 'antd'
+import { SectionPanels } from '../../app/Choices.tsx'
 import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
 import { useEffect, useId, useRef, useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
@@ -39,17 +41,17 @@ function MemberRow({ member, locked, onEdit, onRevoke }: {
   return (
     <li className="team-member">
       <div className="team-roster-row">
-        <button className="team-person" type="button" aria-expanded={expanded} aria-controls={devicesId} onClick={() => setExpanded(!expanded)}>
+        <WidgetButton part="disclosure" className="team-person" aria-expanded={expanded} aria-controls={devicesId} onClick={() => setExpanded(!expanded)}>
           <svg className="team-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
           <span className="team-person-icon" aria-hidden="true" data-tint={tintOf(member.memberId)}>
             {[...member.displayName.trim()][0]?.toUpperCase() ?? '?'}
           </span>
           <span className="team-row-text"><strong>{member.displayName}</strong>{member.nickname && <span>{member.nickname}</span>}</span>
-        </button>
+        </WidgetButton>
         <span className="team-roster-role" data-admin={member.role === 'admin'}>{t(roleKey(member.role))}</span>
         <span className="team-member-status" data-enabled={member.enabled}>{t(member.enabled ? 'team.member.enabled' : 'team.member.disabled')}</span>
         <span className="team-active-devices">{t('team.device.count', { count: effectiveDevices(member) })}</span>
-        <button className="glass-button" type="button" disabled={locked} aria-label={t('team.member.editName', { name: member.displayName })} onClick={onEdit}>{t('team.member.edit')}</button>
+        <Action intent="utility" disabled={locked} aria-label={t('team.member.editName', { name: member.displayName })} onClick={onEdit}>{t('team.member.edit')}</Action>
       </div>
       <ul className="team-list team-devices" id={devicesId} hidden={!expanded} aria-label={t('team.col.devices')}>
         {member.devices.length === 0 && <li className="team-row">{t('team.device.empty')}</li>}
@@ -61,7 +63,7 @@ function MemberRow({ member, locked, onEdit, onRevoke }: {
                 {t(!member.enabled && device.approvalState === 'approved' ? 'team.device.suspended' : deviceStateText[device.approvalState])}
               </span>
               {device.approvalState === 'approved' && (
-                <button type="button" className="glass-button team-danger" disabled={locked} onClick={() => onRevoke(device)}>{t('team.revoke')}</button>
+                <Action intent="danger" className="team-danger" disabled={locked} onClick={() => onRevoke(device)}>{t('team.revoke')}</Action>
               )}
             </span>
           </li>
@@ -72,6 +74,7 @@ function MemberRow({ member, locked, onEdit, onRevoke }: {
 }
 
 export function TeamPage() {
+  const [section, setSection] = useState('members')
   const { t, locale } = useI18n()
   const { refresh } = useTeam()
   const [requests, setRequests] = useState<JoinRequest[]>([])
@@ -200,10 +203,10 @@ export function TeamPage() {
       {saved && <p className="team-feedback" role="status">{t(saved)}</p>}
       {failure && <div className="team-feedback">
         <p className="team-error" role="alert">{t(failure)}</p>
-        <button className="glass-button" type="button" onClick={reload}>{t('common.retry')}</button>
+        <Action intent="utility" onClick={reload}>{t('common.retry')}</Action>
       </div>}
       {loading && <LoadingSkeleton />}
-      <Tabs className="team-tabs" animated={{ inkBar: true, tabPane: false }} defaultActiveKey="members" items={[
+      <SectionPanels scope="team" label={t('team.management')} value={section} onChange={setSection} items={[
         {
           key: 'members',
           label: t('team.membersDevices'),
@@ -211,10 +214,10 @@ export function TeamPage() {
             <div className="team-roster-toolbar">
               {!loading && <span>{t('team.roster.summary', { count: filtered.length, devices: filtered.reduce((sum, member) => sum + effectiveDevices(member), 0) })}</span>}
               <div className="team-search" data-open={searchOpen || undefined}>
-                <button type="button" className="glass-button icon" aria-label={t('team.member.search')}
+                <Action intent="icon" className="icon" aria-label={t('team.member.search')}
                   ref={searchButton} aria-expanded={searchOpen} onClick={() => setSearchOpen(true)}>
                   <svg className="team-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5" /><path d="m12 12 4 4" /></svg>
-                </button>
+                </Action>
                 {searchOpen && <Input type="search" autoFocus allowClear aria-label={t('team.member.search')}
                   placeholder={t('team.member.search')} value={query} onChange={event => setQuery(event.target.value)}
                   onBlur={() => { if (!query) setSearchOpen(false) }}
@@ -243,7 +246,7 @@ export function TeamPage() {
         },
         {
           key: 'requests',
-          label: <>{t('team.requests')}{requests.length > 0 && <span className="team-request-count">{requests.length}</span>}</>,
+          label: t('team.requests') + (requests.length ? ' · ' + requests.length : ''),
           children: <section className="team-card" aria-label={t('team.requests')}>
             {!locked && requests.length === 0 && <p className="team-help" role="status">{t('team.requests.empty')}</p>}
             <ul className="team-list">
@@ -255,8 +258,8 @@ export function TeamPage() {
                     <time dateTime={request.requestedAt}>{format.format(new Date(request.requestedAt))}</time>
                   </div>
                   <div className="team-row-actions">
-                    <button type="button" className="glass-button team-danger" disabled={locked} onClick={() => openDecision({ kind: 'reject', request })}>{t('team.reject')}</button>
-                    <button type="button" className="glass-button glass-button-primary" disabled={locked} onClick={() => openDecision({ kind: 'approve', request })}>{t('team.approve')}</button>
+                    <Action intent="danger" className="team-danger" disabled={locked} onClick={() => openDecision({ kind: 'reject', request })}>{t('team.reject')}</Action>
+                    <Action intent="primary" disabled={locked} onClick={() => openDecision({ kind: 'approve', request })}>{t('team.approve')}</Action>
                   </div>
                 </li>
               ))}
@@ -296,7 +299,7 @@ export function TeamPage() {
           <p className="team-help">{t('team.member.disableHelp')}</p>
           {decision.member.role === 'member' && <details className="team-more">
             <summary>{t('team.member.more')}</summary>
-            <button type="button" className="glass-button team-danger" disabled={busy} onClick={() => openDecision({ kind: 'remove', member: decision.member })}>{t('team.member.remove')}</button>
+            <Action intent="danger" className="team-danger" disabled={busy} onClick={() => openDecision({ kind: 'remove', member: decision.member })}>{t('team.member.remove')}</Action>
           </details>}
         </>}
         {decision?.kind === 'remove' && <>

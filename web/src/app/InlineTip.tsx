@@ -1,12 +1,7 @@
+import { Action } from './Action.tsx'
 import { useI18n } from '../i18n/useI18n.ts'
-import type { MessageKey } from '../i18n/messages.ts'
+import { tipText } from './tipText.ts'
 import { markTipRead, useReadTips, type TipId } from './preferences.ts'
-
-export const tipText: Record<TipId, { title: MessageKey; body: MessageKey }> = {
-  drop: { title: 'tips.drop.title', body: 'tips.drop.body' },
-  reorder: { title: 'tips.reorder.title', body: 'tips.reorder.body' },
-  multiselect: { title: 'tips.multiselect.title', body: 'tips.multiselect.body' },
-}
 
 // One inline tip (VD-079): shown until it is dismissed or the feature is used, then never again.
 export function InlineTip({ id }: { id: TipId }) {
@@ -16,7 +11,7 @@ export function InlineTip({ id }: { id: TipId }) {
   return (
     <div className="inline-tip" role="note" data-tip={id}>
       <p>{t(tipText[id].body)}</p>
-      <button type="button" className="glass-button" onClick={() => markTipRead(id)}>{t('tips.gotIt')}</button>
+      <Action intent="utility" onClick={() => markTipRead(id)}>{t('tips.gotIt')}</Action>
     </div>
   )
 }

@@ -121,7 +121,7 @@ describe('Workspace shell', () => {
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).queryByRole('button', { name: 'Edit' })).toBeNull()
     expect(within(dialog).queryByLabelText('Add files')).toBeNull()
-    expect(within(dialog).getByRole('tab', { name: 'Record history' })).toBeTruthy()
+    expect(within(dialog).getByRole('radio', { name: 'Record history' })).toBeTruthy()
   })
 })
 

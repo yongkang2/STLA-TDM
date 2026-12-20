@@ -1,3 +1,4 @@
+import { Action } from '../../app/Action.tsx'
 import { ActionMenu } from '../../app/ContextMenu.tsx'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
@@ -19,7 +20,7 @@ export function FolderBreadcrumb({ root, items }: { root: { label: string; to: s
   return <div ref={area} className="folder-breadcrumb">
     <span ref={full} className="folder-path-measure" aria-hidden="true">{[root.label, ...items.map((item) => item.label)].join(' / ')}</span>
     {items.length ? <Link to={root.to}>{root.label}</Link> : <strong aria-current="location">{root.label}</strong>}
-    {collapsed && <><span aria-hidden="true"> / </span><ActionMenu items={hidden.map((item) => ({ key: item.id, label: <Link to={item.to}>{item.label}</Link> }))}><button type="button" className="link-button" aria-label={hidden.map((item) => item.label).join(' / ')}>…</button></ActionMenu></>}
+    {collapsed && <><span aria-hidden="true"> / </span><ActionMenu items={hidden.map((item) => ({ key: item.id, label: <Link to={item.to}>{item.label}</Link> }))}><Action intent="icon" className="link-button" aria-label={hidden.map((item) => item.label).join(' / ')}>…</Action></ActionMenu></>}
     {(collapsed ? items.slice(-2) : items).map((item) => <span key={item.id}> / {item.id === items.at(-1)?.id ? <strong aria-current="location">{item.label}</strong> : <Link to={item.to}>{item.label}</Link>}</span>)}
   </div>
 }

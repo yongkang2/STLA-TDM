@@ -1,7 +1,9 @@
+import { Action, WidgetButton } from './Action.tsx'
 import { Dropdown } from 'antd'
 import { MenuIcon } from './ContextMenu.tsx'
+import { Material } from './Material.tsx'
 import { StatusAlert as Alert } from './StatusAlert.tsx'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router'
 import { errorMessageKey } from '../api/errorMessages.ts'
 import wordmark from '../assets/stellantis-wordmark-light.png'
@@ -19,7 +21,8 @@ import { LayerDrawer } from './Layers.tsx'
 import { NavigationHighlight } from './NavigationHighlight.tsx'
 import { notifyInBackground } from './notify.ts'
 import { SidebarResize } from './SidebarResize.tsx'
-import { reducedMotion, revealSection, signInHandoff, workspaceFadeInMs } from './motion.ts'
+import { LoadingSkeleton } from './LoadingSkeleton.tsx'
+import { reducedMotion, revealSection } from './motion.ts'
 import { setSidebarCollapsed, useSidebarCollapsed } from './preferences.ts'
 
 function ToolbarDate() {
@@ -73,18 +76,13 @@ export function AppShell() {
       media.removeEventListener('change', change)
     }
   }, [])
+  const lastPage = useRef(pageKey)
   useLayoutEffect(() => {
-    const animation = revealSection(page.current?.firstElementChild ?? null)
+    if (lastPage.current === pageKey) return
+    lastPage.current = pageKey
+    const animation = revealSection(page.current)
     return () => animation?.cancel()
   }, [pageKey])
-  useLayoutEffect(() => {
-    if (!signInHandoff.pending) return
-    signInHandoff.pending = false
-    const workspace = document.querySelector('.prototype-workspace')
-    if (reducedMotion() || !workspace?.animate) return
-    const animation = workspace.animate([{ opacity: 0 }, { opacity: 1 }], { duration: workspaceFadeInMs, easing: 'ease-out' })
-    return () => animation.cancel()
-  }, [])
   useLayoutEffect(() => {
     document.documentElement.classList.add('shell-light')
     return () => document.documentElement.classList.remove('shell-light')
@@ -102,14 +100,19 @@ export function AppShell() {
   const admin = administrator && !team.team.offline
   const canCollapse = !narrow && 'popover' in HTMLElement.prototype
   const rail = canCollapse && collapsed
-  const contentRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLElement>(null)
+  const slide = useRef<Animation | null>(null)
   const toggleSidebar = () => {
     const nextCollapsed = !collapsed
-    const delta = nextCollapsed ? sidebarWidth - 64 : 64 - sidebarWidth
+    const content = contentRef.current
+    const offset = content && slide.current?.playState === 'running'
+      ? new DOMMatrixReadOnly(getComputedStyle(content).transform).m41 : 0
+    slide.current?.cancel()
+    const delta = offset + (nextCollapsed ? sidebarWidth - 64 : 64 - sidebarWidth)
     setSidebarCollapsed(nextCollapsed)
     // UX-001: Single layout pass + pure GPU compositor slide on workspace content (0 per-frame table reflows).
-    if (!reducedMotion() && contentRef.current?.animate) {
-      contentRef.current.animate(
+    if (!reducedMotion() && content?.animate) {
+      slide.current = content.animate(
         [{ transform: `translate3d(${delta}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
         { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
       )
@@ -123,27 +126,27 @@ export function AppShell() {
     setSettings({ open: true, pane })
   }
 
-  if (setup || joining) {
-    const leave = async () => {
-      setSigningOut(true)
-      setSignOutError(undefined)
-      try {
-        await signOut()
-      } catch (error) {
-        setSignOutError(errorMessageKey(error))
-      } finally {
-        setSigningOut(false)
-      }
+  const leave = async () => {
+    setSigningOut(true)
+    setSignOutError(undefined)
+    try {
+      await signOut()
+    } catch (error) {
+      setSignOutError(errorMessageKey(error))
+    } finally {
+      setSigningOut(false)
     }
+  }
+  if (setup || joining) {
     return (
       <div className="team-entry-shell">
         <header className="team-entry-header">
           {signOutError && <p className="team-error" role="alert">{t(signOutError)}</p>}
           {approved
             ? <Link className="team-entry-link" to="/overview">{t('nav.overview')}</Link>
-            : <button type="button" className="glass-button" disabled={signingOut} onClick={() => void leave()}>{t('auth.signOut')}</button>}
+            : <Action intent="utility" disabled={signingOut} onClick={() => void leave()}>{t('auth.signOut')}</Action>}
         </header>
-        <main className="team-entry-main"><Outlet /></main>
+        <main className="team-entry-main"><Suspense fallback={<LoadingSkeleton />}><Outlet /></Suspense></main>
       </div>
     )
   }
@@ -154,7 +157,7 @@ export function AppShell() {
           <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
         </span>
         {canCollapse && (
-          <button type="button" className="glass-button sidebar-toggle"
+          <Action intent="icon" size="small" className="sidebar-toggle"
             aria-label={t(rail ? 'nav.expandSidebar' : 'nav.collapseSidebar')}
             aria-expanded={!rail} aria-controls="sidebar-navigation"
             onClick={toggleSidebar}
@@ -162,7 +165,7 @@ export function AppShell() {
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
               <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M9 5v14" />
             </svg>
-          </button>
+          </Action>
         )}
       </div>
       <div className="workspace-navigation" id="sidebar-navigation">
@@ -198,11 +201,11 @@ export function AppShell() {
                     },
                   ]
                 : []),
-              { key: 'out', icon: <MenuIcon action="logout" />, label: t('auth.signOut'), onClick: () => void signOut().catch(() => undefined) },
+              { key: 'out', icon: <MenuIcon action="logout" />, label: t('auth.signOut'), disabled: signingOut, onClick: () => void leave() },
             ],
           }}
         >
-          <button type="button" className="ghost account-trigger"           aria-label={t('account.menu')}
+          <WidgetButton part="menu" className="ghost account-trigger" aria-label={t('account.menu')}
             aria-description={[displayName, role].filter(Boolean).join(', ')}>
             <span className="account-avatar" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
@@ -217,9 +220,9 @@ export function AppShell() {
               </svg>
             </span>
             <span className="navigation-label">{displayName}<small>{role}</small></span>
-          </button>
+          </WidgetButton>
         </Dropdown>
-        <button type="button" className="ghost icon account-gear" aria-label={t('account.settings')} onClick={() => openSettings('notifications')}>{gearIcon}</button>
+        <Action intent="icon" className="icon account-gear" aria-label={t('account.settings')} onClick={() => openSettings('notifications')}>{gearIcon}</Action>
       </div>
     </>
   )
@@ -233,36 +236,37 @@ export function AppShell() {
             {!rail && <SidebarResize width={sidebarWidth} onResize={setSidebarWidth} onDrag={setResizing} />}
           </aside>
         )}
-        <div ref={contentRef} className="workspace-content">
+        <div className="workspace-content">
           <header ref={toolbar} className="topbar glass-surface">
+            <Material surface="toolbar" />
             {narrow && (
-              <button
-                type="button"
-                className="ghost icon"
+              <Action intent="icon"
+                className="icon"
                 aria-label={t('nav.showSidebar')}
                 aria-expanded={navOpen}
                 aria-controls="sidebar"
                 onClick={() => setNavOpen(true)}
               >
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="M3 5h18v14H3z M9 5v14" /></svg>
-              </button>
+              </Action>
             )}
             <nav className="toolbar-crumb" aria-label={t('workspace.breadcrumb')}>
               <span>STLA-TDM</span>
               <span aria-hidden="true">/</span>
-              <span tabIndex={project ? 0 : undefined}>{project?.name ?? t(pathname === '/team' ? 'nav.team' : pathname === '/recycle-bin' ? 'nav.recycleBin' : 'nav.overview')}</span>
+              <span key={pageKey} className="crumb-destination" tabIndex={project ? 0 : undefined}>{project?.name ?? t(pathname === '/team' ? 'nav.team' : pathname === '/recycle-bin' ? 'nav.recycleBin' : 'nav.overview')}</span>
             </nav>
             <div className="header-right">
               <ToolbarDate />
               <LanguageToggle />
             </div>
           </header>
-          <main>
+          <main ref={contentRef}>
             <div className="page">
+              {signOutError && <Alert type="error" role="alert" title={t(signOutError)} closable onClose={() => setSignOutError(undefined)} />}
               {workspace.status === 'ready' && ['disconnected', 'readOnly'].includes(workspace.workspace.state) && (
-                <Alert role="status" type="warning" showIcon title={<>{t('workspace.unreachable')} <button type="button" className="link-button" onClick={() => openSettings('shared')}>{t('shared.drive')}</button></>} />
+                <Alert role="status" type="warning" showIcon title={<>{t('workspace.unreachable')} <Action intent="inline" className="link-button" onClick={() => openSettings('shared')}>{t('shared.drive')}</Action></>} />
               )}
-              <div ref={page}><Outlet /></div>
+              <div ref={page}><Suspense fallback={<LoadingSkeleton />}><Outlet /></Suspense></div>
             </div>
           </main>
         </div>

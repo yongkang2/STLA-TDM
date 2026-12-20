@@ -1,3 +1,4 @@
+import { Action } from '../../app/Action.tsx'
 import { useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../../api/client.ts'
@@ -83,9 +84,9 @@ export function SetupPage() {
         <p id="shared-path-error" className="team-error" aria-live="polite">{fieldError && t(fieldError)}</p>
         {formError && <p className="team-error" role="alert">{t(formError)}</p>}
         <div className="setup-actions">
-          <button className="glass-button glass-button-primary" type="submit" disabled={busy}>
+          <Action intent="primary" type="submit" disabled={busy}>
             {t(busy ? 'shared.state.checking' : 'shared.connect')}
-          </button>
+          </Action>
         </div>
       </form>
     </EntryPanel>

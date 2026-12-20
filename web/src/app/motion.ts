@@ -5,12 +5,10 @@ export function reducedMotion(): boolean {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** Page and tab switch fade duration (FL-006: 80 ms lightweight content crossfade). */
-export const pageFadeMs = 80
-
+// Only animate the destination content. The current page stays interactive during navigation.
 export function revealSection(target: Element | null) {
   if (!target || reducedMotion() || !target.animate) return
-  return target.animate([{ opacity: 0 }, { opacity: 1 }], { duration: pageFadeMs, easing: 'ease-out' })
+  return target.animate([{ opacity: .68 }, { opacity: 1 }], { duration: 170, easing: 'cubic-bezier(.2,.75,.25,1)' })
 }
 
 /** Validation shake (VD-026, VD-083): one 0.24 s horizontal move of about 4 px each way. */
@@ -90,9 +88,12 @@ export function useListMotion(container: RefObject<HTMLElement | null>, resetKey
       soft.current.since = 0
       intent.current = 'filter'
       if (reducedMotion() || !root.animate) return
-      liveNodes.slice(0, 12).forEach((row, index) => {
-        row.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 160, delay: index * 10, easing: 'ease-out', fill: 'backwards' })
-      })
+      // Keep identifiers readable while a sort settles. No stagger or full-table flash.
+      for (const row of liveNodes) {
+        if (rows.has(row.dataset.rowKey!)) {
+          row.animate([{ opacity: .78 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' })
+        }
+      }
       return
     }
 
@@ -169,9 +170,3 @@ export function useDelayedBusy(busy: boolean, delayMs = 250, minShowMs = 300): b
 
   return visible
 }
-
-/** Sign-in hand-off (VD-038): the login panel fades out over 140 ms, then the workspace fades in over 260 ms. */
-export const signInFadeMs = 140
-export const workspaceFadeInMs = 260
-export const signInHandoff = { pending: false }
-export const languageFadeMs = 60

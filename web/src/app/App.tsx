@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router'
-import { lazy, Suspense, type ReactNode } from 'react'
-import { LoadingSkeleton } from './LoadingSkeleton.tsx'
+import { lazy, Suspense } from 'react'
+import { StartupScreen } from './StartupScreen.tsx'
 import { AuthProvider } from '../features/account/AuthProvider.tsx'
 import { LoginPage } from '../features/account/LoginPage.tsx'
 import { RequireAuth } from '../features/account/RequireAuth.tsx'
@@ -19,14 +19,10 @@ const OverviewPage = lazy(() => import('../features/overview/OverviewPage.tsx').
 const TeamPage = lazy(() => import('../features/team/TeamPage.tsx').then((module) => ({ default: module.TeamPage })))
 const AppShell = lazy(() => import('./AppShell.tsx').then((module) => ({ default: module.AppShell })))
 
-function PageLoading({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<LoadingSkeleton />}>{children}</Suspense>
-}
-
 export function App() {
   return (
     <AuthProvider>
-      <Suspense fallback={<LoadingSkeleton />}>
+      <Suspense fallback={<StartupScreen stage="preparing" />}>
       <Routes>
         <Route path="login" element={<LoginPage />} />
         <Route
@@ -49,18 +45,18 @@ export function App() {
             path="overview"
             element={
               <RequireTeam>
-                <PageLoading><OverviewPage /></PageLoading>
+                <OverviewPage />
               </RequireTeam>
             }
           />
-          <Route path="setup" element={<PageLoading><SetupPage /></PageLoading>} />
-          <Route path="join" element={<PageLoading><JoinPage /></PageLoading>} />
-          <Route path="recycle-bin" element={<RequireTeam admin><PageLoading><RecycleBinPage /></PageLoading></RequireTeam>} />
+          <Route path="setup" element={<SetupPage />} />
+          <Route path="join" element={<JoinPage />} />
+          <Route path="recycle-bin" element={<RequireTeam admin><RecycleBinPage /></RequireTeam>} />
           <Route
             path="team"
             element={
               <RequireTeam admin>
-                <PageLoading><TeamPage /></PageLoading>
+                <TeamPage />
               </RequireTeam>
             }
           />
@@ -68,7 +64,7 @@ export function App() {
             path="experiments/:projectId?/:itemId?/:testId?"
             element={
               <RequireTeam>
-                <PageLoading><ScopePage section="experiments" /></PageLoading>
+                <ScopePage section="experiments" />
               </RequireTeam>
             }
           />
@@ -76,7 +72,7 @@ export function App() {
             path="experiments/:projectId/import"
             element={
               <RequireTeam>
-                <PageLoading><ScopePage section="experiments" /></PageLoading>
+                <ScopePage section="experiments" />
               </RequireTeam>
             }
           />
@@ -84,7 +80,7 @@ export function App() {
             path="experiments/:projectId/:itemId/:testId/import"
             element={
               <RequireTeam>
-                <PageLoading><ScopePage section="experiments" /></PageLoading>
+                <ScopePage section="experiments" />
               </RequireTeam>
             }
           />
@@ -92,7 +88,7 @@ export function App() {
             path="resources/:projectId?/:itemId?"
             element={
               <RequireTeam>
-                <PageLoading><ScopePage section="resources" /></PageLoading>
+                <ScopePage section="resources" />
               </RequireTeam>
             }
           />
@@ -100,11 +96,11 @@ export function App() {
             path="search/:projectId"
             element={
               <RequireTeam>
-                <PageLoading><ScopePage section="search" /></PageLoading>
+                <ScopePage section="search" />
               </RequireTeam>
             }
           />
-          <Route path="*" element={<PageLoading><NotFoundPage /></PageLoading>} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
       </Suspense>

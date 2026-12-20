@@ -1,0 +1,103 @@
+:root {
+  font: 14px/1.55 "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #1b3050;
+  --lg-foreground: #172945;
+  --lg-fill: #2852a2;
+  --lg-destructive: #af2431;
+  --lg-press-stretch: none;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--material-ambient) fixed; min-height: 100vh }
+.wrap { width: min(1180px, 94vw); margin: auto }
+header { background: #f3f8ffb8; border-bottom: 1px solid #fff }
+.bar, .intro, .heading, .actions, footer { display: flex; align-items: center; gap: 14px }
+.bar { height: 64px; color: #435c7a }
+.bar strong { color: #233e88; font-size: 18px; letter-spacing: .04em }
+.bar button, .compare {
+  margin-left: auto; padding: 9px 16px; border-radius: 20px;
+  font: inherit; font-weight: 600; color: #224388; border: 1px solid #fff;
+  cursor: pointer; background: #ffffffa8; box-shadow: var(--control-thumb-shadow)
+}
+.bar button { padding: 5px 14px }
+.bar button:hover, .compare:hover { background: white }
+.compare[aria-pressed=true] { background: #284e97; color: white }
+button:focus-visible { outline: 2px solid #2852a2; outline-offset: 3px }
+.intro { margin: clamp(24px, 5vh, 54px) 0 26px; justify-content: space-between }
+h1,h2,h3,p { margin: 0 }
+h1 { font-size: clamp(24px, 2.3vw, 32px); letter-spacing: -.03em }
+p { color: #415977; margin-top: 6px }
+.cards { display: grid; gap: 18px; grid-template-columns: repeat(3,minmax(0,1fr)) }
+section {
+  background: #f8fbfff0; padding: clamp(15px, 2vw, 26px); border-radius: 22px;
+  box-shadow: var(--material-shadow); border: 1px solid #fff
+}
+.heading { gap: 10px }
+.heading span, small { font-size: 13px; font-weight: 600; color: #2852a2; background: #e0ebff; border-radius: 9px; padding: 4px 9px }
+small { margin-left: auto; background: #d9efed; color: #145a54 }
+h2 { font-size: 18px }
+h3 { font-weight: 500; font-size: 13px; color: #485e7a }
+section p { margin-block: 12px 20px; min-height: 3.1em }
+.demo {
+  border-radius: 16px; padding: 17px;
+  background: radial-gradient(ellipse at 6% -10%,#b5d3fa,transparent 68%),
+    radial-gradient(ellipse at 100% 120%,#b8e3e6,transparent 70%),#e1ecfc;
+  box-shadow: inset 0 1px 3px #36598e18;
+}
+.demo .actions { justify-content: center; padding-block: 7px 13px }
+.demo .lg-button { min-width: 92px; font-weight: 600 }
+.actions { margin-top: 14px; gap: 12px; flex-wrap: wrap }
+.group { padding: 22px 2px 19px }
+.group + .group { border-top: 1px solid #dbe4f2; padding-bottom: 6px }
+.tools { gap: clamp(6px, .8vw, 13px) }
+.tools .lg-button > svg { width: 17px; height: 17px }
+footer { justify-content: space-between; flex-wrap: wrap; color: #475f7d; padding: 20px 3px 32px; font-size: 13px }
+footer [role=status] { font-weight: 600; color: #29467e }
+
+/* Glisse paints scale and translation inline. Keep the glass and lock its geometry. */
+.cards .lg-button {
+  scale: 1 !important;
+  translate: none !important;
+  transition: background-color 135ms ease-out, box-shadow 135ms ease-out, scale 125ms ease-out;
+}
+.cards .lg-button:is(:active,[data-pressed]), .cards[data-hold] .lg-button {
+  background-color: #bbcee9;
+  transition-duration: 45ms;
+}
+.cards .lg-button[data-variant=filled]:is(:active,[data-pressed]),
+.cards[data-hold] .lg-button[data-variant=filled] {
+  background-color: color-mix(in srgb, var(--lg-button-fill) 82%, black);
+}
+.cards [data-preset=P2] .lg-button:is(:active,[data-pressed]),
+.cards[data-hold] [data-preset=P2] .lg-button {
+  --lg-rim-shine: 0;
+  --lg-lens-shine: 0;
+  box-shadow: inset 0 2px 5px #081e494d, inset 0 -1px 1px #ffffff59, 0 1px 0 #ffffffaf;
+}
+.cards [data-preset=P3] .lg-button:is(:active,[data-pressed]),
+.cards[data-hold] [data-preset=P3] .lg-button {
+  scale: var(--pressed-scale, .985) !important;
+  box-shadow: inset 0 0 0 .5px #233c6926;
+}
+@media(prefers-reduced-motion:reduce) {
+  .cards { --pressed-scale: 1 }
+  .cards button.lg-button { transition: none }
+}
+@media(max-width:1050px) {
+  .cards { gap: 12px }
+  .demo { padding: 12px }
+  .demo .lg-button { min-width: 76px }
+  .actions { gap: 8px }
+  .tools { gap: 5px }
+}
+@media(max-width:870px) {
+  .wrap { max-width: 580px }
+  .intro { align-items: start; flex-direction: column; margin: 22px 0 16px }
+  .compare { margin-left: 0 }
+  .cards { grid-template-columns: 1fr }
+  section p { min-height: 0; margin: 8px 0 14px }
+  .group { padding-block: 14px }
+  .bar { gap: 8px }
+  .bar strong { font-size: 16px }
+  .bar span { font-size: 12px }
+  .tools { gap: 12px }
+}

@@ -1,3 +1,4 @@
+import { Action } from '../app/Action.tsx'
 import { useI18n } from './useI18n.ts'
 
 export function LanguageToggle() {
@@ -6,7 +7,7 @@ export function LanguageToggle() {
   const label = t('locale.switch', { target: target === 'en-US' ? 'English' : '中文' })
 
   return (
-    <button type="button" className="glass-button workspace-language"
+    <Action intent="utility" className="workspace-language"
       aria-label={label}
       title={label}
       onClick={() => setLocale(target)}
@@ -16,6 +17,6 @@ export function LanguageToggle() {
         <path d="M3.5 12h17" />
       </svg>
       <span lang={target}>{t('locale.target')}</span>
-    </button>
+    </Action>
   )
 }

@@ -1,8 +1,21 @@
 .recycle-bin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.recycle-group { border: 1px solid var(--panel-border); border-radius: 16px; background: var(--panel-bg); box-shadow: var(--panel-shadow); padding: 16px; }
+.recycle-group { border-radius: var(--radius-panel); background: var(--panel-bg); box-shadow: var(--panel-shadow); padding: clamp(16px, 2vw, 24px); }
 .recycle-group h2 { margin: 0 0 12px; }
 .recycle-group ul { margin: 0; padding: 0; list-style: none; }
 .recycle-group li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0; }
 .recycle-group li + li { border-top: 1px solid var(--panel-border); }
 .recycle-group li div { overflow-wrap: anywhere; min-width: 0; }
-.recycle-group p { margin: 4px 0; }
+.recycle-group li > button { flex: none; }
+.recycle-group time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.recycle-group p { margin: 4px 0; color: var(--muted); font-size: .875rem; }
+.recycle-group li strong { font-weight: 600; }
+
+.recycle-group h2 { display: flex; align-items: baseline; gap: 8px; }
+.recycle-group h2 span { color: var(--muted); font-size: .875rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.recycle-group li { padding-inline: 8px; margin-inline: -8px; }
+.recycle-group li:focus-within { background: #edf3fc; }
+@media (hover:hover) { .recycle-group li:hover { background: #f3f7fc; } }
+@media (prefers-reduced-motion: no-preference) {
+  .recycle-group li { transition: background-color 120ms ease-out; }
+  .recycle-group { animation: label-arrive 160ms ease-out; }
+}

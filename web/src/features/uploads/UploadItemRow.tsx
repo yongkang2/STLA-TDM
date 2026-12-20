@@ -1,4 +1,4 @@
-import { Button } from 'antd'
+import { Action } from '../../app/Action.tsx'
 import { useState, type ReactNode } from 'react'
 import { Highlight } from '../../app/Highlight.tsx'
 import { errorMessageKey } from '../../api/errorMessages.ts'
@@ -97,18 +97,18 @@ export function UploadItemRow({ projectId, item, selection, location, matches, q
 
       {live && (
         <div className="upload-actions">
-          <Button size="small" onClick={() => void download()}>
+          <Action intent="utility" size="small" onClick={() => void download()}>
             {item.kind === 'directory' ? t('uploads.downloadZip') : t('uploads.download')}
-          </Button>
+          </Action>
           {item.kind === 'directory' && (
-            <Button size="small" aria-expanded={entries !== undefined} onClick={() => void toggleFiles()}>
+            <Action intent="utility" size="small" aria-expanded={entries !== undefined} onClick={() => void toggleFiles()}>
               {entries ? t('uploads.hideFiles') : t('uploads.showFiles')}
-            </Button>
+            </Action>
           )}
           {onMove && (
-            <Button size="small" aria-label={t('resources.moveItem', { name: item.rootName })} onClick={() => onMove(item)}>
+            <Action intent="utility" size="small" aria-label={t('resources.moveItem', { name: item.rootName })} onClick={() => onMove(item)}>
               {t('resources.move')}
-            </Button>
+            </Action>
           )}
 
         </div>
@@ -124,10 +124,10 @@ export function UploadItemRow({ projectId, item, selection, location, matches, q
               ) : (
                 <>
                   <span className="upload-meta">{formatBytes(entry.size)}</span>
-                  <button type="button" className="link-button" onClick={() => void download(entry.path)}>
+                  <Action intent="inline" className="link-button" onClick={() => void download(entry.path)}>
                     {t('uploads.download')}
                     <span className="sr-only"> {entry.path}</span>
-                  </button>
+                  </Action>
                 </>
               )}
             </li>

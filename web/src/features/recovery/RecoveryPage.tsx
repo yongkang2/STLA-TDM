@@ -1,4 +1,5 @@
-import { Button, Input, Popconfirm, Table } from 'antd'
+import { Action } from '../../app/Action.tsx'
+import { Input, Popconfirm, Table } from 'antd'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useCallback, useEffect, useState } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
@@ -118,9 +119,9 @@ export function RecoveryPage({ code, message }: { code: string; message: string 
                   render: (_: unknown, row) =>
                     row.usableHere && !row.bound ? (
                       <Popconfirm title={t('recovery.useConfirm', { path: row.path })} okText={t('recovery.use')} cancelText={t('common.cancel')} onConfirm={() => run(() => chooseDirectory(row.path))}>
-                        <Button size="small" disabled={busy}>
+                        <Action intent="utility" size="small" disabled={busy}>
                           {t('recovery.use')}
-                        </Button>
+                        </Action>
                       </Popconfirm>
                     ) : null,
                 },
@@ -147,9 +148,9 @@ export function RecoveryPage({ code, message }: { code: string; message: string 
                     render: (_: unknown, row) =>
                       row.valid ? (
                         <Popconfirm title={t('recovery.restoreConfirm')} okText={t('recovery.restore')} cancelText={t('common.cancel')} onConfirm={() => run(() => restoreBackup(row.directory))}>
-                          <Button size="small" disabled={busy}>
+                          <Action intent="utility" size="small" disabled={busy}>
                             {t('recovery.restore')}
-                          </Button>
+                          </Action>
                         </Popconfirm>
                       ) : null,
                   },
@@ -163,10 +164,12 @@ export function RecoveryPage({ code, message }: { code: string; message: string 
               <h2>{t('recovery.copy')}</h2>
               <p className="setup-intro">{t('recovery.copyHint', { path: info.boundDataDir })}</p>
               <div className="setup-actions">
-                <Input aria-label={t('recovery.copyTarget')} placeholder={t('recovery.copyTarget')} value={target} onChange={(event) => setTarget(event.target.value)} style={{ maxWidth: 420 }} />
-                <Button disabled={busy || target.trim() === ''} onClick={() => void run(() => migrateCopy(target.trim()))}>
+                <label className="recovery-target">{t('recovery.copyTarget')}
+                  <Input value={target} onChange={(event) => setTarget(event.target.value)} />
+                </label>
+                <Action intent="utility" disabled={busy || target.trim() === ''} onClick={() => void run(() => migrateCopy(target.trim()))}>
                   {t('recovery.copyStart')}
-                </Button>
+                </Action>
               </div>
             </section>
           )}
@@ -174,10 +177,10 @@ export function RecoveryPage({ code, message }: { code: string; message: string 
           <section aria-label={t('recovery.startNew')}>
             <h2>{t('recovery.startNew')}</h2>
             <p className="setup-intro">{t('recovery.startNewHint')}</p>
-            <Popconfirm title={t('recovery.startNewConfirm')} okText={t('recovery.startNewDo')} cancelText={t('common.cancel')} onConfirm={() => run(startNewDevice)}>
-              <Button danger disabled={busy}>
+            <Popconfirm title={t('recovery.startNewConfirm')} okButtonProps={{ danger: true }} okText={t('recovery.startNewDo')} cancelText={t('common.cancel')} onConfirm={() => run(startNewDevice)}>
+              <Action intent="danger" disabled={busy}>
                 {t('recovery.startNewDo')}
-              </Button>
+              </Action>
             </Popconfirm>
           </section>
         </>

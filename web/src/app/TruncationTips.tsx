@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-interface Tip { text: string; left: number; top: number }
+interface Tip { text: string; anchor: Element }
 
 const enterDelayMs = 320
 const warmupDelayMs = 50
@@ -54,13 +54,28 @@ function resolveTip(candidate: { el: Element; text?: string; isIcon: boolean }):
   }
   const text = candidate.text ?? candidate.el.closest('[data-full]')?.getAttribute('data-full') ?? candidate.el.textContent?.trim()
   if (!text) return undefined
-  const rect = candidate.el.getBoundingClientRect()
-  return { text, left: Math.max(8, Math.min(rect.left, window.innerWidth - 328)), top: rect.bottom + 6 }
+  return { text, anchor: candidate.el }
 }
 
 // Truncated text (VD-048) and icon buttons (VD-080) with FL-003 hover intent (320 ms / 50 ms warm-up).
 export function TruncationTips() {
   const [tip, setTip] = useState<Tip>()
+  const bubble = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = bubble.current
+    if (!tip || !el) return
+    // Focusing an offscreen column can scroll the table after focusin.
+    const place = () => {
+      const anchor = tip.anchor.getBoundingClientRect()
+      const below = anchor.bottom + 6
+      const top = below + el.offsetHeight <= window.innerHeight - 8 ? below : anchor.top - 6 - el.offsetHeight
+      el.style.top = Math.max(8, Math.min(top, window.innerHeight - el.offsetHeight - 8)) + 'px'
+      el.style.left = Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - el.offsetWidth - 8)) + 'px'
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    return () => window.removeEventListener('scroll', place, true)
+  }, [tip])
   const warmUntil = useRef(0)
   const timer = useRef(0)
   const pointerDown = useRef(false)
@@ -116,6 +131,7 @@ export function TruncationTips() {
     document.addEventListener('pointerout', hide, { passive: true })
     document.addEventListener('focusout', hide)
     document.addEventListener('keydown', escape)
+    window.addEventListener('resize', hide)
     return () => {
       clearPending()
       document.removeEventListener('pointerover', onPointerOver)
@@ -125,7 +141,8 @@ export function TruncationTips() {
       document.removeEventListener('pointerout', hide)
       document.removeEventListener('focusout', hide)
       document.removeEventListener('keydown', escape)
+      window.removeEventListener('resize', hide)
     }
   }, [])
-  return tip ? <div className="truncation-tip" role="tooltip" style={{ left: tip.left, top: tip.top }}>{tip.text}</div> : null
+  return tip ? <div ref={bubble} className="truncation-tip" role="tooltip">{tip.text}</div> : null
 }

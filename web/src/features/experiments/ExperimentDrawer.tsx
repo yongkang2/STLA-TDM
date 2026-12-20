@@ -1,10 +1,12 @@
-import { Button, Radio, Tabs } from 'antd'
+import { Action } from '../../app/Action.tsx'
+import { Radio } from 'antd'
+import { SectionPanels } from '../../app/Choices.tsx'
 import { CopyValueButton } from '../../app/CopyValueButton.tsx'
 import { useLeaveGuard } from '../../app/notify.ts'
 import { SavedMark } from '../../app/SavedMark.tsx'
 import { SubmitButton } from '../../app/SubmitButton.tsx'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import type { Experiment, ExperimentFields, Validity } from '../../api/experiments.ts'
 import type { MemberView } from '../../api/team.ts'
@@ -56,11 +58,20 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
   const [saving, setSaving] = useState(false)
   const [confirmClose, setConfirmClose] = useState<'form' | 'drawer'>()
   const [tab, setTab] = useState<string>(initialTab)
-  useLayoutEffect(() => {
+  const recordId = liveExperiment?.id
+  const [tabSource, setTabSource] = useState({ initialTab, recordId })
+  if (tabSource.initialTab !== initialTab || tabSource.recordId !== recordId) {
+    setTabSource({ initialTab, recordId })
     setTab(initialTab)
-  }, [initialTab, liveExperiment?.id])
+  }
   const continueButton = useRef<HTMLButtonElement>(null)
   const previousFocus = useRef<HTMLElement | null>(null)
+  const editButton = useRef<HTMLButtonElement>(null)
+  const editing = useRef(false)
+  useLayoutEffect(() => {
+    if (editing.current && !liveForm && liveExperiment) editButton.current?.focus({ preventScroll: true })
+    editing.current = liveForm === 'edit'
+  }, [liveForm, liveExperiment])
   const recycleButton = useRef<HTMLButtonElement>(null)
   const recycleOpen = Boolean(recycleConfirmation)
   const wasRecycling = useRef(false)
@@ -105,7 +116,7 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
   }
 
   const save = async () => {
-    if (!choice) return
+    if (!choice || busy) return
     setBusy(true)
     setFailure(undefined)
     try {
@@ -138,12 +149,12 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
               <h2 id="discard-record-title">{t('ledger.form.discardTitle')}</h2>
               <p>{t('ledger.form.discardHint')}</p>
               <div className="layer-actions">
-                <Button ref={continueButton} type="primary" onClick={() => setConfirmClose(undefined)}>{t('ledger.form.keepEditing')}</Button>
-                <Button danger onClick={() => close(confirmClose)}>{t('ledger.form.discard')}</Button>
+                <Action intent="primary" ref={continueButton} onClick={() => setConfirmClose(undefined)}>{t('ledger.form.keepEditing')}</Action>
+                <Action intent="destructive" onClick={() => close(confirmClose)}>{t('ledger.form.discard')}</Action>
               </div>
             </section>
           )}
-          <div hidden={Boolean(confirmClose)}>
+          <div className="record-editor" hidden={Boolean(confirmClose)}>
             <ExperimentForm
               key={form === 'edit' ? experiment?.id : 'create'}
               mode={form}
@@ -167,14 +178,19 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
           {experiment.syncState !== 'synced' && (
             <Alert type="warning" showIcon title={t(syncMessageKey(experiment.syncState, experiment.syncError))} style={{ marginBottom: 16 }} />
           )}
-          {(canEdit || onRecycle) && (
+          {(canEdit || (published && onRecycle)) && (
             <div className="record-actions">
-              {canEdit && <Button onClick={onEdit}>{t('ledger.edit')}</Button>}
-              {published && onRecycle && <Button ref={recycleButton} danger onClick={onRecycle}>{t('recycle.move')}</Button>}
+              {canEdit && <Action intent="utility" ref={editButton} onClick={onEdit}>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M17 4l3 3m-12 9 1-4 9-9a2.12 2.12 0 0 1 3 3l-9 9z" /></svg>
+                {t('ledger.edit')}
+              </Action>}
+              {published && onRecycle && <Action intent="danger" ref={recycleButton} onClick={onRecycle}>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 13q0 2 2 2h6q2 0 2-2l1-13M10 10v7m4-7v7" /></svg>
+                {t('recycle.move')}
+              </Action>}
             </div>
           )}
-          <Tabs animated={false} key={experiment.id} className="record-tabs" activeKey={tab} onChange={setTab}
-            style={{ '--record-tab': tab === 'files' ? 1 : tab === 'history' ? 2 : 0 } as CSSProperties}
+          <SectionPanels scope="record" key={experiment.id} label={t('ledger.viewDetails')} value={tab} onChange={setTab}
             items={[{ key: 'details', label: t('record.details'), children: <>
           <dl className="status-details">
             <dt>{t('ledger.col.date')}</dt>
@@ -211,15 +227,15 @@ export function ExperimentDrawer({ experiment: liveExperiment, testName, fixedNa
           {published && canJudge && (
             <div className="judge">
               <h2>{t('ledger.col.validity')}</h2>
-              <Radio.Group
-                value={selected}
-                onChange={(event) => setChoice(event.target.value as Validity)}
-                options={(Object.keys(validityText) as Validity[]).map((v) => ({ value: v, label: t(validityText[v]) }))}
-              />
-              <div className="setup-actions">
-                <SubmitButton type="primary" phase={busy ? 'busy' : 'idle'} label={t('ledger.judge.save')} busyLabel={t('common.saving')} doneLabel={t('common.saved')} disabled={!choice || choice === experiment.validity} onClick={() => void save()} />
-                <SavedMark token={savedToken} />
+              <div className="judge-controls">
+                <Radio.Group disabled={busy} aria-label={t('ledger.col.validity')}
+                  value={selected}
+                  onChange={(event) => setChoice(event.target.value as Validity)}
+                  options={(Object.keys(validityText) as Validity[]).map((v) => ({ value: v, label: t(validityText[v]) }))}
+                />
+                <SubmitButton phase={busy ? 'busy' : 'idle'} label={t('ledger.judge.save')} busyLabel={t('common.saving')} doneLabel={t('common.saved')} disabled={!choice || choice === experiment.validity} onClick={() => void save()} />
               </div>
+              <SavedMark token={savedToken} />
               {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginTop: 12 }} />}
             </div>
           )}

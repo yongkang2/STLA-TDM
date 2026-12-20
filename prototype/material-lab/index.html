@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Disposable material prototype. Compare the same STLA-TDM view with ?scene=1&variant=A, B or C. -->
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>材质实验室 · STLA-TDM</title>
+<link rel="stylesheet" href="lab.css"></head>
+<body>
+<main><iframe id="view" title="STLA-TDM 离线模拟工作区"></iframe></main>
+<div id="stamp" role="status" hidden></div>
+<footer>
+ <button id="scenes" aria-expanded="false" aria-controls="catalog"><svg width="22" height="22" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><span><small id="number"></small><b id="title"></b></span><svg width="16" height="16" viewBox="0 0 20 20"><path d="m5 12 5-5 5 5"/></svg></button>
+ <div class="compare"><button id="prev" aria-label="上一个材质"><svg viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button>
+ <div class="switch" aria-label="材质方案" role="group"><button data-v="A">A<span>原版</span></button><button data-v="B">B<span>柔雾</span></button><button data-v="C">C<span>液态</span></button></div>
+ <button id="next" aria-label="下一个材质"><svg viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button></div>
+ <div class="actions">
+ <button id="play" title="重现场景"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M5 9a8 8 0 1 1 1 9"/></svg><span>重现</span></button>
+ <button id="tune" aria-expanded="false" aria-controls="tools" title="材质参数"><svg viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg><span>调参</span></button>
+ <button id="pick" title="记录本场景选择"><svg viewBox="0 0 24 24"><path d="M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z"/></svg><span>选定</span></button>
+ <button id="list" aria-controls="notes" aria-expanded="false" title="我的选择"><span>清单</span><b id="count">0</b></button>
+ <a href="review.html" target="_blank" title="查看视觉审查"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h4"/></svg><span>审查</span></a></div>
+</footer>
+<section id="catalog" hidden><header><h2>材质实验室</h2><button class="close" aria-label="关闭">×</button></header><p>选场景后用 ← → 切换材质。所有数据均为离线样例。</p><div id="paths"></div></section>
+<section id="tools" hidden><header><h2>调节材质</h2><button class="close" aria-label="关闭">×</button></header><p id="hint"></p><div id="sliders"></div>
+<label class="check" id="barOpt"><input type="checkbox" id="barLens">顶栏折射（高负载）</label>
+<label class="check"><input type="checkbox" id="solid">模拟减少透明度</label>
+<div class="row"><button id="reset">恢复默认</button><button id="save">记录此方案</button></div>
+<p id="lens"></p></section>
+<section id="notes" hidden><header><h2>我的选择</h2><button class="close" aria-label="关闭">×</button></header>
+<p>点场景可回看已选参数。清单仅保留在当前页面，关闭前可导出给开发者。</p>
+<div id="votes"></div><label for="memo">补充意见</label><textarea id="memo" placeholder="例如，保留 C 的透色，边缘再淡一点。"></textarea>
+<div class="row"><button id="copy">复制清单</button><button id="download">导出清单</button></div></section>
+<script src="lab.js"></script></body></html>

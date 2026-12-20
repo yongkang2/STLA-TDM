@@ -14,6 +14,9 @@ Run relevant local checks with the pinned development tools. [GitHub CI is the a
 | Appearance, navigation, interaction and routes | [UI](docs/UI.md) |
 | Confirmed Glass visual and motion decisions, one numbered row each | [Design decisions](docs/DESIGN-DECISIONS.md) |
 | Phase 3 fluidity upgrade decisions, Motion Design System and implementation spec | [Fluidity specification](docs/FLUIDITY-SPEC.md) |
+| Phase 4 plan, batch status, evidence and review gates | [Material and detail refinement](docs/MATERIAL-PLAN.md) |
+| Phase 5 inventory, shared controls and two review gates | [Shared controls](docs/COMPONENT-PLAN.md) |
+| Phase 6 desktop polish, batches and review gates | [Desktop polish](docs/POLISH-PLAN.md) |
 | Module boundaries and technical contracts | [Architecture](docs/ARCHITECTURE.md#read-by-change) |
 | Setup, contribution, issues, release and replacement procedure | [Development](docs/DEVELOPMENT.md) |
 | Verification procedures, results and environment limits | [Acceptance](docs/ACCEPTANCE.md) |

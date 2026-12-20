@@ -1,17 +1,181 @@
-/* FL-007 C: Pure CSS Liquid Glass toolbar (eliminates runtime glisse SVG displacement PNG regeneration). */
-@supports (backdrop-filter: blur(1px)) {
-  @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
-    .prototype-workspace .topbar.glass-surface {
-      background: linear-gradient(180deg, rgb(255 255 255 / 0.64), rgb(236 245 255 / 0.50));
-      backdrop-filter: blur(10px) saturate(165%);
-      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.82), inset 0 1px 0 rgb(255 255 255 / 0.95), var(--glass-edge), 0 2px 8px rgb(24 46 80 / 0.08);
-    }
+/* Material Lab C. The selection bar refracts the list. The wide toolbar only frosts it. */
+:root {
+  /* L0 ambient, L1 clear, L2 frosted, L3 dense, L4 solid. */
+  --material-ambient:
+    radial-gradient(ellipse 51% 67% at -6% 4%, #83b3eb, transparent 90%),
+    radial-gradient(ellipse 57% 48% at 98% -14%, #bfcaf5, transparent 95%),
+    radial-gradient(ellipse 50% 67% at 3% 106%, #a8d9dc, transparent 86%),
+    #f1f5fa;
+  --material-clear: rgb(244 250 255 / .38);
+  --material-selection: rgb(244 250 255 / .62);
+  --material-sidebar: rgb(240 247 255 / .48);
+  --material-sidebar-filter: blur(9px) saturate(123%);
+  --material-frost: rgb(241 247 254 / .74);
+  --material-navigation: rgb(241 247 254 / .89);
+  --material-dense: rgb(246 250 255 / .91);
+  --radius-glass: 21px;
+  --radius-floating: calc(var(--radius-glass) * .7);
+  --radius-panel: 16px;
+  --radius-inset: 12px;
+  --radius-control: 10px;
+  --radius-inner: 8px;
+  --action-shadow: inset 0 1px rgb(255 255 255 / .43), 0 2px 3px #1c346b27, 0 5px 10px -4px rgb(17 42 93 / .2048);
+  --field-focus: 0 0 0 3px #426cbb29, inset 0 1px 2px #193c5d0d;
+  --selected-surface: #dce5f8;
+  --selected-shadow: inset 0 1px #ffffffc8, 0 1px 3px #12356414;
+  --material-edge: inset 0 1px rgb(255 255 255 / .86), inset 1px 0 1px #ffffff55,
+    inset 0 -1px 1px #47658d22, 0 0 0 .65px #425a801e;
+  --material-shadow: var(--material-edge), 0 2px 4px -1px rgb(30 54 87 / .128),
+    0 14px 32px -12px rgb(32 58 91 / .1856);
+  --material-sheen:
+    radial-gradient(ellipse 48% 4px at 22% 0%, rgb(255 255 255 / .86), transparent),
+    radial-gradient(ellipse 20% 3px at 78% 100%, #ffffff9c, transparent),
+    linear-gradient(163deg, #ffffff4a, #ffffff08 48%, #c6dcf928);
+  --material-overlay: var(--material-sheen), var(--material-frost);
+  --material-overlay-filter: blur(10px) saturate(117%);
+  --material-overlay-shadow: var(--material-edge), 0 4px 8px #1d3a6411,
+    0 24px 56px -12px rgb(23 44 75 / .2944);
+}
 
-    .prototype-workspace .topbar.glass-surface[data-scrolled] {
-      background: linear-gradient(180deg, rgb(255 255 255 / 0.94), rgb(236 245 255 / 0.86));
-      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.82), inset 0 1px 0 rgb(255 255 255 / 0.95), var(--glass-edge), 0 8px 28px -8px rgb(24 46 80 / 0.22);
-    }
+.material-lens.lg-glass {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  border-radius: inherit;
+  --lg-glass: var(--material-clear);
+  --lg-blur: 6px;
+  --lg-glass-bend: 1.72;
+  --lg-glass-depth: .34;
+  --lg-glass-dispersion: .24;
+  --lg-rim-shine: .86;
+  --lg-saturate: 1.55;
+}
+
+.selection-bar .material-lens.lg-glass {
+  --lg-glass: var(--material-selection);
+}
+
+.navigation-highlight:has(.material-lens) {
+  background: transparent;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px #17345819, 0 4px 10px -3px #1c365a2b;
+}
+.navigation-highlight .material-lens.lg-glass {
+  --lg-glass: rgb(243 249 255 / .56);
+  --lg-glass-bend: 1.4;
+  --lg-glass-depth: .28;
+  --lg-glass-dispersion: .12;
+  --lg-blur: 4px;
+}
+:is(.navigation-highlight, .selection-bar) .material-lens.lg-glass[data-scrolling] {
+  /* Override Glisse's inline SVG filter while keeping the same tint and rim. */
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) !important;
+}
+
+.prototype-workspace .topbar.glass-surface,
+.selection-bar:has(.material-lens) {
+  isolation: isolate;
+  background: var(--glass-solid);
+  box-shadow: var(--material-shadow);
+  backdrop-filter: none;
+}
+
+.prototype-workspace .topbar:has(.material-lens),
+.selection-bar:has(.material-lens) {
+  background: transparent;
+}
+
+.prototype-workspace .topbar:has(.material-lens)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: #f5faff;
+  opacity: 0;
+}
+
+.prototype-workspace .topbar[data-scrolled]:has(.material-lens) {
+  box-shadow: var(--material-edge), 0 4px 8px -3px rgb(26 47 79 / .128), 0 16px 30px -10px rgb(33 53 86 / .2432);
+}
+
+.prototype-workspace .topbar[data-scrolled]:has(.material-lens)::before { opacity: .33; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .prototype-workspace .topbar.glass-surface { transition: box-shadow 160ms ease-out; }
+  /* The fixed toolbar is outside the translated table. Only its leading edge follows the rail. */
+  .prototype-workspace:not([data-resizing]) .topbar.glass-surface {
+    transition: left var(--rail-motion), box-shadow 160ms ease-out;
   }
+  .prototype-workspace .topbar.glass-surface::before { transition: opacity 160ms ease-out; }
+}
+
+@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+  .prototype-workspace .sidebar.glass-surface,
+  .auth-shell .auth-content.glass-surface {
+    border-radius: var(--radius-glass);
+    background: var(--material-sheen), var(--material-sidebar);
+    box-shadow: var(--material-shadow);
+    backdrop-filter: var(--material-sidebar-filter);
+  }
+}
+
+.project-toolbar .project-glass-segments {
+  font: inherit;
+  font-size: 14px;
+  margin-block: 3px;
+  max-width: 100%;
+  --lg-tab-width: 99px;
+  --lg-lens-grow-x: 6px;
+  --lg-lens-grow-y: 4px;
+  --lg-fill: var(--brand);
+  --lg-foreground: #172945;
+  --lg-segment-label: #172945;
+}
+
+.project-glass-segments button { font-family: inherit; }
+
+@media (forced-colors: none) {
+  html :is(.project-search, .team-search) .ant-input-affix-wrapper {
+    padding-inline: 12px 8px;
+    min-height: 34px;
+  }
+  html .project-search .ant-input-prefix { color: var(--muted); margin-inline-end: 7px; }
+  html .auth-form input:not([type=checkbox], [aria-invalid='true']),
+  html .ant-input-outlined:not(.ant-input-status-error, :disabled, .ant-input-disabled) {
+    background: #ffffffeb;
+    border-color: #798ca6;
+    box-shadow: inset 0 1px 2px #17386010;
+  }
+
+  html :is(.project-search, .team-search) .ant-input-affix-wrapper:not(:focus-within) {
+    background: rgb(255 255 255 / .74);
+    border-color: #5871985c;
+    box-shadow: inset 0 1px 2px #1738600c;
+  }
+
+  html .project-search .ant-input-affix-wrapper:focus-within,
+  html .ant-input-outlined:not(.ant-input-status-error):focus,
+  html .auth-form input:not([aria-invalid='true']):focus-visible {
+    border-color: #345caa;
+    box-shadow: var(--field-focus);
+  }
+
+  html .auth-form input[aria-invalid='true']:focus {
+    box-shadow: 0 0 0 3px #913d3729;
+  }
+
+}
+
+html :is(.ledger-panel, .project-files, .project-card) {
+  box-shadow: 0 2px 3px #1e335009, 0 10px 26px -14px rgb(31 55 86 / .128);
+}
+
+html .search-switch-thumb {
+  box-shadow: var(--material-edge), 0 2px 5px #19365b24;
+  background: linear-gradient(#fff, #f7faff);
 }
 
 :root {
@@ -22,105 +186,25 @@
   --control-track: #dfe6f0;
   --control-thumb-shadow: 0 1px 2px #1c355522, 0 2px 5px #1c355515;
   --focus-halo: 0 0 0 3px #366bc82e;
-  --glass-wash: linear-gradient(148deg, #ffffff94, #f7fbff66 43%, #e7f1fa50 76%, #ffffff80);
-  --glass-glint:
-    radial-gradient(ellipse 26% 3px at 28% 0%, #ffffff73, transparent),
-    radial-gradient(ellipse 3px 19% at 0% 22%, #ffffff38, transparent);
-  --glass-edge: inset 0 0 0 1px #506f8c19;
-  /* VD-130: approved B material, independent of the existing dark edge and lift. */
-  --glass-highlight: inset 0 0 0 1px #ffffff70;
-  --glass-lift: 0 2px 6px #2039590f, 0 18px 46px -12px #21385738;
-  --glass-filter: blur(6px) saturate(110%);
-  --glass-tint: #e6f0faa6;
-  --glass-l2-tint: #e6f0fa8c;
-  --glass-l2-filter: blur(10px) saturate(125%);
-  --glass-dense-tint: #f1f6faed;
   --glass-solid: #eef3f8;
   --glass-scrim: rgb(34 54 75 / 19%);
 }
 
 .glass-surface {
-  background:
-    var(--glass-glint),
-    var(--glass-wash),
-    var(--glass-tint);
-  box-shadow: var(--glass-highlight), var(--glass-edge), var(--glass-lift);
+  background: var(--material-overlay);
+  box-shadow: var(--material-shadow);
+  backdrop-filter: var(--material-overlay-filter);
 }
 
-@supports (backdrop-filter: blur(1px)) {
-  .glass-surface {
-    backdrop-filter: var(--glass-filter);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .glass-surface {
-    background: var(--glass-solid);
-    backdrop-filter: none;
-  }
-}
-
+/* Keep content legible when the browser cannot composite a backdrop. */
 @supports not (backdrop-filter: blur(1px)) {
-  .glass-surface { background: var(--glass-solid); }
-}
-
-button.glass-button {
-  min-height: 2rem;
-  padding: 0 var(--space-xs);
-  border: 1px solid transparent;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: #243882;
-  transition: background-color 100ms ease, scale 165ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-button.glass-button:hover:not(:disabled) {
-  background: #38577c14;
-  color: #243882;
-}
-
-button.glass-button-primary {
-  min-height: 2.75rem;
-  background: linear-gradient(#324c9e, #243882);
-  box-shadow: inset 0 1px #ffffff42, 0 2px 5px #162a5624;
-  border-radius: 12px;
-  color: white;
-  font-weight: 600;
-}
-
-button.glass-button-primary:hover:not(:disabled) {
-  background: linear-gradient(#3b56ad, #2a418e);
-  color: white;
-}
-
-button.glass-button:disabled {
-  opacity: 0.65;
-  cursor: default;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  button.glass-button:active:not(:disabled) {
-    scale: 0.976;
-    transition-duration: 50ms;
-    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
-  }
-
-  /* FL-009: Toolbar icon/pill press (50 ms press to 0.93, 165 ms critically damped settle). */
-  .topbar button.glass-button {
-    transition: background-color 90ms ease, scale 165ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .topbar button.glass-button:active:not(:disabled) {
-    scale: 0.93;
-    transition-duration: 90ms, 50ms;
-    transition-timing-function: ease, cubic-bezier(0.2, 0, 0, 1);
-  }
-}
-
-@media (forced-colors: none) {
-  button.glass-button-primary:active:not(:disabled) {
-    background: #192d70;
-    box-shadow: inset 0 1px 3px #0f204455;
+  :root {
+    --material-overlay: var(--glass-solid);
+    --material-sidebar: var(--glass-solid);
+    --material-navigation: var(--glass-solid);
+    --material-dense: var(--glass-solid);
+    --material-frost: var(--glass-solid);
+    --material-sheen: none;
   }
 }
 
@@ -137,7 +221,4 @@ button.glass-button:disabled {
     backdrop-filter: none;
   }
 
-  button.glass-button {
-    border-color: ButtonText;
-  }
 }

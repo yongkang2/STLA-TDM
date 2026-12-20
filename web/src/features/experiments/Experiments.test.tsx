@@ -214,7 +214,7 @@ describe('Test ledger', () => {
     const drawer = await screen.findByRole('dialog')
 
     expect(await within(drawer).findByText('只有提交人 Bob 可以更改有效性。')).toBeTruthy()
-    expect(within(drawer).queryByRole('radio')).toBeNull()
+    expect(within(drawer).queryByRole('radio', { name: /^(待判定|有效|无效)$/ })).toBeNull()
     expect(within(drawer).queryByRole('button', { name: '保存有效性' })).toBeNull()
     expect(within(drawer).getByRole('button', { name: /编\s?辑/ })).toBeTruthy()
   })
@@ -236,7 +236,7 @@ describe('Test ledger', () => {
 
     await waitFor(() => expect(api.experiments[0]).toMatchObject({ comment: 'corrected', registeredBy: 'm9', validity: 'pending', version: 2, vehicleModel: existing.vehicleModel, legacyUrl: existing.legacyUrl }))
     const dialog = await screen.findByRole('dialog')
-    await user.click(within(dialog).getByRole('tab', { name: '记录历史' }))
+    await user.click(within(dialog).getByRole('radio', { name: '记录历史' }))
     expect(await within(dialog).findByText('已编辑')).toBeTruthy()
     expect(within(dialog).getByText('first run')).toBeTruthy()
     expect(within(dialog).getAllByText('corrected')).toHaveLength(2)
@@ -277,7 +277,7 @@ describe('Test ledger', () => {
     await waitFor(() => expect(window.getComputedStyle(row).pointerEvents).not.toBe('none'))
     await user.click(row)
     const drawer = await screen.findByRole('dialog')
-    await userEvent.setup().click(within(drawer).getByRole('tab', { name: locale === 'en-US' ? 'Record history' : '记录历史' }))
+    await userEvent.setup().click(within(drawer).getByRole('radio', { name: locale === 'en-US' ? 'Record history' : '记录历史' }))
     const list = await within(drawer).findByRole('list', { name: zh ? '记录历史' : 'Record history' })
     const items = within(list).getAllByRole('listitem')
 

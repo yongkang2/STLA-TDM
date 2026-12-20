@@ -22,6 +22,7 @@ test('data entry: validates on blur, never disables submit, summarizes and focus
   await expect(submit(page)).not.toBeDisabled()
   await submit(page).click()
   await expect(username(page)).toBeFocused()
+  await expect(username(page)).toHaveCSS('border-color', 'rgb(145, 61, 55)')
   const summary = page.locator('.form-summary')
   await expect(summary).toHaveText('2 items need changes: Username, Password.')
 
@@ -44,7 +45,14 @@ test('startup wait: wordmark and one static status line under reduced motion', a
   })
   await page.goto('/login', { waitUntil: 'commit' })
   const startup = page.locator('.startup-screen')
-  await expect(startup.locator('.brand-glyph')).toBeVisible()
+  const wordmark = startup.locator('.brand-glyph')
+  await expect(wordmark).toBeVisible()
+  expect(await wordmark.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    // Match the sign-in card's content area, excluding the reserved scrollbar gutter.
+    const screen = el.parentElement!.getBoundingClientRect()
+    return Math.abs(rect.x + rect.width / 2 - screen.x - screen.width / 2)
+  })).toBeLessThanOrEqual(1)
   await expect(startup.getByRole('status')).toHaveText('Connecting to the shared drive…')
   await expect(page.locator('.ant-spin')).toHaveCount(0)
 })

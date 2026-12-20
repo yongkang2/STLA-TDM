@@ -1,3 +1,4 @@
+import { Action } from '../../app/Action.tsx'
 import { useState, type ChangeEvent, type Ref } from 'react'
 import { useI18n } from '../../i18n/useI18n.ts'
 
@@ -56,9 +57,8 @@ export function AuthField({ id, label, icon, value, onChange, onBlur, autoComple
           onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value)}
         />
         {password && (
-          <button
-            type="button"
-            className="glass-button password-toggle"
+          <Action intent="icon"
+            className="password-toggle"
             aria-label={t('auth.showPassword')}
             aria-pressed={revealed}
             aria-controls={id}
@@ -70,7 +70,7 @@ export function AuthField({ id, label, icon, value, onChange, onBlur, autoComple
               <circle cx="12" cy="12" r="2.5" />
               {revealed && <path d="m3 3 18 18" />}
             </svg>
-          </button>
+          </Action>
         )}
       </div>
       <p className="field-error" id={errorId} aria-live="polite">

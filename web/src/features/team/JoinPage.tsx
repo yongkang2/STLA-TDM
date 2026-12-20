@@ -1,3 +1,4 @@
+import { Action } from '../../app/Action.tsx'
 import { useRef, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { ApiError } from '../../api/client.ts'
@@ -123,21 +124,21 @@ export function JoinPage() {
       )}
       <div className="setup-actions" aria-busy={busy}>
         {team.state === 'noTeam' && (
-          <button type="button" className="glass-button glass-button-primary" disabled={busy} onClick={() => { setFailure(undefined); setCreating(true) }}>
+          <Action intent="primary" disabled={busy} onClick={() => { setFailure(undefined); setCreating(true) }}>
             {t('team.create')}
-          </button>
+          </Action>
         )}
         {canApply && (
-          <button type="submit" form="team-application" className="glass-button glass-button-primary" disabled={busy}>
+          <Action intent="primary" type="submit" form="team-application" disabled={busy}>
             {team.state === 'unrequested' ? t('team.request.send') : t('team.request.again')}
-          </button>
+          </Action>
         )}
         {(team.state === 'noTeam' || team.state === 'pending' || team.state === 'disabled' || team.state === 'unreachable') && (
-          <button type="button" className="glass-button" onClick={() => void run(recheck)} disabled={busy}>
+          <Action intent="utility" onClick={() => void run(recheck)} disabled={busy}>
             {t(busy && !confirming ? 'shared.state.checking' : 'team.checkAgain')}
-          </button>
+          </Action>
         )}
-        {team.state === 'pending' && <button type="button" className="glass-button" onClick={() => void signOut()}>{t('auth.signOut')}</button>}
+        {team.state === 'pending' && <Action intent="utility" onClick={() => void signOut()}>{t('auth.signOut')}</Action>}
         <Link className="team-entry-link" to="/setup" state={destination}>{t('shared.change')}</Link>
       </div>
       <LayerModal

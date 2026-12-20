@@ -16,6 +16,6 @@ test('drawer motion keeps the confirmed timings', async () => {
   expect(spring).toContain('drawerOpen: { response: 0.26, dampingRatio: 0.95 }')
   expect(spring).toContain('drawerClose: { response: 0.20, dampingRatio: 0.95 }')
   const css = await readFile('src/index.css', 'utf8')
-  expect(css).toContain('.record-tabs .ant-tabs-content-active { animation: record-tab-in 130ms cubic-bezier(0.22, 1, 0.36, 1); }')
+  expect(css).toContain('.record-section:not([hidden]) { animation: record-tab-in 130ms cubic-bezier(0.22, 1, 0.36, 1); }')
   expect(css).not.toMatch(/\.layer-drawer[^{]*\.ant-drawer-header[^{]*\{[^}]*(mask-image|backdrop-filter)/)
 })

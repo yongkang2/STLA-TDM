@@ -1,30 +1,27 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
-import { languageFadeMs, reducedMotion } from '../app/motion.ts'
+import { useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { reducedMotion } from '../app/motion.ts'
 import { I18nContext, type I18nValue } from './context.ts'
 import { detectLocale, readStoredLocale, storeLocale, translate, type Locale } from './messages.ts'
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() => readStoredLocale() ?? detectLocale(navigator.languages))
 
-  useEffect(() => {
-    document.documentElement.lang = locale
+  useLayoutEffect(() => {
+    const html = document.documentElement
+    const previous = html.lang
+    html.lang = locale
+    if (!previous || previous === locale || reducedMotion()) return
+    // Restrict language feedback to labels. Do not composite the shell, editable values or scrolling rows.
+    const labels = document.querySelectorAll('.workspace-language span, .navigation-label, .crumb-destination, #auth-title, .login-field label, .calendar-title, .calendar-weekdays, .ledger-toolbar h2, .settings-pane-tab, .overview h2')
+    const animations = Array.from(labels, label => label.animate?.(
+      [{ opacity: .64 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' },
+    ))
+    return () => animations.forEach(animation => animation?.cancel())
   }, [locale])
 
   const setLocale = useCallback((next: Locale) => {
     storeLocale(next)
-    const root = document.getElementById('root')
-    if (reducedMotion() || !root?.animate) {
-      setLocaleState(next)
-      return
-    }
-    // The text changes while the page is invisible: 60 ms out, swap, 60 ms in (VD-039).
-    const out = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: languageFadeMs, easing: 'linear', fill: 'forwards' })
-    out.onfinish = () => {
-      flushSync(() => setLocaleState(next))
-      out.cancel()
-      root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: languageFadeMs, easing: 'linear' })
-    }
+    setLocaleState(next)
   }, [])
 
   const value = useMemo<I18nValue>(

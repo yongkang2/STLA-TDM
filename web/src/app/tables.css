@@ -11,6 +11,8 @@
   background: linear-gradient(90deg, transparent, #243882);
   opacity: .12;
 }
+/* Keep the edge hint above the ledger pagination. */
+.ledger-panel [data-more-columns]:has(.ant-pagination)::after { inset-block-end: 66px; }
 @media (forced-colors: active) { [data-more-columns]::after { display: none; } }
 .sort-head {
   display: inline-flex;
@@ -55,7 +57,9 @@
 .ant-table-wrapper.data-table .ant-table-content {
   max-block-size: max(20rem, calc(100dvh - var(--bar) - 15rem));
   overflow: auto !important;
+  scroll-padding-block-start: 56px;
 }
+.data-table .ant-table-row:focus-visible { outline-offset: -3px; }
 .ant-table-wrapper.data-table .ant-table-tbody > tr > :is(td, th) { overflow-wrap: anywhere; }
 .ant-table-wrapper.data-table .ant-table-thead > tr > th {
   position: sticky;
@@ -120,4 +124,17 @@ button.link-button.record-name { flex: 1 1 auto; min-inline-size: 0; white-space
 }
 @media (prefers-reduced-transparency: reduce) and (forced-colors: none) {
   .ant-table-wrapper.data-table .ant-table-thead > tr > th { background: #f4f7fa; }
+}
+
+/* A column header, a control and a content link have distinct feedback. */
+.data-table .ant-table-thead th[aria-sort]:not([aria-sort=none]) .sort-head { color: var(--brand); font-weight: 600; }
+.data-table .sort-head { min-block-size: 24px; }
+.data-table .ant-pagination-item { font-variant-numeric: tabular-nums; }
+.data-table .ant-pagination-item-active { background: var(--selected-surface); border-color: transparent; }
+.data-table .ant-pagination-item-active a { color: var(--brand); }
+.data-table .ant-pagination-item a:is(:hover,:active) { text-decoration: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .data-table .sort-arrow { transition: transform 150ms ease-out; }
+  .data-table .ant-table-tbody > tr > :is(td, th) { transition: background-color 110ms ease-out; }
+  .data-table .ant-pagination-item { transition: background-color 130ms ease-out; }
 }

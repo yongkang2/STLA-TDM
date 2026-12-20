@@ -1,11 +1,14 @@
-import { Button, Select, Table } from 'antd'
-import { ActionMenu, MenuIcon, useContextMenu } from '../../app/ContextMenu.tsx'
+import { Action } from '../../app/Action.tsx'
+import { Select, Table } from 'antd'
+import { ActionMenu, MenuIcon } from '../../app/ContextMenu.tsx'
+import { useContextMenu } from '../../app/useContextMenu.tsx'
 import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
 import { useTableOverflow } from '../../app/TableOverflow.tsx'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useDelayedBusy, useListMotion } from '../../app/motion.ts'
 import { RollingText } from '../../app/RollingNumber.tsx'
-import { ResizableHeaderCell, SortHeader, headerCell, nextSort, useResizableColumns, type SortState } from '../../app/TableColumns.tsx'
+import { ResizableHeaderCell, SortHeader } from '../../app/TableColumns.tsx'
+import { headerCell, nextSort, useResizableColumns, type SortState } from '../../app/columnSizing.ts'
 import { useToast } from '../../app/useToast.ts'
 import { readViewCache, writeViewCache } from '../../app/viewCache.ts'
 import { ApiError, newOperationId } from '../../api/client.ts'
@@ -87,18 +90,6 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const [initialTab, setInitialTab] = useState<'details' | 'files'>('details')
   const [recycle, setRecycle] = useState<RecycleTarget>()
   const [notice, setNotice] = useState<'published' | 'local'>()
-  // FL-006: Reset project-scoped transient UI state cleanly without unmounting the table shell.
-  const prevProject = useRef(projectId)
-  useEffect(() => {
-    if (prevProject.current === projectId) return
-    prevProject.current = projectId
-    setFilters(noFilters)
-    setPage(1)
-    setForm(undefined)
-    setOpened(undefined)
-    setRecycle(undefined)
-    setNotice(undefined)
-  }, [projectId])
   // One operation ID per registration form, so retrying a save after a failure cannot register the entry twice.
   const registrationOp = useRef('')
   const openRegistration = () => {
@@ -108,7 +99,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   }
   const regionRef = useRef<HTMLDivElement>(null)
   useTableOverflow(regionRef, items)
-  const listIntent = useListMotion(regionRef, `${projectId}/${categoryId}/${testId}/${page}`, `${sort.key}${sort.order}`)
+  const listIntentRef = useListMotion(regionRef, `${projectId}/${categoryId}/${testId}/${page}`, `${sort.key}${sort.order}`)
   const toast = useToast()
   const contextMenu = useContextMenu()
   const navigate = useNavigate()
@@ -118,6 +109,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
     const controller = new AbortController()
     const earlier = readViewCache<{ items: Experiment[]; total: number; stale: boolean }>(viewKey)
     // Keep the last table mounted while a sort refreshes so the active header retains keyboard focus.
+    // oxlint-disable-next-line react/set-state-in-effect -- The request effect marks the rendered table busy before starting the fetch.
     setPending(true)
     setFailure(undefined)
     if (earlier) {
@@ -269,9 +261,9 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   return (
     <div className="ledger-panel">
       <div className="ledger-toolbar">
-        <h2>{t('project.registration')} {total !== undefined && <span className="search-count" role="status"><RollingText format={(n) => t('ledger.count', { count: n })} values={[total]} /></span>}{updating && <span className="updating-note" role="status">{t('common.updating')}</span>}</h2>
-        <Select aria-label={t('ledger.col.validity')} style={{ minWidth: 140 }} value={filters.validity} onChange={(validity: Validity | '') => change({ validity })} options={[{ value: '', label: t('ledger.all') }, ...(Object.keys(validityText) as Validity[]).map(v => ({ value: v, label: t(validityText[v]) }))]} />
-        <Button type="primary" disabled={!canRegister} onClick={openRegistration}>{t('ledger.register')}</Button>
+        <h2>{t('project.registration')} {total !== undefined && <span className="search-count" role="status"><RollingText format={(n) => t(n === 1 ? 'ledger.singleCount' : 'ledger.count', { count: n })} values={[total]} /></span>}{updating && <span className="updating-note" role="status">{t('common.updating')}</span>}</h2>
+        <Select variant="borderless" className="validity-filter" aria-label={t('ledger.col.validity')} value={filters.validity} onChange={(validity: Validity | '') => change({ validity })} options={[{ value: '', label: t('ledger.all') }, ...(Object.keys(validityText) as Validity[]).map(v => ({ value: v, label: t(validityText[v]) }))]} />
+        <Action intent="primary" disabled={!canRegister} onClick={openRegistration}>{t('ledger.register')}</Action>
       </div>
       {notice && (
         <Alert
@@ -287,8 +279,8 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
       {linkFailure && <Alert type="error" title={t(linkFailure)} role="alert" />}
       {stale && <Alert type="warning" showIcon title={t('ledger.staleNote')} style={{ margin: '12px 0' }} />}
       {failure && <Alert type="error" title={total === undefined ? failure : t('ledger.refreshFailed') + ' ' + failure}
-        action={<Button onClick={reload}>{t('common.retry')}</Button>} role="alert" style={{ margin: '12px 0' }} />}
-      <div ref={regionRef} role="region" aria-label={t('project.registration')} aria-busy={loading} tabIndex={0} style={{ position: 'relative' }}>
+        action={<Action intent="utility" onClick={reload}>{t('common.retry')}</Action>} role="alert" style={{ margin: '12px 0' }} />}
+      <div ref={regionRef} role="region" aria-label={t('project.registration')} aria-busy={pending} tabIndex={0} style={{ position: 'relative' }}>
         {loading && <LoadingSkeleton />}
         {total !== undefined && <Table<Experiment>
           className="data-table"
@@ -307,8 +299,8 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
           locale={{ emptyText: failure || updating ? <></> : (
             <div className="ledger-empty">
               <p role="status">{t(active ? 'ledger.noMatch' : test ? 'ledger.noRecords' : 'ledger.noEntries')}</p>
-              {active ? <Button onClick={() => change({ validity: '' })}>{t('ledger.clearFilter')}</Button>
-                : canRegister && <Button onClick={openRegistration}>{t('ledger.addFirst')}</Button>}
+              {active ? <Action intent="utility" onClick={() => change({ validity: '' })}>{t('ledger.clearFilter')}</Action>
+                : canRegister && <Action intent="primary" onClick={openRegistration}>{t('ledger.addFirst')}</Action>}
             </div>
           ) }}
           columns={[
@@ -317,7 +309,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               ...column('name', t('ledger.col.name')), dataIndex: 'name',
               render: (name: string, row) => (
                 <>
-                  <button type="button" className="link-button record-name" onClick={() => openRecord(row)}>{name}</button>
+                  <Action intent="inline" className="link-button record-name" onClick={() => openRecord(row)}>{name}</Action>
                   {row.syncState !== 'synced' && <div className="upload-meta">{syncText(row)}</div>}
                 </>
               ),
@@ -326,9 +318,10 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               ...column('date', t('ledger.col.date')),
               dataIndex: 'testDate',
               render: (date: string, row) => (
-                <button type="button" className="link-button" onClick={() => openRecord(row)}>
+                <Action intent="inline" className="link-button record-date" onClick={() => openRecord(row)}>
                   {date || '-'}
-                </button>
+                  <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m6 4 4 4-4 4" /></svg>
+                </Action>
               ),
             },
             { ...column('executor', t('ledger.col.executor')), dataIndex: 'executorName' },
@@ -347,9 +340,9 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               dataIndex: 'attachmentCount',
               align: 'right',
               render: (count: number, row) => (
-                <button type="button" className="ledger-attachment" aria-label={`${t('ledger.col.files')}: ${count ?? 0}`} onClick={() => openRecord(row, 'files')}>
+                <Action intent="icon" size="small" className="ledger-attachment" aria-label={`${t('ledger.col.files')}: ${count ?? 0}`} onClick={() => openRecord(row, 'files')}>
                   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="m8 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9 M6 15l8-8" /></svg>{count ?? 0}
-                </button>
+                </Action>
               ),
             },
             {
@@ -361,7 +354,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               title: <span className="sr-only">{t('ledger.actions')}</span>,
               render: (_, row) => (
                 <ActionMenu items={actions(row)}>
-                  <Button type="text" size="small" aria-label={t('ledger.actions') + ': ' + row.name}>···</Button>
+                  <Action intent="icon" size="small" aria-label={t('ledger.actions') + ': ' + row.name}>···</Action>
                 </ActionMenu>
               ),
             },
@@ -398,7 +391,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         isAdmin={isAdmin}
         recycleConfirmation={recycle && <RecycleDialog inline target={recycle} onClose={() => setRecycle(undefined)} onChanged={(committed) => {
           if (committed) {
-            listIntent.current = 'delete'
+            listIntentRef.current = 'delete'
             toast.show(t('recycle.moved', { name: recycle.name }), { key: projectId + '/' + recycle.recordId })
             closeDrawer()
           }
