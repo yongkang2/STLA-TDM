@@ -1,7 +1,8 @@
-import { Button, Checkbox, Input, Progress } from 'antd'
+import { Action } from '../../app/Action.tsx'
+import { Checkbox, Input, Progress } from 'antd'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { notifyInBackground, useLeaveGuard } from '../../app/notify.ts'
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type Ref } from 'react'
+import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type Ref } from 'react'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { downloadItems } from './download.ts'
 import { newOperationId } from '../../api/client.ts'
@@ -32,11 +33,10 @@ interface Row {
 // Shows bytes sent and the time left, refreshed at most once a second so the numbers stay readable.
 export function UploadProgressText({ sent, total, startedAt }: { sent: number; total: number; startedAt: number }) {
   const { t } = useI18n()
-  const latest = useRef(sent)
-  latest.current = sent
-  const [shown, setShown] = useState({ sent, at: Date.now() })
+  const [shown, setShown] = useState(() => ({ sent, at: Date.now() }))
+  const sample = useEffectEvent(() => setShown({ sent, at: Date.now() }))
   useEffect(() => {
-    const timer = window.setInterval(() => setShown({ sent: latest.current, at: Date.now() }), 1000)
+    const timer = window.setInterval(() => sample(), 1000)
     return () => window.clearInterval(timer)
   }, [])
   const elapsed = (shown.at - startedAt) / 1000
@@ -185,9 +185,11 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
   }
   useImperativeHandle(dropRef, () => ({ drop }))
 
+  const [dropActive, setDropActive] = useState(false)
   const dropped = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     event.stopPropagation()
+    setDropActive(false)
     drop(event.dataTransfer)
   }
 
@@ -200,11 +202,18 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
       {(failure ?? notice) && <Alert type="error" showIcon title={failure ?? notice} role="alert" style={{ marginBottom: 12 }} />}
 
       {canUpload && showPicker && (
-        <div className="upload-drop" onDragOver={dropRef ? undefined : (event) => event.preventDefault()}
+        <div className="upload-drop" data-dragging={dropActive || undefined}
+          onDragOver={dropRef ? undefined : (event) => {
+            event.preventDefault()
+            if (event.dataTransfer.types.includes('Files')) setDropActive(true)
+          }}
+          onDragLeave={event => {
+            if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setDropActive(false)
+          }}
           onDrop={dropRef ? undefined : dropped}>
           <div className="setup-actions">
-            <Button onClick={() => filePicker.current?.click()}>{t('uploads.addFiles')}</Button>
-            <Button onClick={() => folderPicker.current?.click()}>{t('uploads.addFolder')}</Button>
+            <Action intent="utility" onClick={() => filePicker.current?.click()}>{t('uploads.addFiles')}</Action>
+            <Action intent="utility" onClick={() => folderPicker.current?.click()}>{t('uploads.addFolder')}</Action>
           </div>
           <input ref={filePicker} type="file" multiple hidden aria-label={t('uploads.addFiles')} onChange={picked(jobsFromFiles)} />
           <input ref={folderPicker} type="file" multiple hidden aria-label={t('uploads.addFolder')} {...folderPickerAttributes} onChange={picked(jobsFromFolderPicker)} />
@@ -224,21 +233,21 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
           {rows.map((row) => {
             const total = row.job.entries.reduce((sum, e) => sum + e.size, 0)
             return (
-              <li key={row.job.key}>
+              <li key={row.job.key} data-transfer={row.status}>
                 <div className="upload-name">{row.job.name}</div>
                 <div className="upload-meta" role="status">
                   {formatBytes(total)} · {t(`uploads.status.${row.status}` as MessageKey)}
                 </div>
                 {row.status === 'uploading' && row.startedAt !== undefined && total > 0 && <UploadProgressText sent={row.sentBytes} total={total} startedAt={row.startedAt} />}
                 {row.status !== 'failed' && (
-                  <Progress aria-label={t('uploads.progress', { name: row.job.name })} percent={total === 0 ? (row.status === 'verifying' ? 100 : 0) : Math.floor((row.sentBytes / total) * 100)} size="small" status="normal" showInfo={false} />
+                  <Progress aria-label={t('uploads.progress', { name: row.job.name })} percent={total === 0 ? (row.status === 'verifying' ? 100 : 0) : Math.floor((row.sentBytes / total) * 100)} size="small" strokeColor="var(--action-fill)" status="normal" showInfo={false} />
                 )}
                 {row.status === 'failed' && (
                   <>
                     <Alert type="error" showIcon title={row.error} role="alert" />
                     <div className="setup-actions">
-                      <Button onClick={() => enqueue(row)}>{t('uploads.retry')}</Button>
-                      <Button onClick={() => setRows((current) => current.filter((r) => r.job.key !== row.job.key))}>{t('uploads.dismiss')}</Button>
+                      <Action intent="utility" onClick={() => enqueue(row)}>{t('uploads.retry')}</Action>
+                      <Action intent="secondary" onClick={() => setRows((current) => current.filter((r) => r.job.key !== row.job.key))}>{t('uploads.dismiss')}</Action>
                     </div>
                   </>
                 )}
@@ -250,9 +259,9 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
 
       {!hideItems && live.length > 0 && (
         <div className="setup-actions">
-          <Button loading={downloading} disabled={selectedItems.length === 0} onClick={() => void batchDownload()}>
+          <Action intent="utility" loading={downloading} disabled={selectedItems.length === 0} onClick={() => void batchDownload()}>
             {t('uploads.batchDownload', { count: selectedItems.length })}
-          </Button>
+          </Action>
         </div>
       )}
       {!hideItems && items.length === 0 && rows.length === 0 && <p className="setup-intro">{t('uploads.none')}</p>}
@@ -277,9 +286,9 @@ export function UploadsSection({ projectId, scope, title, canUpload, memberId, h
               onMove={onMove}
               extra={(item.uploadedBy === '' || item.uploadedBy === memberId) && canUpload && (item.state === 'failed' || item.state === 'staging') && !rows.some((r) => r.itemId === item.itemId) && (
                 <div className="setup-actions">
-                  <Button size="small" onClick={(event) => event.currentTarget.nextElementSibling instanceof HTMLInputElement && event.currentTarget.nextElementSibling.click()}>
+                  <Action intent="utility" size="small" onClick={(event) => event.currentTarget.nextElementSibling instanceof HTMLInputElement && event.currentTarget.nextElementSibling.click()}>
                     {t(item.kind === 'directory' ? 'uploads.reselectFolder' : 'uploads.reselectFile')}
-                  </Button>
+                  </Action>
                   <input
                     type="file"
                     multiple={item.kind === 'directory'}

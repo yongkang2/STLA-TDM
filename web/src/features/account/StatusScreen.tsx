@@ -1,4 +1,4 @@
-import { Button } from 'antd'
+import { Action } from '../../app/Action.tsx'
 import { StartupScreen, type StartupStage } from '../../app/StartupScreen.tsx'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
@@ -15,7 +15,7 @@ export function StatusScreen({ state, retry, stage }: { state: LoadingOrError; r
   return (
     <div className="screen-center" role="alert">
       <p>{t(errorMessageKey(state.error))}</p>
-      <Button onClick={retry}>{t('common.retry')}</Button>
+      <Action intent="utility" onClick={retry}>{t('common.retry')}</Action>
     </div>
   )
 }

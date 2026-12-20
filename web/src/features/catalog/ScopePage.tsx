@@ -1,4 +1,4 @@
-import { Segmented } from 'antd'
+import { ViewChoice } from '../../app/Choices.tsx'
 import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -41,13 +41,13 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
         ? 'resources'
         : 'experiments'
       : section
-  const lastView = useRef({ active, projectId })
+  const lastView = useRef({ section, projectId })
   useLayoutEffect(() => {
     const previous = lastView.current
-    lastView.current = { active, projectId }
-    const animation = previous.projectId === projectId && previous.active !== active ? revealSection(content.current) : undefined
+    lastView.current = { section, projectId }
+    const animation = previous.projectId === projectId && previous.section !== section ? revealSection(content.current) : undefined
     return () => animation?.cancel()
-  }, [active, projectId])
+  }, [section, projectId])
   useLayoutEffect(() => {
     if (projectId && section !== 'search') rememberView(projectId, section)
   }, [projectId, section])
@@ -66,28 +66,23 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
     )
   if (section === 'resources' && itemId === 'records' && query.get('record'))
     return <Navigate to={`/experiments/${projectId}?test=${encodeURIComponent(query.get('record')!)}`} replace />
+  const views = [
+    { value: 'experiments', label: t('project.registration') },
+    { value: 'resources', label: t('project.files') },
+  ]
+  const openView = (value: string) => void navigate(`/${value}/${project.id}`)
   return (
     <section className="project-page">
-      <ProjectHeading project={project} />
+      <ProjectHeading key={project.id} project={project} />
       <div className="project-toolbar">
-        <Segmented
-          className="project-segments"
-          data-files={active === 'resources' || undefined}
-          aria-label={t('project.workspace')}
-          value={active}
-          options={[
-            { value: 'experiments', label: t('project.registration') },
-            { value: 'resources', label: t('project.files') },
-          ]}
-          onChange={(value) => void navigate(`/${value}/${project.id}`)}
-        />
-      <ProjectSearchBar projectId={project.id} searching={section === 'search' && searching} />
+        <ViewChoice label={t('project.workspace')} value={active} items={views} onChange={openView} />
+        <ProjectSearchBar projectId={project.id} searching={section === 'search' && searching} />
       </div>
       <section ref={content} className="project-content">
       {section === 'search' ? (
         <SearchPage key={'results-' + project.id} onLoadingChange={setSearching} />
       ) : section === 'resources' ? (
-        <ResourcesPanel
+        <ResourcesPanel key={project.id}
           projectId={project.id}
           folderId={itemId === 'records' ? undefined : itemId}
           legacyOriginals={itemId === 'records'}
@@ -95,7 +90,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
           archived={project.archived}
         />
       ) : (
-        <ExperimentsPanel projectId={project.id} canRegister={!project.archived} />
+        <ExperimentsPanel key={project.id} projectId={project.id} canRegister={!project.archived} />
       )}
       </section>
     </section>

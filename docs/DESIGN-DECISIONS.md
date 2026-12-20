@@ -29,6 +29,10 @@ For the Glass baseline, this register owns the developer-confirmed visual and in
 | B9 | Menus, navigation, presentation, input | VD-114 to VD-129 | Done |
 | B10 | Glass edge quality and scrolling cost experiment | VD-130 to VD-131 | Done |
 | B11 | Desktop workflow corrections | VD-132 to VD-135 | Done |
+| B12 | Local refraction | VD-136 | Done |
+| B13 | Navigation and action consistency | VD-137 | Done |
+| B14 | Business surfaces and scrolling optics | VD-138 | Pending |
+| B15 | Fixed actions and desktop choices | VD-139 | Pending |
 
 ## Register
 
@@ -169,4 +173,8 @@ For the Glass baseline, this register owns the developer-confirmed visual and in
 | VD-133 | Keep the fixed identifier and keyboard target visible. Skip measurement controls. Restore row menus, file Space selection, full comment tips and first-error focus per VD-048/059/066/114. | none | Auto + Visual | Menus and actions | Done |
 | VD-134 | Clear the query inside the existing search field, keeping its width and scope legible. | none | Auto + Visual | Search | Done |
 | VD-135 | Team management replaces Team approval in the administrator menu and breadcrumb. Keep VD-095 access and order. | none | Auto + Visual | Settings | Done |
+| VD-136 | Material Lab C (`prototype/material-lab/index.html`) supersedes earlier surface treatments and the FL-007 CSS-only approach. Keep the wide toolbar frosted without displacement. Enable refraction on the file selection bar and use Glisse project tabs and notification switch. Follow [Overlay Levels](UI.md#overlay-levels) for exact values and fallbacks. Keep layout, solid tables and fixed backdrop. | none | Auto + Visual | Local refraction | Done |
+| VD-137 | Carry the C primary button through settings and team actions, including hover and press. Match the rail project menu to the navigation drawer tint and overlay filter. Use the sidebar selection treatment in the rail list. Preserve destructive actions, icon target sizes, keyboard behavior and solid fallbacks. | none | Auto + Visual | Navigation and actions | Done |
+| VD-138 | Preserve invalid field cues during focus, calendar legibility and tab alignment across wrapping. Refine VD-136 by keeping the file bar tint and frost during scroll and resuming local displacement after 140 ms of inactivity. Keep the toolbar displacement off. | none | Auto + Visual | Business surfaces and scrolling | Pending |
+| VD-139 | Reserve P2 for primary actions. Keep content links and tool icons unboxed, superseding the VD-137 primary gradient and FL-009 fixed action scaling. Preserve desktop glass choices and native semantics. | none | Auto + Visual | Fixed actions and desktop choices | Pending |
 Decisions already shipped (toolbar glass, 21 px radius, breadcrumb wash, Encode Sans with Microsoft YaHei, single deep blue `#243882`, toolbar press 0.956 over 70 ms and 155 ms back) are owned by [UI.md](UI.md) and its existing acceptance cases; they are not repeated here.

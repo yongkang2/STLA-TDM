@@ -13,17 +13,17 @@
 .toast-region { position: fixed; top: 16px; right: 16px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .toast {
   margin: 0; padding: 10px 14px; max-width: 360px; pointer-events: auto;
-  background: rgb(241 246 250 / 0.92); color: #1c2940; font-size: 13px; font-weight: 500; line-height: 1.5;
-  border: 1px solid #ffffffb0; border-radius: 12px;
-  backdrop-filter: blur(12px) saturate(140%);
-  box-shadow: inset 0 0 0 1px #ffffff70, 0 2px 6px rgb(24 46 80 / 0.08), 0 12px 28px -8px rgb(24 46 80 / 0.24);
+  background: var(--material-overlay); color: #1c2940; font-size: 13px; font-weight: 500; line-height: 1.5;
+  border: 1px solid #ffffffb0; border-radius: var(--radius-floating);
+  backdrop-filter: var(--material-overlay-filter);
+  box-shadow: var(--material-overlay-shadow);
   animation: toast-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .toast[data-leaving] { opacity: 0; transform: translateY(-6px) scale(0.96); transition: opacity 150ms ease-out, transform 150ms ease-out; }
-.toast .toast-undo { margin-inline-start: 12px; padding: 0; border: 0; background: none; color: #243882; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; pointer-events: auto; }
+.toast .toast-undo { margin-inline-start: 12px; padding: 0; border: 0; background: none; color: #243882; font: inherit; font-weight: 600; text-decoration: none; font-weight: 600; cursor: pointer; pointer-events: auto; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-8px) scale(0.96); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .toast { background: #eef3f8; backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .toast { background: var(--glass-solid); backdrop-filter: none; }
 }
 
 /* VD-025 submit button: three labels share one centered cell so the width never changes and text stays vertically centered. */
@@ -79,7 +79,7 @@ html .ant-slide-down-enter, html .ant-slide-down-appear, html .ant-slide-down-le
 .ant-switch.ant-switch-checked, .ant-checkbox-checked .ant-checkbox-inner { background-color: #243882; border-color: #243882; }
 
 /* VD-034 lifted project row while dragging */
-[data-lifted] { transform: scale(1.02); box-shadow: 0 6px 16px rgb(28 41 64 / 0.18); transition: transform 120ms ease-out, box-shadow 120ms ease-out; z-index: 2; }
+.project-navigation-row[data-lifted] { transform: scale(1.02); box-shadow: 0 6px 16px rgb(28 41 64 / 0.18); transition: transform 120ms ease-out, box-shadow 120ms ease-out; z-index: 2; }
 
 /* VD-035 focus ring grows in over 100 ms */
 :focus-visible { outline-width: 3px; animation: focus-ring-in 100ms ease-out; }
@@ -88,7 +88,7 @@ html .ant-slide-down-enter, html .ant-slide-down-appear, html .ant-slide-down-le
 @media (prefers-reduced-motion: reduce) {
   .saved-mark, .toast, .skeleton-bars > *, :focus-visible { animation: none; }
   .saved-mark { opacity: 1; }
-  .toast[data-leaving], .ant-progress .ant-progress-bg, [data-lifted] { transition: none; }
+  .toast[data-leaving], .ant-progress .ant-progress-bg, .project-navigation-row[data-lifted] { transition: none; }
   html .ant-slide-up-enter-active, html .ant-slide-up-appear-active, html .ant-slide-up-leave-active,
   html .ant-slide-down-enter-active, html .ant-slide-down-appear-active, html .ant-slide-down-leave-active,
   html .ant-slide-up-enter.ant-slide-up-enter-active, html .ant-slide-up-appear.ant-slide-up-appear-active,
@@ -96,16 +96,41 @@ html .ant-slide-down-enter, html .ant-slide-down-appear, html .ant-slide-down-le
   html .ant-slide-down-appear.ant-slide-down-appear-active, html .ant-slide-down-leave.ant-slide-down-leave-active {
     animation-duration: 0.001ms;
   }
-  [data-lifted] { transform: none; }
+  .project-navigation-row[data-lifted] { transform: none; }
 }
 
-/* VD-038 login hand-off */
-.auth-shell[data-leaving] { opacity: 0; transition: opacity 140ms linear; }
-@media (prefers-reduced-motion: reduce) { .auth-shell[data-leaving] { transition: none; } }
+/* Keep the background and glass intact while the next surface becomes ready. */
+@media (prefers-reduced-motion: no-preference) {
+  .startup-screen .brand-glyph, .auth-content { animation: surface-arrive 240ms cubic-bezier(.2,.75,.25,1); }
+  .startup-screen [role=status] span, .crumb-destination,
+  .activity-pane .activity-list, .activity-pane .activity-empty { animation: label-arrive 150ms ease-out; }
+  .auth-scene { animation: label-arrive 260ms ease-out; }
+  .prototype-workspace::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, #8ba6c933, transparent 70%),
+      linear-gradient(145deg, #c5d7e8, #e6eef6 55%, #f4f6fa);
+    opacity: 0;
+    animation: backdrop-settle 320ms ease-out;
+  }
+  .prototype-workspace > .sidebar, .prototype-workspace .topbar,
+  .prototype-workspace main > .page { animation: workspace-arrive 300ms cubic-bezier(.2,.75,.25,1); }
+  .auth-shell[inert] .auth-content { opacity: .8; transition: opacity 130ms ease-out; }
+}
+@keyframes backdrop-settle { from { opacity: .8; } }
+@keyframes workspace-arrive { from { opacity: .4; } to { opacity: 1; } }
+@keyframes surface-arrive {
+  from { opacity: .64; translate: 0 5px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes label-arrive { from { opacity: .66; } to { opacity: 1; } }
 
 /* FL-003 full text of truncated labels with smooth 130 ms entrance */
 .truncation-tip {
-  position: fixed; z-index: 2100; max-width: 320px; padding: 6px 10px;
+  position: fixed; z-index: 2100; width: max-content; max-width: min(320px, calc(100% - 16px)); padding: 6px 10px;
   background: #1c2940; color: #fff; font-size: 13px; line-height: 1.4;
   border-radius: 7px; overflow-wrap: anywhere; pointer-events: none;
   box-shadow: 0 6px 18px rgb(20 32 56 / 0.24);
@@ -113,25 +138,9 @@ html .ant-slide-down-enter, html .ant-slide-down-appear, html .ant-slide-down-le
 }
 @keyframes tip-in { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
 
-/* FL-009 Press without moving adjacent cells or the keyboard focus ring (50 ms press, 165 ms critically damped release). */
-@media (prefers-reduced-motion: no-preference) {
-  html.shell-light :is(.team-page, .layer-modal, .layer-drawer, .team-entry-shell) button.glass-button,
-  html.shell-light button.ant-btn:not(.ant-btn-link, .ant-btn-text, .ant-btn-loading) {
-    transition: color 110ms ease, border-color 110ms ease, background-color 110ms ease,
-      box-shadow 110ms ease, scale 165ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  html.shell-light :is(.team-page, .layer-modal, .layer-drawer, .team-entry-shell) button.glass-button:not(:disabled):active,
-  html.shell-light button.ant-btn:not(.ant-btn-link, .ant-btn-text, .ant-btn-loading, :disabled):active {
-    scale: 0.976;
-    transition-duration: 50ms;
-    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
-  }
-  html.shell-light :is(button.ghost.icon, button.sidebar-toggle, button.project-add, button.account-gear) {
-    transition: background-color 90ms ease, color 90ms ease, scale 165ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  html.shell-light :is(button.ghost.icon, button.sidebar-toggle, button.project-add, button.account-gear):not(:disabled):active {
-    scale: 0.93;
-    transition-duration: 50ms;
-    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
-  }
+@media (prefers-reduced-motion: reduce) {
+  .truncation-tip { animation: none; }
+}
+@media (forced-colors: active) {
+  .truncation-tip, .toast { border: 1px solid CanvasText; }
 }

@@ -1,4 +1,4 @@
-import { Button } from 'antd'
+import { Action } from '../../app/Action.tsx'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useId, useState } from 'react'
 import { ApiError, newOperationId } from '../../api/client.ts'
@@ -52,8 +52,8 @@ export function RecycleDialog({ target, onClose, onChanged, inline = false }: {
       <h2 id={headingId}>{title}</h2>
       {details}
       <div className="layer-actions">
-        <Button autoFocus disabled={busy} onClick={cancel}>{t('common.cancel')}</Button>
-        <Button danger loading={busy} disabled={failure === 'error.version-conflict'} onClick={() => void commit()}>{t('recycle.move')}</Button>
+        <Action intent="secondary" autoFocus disabled={busy} onClick={cancel}>{t('common.cancel')}</Action>
+        <Action intent="destructive" loading={busy} disabled={failure === 'error.version-conflict'} onClick={() => void commit()}>{t('recycle.move')}</Action>
       </div>
     </section>
   )

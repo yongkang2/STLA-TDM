@@ -15,6 +15,27 @@ const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
 const files = ['README.md', 'AGENTS.md', '.github/PULL_REQUEST_TEMPLATE.md'].map(p => path.join(root, p))
   .concat(walk(path.join(root, 'docs')).filter(p => p.endsWith('.md')));
 const errors = [];
+// Phase 4 batches have a separate numbering space from Glass register blocks.
+const materialPlan = read(path.join(root, 'docs/MATERIAL-PLAN.md'));
+const planRows = [...materialPlan.matchAll(/^\|\s*(4\.\d+|[A-F]|B\d+)\s*\|(.+)\|\s*$/gm)];
+const expectedRows = [
+  ...Array.from({ length: 8 }, (_, i) => '4.' + i),
+  ...'ABCDEF',
+  ...Array.from({ length: 22 }, (_, i) => 'B' + String(i + 1).padStart(2, '0')),
+];
+if (planRows.map(row => row[1]).join() !== expectedRows.join())
+  errors.push('MATERIAL-PLAN must retain stages 4.0–4.7, material checks A–F and batches B01–B22 in order');
+for (const [, id, row] of planRows) {
+  const fields = row.split('|').map(field => field.trim());
+  const batch = id.startsWith('B') && id.length > 1;
+  if (fields.length !== (batch ? 3 : 2) || fields.includes(''))
+    errors.push('MATERIAL-PLAN ' + id + ' needs scope and status');
+  if (batch) {
+    const n = Number(id.slice(1));
+    const stage = n <= 4 ? '4.3 P0' : n <= 6 ? '4.3 P1' : n <= 13 ? '4.4' : '4.5';
+    if (fields[0] !== stage) errors.push('MATERIAL-PLAN ' + id + ' belongs to ' + stage);
+  }
+}
 const acceptance = read(path.join(root, 'docs/ACCEPTANCE.md'));
 const ids = [...acceptance.matchAll(/^\|\s*((?:AC|PILOT)\d+)\s*\|/gm)].map(m => m[1]);
 if (new Set(ids).size !== ids.length) errors.push('Duplicate acceptance IDs');

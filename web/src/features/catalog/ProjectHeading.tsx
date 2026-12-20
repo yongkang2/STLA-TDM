@@ -1,3 +1,4 @@
+import { Action } from '../../app/Action.tsx'
 import { Dropdown } from 'antd'
 import { MenuIcon } from '../../app/ContextMenu.tsx'
 import { useState } from 'react'
@@ -26,7 +27,7 @@ export function ProjectHeading({ project }: { project: ProjectView }) {
     <>
       <div className="project-heading">
         <div className="project-identity">
-          <span className="project-identity-icon"><ProjectIcon icon={project.icon} /></span>
+          <span className="project-identity-icon" aria-hidden="true"><ProjectIcon key={project.icon} icon={project.icon} /></span>
           <div>
             <h1 tabIndex={0}>{project.name}</h1>
             <p className="project-description">{project.description || t('project.noDescription')}</p>
@@ -37,11 +38,11 @@ export function ProjectHeading({ project }: { project: ProjectView }) {
             ...(project.archived ? [] : [{ key: 'edit', icon: <MenuIcon action="edit" />, label: t('project.edit') + '…', onClick: () => setDialog(projectEditDialog(project, change)) }]),
             { key: 'recycle', icon: <MenuIcon action="delete" />, danger: true, label: t('recycle.move') + '…', onClick: () => setRecycle({ projectId: project.id, name: project.name, version: project.version }) },
           ] }}>
-            <button type="button" className="glass-button project-actions" aria-label={t('project.actions')} aria-haspopup="menu">
+            <Action intent="icon" className="project-actions" aria-label={t('project.actions')} aria-haspopup="menu">
               <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor">
                 <circle cx="4" cy="10" r="1.4" /><circle cx="10" cy="10" r="1.4" /><circle cx="16" cy="10" r="1.4" />
               </svg>
-            </button>
+            </Action>
           </Dropdown>
         )}
       </div>

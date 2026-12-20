@@ -78,14 +78,14 @@ export function ExperimentHistory({ projectId, experimentId, version }: Props) {
         <ol aria-label={t('ledger.history.title')} className="history-list">
           {entries.map((entry) => (
             <li key={entry.seq}>
-              <div>
-                <strong>{t(kindText[entry.kind])}</strong> · {entry.actorName} · <time dateTime={entry.at}>{time(entry.at)}</time>
+              <div className="history-heading">
+                <strong>{t(kindText[entry.kind])}</strong> · {entry.actorName} <time dateTime={entry.at}>{time(entry.at)}</time>
               </div>
               {entry.changes.length > 0 && (
                 <div className="history-changes">
                   {entry.changes.map((change) => (
                     <div key={change.field}>
-                      {fieldLabels[change.field] ? t(fieldLabels[change.field]!) : change.field}: {value(change, change.before)} → {value(change, change.after)}
+                      {fieldLabels[change.field] ? t(fieldLabels[change.field]!) : change.field}: <span className="history-before">{value(change, change.before)}</span> → <strong>{value(change, change.after)}</strong>
                     </div>
                   ))}
                 </div>

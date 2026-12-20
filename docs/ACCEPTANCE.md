@@ -124,7 +124,11 @@ Strict rules for every VD row, in addition to its own outcome:
 | Case | Expected outcome |
 |---|---|
 | Glass quality and scroll cost | Compare current project materials with the isolated VD-130/131 proposal at identical layout, content and viewport. Confirm the continuous 1 px light inner edge, unchanged navigation tint/text, solid data content, and no filter on proposed table headings or rows. Check text contrast against the composited preview background, reduced transparency, forced colors, reduced motion and narrow overflow. Record scroll frame intervals and filtered-element counts for identical workloads; do not interpret these as GPU timing or claim improvement from counts alone. Production changes and Done status require preview acceptance and named automated evidence. |
-| Sidebar and drawer material | Both use the level-2 glass defined in UI.md. The Tahoe toolbar uses a single 5 px Glisse layer with 37% tint at rest and 79% over scrolling content. Check the CSS fallback in higher contrast and solid surfaces in reduced transparency. The drawer keeps its 300 ms in, 220 ms out and 100 ms tab fade. |
+| Sidebar and drawer material | Match VD-136 for surface values. Keep the drawer timing of 300 ms in, 220 ms out and a 100 ms tab fade. |
+| Local refraction | Compare Material Lab C with the same project, viewport and scroll position. Check 6 px toolbar blur without displacement at rest and on scroll, 9 px sidebar blur, 10 px drawer blur, menu spacing, selected calendar dots, focus and primary button states. Select a file in Edge and check for a displacement filter only on the floating action bar. Clear selection and verify removal. Check project tabs and the notification switch in both languages. Under reduced transparency, increased contrast or forced colors, verify solid chrome and standard controls at desktop and narrow widths. |
+| Navigation and actions | Compare New record and Open recycle bin at rest, on hover and while pressed. Check the shared drive actions at 390 px. Collapse the sidebar, open Projects with Enter and verify the selected row, menu blur, contrast fallback and Escape focus return. |
+| Business surfaces and scrolling | Follow [B14–B22](MATERIAL-PLAN.md#batch-ledger). Submit invalid credentials, tab through the calendar and ledger, select files and scroll, reopen details, clear search, switch teams and resize settings with Recycle active. Verify the four feedback states separately. Compare file bar filters in motion and after settling. |
+| Fixed actions and desktop choices | Follow [Phase 5](COMPONENT-PLAN.md). Hold and release New record, a dialog pair, drawer close and a compact action. Compare fixed bounds and inset feedback. Drag between records and files, reverse, release and return with the keyboard. Check a settings switch and solid fallback. |
 | Solid content | Tables, forms, calendars and project cards stay solid. Menus and dropdowns use level 2; confirmation panels are the most opaque. |
 | Team and sign-in pages | The team page uses the workspace materials with a solid roster. The sign-in panel stays thin. |
 | Deep blue meaning | `#243882` text appears only on clickable or selected items; headings, static values and descriptions do not use it. Avatar and icon blocks keep it. |
@@ -158,6 +162,90 @@ Strict rules for every VD row, in addition to its own outcome:
 | 200% zoom and narrow windows | Text stays readable and the document has no horizontal overflow at desktop widths, at 200% zoom and in a narrow window. At 390 px, only overflow and readability are checked for these refinements. |
 
 ## Verification history
+
+### Phase 6 gate 2 · Desktop workflows
+
+The developer accepted the final local preview. The follow-up split React DOM into a separately cached chunk and reduced the largest JavaScript chunk from 533.97 kB to 323.04 kB. Lint and the production build passed without warnings. Two targeted lint exceptions document synchronous layout cleanup and request pending state. The counts and warnings below describe the original gate run.
+
+The [batch register](POLISH-PLAN.md) covers B12–B30. The final build passed 8 repository tests, 162 web tests, 289 API tests and 15 browser tests. The mapped evidence check passed. The control audit and lint exited successfully with 14 lint warnings. Production bundling reported a chunk size advisory. Windows single-file startup served the page and JavaScript. Six isolated clients on a simulated share completed 12 registrations and 25 uploads without failures. All five load comparisons passed, including query P95 of 176.26 ms against a 169.69 ms baseline.
+
+The file keyboard regression now checks that dismissing the context menu preserves selection and returns focus before a second Escape clears selection. The bilingual layout check includes the narrow search selector that previously overflowed by 7 CSS px. Local logs are under `artifacts/phase6-gate/`. The loopback demo uses disposable data and separate entry pages outside the package. Developer visual acceptance, assistive technology on physical hardware and company endpoint and SMB checks remain separate.
+
+### Phase 6 gate 1 · Desktop transition polish
+
+The developer accepted B01–B11. The [polish plan](POLISH-PLAN.md) records the scope, 298-frame handoff sample and calendar timing.
+
+- Production build passed. Unit run 162/162 before final CSS and entry fallback changes. Lint reported 14 warnings and no errors. The disposable demo was verified twice through sign-in and once through direct entry. No production login changes for the demo.
+- Browser run 13/15. Startup geometry initially used the viewport including a reserved scrollbar gutter. It now checks against the same content area as the login card. The keyboard locale test now waits for the drawer to close before checking focus before and after activation. Both passed on rerun. Concurrent rebuilding during that run caused a separate login request to return 404. Reran the feedback and motion suites after building, with all four passing. Local evidence in `artifacts/component-lab/clean6.log` and `browser6a.log`. No claim of a single clean 15-test run on the final bundle.
+- The review service is local and disposable. Business profiles, real shared storage and physical screen performance are outside this gate.
+
+### Desktop follow-up · Team, settings, sidebar and registration
+
+- In a clean, isolated Edge context, checked ledger, drawer and team at 1440 px Chinese, 1280 px English and 390 px in both languages. Checked notification settings in both desktop languages. All 14 views had no root overflow and no measured text nodes below 13 CSS px. The active switch changed from #34c759 to #2852a2.
+- The validity control initially wrapped at 390 px in English. After reducing narrow control spacing, the Save and radio group centers were within 1 CSS px in all four layouts. Edit and recycle have at least 99 CSS px between their hit boxes at those widths.
+- Switched among four projects. At rest all four glass bounds matched the selected link within 1 CSS px. Increased contrast removed the lens, retained the selected item and preserved the active team section. ArrowLeft returned to the roster after restoring glass.
+- Production build passed. Unit tests passed 162/162 and browser journeys passed 15/15 with simulated profiles. Lint reported 16 warnings and no errors. Frame percentiles below predate the sidebar lens.
+- Local evidence includes `artifacts/component-lab/final/final7-*.png`, `unit7.log` and `browser7.log` under the same lab directory. No claims about company storage, physical screens or every possible user-entered value.
+
+
+### Desktop control revision · 2026-12-20
+
+This local check supersedes the earlier shared-control styling results. See the [component plan](COMPONENT-PLAN.md) for design sources. These numeric thresholds are project acceptance criteria. They are not Apple specifications.
+
+| Check | Acceptance criterion | Observed |
+| --- | --- | --- |
+| Name, date, attachment count, project menu, language, settings, sidebar toggle, add project, new record | No underline, 0 CSS px movement or resize at rest, hover and pointer down. No background or shadow on the eight secondary controls. | 27/27 samples passed in Edge. Only the primary uses P2. |
+| Sampled foreground contrast | At least 4.5 to 1 after opacity and background compositing | Minimum 5.16 to 1 across the same samples. This is a spot check. |
+| Top bar geometry | No shift in top, right or sidebar gap during collapse or expansion | 0 CSS px in six normal, scrolled and interrupted cases |
+| Layout and fixture states | No document overflow or filtered table cells. Distinct validation, empty, loading, stale and error states | 78/78 across 13 fixtures in two languages at 1440, 390 and 720 CSS px (200% browser zoom). Matrix captured before final refinements. |
+| Scroll frame intervals with local refraction | P95 ≤ 16.7 ms and P99 ≤ 22 ms in every cohort | 8/8 passed. Worst P95 8.5 ms, worst P99 16.5 ms. Headless Edge and Chromium 159, Intel UHD, 1440 × 900, DPR 1 and 1.5, ledger and files. CSS/C/C/CSS with 30 warm-up and 120 measured frames per pass. |
+
+- Production build and lint passed with 16 lint warnings. The initial unit run exposed stale role queries and a search focus issue. A subsequent run exposed missing pointer capture support in jsdom. After test updates, a search fix and a test-only shim, 162/162 tests in 23 files passed with no uncaught errors.
+- Browser suite passed 15/15 before final refinements. The affected workspace, account and asset checks passed 7/7 afterwards. A fresh Edge context reached a populated ledger through the disposable review entry. Checked search history, calendar and settings keyboard navigation and retention of the active files section when toggling material preferences.
+- Local evidence under `artifacts/component-lab/` includes `acceptance-unit.log`, `test-desktop.log`, `final/controls.json`, `final/after.json` and `final/verified-*.png`. These are local artifacts. Simulated storage, browser emulation and sampled controls do not establish company SMB, physical device, screen reader or exhaustive visual acceptance. Developer review remains open.
+
+### Phase 5 gate 2 · Shared controls
+
+Gate 1 accepted P2. See the [migration ledger](COMPONENT-PLAN.md#gate-2--local-implementation-and-checks) for coverage, role corrections and evidence. Gate 2 awaits developer review. No PR or deployment.
+
+- Local Vitest passed 162 tests after timeout retests. The DOM environment still reports missing canvas context support. The production build passed. Lint passed with 16 warnings. The isolated Chromium suite passed 15/15 after updating obsolete gradient checks, correcting hover and pressed precedence, and fixing the rail offset without loosening the centering limit.
+- Edge 1440 and 390 px plus Chromium 200% tab zoom at 720 CSS px, both languages, 13 fixture states each. All 78 passed document overflow and table filter checks. The matrix also checked invalid focus and distinct empty, loading, error and stale states. The disposable service uses a separate profile, test credentials and simulated storage. A clean browser opened the populated ledger without manual sign-in.
+- After the full suite, scroll profiling identified excess backdrop passes. Edge file P99 reached 24.9 ms and Chromium ledger P95 reached 16.8 ms at DPR 1.5. Temporarily suspend fixed-button backdrop filtering during scroll and restore it with the existing 140 ms idle delay. Retested the production build, performance and live interaction path after that adjustment.
+- Headless Edge 159 and Chromium 159 on Intel UHD with GPU compositing, 1440 × 900, DPR 1 and 1.5, ledger and selected files. Compare CSS and C in CSS/C/C/CSS order, skipping 30 warm-up frames and recording 120 per pass. Seven pairs used 240 frames per mode. Edge DPR 1.5 files initially had three slow C frames (P99 25.1 ms). Extended that pair to 960 frames per mode including the original samples. CSS P95/P99 were 8.5/9.3 ms and C 8.5/16.6 ms. Across the eight resulting C samples the highest P95 was 16.6 ms and highest P99 was 16.9 ms. No row filters. Short bursts remain possible.
+- Browser emulation does not verify native Windows display scaling, physical touch, assistive technology, corporate endpoints or real shared storage. Static reconciliation does not establish visual approval of every conditional state.
+
+### Phase 4 gate 3
+
+2026-12-18, local Windows. [B14–B22](MATERIAL-PLAN.md#batch-ledger) checked locally. Developer review pending. Open `artifacts/material-study/final/index.html` for the 4.3 Chinese baseline comparison, current bilingual captures, motion recordings, material scope and frame results. Edge decoded all image choices, found the local links and played both recordings. The evidence folder is local and excluded from Git.
+
+- **4.5** Checked 13 states in each language at 1440 × 900 and 390 × 844 in Edge and at actual 200% Chromium tab zoom (720 × 450 CSS px). All 78 fixture checks passed with no document overflow or row filters. The initial English fixture inherited Chinese account preferences. Repeated with the corrected locale and asserted the rendered language. Use the `correct-*` English captures. The focused login error border changed from blue to RGB 145, 61, 55. Resizing settings from 1180 to 390 px moved the active marker 120 px off target before the fix and 0 px after it.
+- **4.6** Checked scroll wash, rail collapse, interrupted drawer reopening, selection movement, press feedback and file bar recovery. On the isolated service a 135 ms sample caught a button mid-transition. After waiting for the transitions to finish, New record and Open recycle bin matched at rest, hover and press. Checked the increased contrast rail and narrow shared drive actions. See `old-motion.json`, `new-motion.json` and the gate 2 fallback checks.
+- **Performance** Headless Edge 159 and Chromium 159, Windows Intel i5-1334U, UHD Graphics, GPU compositing, 120 Hz. Used 1440 × 900, device scale factors 1 and 1.5, ledger and selected files, 27 scroll positions. Each CSS/C/C/CSS run discarded 30 warm-up frames and measured 120 intervals, giving 240 samples per mode per condition. At 1.5, selected files with C initially measured P95/P99 of 17.2/25 ms in Edge and 33/33.4 ms in Chromium. With displacement suspended during scrolling both measured 8.5/8.6 ms. Worst final C across eight conditions was 8.7/9.1 ms, within 16.7/22 ms. Maximum final C increase over matched CSS was 0.1/0.2 ms. Compare within runs because machine load differed. These are animation frame intervals, not GPU execution times. See `frames.json` and `after.json`.
+- **4.7** Frontend and server builds passed. Lint passed with 16 existing warnings. All 160 frontend unit tests passed. The first Chromium run passed 14/15. Team setup attempted to rename the disposable share before synchronization finished. Waited for Check now to become available and repeated the entire suite, passing 15/15. Real backend tests used disposable local profiles and simulated shares. Browser device scale 1.5 does not establish native Windows 150% scaling. The desktop reported 96 DPI. Native 150%, company SMB and deployed endpoints remain unverified.
+
+### Phase 4 gate 2
+
+2026-12-18, local Windows, [plan](MATERIAL-PLAN.md). Developer accepted the combined visual review before 4.5. Local evidence under `artifacts/material-study/` includes `gate2/index.html`, `gate2/metrics.json`, `gate2/check-*.png` and `gate2/final-*.png`. The comparison viewer loaded all 15 pairs with synthetic data.
+
+| Scope | Checks and observations |
+| --- | --- |
+| A–F | Shared surface values replace overlapping wash and L2 filter rules. Theme shadows and focus share CSS values. Edge checked forced colors, contrast, reduced motion, reduced transparency and simulated missing JS filter support. The last check exercises standard controls without emulating an older CSS engine. |
+| B01–B03 | Compared C at 1440 × 900 and 390 × 844. Sampled geometry and style differences were limited to the moving narrow selection marker (up to 1.18 CSS px). Scrollbar and sign-in frames differ. The narrow add button keeps icon styling instead of dialog action padding. The rail returns keyboard focus after Escape. |
+| B04–B06 | Checked drawer, modal, mask, dropdown, context menu, file bar, toast and validation. The gear tooltip exceeded 900 and 844 px viewport bottoms by 9 and 5 px. Its corrected bottom was at 831 and 771 px in both languages. Hiding on scroll initially broke keyboard access to an offscreen comment. Following the anchor while shown fixed the regression. |
+| B07–B10 | Primary actions matched at rest, hover and press on the isolated service. Shared drive actions fit at 36 px height, 10 px radius. Checked field focus, validation, disabled and busy feedback, tabs, ArrowRight on project radio options and Space on file checkboxes. Reduced transparency replaced the glass switch with the standard control. |
+| B11–B13 | Both languages at both widths covered icon padding, tooltip position, shared drive wrapping and focus. Typography tests checked header contrast, type size, truncation, copy and hit geometry. Full page combinations and hardware coverage remain in 4.5–4.7. |
+
+The frontend build passed. Lint returned success with 16 warnings in existing files. All 160 unit tests passed. Chromium ran 15 cases with 14 passes and one tooltip failure. Both typography and workspace passed on rerun after the fix. The final icon padding change was checked by rebuilding and repeating the four Edge combinations and the narrow C comparison. The entire suite was not repeated after that change. Physical GPU, system zoom, company SMB and final acceptance remain open.
+
+### 2026-12-18 · B13 navigation and actions (VD-137, accepted at gate 2)
+
+On the 4.2 build, Open recycle bin used a flat fill and New record used a gradient. Their pressed fills also differed. On the updated local Edge build, both matched in size, radius, type, fill, shadow and scale at rest, on hover and while pressed. The rail menu used 10 px blur and 89% tint with no filter under increased contrast. The workspace, team setup and glass journey browser cases passed with disposable profiles. After aligning secondary text colors, an isolated Edge check verified matching secondary labels and 36 px actions without horizontal overflow in the 390 px shared drive panel. Local screenshots are under `artifacts/material-study/live43-*.png`. Physical GPU and company deployment checks remain separate.
+
+### 2026-12-18 · B12 local refraction (VD-136)
+
+The developer selected Material Lab C. Local Edge comparisons used the same synthetic project and 14 matching scene and viewport pairs at 1440 × 900 and 390 × 844. The sampled material values matched. The screenshots differ at the scrollbar, on sign-in and by less than 1 px in the narrow navigation highlight geometry. Local evidence is in `artifacts/material-study/production/index.html`.
+
+All 15 browser tests passed before the final pagination fade and narrow drawer fallback adjustments. A subsequent Edge check against an isolated local server found a 6 px toolbar blur without displacement, 0.33 scroll wash, displacement on the file selection bar and a solid narrow navigation drawer with transparency reduced. The final unit run passed 159 of 160 tests. The registration message timed out and the account suite passed all nine cases in isolation. The developer accepted the overall 4.2 result and flagged inconsistent buttons for B13. Desktop hardware performance and company deployment remain open.
 
 ### Desktop workflow corrections B11 (2026-12-17)
 

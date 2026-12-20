@@ -74,15 +74,46 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   await expect(submit).toHaveAttribute('aria-disabled', 'true')
   await expect(submit.locator('.ant-spin, .ant-btn-loading-icon')).toHaveCount(0)
 
-  // VD-038: the workspace fades in over 260 ms after signing in.
+  // Phase 6 keeps the login surface until navigation commits.
   await expect(page).toHaveURL(/\/overview$/)
   await expect(page.getByRole('link', { name: 'Motion check', exact: true })).toBeVisible()
+
+  const projectCard = page.locator('.project-card').filter({ hasText: 'Motion check' })
+  await projectCard.hover()
+  await expect(projectCard).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -2)')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(projectCard).toHaveCSS('transform', 'none')
+  await live(page)
+  await page.locator('.calendar-title').hover()
 
   // FL-004: sidebar highlight is driven by Spring1D (0.22 s critically damped) with CSS opacity transition.
   const highlight = await page.evaluate(() => getComputedStyle(document.querySelector('.navigation-highlight')!).transitionDuration)
   expect(highlight).toBe('0.13s')
 
-  // FL-006: switching page uses persistent shell with 80 ms fade.
+  // A transform on a fixed toolbar's ancestor makes it move with the table.
+  for (const name of ['Collapse sidebar', 'Expand sidebar']) {
+    const drift = await page.getByRole('button', { name, exact: true }).evaluate(async button => {
+      const bar = document.querySelector('.topbar')!
+      const rail = document.querySelector('.sidebar')!
+      const measure = () => {
+        const { top, right, left } = bar.getBoundingClientRect()
+        return [top, right, left - rail.getBoundingClientRect().right]
+      }
+      const start = measure()
+      if (!(button instanceof HTMLButtonElement)) throw Error('Expected a sidebar button')
+      button.click()
+      let max = 0
+      const until = performance.now() + 240
+      do {
+        await new Promise(requestAnimationFrame)
+        max = Math.max(max, ...measure().map((v, i) => Math.abs(v - start[i]!)))
+      } while (performance.now() < until)
+      return max
+    })
+    expect(drift).toBeLessThan(1)
+  }
+
+  // FL-006: switching page uses persistent chrome and a local reveal.
   await page.getByRole('link', { name: 'Motion check', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Test records' })).toBeVisible()
 
@@ -102,11 +133,17 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   await expect(toast.getByRole('button')).toHaveCount(0)
   await expect(rows).toHaveCount(2)
   await expect(page.locator('.row-ghost')).toHaveCount(0)
-  expect(await toast.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(241, 246, 250, 0.92)')
+  expect(await toast.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(241, 247, 254, 0.74)')
 
-  // VD-039: changing the language fades the page out and back in over 60 ms each.
-  await page.locator('.workspace-language').click()
-  expect((await animations(page, '#root')).some((a) => a.duration === 60 && a.properties.includes('opacity'))).toBe(true)
+  // Locale changes must never fade the whole application.
+  // Complete the modal focus handoff before driving a keyboard-only toolbar action.
+  await expect(page.locator('.record-drawer .ant-drawer-content-wrapper')).toBeHidden()
+  await page.locator('.workspace-language').focus()
+  await expect(page.locator('.workspace-language')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.workspace-language')).toBeFocused()
+  expect(await animations(page, '#root')).toEqual([])
+  await expect(page.locator('#root')).toHaveCSS('opacity', '1')
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
   await expect.poll(() => animations(page, '#root')).toEqual([])
   await page.locator('.workspace-language').click()

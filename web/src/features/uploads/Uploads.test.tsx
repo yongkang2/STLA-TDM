@@ -48,7 +48,7 @@ async function openDrawer(team?: Partial<FakeTeam>, seed?: (api: ReturnType<type
   })
   await user.click(record)
   const drawer = await screen.findByRole('dialog')
-  await user.click(within(drawer).getByRole('tab', { name: /^Files ·/ }))
+  await user.click(within(drawer).getByRole('radio', { name: /^Files ·/ }))
   return { api, user, drawer }
 }
 

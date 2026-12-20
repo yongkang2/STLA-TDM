@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef } from 'react'
+import { Material } from './Material.tsx'
 import { Spring1D, springPresets } from './spring.ts'
 
 export function NavigationHighlight() {
-  const ref = useRef<HTMLSpanElement>(null)
+  const ref = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
     const highlight = ref.current
@@ -36,7 +37,12 @@ export function NavigationHighlight() {
       // UX-003: Allow 4 px subpixel tolerance so the bottom-most project never loses its highlight/shadow under Windows DPI scaling.
       const visible = box && box.width > 0 && (!list || (box.top >= list.top - 4 && box.bottom <= list.bottom + 4))
       highlight.style.opacity = visible ? '1' : '0'
-      if (!visible) return
+      if (!visible) {
+        initialized = false
+        springX.stop()
+        springY.stop()
+        return
+      }
       const origin = navigation.getBoundingClientRect()
       const nextX = box.left - origin.left
       const nextY = box.top - origin.top
@@ -84,5 +90,5 @@ export function NavigationHighlight() {
     }
   }, [])
 
-  return <span ref={ref} className="navigation-highlight" aria-hidden="true" />
+  return <div ref={ref} className="navigation-highlight" aria-hidden="true"><Material surface="navigation" /></div>
 }

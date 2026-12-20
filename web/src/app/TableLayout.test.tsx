@@ -6,7 +6,8 @@ import { I18nProvider } from '../i18n/I18nProvider.tsx'
 import { localeStorageKey } from '../i18n/messages.ts'
 import { defaultProjects, installFakeApi } from '../test/fakeApi.ts'
 import { App } from './App.tsx'
-import { nextSort, MiddleName } from './TableColumns.tsx'
+import { MiddleName } from './TableColumns.tsx'
+import { nextSort } from './columnSizing.ts'
 import { readOpenFolders, rememberColumnWidth, rememberOpenFolders, rememberView } from './preferences.ts'
 
 beforeEach(() => {

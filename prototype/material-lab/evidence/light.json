@@ -1,0 +1,42 @@
+{
+  "browser": "159.0.4402.55",
+  "results": [
+    {
+      "width": 1440,
+      "ratio": 1,
+      "v": "C",
+      "p50": 8.3,
+      "p95": 8.5,
+      "p99": 9,
+      "slow": 0,
+      "positions": 27,
+      "framesWithTransition": 56,
+      "refraction": false
+    },
+    {
+      "width": 1440,
+      "ratio": 1.5,
+      "v": "C",
+      "p50": 8.3,
+      "p95": 8.5,
+      "p99": 16.4,
+      "slow": 0,
+      "positions": 27,
+      "framesWithTransition": 62,
+      "refraction": false
+    },
+    {
+      "width": 390,
+      "ratio": 1,
+      "v": "C",
+      "p50": 8.3,
+      "p95": 8.6,
+      "p99": 8.8,
+      "slow": 0,
+      "positions": 27,
+      "framesWithTransition": 66,
+      "refraction": false
+    }
+  ],
+  "errors": []
+}

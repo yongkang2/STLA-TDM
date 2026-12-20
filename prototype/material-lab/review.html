@@ -1,0 +1,73 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视觉审查 · STLA-TDM</title><link rel="stylesheet" href="review.css"></head>
+<body><nav><b>STLA-TDM　视觉审查</b><a href="#audit">发现</a><a href="#compare">对照</a><a href="#timing">性能</a><a href="#gallery">原图</a><a class="launch" href="index.html?scene=15&variant=C&toolbar=off">打开材质实验室 ↗</a></nav>
+<main>
+<header id="audit"><h1>让操作层浮起来，让数据保持清晰</h1><p>建议优先体验 C 的局部折射。保留分段滑块和文件操作栏的光学效果，顶栏只保留磨砂与边缘光。所有改动限于离线原型。</p></header>
+<div class="workbench">
+<div class="stage"><figure id="figure"><a target="_blank" id="full" title="打开原始截图"><img id="pic" alt="当前版本实测界面"><i id="box"></i></a></figure></div>
+<aside><div class="line"><small id="serial"></small><span id="priority"></span></div>
+<h3 id="finding"></h3><p id="seen"></p><h3>原型里怎么看</h3><p id="test"></p><div id="source"></div>
+<div id="controls"><button id="back" aria-label="上一项">←</button><a class="launch" id="enter">体验此场景</a><button id="forward" aria-label="下一项">→</button></div></aside></div>
+<div class="pills" id="issues"></div>
+<h2 id="compare">同一工作区，左右拖动对照</h2>
+<p class="muted">左侧固定为 A 当前版本，右侧为所选原型。两边均使用离线数据与 1440 × 900 工作区。动态折射请进实验室滚动体验。</p>
+<div class="group" id="choices"><button data-pic="B">B　柔雾</button><button data-pic="light" aria-pressed="true">C　局部折射</button><button data-pic="C">C　含顶栏折射</button></div>
+<div class="split" id="split"><img loading="lazy" src="evidence/lab-A.png" alt="A 基线"><img loading="lazy" id="right" src="evidence/lab-light.png" alt="C 局部折射"><input id="pos" type="range" aria-label="拖动比较材质" value="50" min="2" max="98"><b>↔</b></div>
+<h2 id="timing">顶栏折射的滚动成本</h2>
+<p>完整 C 在高像素密度下出现明显的长帧。只关闭顶栏折射后，分段选择器与开关仍使用 Glisse。文件页单独检查了操作栏的滤镜，它也保留了折射。</p>
+<table><thead><tr><th>滚动帧间隔 P95</th><th>1440 × 900<br>1 倍</th><th>1440 × 900<br>1.5 倍</th><th>390 × 844<br>1 倍</th></tr></thead>
+<tbody><tr><td>A　当前版本</td><td>8.5 ms</td><td>8.5 ms</td><td>8.5 ms</td></tr>
+<tr><td>B　柔雾</td><td>8.5 ms</td><td>9.0 ms</td><td>8.5 ms</td></tr>
+<tr><td><a href="index.html?scene=1&variant=C">C　含顶栏折射</a></td><td class="hot">25.2 ms</td><td class="hot">50.0 ms</td><td>8.5 ms</td></tr>
+<tr><td><a href="index.html?scene=1&variant=C&toolbar=off">C　局部折射</a></td><td class="best">8.5 ms</td><td class="best">8.5 ms</td><td class="best">8.6 ms</td></tr></tbody></table>
+<p class="muted">每组在同一台电脑的无头 Edge 内，以同一条 0–130 px 路径往返滚动台账，预热后采集 120 个 requestAnimationFrame 间隔。P95 越低越好，现有 60 Hz 目标为 16.7 ms 以内。每种条件各一次，1.5 倍为浏览器像素密度模拟。这项测量不代表 GPU 耗时、真实显示器或公司集成显卡验收。<a href="evidence/scroll.json">三组原始统计</a> · <a href="evidence/light.json">关闭顶栏折射复测</a></p>
+<h2 id="gallery">原版界面存档</h2><p class="muted">来自本地 main · 5e34e8c 的独立构建，2026 年 12 月 18 日。使用临时账号、模拟共享目录和 5 个项目。点图可查看完整分辨率。</p>
+<div class="archive" id="archive"></div>
+<details><summary>审查方法与未验证范围</summary>
+<p>两名独立助手分别完成设计评审和浏览器核查。基线覆盖中文桌面与窄屏，由 Playwright 驱动 Edge。项目的固定首列、状态符号、实底表头、抽屉关闭后回到原行均应保留。已验证基线减少透明度回退和原型实色开关。未完成全页面对比度、公司终端、物理触控板、高刷新率或真实共享盘验收。Impeccable 引擎在此环境中不可用，未产生自动检测数量或覆盖层。</p>
+<p>离线工作区复用 React、Ant Design 和当前样式，构建时替换路由和数据源。A 沿用当前视觉，B 使用 CSS，C 在顶栏与文件操作栏使用 Glisse Glass，在项目切换和设置中使用 Glisse SegmentedControl 与 Switch。大面积抽屉和登录面板保留 CSS。不同场景共享可操作的应用页面，部分场景用于观察同一页上的不同控件。图标、排版及窄屏表格仍按现有布局，未进行全局重排。</p>
+<p>清单只存在于当前页面，关闭前请导出。实验室锁定 2026 年 12 月的概览样例，非生产环境。切勿输入真实账号密码。写入、权限、登录、下载和上传不作为真实操作验证。两个独立评审均已完成，视觉选择等待开发者确认。</p>
+</details>
+<details><summary>设计参考与组件来源</summary>
+<p>参考 <a href="https://developer.apple.com/design/human-interface-guidelines/">Apple HIG</a>、<a href="https://developer.apple.com/design/human-interface-guidelines/materials.md">Materials</a> 和 <a href="https://www.apple.com/newsroom/2025/06/macos-tahoe-26-makes-the-mac-more-capable-productive-and-intelligent-than-ever/">macOS Tahoe 26</a> 的导航与内容分层原则。网页只模拟光学效果。未引入 Apple Design Resources、SF 字体或第三方样例图。<a href="preview/Glisse-LICENSE.txt">Glisse 1.0.2 · MIT</a>　<a href="preview/EncodeSans-OFL.txt">Encode Sans · OFL</a></p>
+<p>查看了 applecn 仓库、Button 示例与 MIT 许可，作者技能页和当前版本未完整核实。保留项目既有 Ant Design 以便同视图比较，没有引入 applecn。社区风格页、完整首页及专注空间、今日计划、随身音乐、文件整理、周末出走、阅读清单均无法通过参考页面工具访问，未作为验证依据。</p>
+<p>本次只交付审查及实验原型。正式代码、产品截图和使用文档维持原状。</p>
+</details>
+</main>
+<script>
+const findings=[
+ ['顶栏突变','scroll',[304,11,1085,53],'优先验证','跨过 12 px 后，整条顶栏突然变白','滚动从 12 到 13 px 时，渐变两端的不透明度由 64% / 50% 跳至 94% / 86%。原版只过渡背景色，实际变化的是渐变与阴影，Edge 记录到 0 个过渡。','在页首来回轻滚。B 和 C 用 160 ms 调整遮色层与阴影。打开调参，比较顶栏折射开关前后的清晰度与跟手感。','app/glass.css · index.css · AppShell.tsx',1],
+ ['侧栏与透色','detail-nav',[167,289,112,60],'影响辨认','底下的按钮像另一个选中项','窄屏导航打开后，原本属于新建登记按钮的蓝色透到两个项目之间。导航与详情抽屉沿用相似的玻璃厚度，背景信息量却不同。','窄屏打开 M03。B 和 C 提高导航面板的不透明度，保留选中块的亮边和投影。桌面可以点击不同项目比较选中态。','index.css · .ant-drawer-section',3],
+ ['日历圆点','detail-1440calendar',[651,365,100,63],'影响辨认','有两类活动，却只看见一个点','12 月 18 日有登记和上传。登记圆点与选中背景同为 #243882，对比度 1∶1。绿点还在，蓝点消失了。','进入 M02，选择 18 日。B 和 C 只给已选日期上的圆点加浅色衬底，保留原来的颜色、顺序和尺寸。','index.css · .dot-registered',2],
+ ['抽屉层次','drawer',[1140,610,155,245],'影响辨认','详情底部透出一列状态色','详情实底区域清晰。下方留白处能看到台账有效性的红绿斑点。浮层与数据列重叠时，这些斑点容易被理解成抽屉自己的标记。','在 M08 保持抽屉开启，切换 A、B、C。调整不透明度，直到能分辨后方的页面，但看不清下层的具体状态。','index.css · .layer-drawer',8],
+ ['表格边缘','detail-scroll',[1348,687,46,129],'精修','横滚提示延伸到了分页区','右侧 36 px 的渐隐提示覆盖了表格底部的翻页箭头，靠近右下圆角时呈现直角。','在 M13 向下滚至分页区，再横向滚动。B 和 C 缩短渐隐范围。预览使用样例分页高度，其他分页尺寸仍待验证。','app/tables.css · [data-more-columns]',13],
+ ['菜单间距','detail-menu',[1243,399,135,160],'精修','菜单图标紧贴文字','行菜单四项的图标右边缘与文字左边缘重合。16 px 图标本身可读，挤在一起时更难扫读操作名称。','M07 打开同类项目菜单。B 和 C 给图标留出 7 px 空隙。也可关闭菜单，将表格横滚至最右侧查看行菜单。','app/ContextMenu.tsx · .ant-dropdown-menu',7],
+ ['窄屏台账','ledger-390',[14,365,350,152],'保留约束','固定列保留身份，也压缩了阅读空间','窄屏表格可见宽度 354 px，其中 190 px 给车辆标识。横滚后试验名会离开视口。固定列仍能让工程师核对车辆。','在 M13 横滚台账。此轮保留列布局与实底，检查边缘提示是否清楚。改变固定列宽需要单独确认。','app/tables.css · ExperimentsPanel.tsx',13],
+ ['文件操作栏','selection',[538,811,355,72],'推荐试用','最适合局部折射的位置','操作栏约 340 × 58 px，下面有会移动的文件名和选中行。它比侧栏更容易显示光学边缘，也更需要隔开两层文字。','在 M11 勾选多个文件，再滚动列表。C 使用独立 Glisse 光学层并加厚底色。先关闭顶栏折射，单独看底部。','features/resources/resources.css',11],
+ ['登录与输入','login-390',[12,176,355,492],'精修','大面板和小控件需要不同的光影','登录框覆盖低对比度背景，能看到的主要是边缘与投影。加大折射难以改善表单辨认度。','M14 比较面板、输入框内阴影和主按钮按压反馈。保持表单清楚，登录面板用 CSS。请勿输入真实凭据。','features/account/LoginPage.tsx',14],
+ ['主次按钮','ledger',[1115,240,260,57],'精修','主操作需要看得出按下与松开','新建登记、筛选器和搜索框位于相近的操作区。重点是保持现有高度和位置，让按压时的光影变化更明确。','M05 按住新建登记，观察阴影和明度，再移出松开。M06 可切换观察输入框焦点。','app/theme.ts · app/motion.css',5]
+]
+const $=id=>document.getElementById(id)
+let current=0
+function render(n){
+ current=(n+findings.length)%findings.length
+ const [label,img,rect,priority,title,seen,test,src,id]=findings[current],mobile=img.includes('390')||img==='detail-nav'
+ $('serial').textContent=String(current+1).padStart(2,'0')+' / '+findings.length+'　'+label
+ $('priority').textContent=priority;$('finding').textContent=title;$('seen').textContent=seen;$('test').textContent=test;$('source').textContent='web/src/'+src
+ $('enter').href='index.html?scene='+id+'&variant=C'+(id===1?'':'&toolbar=off')
+ $('figure').className=mobile?'phone':''
+ $('pic').src=$('full').href='evidence/'+img+'.png';$('pic').alt=label+' · '+title
+ ;['left','top','width','height'].forEach((key,i)=>$('box').style[key]=(100*rect[i]/(i%2?(mobile?844:900):(mobile?390:1440)))+'%')
+ Array.from($('issues').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===current))
+}
+findings.forEach(([label],i)=>{let btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>render(i);$('issues').append(btn)})
+$('forward').onclick=()=>render(current+1);$('back').onclick=()=>render(current-1);render(0)
+$('pos').oninput=e=>$('split').style.setProperty('--pos',e.target.value+'%')
+for(const b of $('choices').children)b.onclick=()=>{for(let x of $('choices').children)x.setAttribute('aria-pressed',b===x);$('right').src='evidence/lab-'+b.dataset.pic+'.png';$('right').alt=b.textContent}
+const pages={overview:'概览',ledger:'试验登记',scroll:'滚动后',files:'项目文件',selection:'文件多选',drawer:'记录详情',new:'新建登记',menu:'项目菜单',dialog:'确认弹窗',search:'搜索结果',settings:'设置',team:'团队管理',recycle:'回收站',login:'登录'}
+for(const [key,label] of Object.entries(pages))for(let small of [false,true]){
+ if(small&&['new','menu','dialog','search','settings'].includes(key))continue
+ const url='evidence/'+key+(small?'-390':'')+'.png'
+ $('archive').insertAdjacentHTML('beforeend','<a target="_blank" href="'+url+'"><img loading="lazy" src="'+url+'" alt="'+label+'">'+label+' · '+(small?'390':'1440')+'</a>')
+}
+</script></body></html>

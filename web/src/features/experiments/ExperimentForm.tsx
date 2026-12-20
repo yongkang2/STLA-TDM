@@ -1,4 +1,5 @@
-import { AutoComplete, Button, Form, Input, Select } from 'antd'
+import { Action } from '../../app/Action.tsx'
+import { AutoComplete, Form, Input, Select } from 'antd'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useRef, useState } from 'react'
 import { FormSummary } from '../../app/FormSummary.tsx'
@@ -61,7 +62,9 @@ export function ExperimentForm({ mode, initial, fixedName, members, memberId, ba
     } catch (error) {
       const message = t(errorMessageKey(error))
       if (error instanceof ApiError && (fieldNames as readonly string[]).includes(error.field ?? '')) {
-        form.setFields([{ name: error.field as keyof ExperimentFields, errors: [message] }])
+        const field = error.field as keyof ExperimentFields
+        form.setFields([{ name: field, errors: [message] }])
+        form.scrollToField(field, { focus: true, block: 'nearest' })
         shakeInvalid(root.current)
       } else {
         setFormError(message)
@@ -127,16 +130,16 @@ export function ExperimentForm({ mode, initial, fixedName, members, memberId, ba
       </Form.Item>
       <div className="layer-actions">
         {mode === 'edit' && changed && (
-          <Button className="revert-changes" type="link" disabled={busy} onClick={() => {
+          <Action intent="inline" className="revert-changes" disabled={busy} onClick={() => {
             form.resetFields()
             setSummary([])
             setFormError(undefined)
             setChanged(false)
             onDirtyChange(false)
-          }}>{t('ledger.form.revert')}</Button>
+          }}>{t('ledger.form.revert')}</Action>
         )}
-        <Button disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
-        <SubmitButton type="primary" htmlType="submit" phase={busy ? 'busy' : 'idle'} label={t('ledger.save')} busyLabel={t('common.saving')} doneLabel={t('common.saved')} />
+        <Action intent="secondary" disabled={busy} onClick={onClose}>{t('common.cancel')}</Action>
+        <SubmitButton type="submit" phase={busy ? 'busy' : 'idle'} label={t('ledger.save')} busyLabel={t('common.saving')} doneLabel={t('common.saved')} />
       </div>
     </Form>
     </div>

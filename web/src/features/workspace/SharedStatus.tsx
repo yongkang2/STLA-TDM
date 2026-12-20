@@ -1,4 +1,4 @@
-import { Button } from 'antd'
+import { DownloadAction, Action } from '../../app/Action.tsx'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { errorMessageKey } from '../../api/errorMessages.ts'
@@ -82,20 +82,18 @@ export function SharedPane({ onClose }: { onClose: () => void }) {
         <dd>{format(sync?.lastSuccessAt ?? null)}</dd>
       </dl>
       <div className="layer-actions pane-actions">
-        <Button href="/api/diagnostics/download">{t('diagnostics.download')}</Button>
-        <button className="glass-button" type="button" onClick={() => void runCheck()} disabled={!workspace.configured || checking}>
+        <DownloadAction href="/api/diagnostics/download">{t('diagnostics.download')}</DownloadAction>
+        <Action intent="utility" onClick={() => void runCheck()} disabled={!workspace.configured || checking}>
           {t(checking ? 'shared.state.checking' : 'shared.checkNow')}
-        </button>
-        <button
-          className="glass-button glass-button-primary"
-          type="button"
+        </Action>
+        <Action intent="primary"
           onClick={() => {
             onClose()
             void navigate('/setup')
           }}
         >
           {t('shared.change')}
-        </button>
+        </Action>
       </div>
       {failure && <p role="alert" className="team-error">{t(failure)}</p>}
     </>

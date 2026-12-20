@@ -138,7 +138,7 @@ describe('Team administration', () => {
     const api = renderAt('/team', { state: 'approved', role: 'admin', requests: [request] })
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('tab', { name: /加入申请/ }))
+    await user.click(await screen.findByRole('radio', { name: /加入申请/ }))
     expect(await screen.findByText(/PC-EVE/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: /批\s?准/ }))
     const dialog = await screen.findByRole('dialog')
@@ -155,7 +155,7 @@ describe('Team administration', () => {
     const api = renderAt('/team', { state: 'approved', role: 'admin', requests: [request] })
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('tab', { name: /加入申请/ }))
+    await user.click(await screen.findByRole('radio', { name: /加入申请/ }))
     await screen.findByText(/PC-EVE/)
     await user.click(screen.getByRole('button', { name: /拒\s?绝/ }))
     const dialog = await screen.findByRole('dialog')

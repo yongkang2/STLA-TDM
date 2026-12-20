@@ -3,11 +3,11 @@
 .form-summary,
 .auth-notice-error {
   --banner: #243882;
-  background: var(--glass-l2-tint);
-  backdrop-filter: var(--glass-l2-filter);
+  background: var(--material-frost);
+  backdrop-filter: var(--material-overlay-filter);
   border: 1px solid #ffffffa0;
   border-inline-start: 3px solid var(--banner);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   color: #1c2940;
 }
 .ant-alert.ant-alert-error, .form-summary, .auth-notice-error { --banner: #b3261e; }
@@ -31,12 +31,14 @@
 }
 .form-summary .status-icon { flex: none; width: 16px; height: 16px; margin-top: 0.15em; }
 .auth-notice-error { padding: 8px 12px; }
-.loading-skeleton { width: min(420px, 90vw); min-height: 96px; }
+.loading-skeleton { width: min(420px, 90vw, 100%); min-height: 96px; }
+.ant-alert .ant-alert-content { min-width: 0; overflow-wrap: anywhere; }
+.ant-alert .ant-alert-action { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
 .loading-skeleton .skeleton-bars { display: grid; gap: 14px; }
 .loading-skeleton .skeleton-bars > * { display: block; height: 16px; }
 .loading-skeleton .skeleton-bars > :nth-child(2) { width: 82%; }
 .loading-skeleton .skeleton-bars > :nth-child(3) { width: 64%; }
-@media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+@media (forced-colors: active), (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .ant-alert, .form-summary, .auth-notice-error { backdrop-filter: none; background: var(--glass-solid); }
 }
 @media (forced-colors: active) {
@@ -56,8 +58,16 @@
 .updating-note { margin-inline-start: 8px; color: #40546d; font-size: 13px; font-weight: 400; }
 
 
-.startup-screen { flex-direction: column; gap: 16px; }
-.startup-screen .brand-glyph { width: 168px; height: 40px; }
+.startup-screen {
+  /* Starts before AppShell installs its light palette. */
+  --brand: #243882;
+  --muted: #40546d;
+  gap: 16px;
+  background: var(--material-ambient);
+  color: #1c2940;
+}
+.startup-screen p { margin: 0; font-size: 15px; color: var(--muted); }
+.startup-screen .brand-glyph { position: static; transform: none; width: 168px; height: 48px; mask-size: 100% auto; }
 
 .copy-value { margin-inline-start: 6px; color: var(--link); }
 .layer-actions .revert-changes { margin-inline-end: auto; padding-inline: 0; }

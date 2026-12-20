@@ -1,6 +1,7 @@
+import { Action } from '../../app/Action.tsx'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
-import { useState } from 'react'
-import { Button, Input } from 'antd'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Input } from 'antd'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { LayerModal } from '../../app/Layers.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
@@ -40,6 +41,13 @@ export function MoveDialog({ spec, onClose }: { spec: MoveSpec | null; onClose: 
     setAdded([])
     setNaming(undefined)
   }
+  const destinations = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!added.length) return
+    const selected = destinations.current?.querySelector<HTMLInputElement>('input:checked')
+    selected?.focus({ preventScroll: true })
+    selected?.scrollIntoView?.({ block: 'nearest' })
+  }, [added])
   const options = [...(view?.options ?? []), ...added]
   const createFolder = async () => {
     if (!spec?.createFolder || !naming || naming.busy) return
@@ -58,7 +66,7 @@ export function MoveDialog({ spec, onClose }: { spec: MoveSpec | null; onClose: 
   }
 
   const submit = async () => {
-    if (!spec || !choice || busy) return
+    if (!spec || !choice || busy || naming?.busy) return
     setBusy(true)
     setFailure(undefined)
     try {
@@ -76,23 +84,23 @@ export function MoveDialog({ spec, onClose }: { spec: MoveSpec | null; onClose: 
       open={spec !== null}
       title={view?.title ?? ''}
       okText={view?.confirmLabel ?? t('resources.move')}
-      okButtonProps={{ disabled: !choice }}
+      okButtonProps={{ disabled: !choice || naming?.busy }}
       cancelText={t('common.cancel')}
       confirmLoading={busy}
       onOk={() => void submit()}
-      onCancel={onClose}
+      onCancel={() => { if (!busy && !naming?.busy) onClose() }}
       destroyOnHidden
     >
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginBottom: 12 }} />}
       {view?.note && <p className="setup-intro">{view.note}</p>}
-      <div role="radiogroup" aria-label={t('resources.destination')} className="move-options">
+      <div ref={destinations} role="radiogroup" aria-label={t('resources.destination')} className="move-options">
         {options.map((option, index) => (
           <div key={option.id ?? 'root'}>
             <label>
               <input
                 type="radio"
                 name="move-destination"
-                disabled={option.current}
+                disabled={option.current || busy || naming?.busy}
                 checked={choice !== undefined && choice.id === option.id}
                 aria-describedby={option.current ? `move-current-${index}` : undefined}
                 onChange={() => setChoice({ id: option.id })}
@@ -109,12 +117,12 @@ export function MoveDialog({ spec, onClose }: { spec: MoveSpec | null; onClose: 
             status={naming.error ? 'error' : undefined} aria-invalid={Boolean(naming.error)}
             aria-describedby={naming.error ? 'move-new-folder-error' : undefined} readOnly={naming.busy}
             onChange={(event) => setNaming({ name: event.target.value })}
-            onPressEnter={() => void createFolder()} />
-          <Button loading={naming.busy} onClick={() => void createFolder()}>{t('catalog.create')}</Button>
+            onPressEnter={event => { if (!event.nativeEvent.isComposing) void createFolder() }} />
+          <Action intent="utility" loading={naming.busy} onClick={() => void createFolder()}>{t('catalog.create')}</Action>
           {naming.error && <p id="move-new-folder-error" className="team-error" role="alert">{t(naming.error)}</p>}
         </div>
       ) : (
-        <Button type="link" className="move-new-folder-link" onClick={() => setNaming({ name: '' })}>{t('resources.newFolderLink')}</Button>
+        <Action intent="inline" className="move-new-folder-link" disabled={busy} onClick={() => setNaming({ name: '' })}>{t('resources.newFolderLink')}</Action>
       ))}
     </LayerModal>
   )

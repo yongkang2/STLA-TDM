@@ -1,3 +1,4 @@
+import { Action } from './Action.tsx'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { reducedMotion } from './motion.ts'
 import { ToastContext, type ToastOptions } from './toastContext.ts'
@@ -80,17 +81,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     toast.undo?.run()
   }, [clearTimer])
 
-  const latest = useRef<Toast>(undefined)
-  latest.current = toasts.findLast((toast) => toast.undo && !toast.leaving)
+  const latest = toasts.findLast((toast) => toast.undo && !toast.leaving)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'z' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || typesText(event.target) || !latest.current) return
+      if (event.key.toLowerCase() !== 'z' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || typesText(event.target) || !latest) return
       event.preventDefault()
-      undo(latest.current)
+      undo(latest)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [undo])
+  }, [latest, undo])
 
   const dismiss = useCallback((key: string) => {
     setToasts((current) => current.filter((toast) => toast.key !== key))
@@ -112,7 +112,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onPointerLeave={() => { if (!toast.leaving) armDismiss(toast.id, Math.min(toast.ms, 1800)) }}
           >
             {toast.message}
-            {toast.undo && <button type="button" className="toast-undo" onClick={() => undo(toast)}>{toast.undo.label}</button>}
+            {toast.undo && <Action intent="inline" className="toast-undo" onClick={() => undo(toast)}>{toast.undo.label}</Action>}
           </p>
         ))}
       </div>

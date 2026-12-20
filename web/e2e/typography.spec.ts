@@ -50,13 +50,21 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.locator('.overview-eyebrow')).toBeVisible()
 
+  const gear = page.locator('.sidebar .account-gear')
+  await gear.hover()
+  const gearTip = page.getByRole('tooltip', { name: 'Settings' })
+  await expect(gearTip).toBeVisible()
+  await expect(gearTip).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Escape')
+  await expect(gearTip).toHaveCount(0)
+
   // VD-045 and VD-046: title tracking unchanged, eyebrow 12 px with 0.06 em tracking and readable contrast.
   expect(await page.locator('h1').first().evaluate((el) => parseFloat(getComputedStyle(el).letterSpacing) / parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(-0.045, 3)
   const eyebrow = await page.locator('.overview-eyebrow').evaluate((el) => {
     const style = getComputedStyle(el)
     return { size: style.fontSize, tracking: parseFloat(style.letterSpacing) / parseFloat(style.fontSize), color: style.color }
   })
-  expect(eyebrow.size).toBe('12px')
+  expect(eyebrow.size).toBe('13px')
   expect(eyebrow.tracking).toBeCloseTo(0.06, 3)
   // VD-042: the eyebrow stays at 4.5:1 against the lightest glass (white).
   expect(contrast(channels(eyebrow.color), [255, 255, 255])).toBeGreaterThanOrEqual(4.5)
@@ -128,7 +136,7 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   await expect(region).toHaveAttribute('data-more-columns', '')
   await region.locator('.ant-table-content').evaluate((el) => { el.scrollLeft = el.scrollWidth })
   await expect(region).not.toHaveAttribute('data-more-columns', '')
-  const hit = await page.locator('.topbar button.ghost.icon').evaluate((el) => {
+  const hit = await page.locator('.topbar button.icon').evaluate((el) => {
     const style = getComputedStyle(el), target = getComputedStyle(el, '::after')
     return { width: style.width, height: style.height, top: target.top, right: target.right }
   })
@@ -147,7 +155,7 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   await page.keyboard.press('Escape')
   await expect(row).toBeFocused()
 
-  // FL-007 C: Pure CSS Liquid Glass toolbar + level-2 glass sidebar, with continuous 1 px light inner edge.
+  // Local refraction keeps the toolbar filter on its decorative, non-displacing layer.
   await page.setViewportSize({ width: 1440, height: 1000 })
   await expect(page.locator('.sidebar')).toBeVisible()
   const material = await page.locator('.topbar, .sidebar').evaluateAll((surfaces) => surfaces.map((el) => {
@@ -155,9 +163,11 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
     return { edge: style.boxShadow, filter: style.backdropFilter, radius: style.borderRadius }
   }))
   expect(material).toHaveLength(2)
-  expect(material[0]!.edge).toContain('rgba(255, 255, 255, 0.44) 0px 0px 0px 1px inset')
-  expect(material[1]!.edge).toContain('rgba(255, 255, 255, 0.82) 0px 0px 0px 1px inset')
-  expect(material.map((surface) => surface.filter).sort()).toEqual(['blur(10px) saturate(1.25)', 'blur(10px) saturate(1.65)'])
+  for (const surface of material) {
+    expect(surface.edge).toContain('rgba(255, 255, 255, 0.86) 0px 1px 0px 0px inset')
+    expect(surface.radius).toBe('21px')
+  }
+  expect(material.map((surface) => surface.filter).sort()).toEqual(['blur(9px) saturate(1.23)', 'none'])
   const headers = await region.locator('thead th').evaluateAll((cells) => cells.map((el) => {
     const style = getComputedStyle(el)
     return { filter: style.backdropFilter, background: style.backgroundColor, position: style.position, color: style.color }
@@ -172,7 +182,7 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   await page.screenshot({ path: testInfo.outputPath('b10-material-desktop.png') })
   await page.getByRole('button', { name: 'Alpha', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
-  expect(await page.locator('.layer-drawer .ant-drawer-section').evaluate((el) => getComputedStyle(el).boxShadow)).toContain('rgba(255, 255, 255, 0.44) 0px 0px 0px 1px inset')
+  expect(await page.locator('.layer-drawer .ant-drawer-section').evaluate((el) => getComputedStyle(el).boxShadow)).toContain('rgba(255, 255, 255, 0.86) 0px 1px 0px 0px inset')
   await page.getByRole('dialog').getByRole('button', { name: /close/i }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.emulateMedia({ forcedColors: 'active' })

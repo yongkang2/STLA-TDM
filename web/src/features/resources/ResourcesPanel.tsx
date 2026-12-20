@@ -1,8 +1,11 @@
-import { Button, Table, Tree } from 'antd'
+import { Action } from '../../app/Action.tsx'
+import { Table, Tree } from 'antd'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
-import { ActionMenu, MenuIcon, useContextMenu } from '../../app/ContextMenu.tsx'
+import { ActionMenu, MenuIcon } from '../../app/ContextMenu.tsx'
+import { useContextMenu } from '../../app/useContextMenu.tsx'
 import { useTableOverflow } from '../../app/TableOverflow.tsx'
 import { InlineTip } from '../../app/InlineTip.tsx'
+import { Material } from '../../app/Material.tsx'
 import { markTipRead, readOpenFolders, rememberOpenFolders } from '../../app/preferences.ts'
 import type { DataNode } from 'antd/es/tree'
 import { useEffect, useId, useRef, useState, type DragEvent, type Key } from 'react'
@@ -11,7 +14,8 @@ import { categoryTrail } from '../../api/catalog.ts'
 import { readViewCache, writeViewCache } from '../../app/viewCache.ts'
 import { downloadItems } from '../uploads/download.ts'
 import { listUploads, moveUpload, type UploadItem } from '../../api/uploads.ts'
-import { MiddleName, ResizableHeaderCell, SortHeader, headerCell, nextSort, useResizableColumns, type SortState } from '../../app/TableColumns.tsx'
+import { MiddleName, ResizableHeaderCell, SortHeader } from '../../app/TableColumns.tsx'
+import { headerCell, nextSort, useResizableColumns, type SortState } from '../../app/columnSizing.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { useListMotion } from '../../app/motion.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
@@ -76,7 +80,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const [filePage, setFilePage] = useState(1)
   const columns = useResizableColumns('files', fileWidths, fileLimits)
   const [activeFolder, setActiveFolder] = useState<Key | null>(null)
-  const [expansion, setExpansion] = useState<{ path: string; keys: Key[] }>(() => ({ path: '', keys: readOpenFolders(projectId) }))
+  const [expansion, setExpansion] = useState<{ path: string; keys: Key[]; direction?: string }>(() => ({ path: '', keys: readOpenFolders(projectId) }))
   const folderPanelId = useId()
   const folderToggle = useRef<HTMLButtonElement>(null)
   const folderPanel = useRef<HTMLElement>(null)
@@ -85,28 +89,20 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const hiddenRoute = legacyOriginals || (folderId !== undefined && folderId === dataId)
   const selectedId = hiddenRoute ? undefined : folderId
   useListMotion(tableBox, `/${selectedId ?? ''}`, `${fileSort?.key ?? ''}${fileSort?.order ?? ''}`)
+  const folderView = useRef<HTMLDivElement>(null)
   const trail = selectedId ? categoryTrail(folders, selectedId) : []
   const current = trail.at(-1)
   const path = trail.map((folder) => folder.id).join('/')
   if (expansion.path !== path) {
+    setFilePage(1)
     setExpansion({
       path,
+      direction: !path || expansion.path.startsWith(path + '/') ? 'back' : 'forward',
       keys: [...new Set([...expansion.keys, ...trail.slice(0, -1).map((folder) => folder.id)])],
     })
   }
   const canWriteHere = writable && !trail.some((n) => n.archived)
   const canDrop = canWriteHere && current !== undefined
-  const prevProject = useRef(projectId)
-  useEffect(() => {
-    if (prevProject.current === projectId) return
-    prevProject.current = projectId
-    cachedFolders.current.clear()
-    setInventory(undefined)
-    setSelection({ folder: undefined, ids: [] })
-    setFilePage(1)
-    setPickerFolder(undefined)
-    setExpansion({ path: '', keys: readOpenFolders(projectId) })
-  }, [projectId])
   const loading = !inventory || inventory.folder !== selectedId
   const filesKey = `files/${projectId}/${selectedId ?? ''}`
   // Earlier data of a folder already viewed stays on screen with an "Updating…" note while the new data loads (VD-071).
@@ -193,6 +189,13 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const shown = fileSort
     ? [...published].sort((a, b) => (fileSort.order === 'ascend' ? 1 : -1) * compare(a, b, fileSort.key))
     : published
+  const clearSelection = () => {
+    const table = folderView.current
+    const first = table?.querySelector<HTMLElement>('tr.ant-table-row-selected')
+    setSelection({ folder: selectedId, ids: [] })
+    const target = first ?? table
+    target?.focus({ preventScroll: true })
+  }
   const changeFileSort = (key: FileColumn) => {
     setFileSort((current) => nextSort(current, key))
     setFilePage(1)
@@ -315,7 +318,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
 
   return (
     <div className="project-files">
-      <Button ref={folderToggle} type="text" className="glass-button files-folder-toggle"
+      <Action intent="utility" size="small" ref={folderToggle} className="files-folder-toggle"
         aria-expanded={foldersOpen} aria-controls={folderPanelId}
         onClick={() => setFoldersOpen(!foldersOpen)}
         onKeyDown={(event) => { if (event.key === 'Escape' && foldersOpen) closeFolders() }}>
@@ -323,7 +326,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
           <path d="M3.5 6.5h5l2 2h10v10h-17z" />
         </svg>
         {t('resources.folderToggle')}
-      </Button>
+      </Action>
       <nav ref={folderPanel} id={folderPanelId} className="files-tree glass-surface" aria-label={t('resources.folders')}
         data-open={foldersOpen || undefined} onKeyDown={(event) => {
           if (event.key === 'Escape' && foldersOpen) closeFolders()
@@ -331,15 +334,15 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
         <div className="folder-tree-toolbar">
           <strong>{t('resources.folders')}</strong>
           <div>
-            <Button type="text" className="glass-button folder-tool" aria-label={t('resources.newFolder')}
+            <Action intent="icon" className="folder-tool" aria-label={t('resources.newFolder')}
               title={t('resources.newFolder')} disabled={!canWriteHere}
               onClick={() => openNewFolder()}>
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3.5 6.5h5l2 2h10v10h-17zM12 11v5m-2.5-2.5h5" />
               </svg>
-            </Button>
+            </Action>
             {current && (
-              <Button type="text" className="glass-button folder-tool" aria-label={t('resources.renameFolder')}
+              <Action intent="icon" className="folder-tool" aria-label={t('resources.renameFolder')}
                 title={t('resources.renameFolder')} disabled={!canWriteHere}
                 onClick={() => setDialog({
                   title: 'catalog.renameTitle',
@@ -348,12 +351,12 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
                   submit: async (name: string) => {
                     await change('folder', projectId, current.id, { name }, current.version)
                     closeFolders()
-                  },
+                },
                 })}>
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
                   <path d="m4 16.5-.5 4 4-.5L20 7.5l-3.5-3.5zM14.5 6l3.5 3.5" />
                 </svg>
-              </Button>
+              </Action>
             )}
           </div>
         </div>
@@ -362,7 +365,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
             <Tree blockNode virtual={false} expandedKeys={expansion.keys}
               selectedKeys={current ? [current.id] : []}
               treeData={folderTree}
-              onExpand={(keys) => setExpansion({ path, keys })}
+              onExpand={(keys) => setExpansion({ ...expansion, keys })}
               onActiveChange={setActiveFolder}
               onSelect={(_, { node }) => go(String(node.key))}
             />
@@ -390,12 +393,12 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
             <FolderBreadcrumb root={{ label: t('resources.root'), to: `/resources/${projectId}` }} items={trail.map((n) => ({ id: n.id, label: n.name, to: `/resources/${projectId}/${n.id}` }))} />
           </nav>
           {loading && earlier && <span className="updating-note" role="status">{t('common.updating')}</span>}
-          <Button type="primary" className={addReason ? 'ant-btn-disabled' : undefined}
+          <Action intent="primary"
             disabled={!addReason && (summaryLoading || (!current && !needsFirstFolder && !writableFolders.length))}
             aria-disabled={addReason ? true : undefined} aria-describedby={addReason ? 'add-files-reason' : undefined}
             onClick={() => { if (!addReason) chooseUploadFolder() }}>
             {t('uploads.addFiles')}
-          </Button>
+          </Action>
         </div>
         {addReason && <p id="add-files-reason" className="disabled-reason">{t(addReason)}</p>}
         {dragging && <div className="file-drop-hint" role="status">{dropHint}</div>}
@@ -420,20 +423,20 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
             />
           </div>
         ))}
-        <div key={selectedId ?? 'summary'} role="region" aria-label={t('resources.files')} tabIndex={0}
+        <div ref={folderView} data-direction={expansion.direction} key={selectedId ?? 'summary'} role="region" aria-label={t('resources.files')} tabIndex={0}
           className="project-file-table" aria-busy={loading || inventory?.retrying || false} data-loaded={published.length > 0 || undefined}>
           {readError && published.length > 0 && (
             <Alert role="alert" type="warning" showIcon title={readError}
-              action={<Button size="small" loading={inventory?.retrying} onClick={retryRead}>{t('common.retry')}</Button>} />
+              action={<Action intent="utility" size="small" loading={inventory?.retrying} onClick={retryRead}>{t('common.retry')}</Action>} />
           )}
           {published.length === 0 ? (
             <div className="project-file-empty">
               {readError ? (
                 <>
                   <span role="alert">{readError}</span>
-                  <Button size="small" loading={inventory?.retrying} onClick={retryRead}>
+                  <Action intent="utility" size="small" loading={inventory?.retrying} onClick={retryRead}>
                     {t('common.retry')}
-                  </Button>
+                  </Action>
                 </>
               ) : <span role="status">{t(loading ? 'common.loading' : selectedId ? 'resources.emptyFolder' : 'resources.emptyProjectFiles')}</span>}
             </div>
@@ -442,7 +445,12 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
           {published.length > 1 && <InlineTip id="multiselect" />}
           <Table<UploadItem>
             onRow={(item) => ({ tabIndex: 0, onKeyDown: (event: React.KeyboardEvent<HTMLTableRowElement>) => {
-              if (event.key !== ' ' || event.target !== event.currentTarget) return
+              if (event.defaultPrevented || event.target !== event.currentTarget) return
+              if (event.key === 'Escape' && chosen.length) {
+                setSelection({ folder: selectedId, ids: [] })
+                return
+              }
+              if (event.key !== ' ') return
               event.preventDefault()
               if (!event.repeat) event.currentTarget.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click()
             }, onContextMenu: (event) => {
@@ -508,8 +516,8 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
                 width: columns.width('actions'),
                 render: (_, item) => (
                   <ActionMenu items={fileActions(item)}>
-                    <Button type="text" className="glass-button file-row-actions"
-                      aria-label={t('files.actions') + ': ' + item.rootName}>···</Button>
+                    <Action intent="icon" size="small" className="file-row-actions"
+                      aria-label={t('files.actions') + ': ' + item.rootName}>···</Action>
                   </ActionMenu>
                 ),
               },
@@ -519,13 +527,16 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
       </section>
       {contextMenu.popup}
       {chosen.length > 0 && (
-        <div className="selection-bar" role="region" aria-label={t('resources.selection')}>
+        <div className="selection-bar" onKeyDown={event => {
+          if (event.key === 'Escape') { event.preventDefault(); clearSelection() }
+        }} role="region" aria-label={t('resources.selection')}>
+          <Material surface="selection" />
           <strong role="status">{t('resources.selectedCount', { count: chosen.length })}</strong>
-          <Button loading={downloading} onClick={() => void download(chosen)}>{t('uploads.download')}</Button>
-          <Button className={moveBlocked ? 'ant-btn-disabled' : undefined} aria-disabled={moveBlocked || undefined}
+          <Action intent="utility" loading={downloading} onClick={() => void download(chosen)}><MenuIcon action="download" />{t('uploads.download')}</Action>
+          <Action intent="utility" aria-disabled={moveBlocked || undefined}
             aria-describedby={moveBlocked ? 'selection-move-reason' : undefined}
-            onClick={() => { if (!moveBlocked) moveChosen() }}>{t('resources.move')}</Button>
-          <Button type="link" onClick={() => setSelection({ folder: selectedId, ids: [] })}>{t('resources.clearSelection')}</Button>
+            onClick={() => { if (!moveBlocked) moveChosen() }}><MenuIcon action="move" />{t('resources.move')}</Action>
+          <Action intent="inline" onClick={clearSelection}>{t('resources.clearSelection')}</Action>
           {moveBlocked && <p id="selection-move-reason" className="disabled-reason">{t('resources.moveBlocked')}</p>}
         </div>
       )}

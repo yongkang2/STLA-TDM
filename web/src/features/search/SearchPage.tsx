@@ -1,10 +1,11 @@
-import { Button, Pagination } from 'antd'
+import { Action } from '../../app/Action.tsx'
+import { Pagination } from 'antd'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { searchProject, type SearchResult } from '../../api/search.ts'
-import { Spring1D, springPresets } from '../../app/spring.ts'
+import { ViewChoice } from '../../app/Choices.tsx'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { useCatalog } from '../catalog/useCatalog.ts'
 import { Highlight } from '../../app/Highlight.tsx'
@@ -29,7 +30,8 @@ export function SearchPage({ onLoadingChange }: { onLoadingChange?: (loading: bo
   const location = useLocation()
   const { state: catalog } = useCatalog()
   const q = (params.get('q') ?? '').trim()
-  const show = params.get('show') === 'records' || params.get('show') === 'files' ? params.get('show') : 'all'
+  const requested = params.get('show')
+  const show = requested === 'records' || requested === 'files' ? requested : 'all'
   const projectName = catalog.status === 'ready' ? catalog.catalog.projects.find((project) => project.id === projectId)?.name : undefined
   const recordPage = positivePage(params.get('rp'))
   const filePage = positivePage(params.get('fp'))
@@ -37,45 +39,6 @@ export function SearchPage({ onLoadingChange }: { onLoadingChange?: (loading: bo
   const [loaded, setLoaded] = useState<{ key: string; result?: SearchResult; failure?: string; last?: SearchResult }>()
   const [notice, setNotice] = useState<string>()
   const [reloadKey, setReloadKey] = useState(0)
-  const switchRef = useRef<HTMLDivElement>(null)
-  const thumbRef = useRef<HTMLSpanElement>(null)
-  const thumbSpringX = useRef<Spring1D | null>(null)
-  const thumbSpringW = useRef<Spring1D | null>(null)
-  const thumbInit = useRef(false)
-
-  useEffect(() => () => {
-    thumbSpringX.current?.stop()
-    thumbSpringW.current?.stop()
-  }, [])
-
-  // REL-003: Spring sliding thumb for SearchPage filter switch (all/records/files).
-  useLayoutEffect(() => {
-    const bar = switchRef.current
-    const thumb = thumbRef.current
-    if (!bar || !thumb) return
-    const active = bar.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (!active) return
-    const barRect = bar.getBoundingClientRect()
-    const box = active.getBoundingClientRect()
-    if (box.width === 0) return
-    const nextX = box.left - barRect.left
-    const nextW = box.width
-    thumb.style.height = `${box.height}px`
-    thumb.style.opacity = '1'
-    let curX = nextX
-    if (!thumbSpringX.current) thumbSpringX.current = new Spring1D(nextX, { ...springPresets.tabElastic, precision: 0.1 })
-    if (!thumbSpringW.current) thumbSpringW.current = new Spring1D(nextW, { ...springPresets.tabElastic, precision: 0.1 })
-    thumbSpringX.current.onUpdate((v) => { curX = v; thumb.style.transform = `translate3d(${curX.toFixed(1)}px, 0, 0)` })
-    thumbSpringW.current.onUpdate((w) => { thumb.style.width = `${w.toFixed(1)}px` })
-    if (!thumbInit.current) {
-      thumbInit.current = true
-      thumbSpringX.current.setImmediate(nextX)
-      thumbSpringW.current.setImmediate(nextW)
-    } else {
-      thumbSpringX.current.setTarget(nextX)
-      thumbSpringW.current.setTarget(nextW)
-    }
-  }, [show, loaded])
 
   useEffect(() => {
     if (q === '') return
@@ -109,16 +72,17 @@ export function SearchPage({ onLoadingChange }: { onLoadingChange?: (loading: bo
     setParams(next, { replace: true, state: location.state })
   }
 
-  const choose = (value: 'all' | 'records' | 'files') => {
+  const choose = (value: string) => {
     const next = new URLSearchParams(params)
     if (value === 'all') next.delete('show')
     else next.set('show', value)
     setParams(next, { replace: true, state: location.state })
   }
 
+  const matches = (count: number) => t(count === 1 ? 'search.match' : 'search.matches', { count })
   const group = (name: string, total: number, children: React.ReactNode, current: number, onPage: (page: number) => void, empty: string) => (
     <section aria-label={name} className="search-group">
-      <h2>{name} <span className="search-count">{t('search.matches', { count: total })}</span></h2>
+      <h2>{name} <span className="search-count">{matches(total)}</span></h2>
       {total === 0 ? <p className="setup-intro">{empty}</p> : children}
       <nav aria-label={t('search.page', { group: name })}>
         <Pagination current={current} total={total} pageSize={pageSize} showSizeChanger={false} hideOnSinglePage onChange={onPage} />
@@ -135,7 +99,7 @@ export function SearchPage({ onLoadingChange }: { onLoadingChange?: (loading: bo
           showIcon
           role="alert"
           title={current?.failure ? t('search.failed', { reason: current.failure }) : notice}
-          action={<Button size="small" onClick={() => { setNotice(undefined); reload() }}>{t('common.retry')}</Button>}
+          action={<Action intent="utility" size="small" onClick={() => { setNotice(undefined); reload() }}>{t('common.retry')}</Action>}
           style={{ margin: '12px 0' }}
         />
       )}
@@ -150,13 +114,12 @@ export function SearchPage({ onLoadingChange }: { onLoadingChange?: (loading: bo
             </div>
           ) : (
             <>
-              <p className="search-scope">{projectName ? t('search.scope', { project: projectName }) : t('search.scopeThis')} · {t('search.matches', { count: result.records.total + result.files.total })}</p>
-              <div ref={switchRef} className="search-switch" role="group" aria-label={t('search.show')}>
-                <span ref={thumbRef} className="search-switch-thumb" aria-hidden="true" />
-                {([['all', t('search.all'), result.records.total + result.files.total], ['records', t('search.records'), result.records.total], ['files', t('search.files'), result.files.total]] as const).map(([value, label, count]) => (
-                  <button key={value} type="button" aria-pressed={show === value} onClick={() => choose(value)}>{label} <span>{count}</span></button>
-                ))}
-              </div>
+              <p className="search-scope">{result.query !== q && <strong>“{result.query}” · </strong>}{projectName ? t('search.scope', { project: projectName }) : t('search.scopeThis')} · {matches(result.records.total + result.files.total)}</p>
+              <ViewChoice scope="search" label={t('search.show')} value={show} onChange={choose} items={[
+                { value: 'all', label: t('search.all') + ' ' + (result.records.total + result.files.total) },
+                { value: 'records', label: t('search.records') + ' ' + result.records.total },
+                { value: 'files', label: t('search.files') + ' ' + result.files.total },
+              ]} />
               {show !== 'files' && group(t('search.records'), result.records.total, (
                 <ul className="search-records">
                   {result.records.items.map((record) => (

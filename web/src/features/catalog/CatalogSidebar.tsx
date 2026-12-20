@@ -1,5 +1,7 @@
+import { Action, WidgetButton } from '../../app/Action.tsx'
 import { Tag, Tooltip } from 'antd'
-import { MenuIcon, useContextMenu } from '../../app/ContextMenu.tsx'
+import { MenuIcon } from '../../app/ContextMenu.tsx'
+import { useContextMenu } from '../../app/useContextMenu.tsx'
 import { useTeam } from '../team/useTeam.ts'
 import { RecycleDialog } from './RecycleDialog.tsx'
 import type { RecycleTarget } from '../../api/recycle.ts'
@@ -148,7 +150,9 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
   }
 
   const newButton = (
-    <button type="button" className="glass-button project-add" aria-label={t('catalog.newVehicle')} onClick={startProject}>+</button>
+    <Action intent="icon" size="small" className="project-add" aria-label={t('catalog.newVehicle')} onClick={startProject}>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round"><path d="M5 12h14M12 5v14" /></svg>
+    </Action>
   )
 
   const projectActions = (project: ProjectView) => [
@@ -207,8 +211,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
       {recycle && <RecycleDialog target={recycle} onClose={() => setRecycle(undefined)} onChanged={() => { void refresh() }} />}
       <div className="project-group">
         <div className="project-group-head" data-nav-active={(rail || !groupOpen) && projects.some((project) => project.id === currentProject) || undefined}>
-          <button
-            type="button"
+          <WidgetButton part="disclosure"
             className="project-group-toggle"
             aria-label={t('nav.projects')}
             aria-expanded={rail ? undefined : groupOpen}
@@ -228,7 +231,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
                 <path d="m9 6 6 6-6 6" />
               </svg>
             </span>
-          </button>
+          </WidgetButton>
           {!rail && newButton}
         </div>
         <div className="project-accordion" data-closed={rail || !groupOpen || undefined}>

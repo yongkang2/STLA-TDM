@@ -1,4 +1,6 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { WidgetButton } from '../../app/Action.tsx'
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
+import { reducedMotion } from '../../app/motion.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { addDays, dayKey, kinds, monthGrid, type DaySummary } from './calendarDays.ts'
 
@@ -16,6 +18,19 @@ const keyMoves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp
 export function Calendar({ month, selected, today, days, focusSelected, onSelect }: CalendarProps) {
   const { t, locale } = useI18n()
   const grid = useRef<HTMLDivElement>(null)
+  const monthKey = month.getFullYear() * 12 + month.getMonth()
+  const previousMonth = useRef(monthKey)
+  useLayoutEffect(() => {
+    const direction = Math.sign(monthKey - previousMonth.current)
+    previousMonth.current = monthKey
+    const dates = grid.current?.querySelector('.calendar-grid')
+    if (!direction || !dates?.animate || reducedMotion()) return
+    const animation = dates.animate(
+      [{ translate: (direction * 8) + 'px 0', opacity: .7 }, { translate: '0 0', opacity: 1 }],
+      { duration: 170, easing: 'cubic-bezier(.2,.75,.25,1)' },
+    )
+    return () => animation.cancel()
+  }, [monthKey])
   const selectedKey = dayKey(selected)
   const todayKey = dayKey(today)
 
@@ -54,9 +69,8 @@ export function Calendar({ month, selected, today, days, focusSelected, onSelect
           const summary = days.get(key)
           const outside = date.getMonth() !== month.getMonth()
           return (
-            <button
+            <WidgetButton part="date"
               key={key}
-              type="button"
               data-date={key}
               className={`calendar-day${outside ? ' outside' : ''}${key === todayKey ? ' today' : ''}`}
               aria-pressed={key === selectedKey}
@@ -69,7 +83,7 @@ export function Calendar({ month, selected, today, days, focusSelected, onSelect
               <span className="calendar-dots" aria-hidden="true">
                 {kinds.filter((kind) => summary?.kinds.has(kind)).map((kind) => <i key={kind} className={`dot dot-${kind}`} />)}
               </span>
-            </button>
+            </WidgetButton>
           )
         })}
       </div>

@@ -2,7 +2,7 @@
 
 ## Approved Design Direction
 
-The team management page uses the approved expandable roster (variant A) from the team management comparison. It replaces the two stacked approval panels with Members & devices and Join requests tabs on `/team`. The first tab is the default. Device actions remain under their member. The `/join` entry panel adds an editable application name and read-only device details before submission. Existing account-menu placement, other routes, local sign-in and shared-folder selection are carried forward. The team API extends role selection and roster editing while preserving member IDs and published record attribution. See AC02 for verification.
+The team management page uses the approved expandable roster (variant A) from the team management comparison. It replaces the two stacked approval panels with Members & devices and Join requests segments on `/team`. The first tab is the default. Device actions remain under their member. The `/join` entry panel adds an editable application name and read-only device details before submission. Existing account-menu placement, other routes, local sign-in and shared-folder selection are carried forward. The team API extends role selection and roster editing while preserving member IDs and published record attribution. See AC02 for verification.
 
 The [glass prototype](../prototype/glass/index.html) is the visual reference for the current development interface, from sign-in and registration through team setup, project work and administration. Open the file locally and use the prototype navigator to select a screen. The navigator, sample data and layout comparison switch are demonstration controls.
 
@@ -10,7 +10,7 @@ The approved refinements here govern account fields, the Projects header, sideba
 
 The approved project editing and file-pane decisions supersede the project Rename dialog, right-pane folder controls and cards, and implicit Test data upload destination on the Glass baseline at `ede8587`. The [PRD](PRD.md#2-core-features) owns permissions and the storage and publication contracts.
 
-The current Tahoe styling retains the existing layout, navigation, controls and business flows. The earlier toolbar previews document the baseline. The shared light theme now owns input and button states. Sidebar and drawer surfaces use the shared level-2 tint, 10 px blur and 125% saturation. The drawer enters from a 40% edge offset at 0.985 scale over 300 ms and closes over 220 ms. Tab content fades in place over 100 ms.
+Material Lab C (VD-136) retains the existing layout, navigation and business flows. The shared light theme owns input and button states. The drawer enters from a 40% edge offset at 0.985 scale over 300 ms and closes over 220 ms. Tab content fades in place over 100 ms.
 
 | Capability / disposition | UI entry and links | Data and API | Evidence |
 | --- | --- | --- | --- |
@@ -40,8 +40,9 @@ VD-132 to VD-135 refine the baseline. Only a successful empty ledger read offers
 
 The current requirements below supersede the earlier Glass register where they differ. Preserve the register as the record of the baseline.
 
-- Page titles use the responsive 26–36 px scale and weight 670. Dialog and drawer titles retain their own level. Workspace section headings use 18 px at weight 600, body and action labels 14 px, and secondary help 13 px. Compact metadata and badges retain their smaller sizes.
+- Page titles use the responsive 26–36 px scale and weight 670. Dialog and drawer titles retain their own level. Workspace section headings use 18 px at weight 600, body and primary action labels 15 px, and ledger headers, data and settings help 14 px. Compact metadata and badges use 13 px.
 - Standard workspace actions use a 36 px height, 10 px radius and 600 weight. Filled blue marks the primary action. Secondary actions have a light outline. Compact row actions, icon controls, links, destructive actions and account entry controls retain distinct treatments. Keep settings actions at the lower right with the primary action last.
+- VD-139 replaces the VD-137 primary gradient with P2. Primary fill moves from #2852a2 to #4267ad on hover and #22468a on press. Use an inset shadow with no translation or scaling. Project actions, settings and sidebar tools change foreground color and preserve their hit area. No underline or button shadow on data links or utility icons. The collapsed project menu uses 89% navigation tint, 10 px blur, 117% saturation and the sidebar selected row treatment.
 - The team search icon expands to a focused field. Clear empties the query. Escape clears text first and closes the empty field on the next press. An empty field closes on blur.
 - Preserve the complete wordmark at the minimum expanded sidebar width. Project names in cards, navigation, headings and breadcrumbs use single-line ellipsis and reveal the full name on focus or hover.
 - The record drawer keeps the action row and three equal tabs stationary. Only tab content scrolls. Put the form and the active pane on solid surfaces. Keep upload progress separate from the list of original files. Align checkboxes, file icons, names, metadata and actions in columns. Preserve the extension when truncating. One selected item uses its normal download. Multiple items use the checked ZIP download.
@@ -52,7 +53,7 @@ One deep blue, `#243882`, marks selection, links and primary actions in the sign
 
 ## Typography
 
-Use Encode Sans (bundled in `web/public/fonts`) for Latin letters and digits, then Microsoft YaHei UI and Microsoft YaHei for Chinese, with Segoe UI as a system fallback. Keep existing weights, sizes and hierarchy. Preserve original user names, vehicles and file names. Page titles use the prototype's responsive 26–36 px scale; body/control labels remain readable at narrow widths and browser zoom.
+Use Encode Sans (bundled in `web/public/fonts`) for Latin letters and digits, then Microsoft YaHei UI and Microsoft YaHei for Chinese, with Segoe UI as a system fallback. Keep the heading hierarchy and use the desktop text sizes above. Preserve original user names, vehicles and file names. Page titles use the prototype's responsive 26–36 px scale; body/control labels remain readable at narrow widths and browser zoom.
 
 ## Layout
 
@@ -72,7 +73,13 @@ The exposed drawer edges share the rounded shape of the drawer surface and its s
 
 The toolbar uses a single Glisse background layer beneath the breadcrumb and actions. Keep tables, calendars and forms on solid or denser surfaces. Light drawers and confirmations use the same 19% blue-gray scrim, with the confirmation panel more opaque. Reduced transparency uses solid surfaces, and forced colors use system borders and foregrounds.
 
-The 51 px toolbar retains a 21 px radius. The decorative Glass element in `web/src/app/AppShell.tsx` ignores pointer input. In `web/src/app/glass.css` the material uses 5 px blur and 125% saturation. Its light tint increases from 37% to 79% over scrolling content. The header itself supplies the edge and shadow without filtering twice. Higher contrast uses the CSS fallback. Reduced transparency and forced colors hide the optical layer. Tables and file lists have opaque surfaces with stable row geometry and distinct hover and selection treatments.
+The 51 px toolbar retains a 21 px radius. The decorative Glisse layer in `web/src/app/Material.tsx` ignores pointer input. Use 6 px blur, 155% saturation and a 38% light tint without displacement. Scrolling adds a 33% light wash. The floating file selection bar uses a 62% tint with refraction at rest. During scroll use 6 px blur and 155% saturation without displacement. Restore refraction after 140 ms of inactivity. Use Glisse for the project view selector and notification switch. Reduced transparency, increased contrast and forced colors remove the optical layers and use standard controls. Tables and file lists keep opaque surfaces with stable row geometry and distinct hover and selection treatments.
+
+Use [Phase 5](COMPONENT-PLAN.md) roles for all actions. Action, DownloadAction and WidgetButton own fixed actions, downloads and composite parts respectively. Ant-generated actions share the same CSS. Use 32/36/44 px for compact, standard and identity actions, with existing toolbar and inline space constraints. ViewChoice and PreferenceSwitch use the desktop A2 lens allowance. Retain semantic native controls for form submission, password managers, selection and file picking.
+
+The record drawer switches among Details, Files and Record history using a labeled segmented choice. Keep visited panels mounted through section changes and accessibility preference changes. Recent project searches support Down from the input, arrows, Enter and Escape. Preserve input focus on selection. The overview calendar indicates today with a red ring, selected days with a filled disk and events with separate dots. Month and year grids use directional keys, Home and End. Keep keyboard focus visible throughout. Settings use a single tab stop with directional selection.
+
+VD-138 keeps the error border visible while an invalid input has focus. Adjacent calendar dates use `#586980` on white. Settings track the active tab on both axes when labels wrap or the dialog resizes.
 
 ### Glass quality and scrolling cost
 
@@ -90,7 +97,7 @@ The developer approved B from the [project comparison](../prototype/glass/previe
 
 Match the approved prototype's transitions and reduced-motion behavior where this specification leaves them in effect. Keep sign-in entrance and replay behavior.
 
-Follow the [Apple HIG motion guidance](https://developer.apple.com/design/human-interface-guidelines/motion). Brief feedback follows the action and remains interruptible. Drawers move from their anchor, and populated file results fade in place. The full toolbar tint changes over 140 ms when content scrolls underneath. The breadcrumb has no independent wash. Toolbar buttons use a short, quick press: scale to 0.956 over 70 ms on press and settle back over 155 ms on release, interruptible by repeated presses. With reduced motion, show the final state immediately. These durations and visual effects are choices for this web application.
+Follow the [Apple HIG motion guidance](https://developer.apple.com/design/human-interface-guidelines/motion). Brief feedback follows the action and remains interruptible. Drawers move from their anchor, and populated file results fade in place. The full toolbar tint and shadow change over 160 ms when content scrolls underneath. The breadcrumb has no independent wash. Toolbar buttons use a short, quick press: scale to 0.93 over 50 ms on press and settle back over 165 ms on release, interruptible by repeated presses. With reduced motion, show the final state immediately. These durations and visual effects are choices for this web application.
 
 | Interaction | Existing implementation | Observable acceptance |
 | --- | --- | --- |
@@ -105,13 +112,12 @@ The [Design Decisions Register](DESIGN-DECISIONS.md) records completed blocks B1
 
 **Material by surface**
 
-- Sidebar and drawer: level-2 glass, chosen by the developer from the 2026-12-10 sidebar comparison (four levels). It is clearly translucent with the background visibly blurred: tint `#e6f0fa8c`, 10 px blur, 125% saturation, over the shared sheen layers, edge and shadow. This replaces both the clear sidebar and the thin drawer. An earlier note equating "regular" with the near-opaque `#f1f6faed` was wrong: Apple's regular glass stays see-through, and the layout guidance asks for background content to extend beneath sidebars and toolbars. Text on this material must still meet the contrast rule below, including over the soft gradient background.
+- The sidebar and sign-in panel use 48% tint, 9 px blur and 123% saturation. Drawers use 74% tint, 10 px blur and 117% saturation, with 89% tint on the narrow navigation drawer.
 - Drawer: the motion (300 ms in, 220 ms out, 100 ms tab fade) is unchanged.
 - Toolbar: retain the 21 px radius and controls from VD-002. The Glisse layer replaces the original clear fill in standard contrast.
-- Menus and dropdowns: the same level-2 glass. Confirmation panels: the most opaque level (about `#f1f6faed`).
+- Menus and dropdowns use the drawer material. Confirmation panels increase the tint to 91%.
 - Tables, forms, calendars and project cards: solid or high-opacity surfaces, never glass.
 - Team page: uses the workspace sidebar, toolbar and drawer materials; the roster table stays solid.
-- Sign-in panel: stays thin. This is a developer-confirmed exception to the level-2 rule, because its background is a rich gradient and the panel holds little text.
 - No scroll-edge softening on the drawer header for now.
 
 **Color use**
@@ -136,7 +142,7 @@ The [Design Decisions Register](DESIGN-DECISIONS.md) records completed blocks B1
 
 **Typography (chosen from the 2026-12-10 typography preview)**
 
-- Titles keep their current tracking. The overview eyebrow becomes 12 px with 0.06em tracking. Table headers and secondary text are 12 px at minimum, so no text is smaller than 12 px. The font stack and weights do not change. Truncated text (long file names, breadcrumb items, table cells, sidebar labels) shows its full text on hover and keyboard focus; record numbers and other key identifiers are not truncated, including at Edge 200% zoom. One global tip shows the full text of any other ellipsized label; project links and folder names keep their own tooltips. Empty states with an action end with one action sentence.
+- Titles keep their current tracking. The overview eyebrow uses 13 px with 0.06em tracking. Use 13 px or larger for secondary text. The font stack and weights do not change. Truncated text (long file names, breadcrumb items, table cells, sidebar labels) shows its full text on hover and keyboard focus; record numbers and other key identifiers are not truncated, including at Edge 200% zoom. One global tip shows the full text of any other ellipsized label; project links and folder names keep their own tooltips. Empty states with an action end with one action sentence.
 
 **Selection and input (chosen from the 2026-12-10 input preview)**
 
@@ -329,10 +335,10 @@ Principle from the Apple motion guidance: motion is brief, never the only carrie
 - Keyboard focus: the 3 px ring fades in over 100 ms.
 - Filter and sort: items that stay slide smoothly into place and the others fade out in about 150 ms.
 - Scroll entry: none. List rows and cards do not animate as they scroll into view.
-- Sign-in to workspace: the sign-in panel fades out and the workspace fades in over about 260 ms.
-- Language switch: text swaps with a short fade of about 120 ms in total, with no layout jump.
+- Sign-in to workspace: keep the submitted form inert and visible until navigation commits. Introduce the workspace over 300 ms with no fixed login delay.
+- Language switch: update immediately, then soften selected labels over 140 ms. Never hide the application root.
 
-Shortened high-frequency motion (developer decision, 2026-12-10): the sidebar highlight moves in about 200 ms (was 320 ms) and the project card hover lifts in about 160 ms (was 280 ms). Both keep their gentle overshoot curve, only shorter. They stay interruptible, so a new hover or click takes over mid-motion. The exact curve is tuned in development and confirmed in the browser.
+Phase 6 retains the interruptible sidebar spring and uses a 160 ms shadow transition without lifting project cards.
 
 **Fallbacks (apply to every glass surface)**
 
@@ -355,7 +361,7 @@ The PRD owns business rules. Apply the refinements below and use the approved Gl
 
 - Move one selection highlight between sidebar items or tabs. Keep the labels still. Fade sidebar labels early during collapse and reveal them after the panel starts to widen during expansion. Align the icons and move the content in the same transition. The collapsed Projects icon opens its submenu directly. Preserve keyboard access and an accessible name for every icon-only action.
 - Expand project groups with a rotating chevron. Edge dragging resizes the desktop sidebar; when a project is reordered, adjacent rows move aside and settle into the new order.
-- Pressed buttons compress slightly and settle on release. Menus open near their trigger and record drawers enter from the side. Keep the brief spring response on controls and the quiet reveal on reading content as shown in the prototype. Rapid input must settle on the last selection. With reduced motion, show the final state immediately.
+- Fixed actions hold their bounds. On primary actions only, P2 applies inset shading over 45 ms and releases over 135 ms. Menus open near their trigger and record drawers enter from the side. Keep the brief spring response on moving selectors and the quiet reveal on reading content as shown in the prototype. Rapid input must settle on the last selection. With reduced motion, show the final state immediately.
 - For an empty ledger, offer New record to an authorized editor. For an empty search or filter result, offer the matching clear action. Track pending synchronization on each affected record independently of its validity judgment.
 - Closing a modified record form asks whether to discard changes and initially focuses Continue editing. Returning to editing preserves entered values. Closing an unmodified form returns directly to its context.
 - Online administrators can move projects and published records to the recycle bin. Project confirmation uses a modal. Record confirmation replaces the drawer body, focuses Cancel, and returns focus to the action on cancellation. Restore a project before separately recycled records. Active record and activity views remove recycled content when they next refresh.

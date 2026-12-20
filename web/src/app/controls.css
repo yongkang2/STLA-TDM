@@ -1,0 +1,218 @@
+/* P2. Reserve geometry at rest. Glisse sets individual transforms inline. */
+:root {
+  --action-fill: #2852a2;
+  --action-danger: #af2431;
+  --action-ink: #172944;
+  --action-rest: inset 0 4px 10px #00000005, 0 0 0 .5px #0000000f, 0 1px 3px #00000012;
+  --action-inset: inset 0 2px 5px #081e494d, inset 0 -1px 1px #ffffff59, 0 1px 0 #ffffffaf;
+  --action-height: 36px;
+}
+
+[data-density="small"] { --action-height: 32px; }
+[data-density="large"] { --action-height: 44px; }
+
+/* Keep the bar frost and the P2 fill. Avoid another backdrop pass per
+   fixed action until the existing 140 ms scroll idle timer expires. */
+.prototype-workspace:has(.topbar .material-lens[data-scrolling]) .lg-button[data-action] {
+  backdrop-filter: none !important;
+}
+
+/* Retain Glisse travel and lighting. Change only the extra size of the lifted lens.
+   The 1.0.2 thumb grows from .65 to .90. A2 uses .7125 at full lift. */
+.preference-switch.lg-switch {
+  --lg-on: var(--action-fill);
+  --lg-off: #79899e;
+}
+.preference-switch.ant-switch.ant-switch-checked { background: var(--action-fill); }
+.preference-switch .lg-switch-thumb {
+  --thumb-ratio: calc((.65 + .0625 * var(--lg-lift, 0)) / (.65 + .25 * var(--lg-lift, 0)));
+  width: calc(146px * var(--lg-scale) * var(--thumb-ratio));
+  height: calc(92px * var(--lg-scale) * var(--thumb-ratio));
+  margin-left: calc(73px * var(--lg-scale) * (1 - var(--thumb-ratio)));
+}
+
+/* Native fields retain form validation, password managers and file picker behavior. */
+input:is([type=radio], [type=checkbox]) { accent-color: var(--action-fill); }
+html :is(.ant-input-outlined, .ant-select-outlined .ant-select-selector, .ant-picker, .ant-input-affix-wrapper,
+  .team-field input:not([type=radio], [type=checkbox]), .auth-form input:not([type=checkbox])) {
+  border-radius: var(--radius-control);
+}
+html :is(.project-search, .team-search) .ant-input-affix-wrapper.ant-input-outlined { border-radius: 999px; }
+html :is(.team-path-form, .team-application) input:not([type=checkbox], [type=radio]) {
+  border-radius: var(--radius-control);
+  accent-color: var(--action-fill);
+}
+html :is(.team-path-form, .team-application) input:not([aria-invalid=true]):focus-visible {
+  box-shadow: var(--field-focus);
+  border-color: #345caa;
+}
+html :is(.ant-select-focused:not(.ant-select-status-error) .ant-select-selector,
+  .ant-input-affix-wrapper:not(.ant-input-status-error):focus-within) { box-shadow: var(--field-focus); }
+html .ant-dropdown .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-disabled,.ant-dropdown-menu-item-danger):is(:hover,.ant-dropdown-menu-item-active) {
+  background: #25498310;
+  color: var(--action-ink);
+}
+html .ant-dropdown .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-disabled):active { opacity: .7; }
+html :is(.ant-dropdown-menu-item, .ant-select-item-option, .ant-pagination-item) {
+  border-radius: var(--radius-inner);
+}
+html :is(.ant-dropdown-menu-item-disabled, .ant-select-item-option-disabled) { cursor: default; }
+html :is(.ant-pagination-item-link, .ant-modal-close, .ant-drawer-close, .ant-alert-close-icon) {
+  border-radius: 50%;
+}
+html :is(.ant-modal, .ant-drawer, .ant-alert) :is(.ant-modal-close, .ant-drawer-close, .ant-alert-close-icon) {
+  color: var(--action-ink);
+  background: transparent;
+  box-shadow: none;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+}
+html :is(.ant-modal-close, .ant-drawer-close, .ant-alert-close-icon, button.ant-btn.ant-btn-default):not(:active, :disabled, .ant-btn-disabled, .ant-btn-loading):hover {
+  background-color: var(--action-hover, #e7f0fc) !important;
+  color: var(--action-fg, var(--action-ink)) !important;
+}
+/* The library adds a border on hover and on release. Keep the content box fixed. */
+html button.ant-btn.ant-btn { border-width: 0 !important; }
+html button.ant-btn.ant-btn-primary:not(:active, :disabled, .ant-btn-disabled, .ant-btn-loading):hover {
+  background-color: var(--action-hover) !important;
+}
+html :is(.ant-tooltip-inner, .truncation-tip) { border-radius: var(--radius-inner); }
+html :is(.ant-alert, .toast) { border-radius: var(--radius-inset); }
+
+:is([data-action], .ant-btn) {
+  --lg-press-stretch: none;
+  --lg-fill: var(--action-fill);
+  --lg-destructive: var(--action-danger);
+  --lg-control-size: var(--action-height);
+  --lg-control-pad: 14px;
+  --lg-control-font: var(--action-size);
+  --lg-foreground: var(--action-ink);
+  scale: none !important;
+  translate: none !important;
+}
+html :is([data-action], .ant-btn, .ant-modal-close, .ant-drawer-close, .ant-alert-close-icon,
+  .ant-input-clear-icon, .ant-select-clear, .ant-pagination-item-link, [data-part="menu"]) {
+  transition: background-color 135ms ease-out, color 135ms ease-out, box-shadow 135ms ease-out;
+}
+
+html :is([data-action]:not([data-action="inline"], [data-action="icon"], [data-action="direction"], [data-action="close"]), .ant-btn) {
+  align-items: center;
+  justify-content: center;
+  min-height: var(--action-height);
+  border-radius: 999px;
+  border: 0;
+  padding-inline: 14px;
+  font-size: var(--action-size);
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  background: var(--action-bg, transparent);
+  box-shadow: var(--action-shadow-rest, none);
+  color: var(--action-fg, var(--brand));
+}
+a[data-action], button[data-action]:not(.lg-button, [data-action="icon"], [data-action="direction"], [data-action="inline"], [data-action="close"], .files-folder-toggle) {
+  display: inline-flex;
+}
+[data-action="primary"], .ant-btn.ant-btn-primary {
+  --action-bg: var(--action-fill);
+  --action-shadow-rest: var(--action-rest);
+  --action-fg: white;
+  --action-hover: #4267ad;
+  --action-pressed: #22468a;
+}
+[data-action="destructive"], .ant-btn.ant-btn-dangerous, .ant-btn.ant-btn-color-dangerous {
+  --action-bg: var(--action-danger);
+  --action-fg: white;
+  --action-hover: #bc3441;
+  --action-pressed: #901e28;
+}
+[data-action="danger"] {
+  --action-fg: var(--action-danger);
+  --action-hover: #b3261e0c;
+}
+[data-action="utility"], [data-action="secondary"] { --action-fg: var(--brand); }
+html :is([data-action="utility"], [data-action="secondary"], [data-action="danger"], .ant-btn-default) {
+  padding-inline: 9px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+html [data-action].workspace-language { --action-fg: var(--action-ink); }
+html :is([data-action="icon"], [data-action="direction"], [data-action="close"]) {
+  min-inline-size: var(--action-height);
+  min-block-size: var(--action-height);
+  padding: 0;
+  border: 0;
+  color: var(--action-ink);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+}
+:where([data-action="icon"], [data-action="direction"], [data-action="close"]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+html button[data-action="inline"] {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--brand);
+  cursor: pointer;
+}
+html button[data-action="icon"].password-toggle {
+  min-inline-size: 32px;
+  min-block-size: 32px;
+  border-radius: 50%;
+}
+html .topbar button[data-action="icon"].icon {
+  min-inline-size: 30px;
+  min-block-size: 30px;
+}
+html button.ledger-attachment[data-action] { padding-inline: 5px; }
+/* Tools and data links keep their complete hit areas without a raised surface. */
+html button[data-action].search-clear { min-inline-size: 24px; min-block-size: 24px; }
+html :is([data-action="inline"], [data-action="icon"], [data-action="direction"], .workspace-language):not(:disabled):hover {
+  color: #145aac;
+  background: transparent;
+  text-decoration: none;
+}
+html :is([data-action="primary"], [data-action="destructive"], [data-action="danger"], [data-action="utility"]:not(.workspace-language)):not(:disabled, [aria-disabled=true]):hover {
+  background-color: var(--action-hover, #1c50960d);
+}
+html [data-action]:is(:disabled, [aria-disabled=true]) { opacity: .58; cursor: default; }
+html [data-action][aria-busy=true] { cursor: progress; }
+html :is([data-action]:not([data-action="primary"], [data-action="destructive"]), .ant-btn-default,
+  .ant-modal-close, .ant-drawer-close, .ant-alert-close-icon, .ant-input-clear-icon, .ant-select-clear,
+  .ant-pagination-item-link, [data-part="menu"], [data-part="sort"], [data-part="date"]):not(:disabled, [aria-disabled=true]):active {
+  opacity: .88;
+  transition-duration: 0s;
+}
+html :is([data-action="inline"], [data-action="icon"], [data-action="direction"], .workspace-language):not(:disabled):active {
+  color: #0a326d;
+}
+html :is([data-action="primary"], .ant-btn-primary):not(:disabled, [aria-disabled=true], .ant-btn-disabled, .ant-btn-loading):is(:active, [data-pressed]) {
+  --lg-rim-shine: 0;
+  --lg-lens-shine: 0;
+  background-color: var(--action-pressed) !important;
+  box-shadow: var(--action-inset) !important;
+  transition-duration: 45ms;
+}
+html :is([data-action="destructive"], .ant-btn-dangerous, .ant-btn-color-dangerous):not(:disabled):active {
+  background-color: var(--action-pressed) !important;
+  box-shadow: none !important;
+}
+html :is([data-action], [data-part], .ant-btn, .ant-modal-close, .ant-drawer-close, .ant-pagination-item-link):focus-visible {
+  outline: 2px solid #2852a2;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html :is([data-action], [data-part], .ant-btn, .ant-modal-close, .ant-drawer-close) { transition: none !important; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html :is([data-action="primary"], .ant-btn-primary) { background-color: var(--action-bg); }
+}
+@media (forced-colors: active) {
+  html :is([data-action], .ant-btn) { outline: 1px solid ButtonText; box-shadow: none; }
+  html :is([data-action], .ant-btn):active { outline: 2px solid Highlight; }
+}

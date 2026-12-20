@@ -1,5 +1,6 @@
+import { Action, WidgetButton } from '../../app/Action.tsx'
 import { RollingNumber, RollingText } from '../../app/RollingNumber.tsx'
-import { Button, Select } from 'antd'
+import { Select } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { activityHref, getActivity, type ActivityItem, type OverviewActivity } from '../../api/overview.ts'
@@ -145,7 +146,7 @@ export function OverviewPage() {
       {failed && (
         <p className="field-error" role="alert">
           {t('overview.loadFailed')}{' '}
-          <Button size="small" onClick={() => setAttempt((count) => count + 1)}>{t('common.retry')}</Button>
+          <Action intent="utility" size="small" onClick={() => setAttempt((count) => count + 1)}>{t('common.retry')}</Action>
         </p>
       )}
       <div className="calendar-card">
@@ -157,26 +158,34 @@ export function OverviewPage() {
         }}>
           <div className="calendar-bar">
             <h2>
-              <button type="button" ref={monthButton} className="calendar-title" aria-expanded={!!picker}
+              <WidgetButton part="date" ref={monthButton} className="calendar-title" aria-expanded={!!picker}
                 onClick={() => {
                   if (!picker) setYear(month.getFullYear())
                   setPicker(picker === 'months' ? 'years' : 'months')
-                }}>{title}<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></button>
+                }}>{title}<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg></WidgetButton>
             </h2>
             <div className="calendar-nav">
-              <button type="button" className="ghost" onClick={() => choose(new Date(today.getFullYear(), today.getMonth(), today.getDate()), false)}>{t('overview.today')}</button>
-              <button type="button" className="ghost icon" aria-label={t(picker === 'years' ? 'overview.prevYears' : picker ? 'overview.prevYear' : 'overview.prevMonth')} onClick={() => shift(-1)}>
+              <Action intent="utility" size="small" onClick={() => choose(new Date(today.getFullYear(), today.getMonth(), today.getDate()), false)}>{t('overview.today')}</Action>
+              <Action intent="direction" size="small" className="icon" aria-label={t(picker === 'years' ? 'overview.prevYears' : picker ? 'overview.prevYear' : 'overview.prevMonth')} onClick={() => shift(-1)}>
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="m15 6-6 6 6 6" /></svg>
-              </button>
-              <button type="button" className="ghost icon" aria-label={t(picker === 'years' ? 'overview.nextYears' : picker ? 'overview.nextYear' : 'overview.nextMonth')} onClick={() => shift(1)}>
+              </Action>
+              <Action intent="direction" size="small" className="icon" aria-label={t(picker === 'years' ? 'overview.nextYears' : picker ? 'overview.nextYear' : 'overview.nextMonth')} onClick={() => shift(1)}>
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="m9 6 6 6-6 6" /></svg>
-              </button>
+              </Action>
             </div>
           </div>
-          {picker ? <div className="calendar-picker">
+          {picker ? <div className="calendar-picker" onKeyDown={event => {
+            const buttons = Array.from(event.currentTarget.querySelectorAll('button'))
+            const index = buttons.findIndex(button => button === event.target)
+            const next = { ArrowUp: index - 3, ArrowDown: index + 3, ArrowLeft: index - 1,
+              ArrowRight: index + 1, Home: 0, End: buttons.length - 1 }[event.key]
+            if (next === undefined || index < 0) return
+            event.preventDefault()
+            buttons[next]?.focus()
+          }}>
             {Array.from({ length: 12 }, (_, index) => {
               const date = new Date(year, index, 1)
-              return <button type="button" key={index}
+              return <WidgetButton part="date" key={index}
                 aria-pressed={picker === 'years' ? year === firstYear + index : sameMonth(date, month)}
                 onClick={() => {
                   if (picker === 'years') {
@@ -184,7 +193,7 @@ export function OverviewPage() {
                     setPicker('months')
                   } else chooseMonth(date)
                   monthButton.current?.focus()
-                }}>{picker === 'years' ? firstYear + index : shortMonth.format(date)}</button>
+                }}>{picker === 'years' ? firstYear + index : shortMonth.format(date)}</WidgetButton>
             })}
           </div> : <Calendar month={month} selected={selected} today={today} days={days} focusSelected={focusSelected} onSelect={choose} />}
           <ul className="calendar-legend">
@@ -221,18 +230,18 @@ export function OverviewPage() {
               ))}
             </ul>
           )}
-          {dayItems.length > 3 && <button type="button" className="overview-more glass-button" aria-expanded={expanded}
+          {dayItems.length > 3 && <WidgetButton part="disclosure" className="overview-more" aria-expanded={expanded}
             onClick={() => setExpandedActivity(expanded ? undefined : selectedKey)}>
             {expanded ? t('overview.showLess') : t('overview.showAll', { count: dayItems.length })}
-          </button>}
+          </WidgetButton>}
         </section>
       </div>
       <section className="project-cards" role="region" aria-label={t('overview.projects')}>
         <div className="files-actions">
           <h2>{t('overview.projects')} <small><RollingNumber value={projects.length} /></small></h2>
-          <Button onClick={() => setDialog(projectCreateDialog(createProject, (project) => { void navigate(`/experiments/${project.id}`) }))}>
+          <Action intent="primary" onClick={() => setDialog(projectCreateDialog(createProject, (project) => { void navigate(`/experiments/${project.id}`) }))}>
             {t('catalog.newVehicle')}
-          </Button>
+          </Action>
         </div>
         <ul>
           {projects.map((project) => (

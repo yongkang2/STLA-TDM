@@ -1,11 +1,12 @@
-import { Switch } from 'antd'
+import { Action, WidgetButton } from '../../app/Action.tsx'
+import { PreferenceSwitch } from '../../app/Choices.tsx'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { getComputer, openDataLocation, type ComputerDetails } from '../../api/computer.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import { LayerModal } from '../../app/Layers.tsx'
 import { Spring1D, springPresets } from '../../app/spring.ts'
-import { tipText } from '../../app/InlineTip.tsx'
+import { tipText } from '../../app/tipText.ts'
 import {
   clearRecentSearches, setNotificationsEnabled, showAllTips, tipIds,
   useNotificationsEnabled, useReadTips, useRecentSearches,
@@ -23,6 +24,14 @@ const paneTitle: Record<SettingsPane, MessageKey> = {
   tips: 'settings.pane.tips',
   computer: 'settings.pane.computer',
   recycle: 'settings.pane.recycle',
+}
+
+const paneIcons: Record<SettingsPane, string> = {
+  shared: 'M3 14 6 5h12l3 9v5H3zM3 14h18m-4 2.5h1',
+  notifications: 'M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM10 20q2 2 4 0',
+  tips: 'M9 16C9 13 5 13 5 9a7 7 0 1 1 14 0c0 4-4 4-4 7zM9 19h6m-5 3h4',
+  computer: 'M3 4h18v13H3zM12 17v3m-4 0h8',
+  recycle: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
 }
 
 function NotificationsPane() {
@@ -49,7 +58,7 @@ function NotificationsPane() {
           <p id={labelId} className="setting-label">{t('settings.notifications.switch')}</p>
           <p className="setting-help">{t('settings.notifications.help')}</p>
         </div>
-        <Switch checked={enabled} aria-labelledby={labelId} onChange={(on) => void change(on)} />
+        <PreferenceSwitch labelledBy={labelId} checked={enabled} onChange={change} />
       </div>
       {denied && <p role="alert" className="setting-denied">{t('settings.notifications.denied')}</p>}
     </>
@@ -73,7 +82,7 @@ function TipsPane() {
         ))}
       </ul>
       <div className="pane-actions">
-        <button type="button" className="glass-button" disabled={read.length === 0} onClick={showAllTips}>{t('settings.tips.showAll')}</button>
+        <Action intent="utility" disabled={read.length === 0} onClick={showAllTips}>{t('settings.tips.showAll')}</Action>
       </div>
     </>
   )
@@ -101,14 +110,14 @@ function ComputerPane() {
         <dt>{t('settings.computer.version')}</dt><dd>{details?.version ?? '…'}</dd>
       </dl>
       <div className="layer-actions pane-actions">
-        <button type="button" className="glass-button" disabled={recent.length === 0}
+        <Action intent="utility" disabled={recent.length === 0}
           onClick={() => { clearRecentSearches(); setCleared(true) }}>
           {t('settings.computer.clearSearches')}
-        </button>
-        <button type="button" className="glass-button"
+        </Action>
+        <Action intent="utility"
           onClick={() => { setFailure(undefined); openDataLocation().catch((error: unknown) => setFailure(errorMessageKey(error))) }}>
           {t('settings.computer.openData')}
-        </button>
+        </Action>
       </div>
       {cleared && recent.length === 0 && <p role="status" className="setting-help">{t('settings.computer.searchesCleared')}</p>}
       {failure && <p role="alert" className="team-error">{t(failure)}</p>}
@@ -150,32 +159,30 @@ export function SettingsDialog({ open, pane, onPane, onClose, isAdmin }: {
     if (!list || !hl) return
     const active = list.querySelector<HTMLElement>('[aria-selected="true"]')
     if (!active) return
-    const listRect = list.getBoundingClientRect()
-    const box = active.getBoundingClientRect()
-    if (box.width === 0 || box.height === 0) return
-    const nextX = box.left - listRect.left
-    const nextY = box.top - listRect.top
-    hl.style.width = `${box.width}px`
-    hl.style.height = `${box.height}px`
-    hl.style.opacity = '1'
-
-    let curX = nextX
-    let curY = nextY
-    const apply = () => { hl.style.transform = `translate3d(${curX.toFixed(1)}px, ${curY.toFixed(1)}px, 0)` }
-
-    if (!springY.current) springY.current = new Spring1D(nextY, { ...springPresets.criticalNav, precision: 0.1 })
-    if (!springX.current) springX.current = new Spring1D(nextX, { ...springPresets.criticalNav, precision: 0.1 })
-    springX.current.onUpdate((v) => { curX = v; apply() })
-    springY.current.onUpdate((v) => { curY = v; apply() })
-
-    if (!initialized.current) {
+    // Layout coordinates exclude the dialog's entrance scale. Tabs wrap on narrow displays.
+    const x = springX.current ??= new Spring1D(0, { ...springPresets.criticalNav, precision: 0.1 })
+    const y = springY.current ??= new Spring1D(0, { ...springPresets.criticalNav, precision: 0.1 })
+    const apply = () => { hl.style.transform = `translate3d(${x.value}px, ${y.value}px, 0)` }
+    x.onUpdate(apply)
+    y.onUpdate(apply)
+    const align = (animate: boolean) => {
+      if (!active.offsetWidth || !active.offsetHeight) return
+      hl.style.width = `${active.offsetWidth}px`
+      hl.style.height = `${active.offsetHeight}px`
+      hl.style.opacity = '1'
+      const method = animate && initialized.current ? 'setTarget' : 'setImmediate'
+      x[method](active.offsetLeft)
+      y[method](active.offsetTop)
       initialized.current = true
-      springX.current.setImmediate(nextX)
-      springY.current.setImmediate(nextY)
-    } else {
-      springX.current.setTarget(nextX)
-      springY.current.setTarget(nextY)
     }
+    align(true)
+    const resize = new ResizeObserver(() => {
+      if (x.target !== active.offsetLeft || y.target !== active.offsetTop ||
+          hl.offsetWidth !== active.offsetWidth || hl.offsetHeight !== active.offsetHeight) align(false)
+    })
+    resize.observe(list)
+    list.querySelectorAll('[role="tab"]').forEach(tab => resize.observe(tab))
+    return () => resize.disconnect()
   }, [open, current])
 
   return (
@@ -183,11 +190,22 @@ export function SettingsDialog({ open, pane, onPane, onClose, isAdmin }: {
       <div className="settings-layout">
         <div ref={listRef} role="tablist" aria-orientation="vertical" aria-label={t('settings.panes')} className="settings-panes">
           <span ref={highlightRef} className="settings-pane-highlight" aria-hidden="true" />
-          {panes.map((id) => (
-            <button key={id} type="button" role="tab" id={`settings-tab-${id}`} aria-selected={id === current}
+          {panes.map((id, index) => (
+            <WidgetButton part="tab" key={id} role="tab" id={`settings-tab-${id}`} aria-selected={id === current}
+              tabIndex={id === current ? 0 : -1}
+              onKeyDown={event => {
+                const next = { ArrowDown: index + 1, ArrowRight: index + 1, ArrowUp: index - 1,
+                  ArrowLeft: index - 1, Home: 0, End: panes.length - 1 }[event.key]
+                if (next === undefined) return
+                event.preventDefault()
+                const target = panes[(next + panes.length) % panes.length]!
+                document.getElementById('settings-tab-' + target)?.focus()
+                onPane(target)
+              }}
               aria-controls="settings-panel" className="settings-pane-tab" onClick={() => onPane(id)}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={paneIcons[id]}/></svg>
               {t(paneTitle[id])}
-            </button>
+            </WidgetButton>
           ))}
         </div>
         <div key={current} role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${current}`} className="settings-panel">
@@ -200,9 +218,9 @@ export function SettingsDialog({ open, pane, onPane, onClose, isAdmin }: {
             <>
               <p className="setting-help">{t('settings.recycle.help')}</p>
               <div className="pane-actions">
-                <button type="button" className="glass-button glass-button-primary" onClick={() => { onClose(); void navigate('/recycle-bin') }}>
+                <Action intent="primary" onClick={() => { onClose(); void navigate('/recycle-bin') }}>
                   {t('settings.recycle.open')}
-                </button>
+                </Action>
               </div>
             </>
           )}

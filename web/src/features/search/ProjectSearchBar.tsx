@@ -1,4 +1,5 @@
-import { Button, Input, Spin, type InputRef } from 'antd'
+import { Action, WidgetButton } from '../../app/Action.tsx'
+import { Input, Spin, type InputRef } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { clearRecentSearches, rememberSearch, useRecentSearches } from '../../app/preferences.ts'
@@ -19,6 +20,7 @@ export function ProjectSearchBar({ projectId, searching = false }: { projectId: 
   const { t } = useI18n()
   const navigate = useNavigate()
   const input = useRef<InputRef>(null)
+  const suggestions = useRef<HTMLUListElement>(null)
   const location = useLocation()
   const [params] = useSearchParams()
   const onResults = location.pathname.startsWith('/search/')
@@ -78,14 +80,16 @@ export function ProjectSearchBar({ projectId, searching = false }: { projectId: 
         ref={input}
         type="search"
         role="searchbox"
+        onClick={() => setFocused(true)}
+        prefix={<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10" cy="10" r="6.75"/><path d="m15 15 5.5 5.5"/></svg>}
         value={draft}
         aria-label={t('search.label')}
         placeholder={projectName ? t('search.placeholderIn', { project: projectName }) : t('search.placeholder')}
         suffix={<>
           {searching && <span role="status" aria-label={t('common.loading')}><Spin size="small" /></span>}
-          {draft !== '' && <button type="button" className="search-clear" aria-label={t('search.clear')} onClick={clear}>
+          {draft !== '' && <Action intent="icon" className="search-clear" aria-label={t('search.clear')} onClick={clear}>
             <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>}
+          </Action>}
         </>}
         onChange={(event) => {
           setDraft(event.target.value)
@@ -100,7 +104,13 @@ export function ProjectSearchBar({ projectId, searching = false }: { projectId: 
           schedule(event.currentTarget.value)
         }}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing && !composing.current) {
+          if (event.nativeEvent.isComposing || composing.current) return
+          if (event.key === 'ArrowDown' && !draft && recent.length) {
+            event.preventDefault()
+            setFocused(true)
+            requestAnimationFrame(() => suggestions.current?.querySelector('button')?.focus())
+          }
+          if (event.key === 'Enter') {
             rememberSearch(event.currentTarget.value)
             submit(event.currentTarget.value)
           }
@@ -112,12 +122,21 @@ export function ProjectSearchBar({ projectId, searching = false }: { projectId: 
         <div className="search-recent" role="group" aria-label={t('search.recent')}>
           <div className="search-recent-head">
             <span>{t('search.recent')}</span>
-            <Button type="text" size="small" onClick={() => { clearRecentSearches(); setFocused(false) }}>{t('search.recentClear')}</Button>
+            <Action intent="inline" size="small" onClick={() => { clearRecentSearches(); input.current?.focus(); setFocused(false) }}>{t('search.recentClear')}</Action>
           </div>
-          <ul>
+          <ul ref={suggestions} onKeyDown={event => {
+            if (!['ArrowUp', 'ArrowDown', 'Escape'].includes(event.key)) return
+            event.preventDefault()
+            const options = Array.from(event.currentTarget.querySelectorAll('button'))
+            const index = options.findIndex(item => item === event.target)
+            if (event.key === 'Escape' || (index === 0 && event.key === 'ArrowUp')) {
+              input.current?.focus()
+              if (event.key === 'Escape') setFocused(false)
+            } else options[index + (event.key === 'ArrowUp' ? -1 : 1)]?.focus()
+          }}>
             {recent.map((term) => (
               <li key={term}>
-                <button type="button" onClick={() => { setDraft(term); rememberSearch(term); submit(term); setFocused(false) }}>{term}</button>
+                <WidgetButton part="option" onClick={() => { setDraft(term); rememberSearch(term); submit(term); input.current?.focus(); setFocused(false) }}>{term}</WidgetButton>
               </li>
             ))}
           </ul>

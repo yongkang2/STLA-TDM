@@ -12,7 +12,7 @@ import { TruncationTips } from './TruncationTips.tsx'
 function ThemedConfig({ children }: { children: ReactNode }) {
   const { locale } = useI18n()
   return (
-    <ConfigProvider locale={locale === 'zh-CN' ? zhCN : enUS} theme={lightAntdTheme}>
+    <ConfigProvider wave={{ disabled: true }} button={{ autoInsertSpace: false }} locale={locale === 'zh-CN' ? zhCN : enUS} theme={lightAntdTheme}>
       {children}
     </ConfigProvider>
   )

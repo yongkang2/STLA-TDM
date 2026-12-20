@@ -16,6 +16,12 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
   })
 }
 
+// Glisse checks capture on pointer-up even for a click. jsdom never captures
+// pointers. Drag and release are exercised by the real-browser tests.
+if (typeof Element !== 'undefined' && !('hasPointerCapture' in Element.prototype)) {
+  Object.defineProperty(Element.prototype, 'hasPointerCapture', { writable: true, value: () => false })
+}
+
 // Ant Design's Select, Tree, and Table measure with ResizeObserver, which jsdom also lacks.
 if (typeof window !== 'undefined' && !('ResizeObserver' in window)) {
   class ResizeObserverStub {

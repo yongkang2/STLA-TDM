@@ -1,4 +1,4 @@
-import { Button } from 'antd'
+import { Action } from '../../app/Action.tsx'
 import { useToast } from '../../app/useToast.ts'
 import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
@@ -68,7 +68,7 @@ export function RecycleBinPage() {
 
   const group = (items: RecycleBin['projects'], records: boolean) => (
     <section className="recycle-group" aria-label={t(records ? 'recycle.records' : 'recycle.projects')}>
-      <h2>{t(records ? 'recycle.records' : 'recycle.projects')}</h2>
+      <h2>{t(records ? 'recycle.records' : 'recycle.projects')} <span className="search-count">{items.length}</span></h2>
       {items.length === 0 ? <p>{t(records ? 'recycle.noRecords' : 'recycle.noProjects')}</p> : (
         <ul>
           {items.map((entry) => (
@@ -80,10 +80,10 @@ export function RecycleBinPage() {
                 </p>
                 {records && entry.projectRecycled && <p>{t('recycle.parentFirst')}</p>}
               </div>
-              <Button aria-label={t('recycle.restoreItem', { name: entry.name })} disabled={Boolean(restoring) || (records && entry.projectRecycled)}
+              <Action intent="utility" aria-label={t('recycle.restoreItem', { name: entry.name })} disabled={Boolean(restoring) || (records && entry.projectRecycled)}
                 loading={restoring === entry.id} onClick={() => void restore({
                   name: entry.name, projectId: entry.projectId, recordId: records ? entry.id : undefined, version: entry.version,
-                })}>{t('recycle.restore')}</Button>
+                })}>{t('recycle.restore')}</Action>
             </li>
           ))}
         </ul>
@@ -96,7 +96,7 @@ export function RecycleBinPage() {
       <h1 ref={heading} tabIndex={-1}>{t('nav.recycleBin')}</h1>
       {notice && <Alert role="status" showIcon type="success" title={t('recycle.restored', { name: notice })} />}
       {failure && <Alert role="alert" showIcon type="error" title={t(failure)}
-        action={<Button onClick={() => { setFailure(undefined); setAttempt((value) => value + 1) }}>{t('common.retry')}</Button>} />}
+        action={<Action intent="utility" onClick={() => { setFailure(undefined); setAttempt((value) => value + 1) }}>{t('common.retry')}</Action>} />}
       {bin ? <>{group(bin.projects, false)}{group(bin.records, true)}</> : !failure && <LoadingSkeleton />}
     </div>
   )

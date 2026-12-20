@@ -1,13 +1,14 @@
-import { Empty } from 'antd'
+import { Link } from 'react-router'
 import { useI18n } from '../i18n/useI18n.ts'
 
 export function NotFoundPage() {
   const { t } = useI18n()
 
   return (
-    <section>
+    <section className="missing-page">
       <h1>{t('page.notFound')}</h1>
-      <Empty description={t('page.notFoundBody')} />
+      <p>{t('page.notFoundBody')}</p>
+      <Link className="return-overview" to="/overview" replace>{t('nav.overview')}</Link>
     </section>
   )
 }
