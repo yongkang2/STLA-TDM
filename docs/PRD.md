@@ -1,6 +1,6 @@
 # STLA-TDM Product Requirements Document
 
-The current glass workspace builds on the navigation and storage contracts from [specification #61](https://github.com/yongkang2/STLA-TDM/issues/61), implemented as version 1.0.0. [Current status](../README.md#current-status) distinguishes implementation evidence from company acceptance.
+The current glass workspace builds on the navigation and storage contracts from [specification #61](https://github.com/yongkang2/STLA-TDM/issues/61), implemented as version 1.0.0. [Current status](DEVELOPMENT.md#current-status) distinguishes implementation evidence from company acceptance.
 
 ## Workspace replacement baseline
 

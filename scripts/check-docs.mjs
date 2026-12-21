@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = p => fs.readFileSync(p, 'utf8');
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
   e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
-const files = ['README.md', 'AGENTS.md', '.github/PULL_REQUEST_TEMPLATE.md'].map(p => path.join(root, p))
+const files = ['README.md', 'README.zh-CN.md', 'AGENTS.md', '.github/PULL_REQUEST_TEMPLATE.md'].map(p => path.join(root, p))
   .concat(walk(path.join(root, 'docs')).filter(p => p.endsWith('.md')));
 const errors = [];
 // Phase 4 batches have a separate numbering space from Glass register blocks.

@@ -1,29 +1,37 @@
 # STLA-TDM
 
-Windows test data management for calibration teams. Each engineer runs a local browser application; published records and originals live on the approved SMB share.
+**English** · [简体中文](README.zh-CN.md)
 
-The current development baseline is the approved [Glass prototype](prototype/glass/index.html) and the working application. Released versions are available in Git history. Double-click [Start.cmd](Start.cmd) to open the current source using the existing local profile. Double-click [Create-Desktop-Shortcut.cmd](Create-Desktop-Shortcut.cmd) once to add a development shortcut. See [development](docs/DEVELOPMENT.md#run-from-source) for preview and stop instructions.
+STLA-TDM helps calibration teams keep vehicle test results and original files together. Record a test on your Windows computer, then let colleagues find it by vehicle ID, test name or filename.
 
-Run relevant local checks with the pinned development tools. [GitHub CI is the authoritative complete automated acceptance gate](docs/DEVELOPMENT.md#engineering-verification) before merging; company deployment and human visual acceptance remain separate.
+## Download for Windows x64
 
-## Documentation ownership
+[Open the latest release](https://github.com/yongkang2/STLA-TDM/releases/latest) and choose **one** file under **Assets**.
 
-| Question | Owner |
-| --- | --- |
-| Features, fields, permissions, compatibility and terms | [PRD](docs/PRD.md) |
-| Appearance, navigation, interaction and routes | [UI](docs/UI.md) |
-| Confirmed Glass visual and motion decisions, one numbered row each | [Design decisions](docs/DESIGN-DECISIONS.md) |
-| Phase 3 fluidity upgrade decisions, Motion Design System and implementation spec | [Fluidity specification](docs/FLUIDITY-SPEC.md) |
-| Phase 4 plan, batch status, evidence and review gates | [Material and detail refinement](docs/MATERIAL-PLAN.md) |
-| Phase 5 inventory, shared controls and two review gates | [Shared controls](docs/COMPONENT-PLAN.md) |
-| Phase 6 desktop polish, batches and review gates | [Desktop polish](docs/POLISH-PLAN.md) |
-| Module boundaries and technical contracts | [Architecture](docs/ARCHITECTURE.md#read-by-change) |
-| Setup, contribution, issues, release and replacement procedure | [Development](docs/DEVELOPMENT.md) |
-| Verification procedures, results and environment limits | [Acceptance](docs/ACCEPTANCE.md) |
-| Daily usage | [Workspace guide](docs/guides/workspace.md) |
+| If you want to… | Download | Then |
+| --- | --- | --- |
+| Start right away | `STLA-TDM.exe` | Save it in a folder you plan to keep and double-click it. |
+| Install with a desktop shortcut | `STLA-TDM-…-win-x64.zip` | Extract the ZIP, run `Install STLA-TDM.cmd`, then open the shortcut. |
 
-Read the owner for the task. Source and tests define the implemented behavior; approved product and UI requirements define intended behavior. Resolve disagreements explicitly before editing. Use Git history for retired design and planning records.
+Both downloads open the same app in your default browser. You can skip the source code and checksum files.
 
-## Current status
+[Already using STLA-TDM? How to upgrade](docs/guides/workspace.md#upgrade-on-the-same-computer)
 
-Glass is implemented in the development branch. Company two-computer SMB, endpoint policy, effective permissions, backup/restore and full load acceptance remain pending. See [verification history](docs/ACCEPTANCE.md#verification-history).
+## Join your team
+
+1. Ask your administrator for the team's shared folder path. Check that you can open it in Windows File Explorer.
+2. Register a local account in STLA-TDM and enter the folder path when prompted.
+3. Select **Send request**. Once an administrator approves this computer, select **Check again**.
+
+If the app says there is no team, confirm the path with your administrator. Only the person setting up the team should create it.
+
+## Record your first test
+
+1. Open a project from **Overview** and choose **Test records → New record**.
+2. Enter the vehicle identifier and test name, for example `CAR-07` and `Cold start`, then save.
+3. Wait for **Saved and published to the shared drive**. If the record is saved only on this computer, colleagues can't see it yet.
+4. To share original files, open the published record, choose **Files → Add files** and wait for the upload to finish.
+
+To find the test later, open the same project and search for `CAR-07`.
+
+[Workspace guide](docs/guides/workspace.md) · [What's new in 1.0.3](docs/releases/1.0.3.md) · [1.0.2](docs/releases/1.0.2.md) · [Developer guide](docs/DEVELOPMENT.md)
