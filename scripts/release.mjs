@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createReadStream, mkdtempSync, readFileSync } from 'node:fs'
+import { createReadStream, existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -29,6 +29,29 @@ async function digest(path) {
   return hash.digest('hex')
 }
 
+export function releaseNotes(version) {
+  const file = join('docs', 'releases', version + '.md')
+  const changes = existsSync(file) ? readFileSync(file, 'utf8').trim() + '\n\n' : ''
+  const zip = 'STLA-TDM-' + version + '-win-x64.zip'
+  return changes + `## Windows x64
+
+Choose one download under **Assets**. Both open STLA-TDM in your browser.
+
+- **Run directly** — Save \`STLA-TDM.exe\` in a folder you plan to keep and double-click it.
+- **Install with a desktop shortcut** — Extract \`${zip}\` and run \`Install STLA-TDM.cmd\`.
+
+**Upgrading?** Finish transfers and end \`STLA-TDM.exe\` in Task Manager before replacing it. Closing the browser leaves the app running.
+
+## 下载与升级
+
+在 **Assets** 下任选一个文件。两种方式都会在浏览器中打开 STLA-TDM。
+
+- **直接使用** — 将 \`STLA-TDM.exe\` 保存到准备长期保留的文件夹，双击运行。
+- **安装并创建桌面快捷方式** — 解压 \`${zip}\`，双击 \`Install STLA-TDM.cmd\`。
+
+**从旧版升级时**，请等文件传输完成，在任务管理器中结束 \`STLA-TDM.exe\`，再替换旧版。只关闭浏览器，程序仍会在后台运行。`
+}
+
 export async function publish(version, env, run = gh) {
   assert.match(version, /^\d+\.\d+\.\d+$/)
   const tag = 'v' + version
@@ -47,7 +70,7 @@ export async function publish(version, env, run = gh) {
   const tags = run('api', '--paginate', 'repos/{owner}/{repo}/releases?per_page=100', '--jq', '.[].tag_name')
   assert.ok(!tags.split(/\r?\n/).includes(tag), 'Release or draft already exists')
   run('release', 'create', tag, '--draft', '--target', sha, '--title', 'STLA-TDM ' + version,
-    '--notes', 'Windows x64. Save STLA-TDM.exe in a permanent folder and double-click it, or extract the ZIP and run Install STLA-TDM.cmd to install the same executable with a desktop shortcut. The app opens in your browser. SHA-256 files are included.',
+    '--notes', releaseNotes(version),
     ...assets.map(local))
   const { databaseId } = JSON.parse(run('release', 'view', tag, '--json', 'databaseId'))
   assert.ok(Number.isSafeInteger(databaseId))

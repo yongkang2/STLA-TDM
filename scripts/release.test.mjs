@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { publish } from './release.mjs'
+import { publish, releaseNotes } from './release.mjs'
 
 test('manual releases verify main, CI and the downloaded draft before publication', async t => {
   const workflow = readFileSync(new URL('../.github/workflows/release-package.yml', import.meta.url), 'utf8')
@@ -17,6 +17,11 @@ test('manual releases verify main, CI and the downloaded draft before publicatio
     rmSync(dir, { recursive: true, force: true })
   })
   process.chdir(dir)
+  const fallback = releaseNotes('1.2.3')
+  assert.ok(fallback.includes('STLA-TDM-1.2.3-win-x64.zip'))
+  assert.ok(fallback.includes('Task Manager') && fallback.includes('任务管理器'))
+  mkdirSync('docs/releases', { recursive: true })
+  writeFileSync('docs/releases/1.2.3.md', 'New search\n\n新版搜索\n')
   mkdirSync('artifacts')
   const sha = 'a'.repeat(40)
   const env = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: sha }
@@ -31,7 +36,11 @@ test('manual releases verify main, CI and the downloaded draft before publicatio
   function fake(command, op, ...args) {
     if (command === 'release') {
       actions.push(op)
-      if (op === 'create') return assert.ok(args.includes('--draft'))
+      if (op === 'create') {
+        assert.ok(args.includes('--draft'))
+        assert.equal(args[args.indexOf('--notes') + 1], 'New search\n\n新版搜索\n\n' + fallback)
+        return
+      }
       if (op === 'view') return '{"databaseId":7}'
       if (op === 'download') {
         const target = args.at(-1)

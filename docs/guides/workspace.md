@@ -1,19 +1,40 @@
-# Use the Workspace
+# Using STLA-TDM
 
-Sign in using the existing local account and approved device. Overview opens with a month calendar, daily activity and project cards. Filter by project or open a card. Create projects from the sidebar or beside the cards. Select the month heading to jump to a month. Select the year above the months to choose another year. Use the gear for Shared drive and Recycle bin (administrators). The account menu offers Team management to administrators and Sign out to everyone. In Team management, select the search icon to filter members.
+**English** · [简体中文](workspace.zh-CN.md) · [Download and first sign-in](../../README.md)
 
-On desktop, drag the sidebar's right edge or focus it and use Left and Right to resize. Collapse the sidebar to an icon rail and use its Projects button to open the project list. Drag a project row or focus its link and use Alt+Up or Alt+Down to change the order. The browser remembers your order for the signed-in local account. On narrow screens, open navigation from the toolbar and press Escape or select a destination to close it.
+## Find a test and download its files
 
-When creating a project, add an optional description and choose an icon. The project list, Overview cards and project header use the selected icon. Online administrators can update the name, description and icon from Edit project in the Project actions menu. If another administrator changed the project while you were editing, reopen the dialog to review the current values before saving again.
+1. Open the project from **Overview**. Search by vehicle identifier, test name or filename. Press **Esc** to return to the project.
+2. Open the record. Select one attachment to download the original, or several to download a ZIP. **Record history** shows published changes. The person who submitted the test can change its validity.
+3. To browse by date, open **Test records**. The newest tests come first, including records marked invalid. Click the date heading to reverse the order. Drag a column divider to resize it or double-click to reset it.
 
-Inside a project, switch between Test records and Project files. Search the project for vehicle identifier, test name or file name; clear or Escape returns to the active view.
+## Where should I put a file?
 
-Test records initially show all validity states, newest test date first. Select the date heading to reverse the order. Drag column dividers to resize and double-click to restore the default.
+- **Files from a test** belong with the record. Choose **Test records → New record**, enter the vehicle identifier and test name, then save. Once published, open the record and choose **Files → Add files**. You can also find originals under **Test data** in **Project files**, unless someone moved them or renamed the folder.
+- **Files for the whole project**, such as a test plan, go in **Project files**. Open a folder and select **Add files**, or drag files from File Explorer into the right pane. If the project has no folders, create one first, then add the files.
 
-Choose New record, enter vehicle identifier and test name, and save. Other fields and files are optional. The record drawer provides details, edit, submitter-owned validity, uploads and a History tab. Select one attachment to download the original or several to download a ZIP. Saved-on-this-computer feedback means colleagues cannot see the change until publication.
+Press **Space** on a file row to select it. Use the row menu to download or move a published file. Moving it changes where it appears in the app. The original stays in place on the shared drive. You can still read and download files in archived projects.
 
-In Project files, use the left toolbar to create or rename folders. On narrow screens, open it with Folders. Creating a folder opens it immediately. The right pane shows the chosen folder's path and files. Choose Add files or drag from Windows Explorer into the right pane to upload to that folder. In a fresh project, Add files or a drop opens New folder. Create a folder, then add or drop your items into it. Once folders exist, use Add files from the summary to choose a destination. Move or download a published item from its row menu. Press Space on a focused file row to toggle selection. Record originals link back to their registration. Unplaced originals appear in Test data even after that folder is renamed. Archived projects remain readable and downloadable.
+## Why can't my colleague see my test?
 
-See [1.0.0 release notes](../PRD.md#retired-ui-and-retained-contracts) for removed UI and replacements. Company two-computer/SMB acceptance remains separate from local verification.
+Check the message on the record. If it was saved only on this computer, open **Settings → Shared drive** and check the connection. STLA-TDM retries automatically when the connection returns or another writer finishes. While disconnected, you can search locally saved records, but file search needs the shared drive.
 
-Online administrators can recycle projects and published records and restore them from Settings. Restore a project before its independently recycled records.
+If the record is visible but an attachment is missing, check that its upload has finished.
+
+## Organize your projects
+
+- Create a project from the sidebar or **Overview**. Choose an icon and optionally add a description. To browse activity, select the month heading, then the year if needed.
+- Drag a project or focus it and press **Alt + ↑ / ↓** to reorder it. Your browser remembers the order for your account. Drag the sidebar edge or focus it and use **← / →** to resize it.
+- With the sidebar collapsed, select **Projects**. On a narrow screen, open navigation from the toolbar and press **Esc** to close it.
+
+## Team administrators
+
+- Open the account menu and choose **Team management → Join requests** to review a new computer. Use the search icon to find a member.
+- While connected, choose **Project actions → Edit project** to change its name, description or icon. If someone else saved changes first, reopen the dialog and review them.
+- You can send projects and published records to the recycle bin. To restore both, open **Settings → Recycle bin** and restore the project before any records deleted separately.
+
+## Upgrade on the same computer
+
+1. Finish transfers. Closing the browser leaves STLA-TDM running. End `STLA-TDM.exe` in Windows Task Manager. For older versions with a command window, close that window.
+2. [Download the new version](https://github.com/yongkang2/STLA-TDM/releases/latest). Replace the old EXE in its folder or extract the ZIP and run `Install STLA-TDM.cmd` again.
+3. Open the new version under the same Windows account. It reuses your account, device approval data, drafts and language preference. Original files stay on the shared drive.

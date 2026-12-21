@@ -1,17 +1,39 @@
 # STLA-TDM Contribution Guide
 
-This guide applies to the repository and all subdirectories. Read the [project entry and task map](../README.md) after this guide, then follow the relevant product, module, operation, or UI links. The root `AGENTS.md` gives agent-specific task triggers.
+This guide applies to the repository and all subdirectories. Read the [task map](#documentation-ownership) after this guide, then follow the relevant product, module, operation, or UI links. The root `AGENTS.md` gives agent-specific task triggers.
+
+## Documentation ownership
+
+| Question | Owner |
+| --- | --- |
+| Features, fields, permissions, compatibility and terms | [PRD](PRD.md) |
+| Appearance, navigation, interaction and routes | [UI](UI.md) |
+| Confirmed Glass visual and motion decisions, one numbered row each | [Design decisions](DESIGN-DECISIONS.md) |
+| Phase 3 fluidity upgrade decisions, Motion Design System and implementation spec | [Fluidity specification](FLUIDITY-SPEC.md) |
+| Phase 4 plan, batch status, evidence and review gates | [Material and detail refinement](MATERIAL-PLAN.md) |
+| Phase 5 inventory, shared controls and two review gates | [Shared controls](COMPONENT-PLAN.md) |
+| Phase 6 desktop polish, batches and review gates | [Desktop polish](POLISH-PLAN.md) |
+| Module boundaries and technical contracts | [Architecture](ARCHITECTURE.md#read-by-change) |
+| Setup, contribution, issues, release and replacement procedure | [Development](DEVELOPMENT.md) |
+| Verification procedures, results and environment limits | [Acceptance](ACCEPTANCE.md) |
+| Daily usage | [Workspace guide](guides/workspace.md) |
+
+Read the owner for the task. Source and tests define the implemented behavior; approved product and UI requirements define intended behavior. Resolve disagreements explicitly before editing. Use Git history for retired design and planning records.
+
+## Current status
+
+Company two-computer SMB, endpoint policy, effective permissions, backup/restore and full load acceptance remain pending. See [verification history](ACCEPTANCE.md#verification-history).
 
 ## Language Conventions
 
-English comes first for everything in the repository and on GitHub. This applies to both collaborators and their agents.
+Use English for engineering work. Provide English and Simplified Chinese versions of the README, workspace guide and release notes.
 
 | Item | Rule | Example |
 | --- | --- | --- |
 | Branch names | English, lowercase, hyphen-separated, with a type prefix such as `feature/`, `fix/`, or `docs/`. | `feature/language-switch` |
 | Commit messages | English subject in the imperative mood that says what changed. Add the reason in the body when it is not obvious. | `docs: add language conventions` |
 | Pull requests | Use an English title and body, following the [PR template](../.github/PULL_REQUEST_TEMPLATE.md). Format titles as `type(scope): imperative summary`; omit the scope when unnecessary. Common types are `feat`, `fix`, `docs`, `chore`, `test`, and `refactor`. Review comments are in English by default. | `feat(ui): add UI language switch` |
-| Documentation | Write and update all documents in English. A short Chinese gloss in parentheses is fine where it prevents ambiguity, for example a literal UI label or a company-specific term. | `Sign in (登录)` |
+| Documentation | Keep user instructions in both languages aligned with the labels in the app. Write technical documentation in English. | `Sign in (登录)` |
 | Code | Identifiers, comments, log messages, and error codes are in English. | `recordNotFound` |
 
 The application is bilingual (`zh-CN` and `en-US`); [copy tests](../web/src/i18n/copy.test.ts) enforce locale key and placeholder parity. User data such as record names, VINs, file names, and comments is never translated. [Language switch requirement](PRD.md#2-core-features) · [Frontend conventions](ARCHITECTURE.md#frontend-development)
@@ -57,11 +79,11 @@ The user's explicit request for the current task takes precedence. Before delive
 
 | Document | Changes to keep in sync |
 | --- | --- |
-| [Project entry](../README.md) and [guides](#run-and-release) | Keep current scope and verification limits in the entry; update operational steps in the owning guide when running, configuration, release, or upgrade methods change. |
+| [Project entry](../README.md) and [guides](#run-and-release) | Keep the README focused on getting started and record verification limits under Current status; update operational steps in the owning guide when running, configuration, release, or upgrade methods change. |
 | [PRD](PRD.md) and [acceptance](ACCEPTANCE.md) | Update requirements, user flows, fields, and permissions in the PRD; keep procedures and pass criteria in acceptance. Performance cases specify load and measurement. |
 | [Architecture map](ARCHITECTURE.md) and [module references](ARCHITECTURE.md#read-by-change) | Update the affected technical contract and reasons. Change the map only when module responsibilities or reading routes change. |
 | [UX contract](UI.md#interaction-contract) and [visual specification](UI.md) | Keep interaction behavior and visual decisions at their respective source. |
-| `AGENTS.md` and [ownership map](../README.md#documentation-ownership) | When documents move or split, update triggers, navigation, and every affected relative path/heading link; preserve acceptance IDs. |
+| `AGENTS.md` and [ownership map](#documentation-ownership) | When documents move or split, update triggers, navigation, and every affected relative path/heading link; preserve acceptance IDs. |
 
 Before delivery, run `node scripts/check-docs.mjs` from the repository root. CI runs the same check for local Markdown links, heading anchors, and acceptance IDs. Check affected commands, paths, configuration keys, and feature status manually. Distinguish designed, implemented, and accepted, update status with actual verification results, and note the verification environment, such as a local Windows machine, a simulated shared folder, or the company SMB share. When several documents are involved, check that conventions and links are consistent.
 
@@ -132,6 +154,8 @@ GitHub Releases offers two downloads, each with a `.sha256` file:
 - `STLA-TDM.exe`: verify the hash, save the executable in a permanent local folder, and double-click it.
 - `STLA-TDM-<version>-win-x64.zip`: contains the same `STLA-TDM.exe`, `Install STLA-TDM.cmd`, and `install-desktop.ps1`. Extract it and either double-click `Install STLA-TDM.cmd`, which installs the executable for the current Windows user as described above (without building) so the extracted folder can be deleted, or keep the folder and double-click `STLA-TDM.exe` directly.
 
+When bumping the version, add a short bilingual summary in `docs/releases/X.Y.Z.md` and link it from both READMEs. Follow [1.0.3](releases/1.0.3.md). Describe what users can do differently and any action they need to take. The release script adds download and upgrade instructions automatically. Without a matching file, it publishes only those instructions.
+
 After explicit release authorization, run **Release package** on the latest `main` after its push CI completes. The workflow checks the commit and all three required jobs, rejects existing tags and releases, and compares the downloaded draft assets with the local files using SHA-256. It checks main and CI again before publishing and verifies the published tag. Never replace a published asset or move its tag. Advance the version for changed binaries. If a run stops after creating a draft, inspect the draft and tag before deciding how to recover. A failed post-publication check requires investigation of the live release.
 
 After the new package is available at the team's approved distribution location, the release maintainer updates `<shared-folder>\.stla-tdm\latest-version.txt` with the exact `X.Y.Z` value from `Directory.Build.props`. This marker makes connected clients show the update notice; the release workflow does not write it. If a release is withdrawn, change the marker to the latest package that is still available, or remove it if no update should be advertised.
@@ -143,8 +167,8 @@ Run `.\scripts\publish.ps1` from the repository root with the .NET 10 SDK and No
 ## Start and upgrade the installed application
 
 1. On the company network, access the team shared folder confirmed by IT with your own Windows account. Double-click `STLA-TDM.exe` from its permanent local folder. It opens the default browser and creates or updates the **STLA-TDM** desktop shortcut when Windows permits it. If the shortcut is missing, right-click the executable and use **Send to → Desktop (create shortcut)**.
-2. Open the local address shown by the launcher in a browser. Register a local account the first time, choose the team shared folder, and submit a device request. After an administrator approves it, you can enter the workspace. On a regular computer you can check "Remember login".
-3. Open a project from Overview. In its ledger, register an entry with vehicle identifier and test name; other fields are optional. Once sync succeeds, another approved computer should find the record by VIN. When you need to add files, select the original files or folders.
+2. Register a local account the first time, choose the team shared folder, and submit a device request. After an administrator approves it, you can enter the workspace. On a regular computer you can check "Remember login".
+3. Open a project from Overview. Choose **Test records → New record**, enter the vehicle identifier and test name, then save. Once sync succeeds, another approved computer should find the record by VIN. When you need to add files, select the original files or folders.
 
 Before go-live, verify access permissions, browser folder upload, concurrent submissions, and takeover after disconnection on actual company computers and a test share. After an administrator changes a display name, the original shared path still works. Historical withdrawals retain their existing download restriction and original-file retention. [Deployment prerequisites](architecture/identity.md#company-shared-drive-permissions-and-deployment-prerequisites) · [Acceptance criteria](PRD.md#7-first-release-acceptance-criteria)
 
