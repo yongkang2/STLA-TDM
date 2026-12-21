@@ -6,9 +6,13 @@ on:
 
 permissions:
   contents: write
+  actions: read
+
+concurrency: release-package
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,15 +34,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
-          $tag = "v$version"
-          $zip = "artifacts/STLA-TDM-$version-win-x64.zip"
-          $exe = "artifacts/STLA-TDM.exe"
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "STLA-TDM $version" --target $env:GITHUB_SHA `
-              --notes "Windows x64. Either download STLA-TDM.exe, keep it in a permanent local folder, and double-click it; or extract the ZIP and double-click 'Install STLA-TDM.cmd', which installs the same executable for the current user and puts the STLA-TDM icon on the desktop. The program opens in your browser. SHA-256 files are included. 直接下载 STLA-TDM.exe 保存到固定的本机文件夹后双击启动；或解压 ZIP 后双击 'Install STLA-TDM.cmd'，它会为当前用户安装同一个 EXE 并在桌面生成 STLA-TDM 图标。程序在浏览器中打开。"
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          gh release upload $tag $exe "$exe.sha256" $zip "$zip.sha256" --clobber
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Write-Host "Published $tag : https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag"
+          node scripts/release.mjs $version
