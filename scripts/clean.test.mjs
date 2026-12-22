@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
 test('cleanup only removes old compiler output in the chosen group', { skip: process.platform !== 'win32' }, t => {
-  const root = mkdtempSync(join(tmpdir(), 'tdm-clean-test-'))
+  const root = mkdtempSync(join(realpathSync.native(tmpdir()), 'tdm-clean-test-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   mkdirSync(join(root, 'scripts'))
   const script = join(root, 'scripts', 'clean.ps1')
