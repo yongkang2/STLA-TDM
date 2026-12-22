@@ -10,7 +10,7 @@ Start with the row for the change. Follow additional links only for affected con
 | Code, storage, sync, API or tests | [Module map](ARCHITECTURE.md#read-by-change) · [Test coverage](ARCHITECTURE.md#regression-trace) |
 | UI, motion or navigation | [Design authority](UI.md#approved-design-direction) · [Interaction](UI.md#interaction-contract) · [Routes](UI.md#canonical-ui-map) · [Interface replacement](#replacing-an-interface) |
 | Verification | [Local checks and CI](#engineering-verification) · [Acceptance cases](ACCEPTANCE.md#7-first-release-acceptance-criteria) · [Browser](#workspace-regression-check) · [Load](guides/load-simulation.md) |
-| Run, package or release | [Run and release](#run-and-release) · [Versioning](#product-versioning) · [Workspace guide](guides/workspace.md) |
+| Run, package or release | [Run and release](#run-and-release) · [Cleanup](#generated-files-and-cleanup) · [Versioning](#product-versioning) · [Workspace guide](guides/workspace.md) |
 | Contribute | [Language](#language-conventions) · [Workflow](#github-workflow) · [Documentation](#ship-documentation-with-project-changes) · [Issues](#issue-tracker) |
 
 ## Current status
@@ -74,19 +74,19 @@ Run `node scripts/check-docs.mjs` from the root. Check changed commands, paths, 
 
 ## Engineering verification
 
-Run `node scripts/feature-map.mjs AC04 AC11` from the repository root to list related test commands and manual checks. The [feature map](../scripts/feature-map.json) links acceptance IDs to API methods and browser suites. CI compares these references with the current TRX and Playwright JSON reports. Mapped tests provide partial evidence for each workflow. Manual checks stay open until separately recorded.
+Run `node scripts/checks/feature-map.mjs AC04 AC11` from the repository root to list related test commands and manual checks. The [feature map](../scripts/checks/feature-map.json) links acceptance IDs to API methods and browser suites. CI compares these references with the current TRX and Playwright JSON reports. Mapped tests provide partial evidence for each workflow. Manual checks stay open until separately recorded.
 
-After editing server error codes, run `node scripts/error-codes.mjs` and update both locale files. The documentation check rejects stale generated codes.
+After editing server error codes, run `node scripts/checks/error-codes.mjs` and update both locale files. The documentation check rejects stale generated codes.
 
 The repository pins Node in [the version file](../.node-version) and the .NET SDK feature band in [global.json](../global.json). CI and release setup use these files. Before building or testing the application, check the environment with
 
-    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-environment.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/checks/check-environment.ps1
 
 Run relevant checks locally. For a full Windows run or CI diagnosis, use
 
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -InstallDependencies
 
-Omit `-InstallDependencies` when dependencies are ready. Incomplete stages return nonzero. Package output stays under ignored `artifacts/verify-*`. Keep unique failure evidence. Diagnose failures and repeat affected checks after a fix. Record environment blocks and defer only the blocked automation to CI. Never weaken assertions to get a pass.
+Omit `-InstallDependencies` when dependencies are ready. Incomplete stages return nonzero. Package output stays under ignored `artifacts/acceptance/verify-*`. Keep unique failure evidence. Diagnose failures and repeat affected checks after a fix. Record environment blocks and defer only the blocked automation to CI. Never weaken assertions to get a pass.
 
 [GitHub CI](../.github/workflows/ci.yml) is the full automated gate. On the latest PR head, verify that build, package and load-smoke all passed. Missing, skipped, cancelled or failed jobs leave acceptance open. Separate [company checks](#current-status) and developer acceptance still apply.
 
@@ -96,27 +96,47 @@ Omit `-InstallDependencies` when dependencies are ready. Incomplete stages retur
 
 ### Disposable test data
 
-For local synthetic data, run [scripts/seed-local-demo.ps1](../scripts/seed-local-demo.ps1) with -Scenario Empty or -Scenario Standard (default); add -FromSource for a source build, otherwise it uses the installed executable. The root is unique by default; stop the printed process before deleting only that synthetic root. Use the [load harness](guides/load-simulation.md) for stress scenarios. Never point tests at business profiles or company shares.
+For local synthetic data, run [scripts/test/seed-local-demo.ps1](../scripts/test/seed-local-demo.ps1) with -Scenario Empty or -Scenario Standard (default); add -FromSource for a source build, otherwise it uses the installed executable. The root is unique by default; stop the printed process before deleting only that synthetic root. Use the [load harness](guides/load-simulation.md) for stress scenarios. Never point tests at business profiles or company shares.
 
 For a multi-project local data set, choose `-Scenario MultiProject` or `-Scenario MultiProjectLarge` with a free port and a new root. These seed 12 projects with 30 registrations and 90 published files each, or 24 projects with 50 registrations and 250 published files each. Each registration receives an original. The generated `manifest.json` records completed projects, item counts and bytes. This local fixture provides small synthetic files and one 1 MiB file; representative large originals, nested directories and simultaneous client activity require separate load runs. The script prints the service PID and disposable root for cleanup.
 
-With the synthetic service running, use `node scripts/measure-multi-project.cjs http://127.0.0.1:PORT ROOT` to verify counts and download hashes and record sequential Edge timings in `ROOT/measure-report.json`. This browser sample complements the concurrent load harness.
+With the synthetic service running, use `node scripts/test/measure-multi-project.cjs http://127.0.0.1:PORT ROOT` to verify counts and download hashes and record sequential Edge timings in `ROOT/measure-report.json`. This browser sample complements the concurrent load harness.
 
-For a cross-client check, start the same source service with a second, new profile on another loopback port. Run `node scripts/measure-multi-client.cjs PRIMARY_URL PEER_URL ROOT`. It registers and approves a synthetic peer, checks a registration and its retry while an 8 MiB upload is in progress, and verifies the downloaded bytes. It also injects a folder read failure and checks that other files stay visible and retry targets the failed folder. It adds a registration, an upload and an empty folder to the first project. Run the read-only benchmark before this check or regenerate the fixture to restore the original counts.
+For a cross-client check, start the same source service with a second, new profile on another loopback port. Run `node scripts/test/measure-multi-client.cjs PRIMARY_URL PEER_URL ROOT`. It registers and approves a synthetic peer, checks a registration and its retry while an 8 MiB upload is in progress, and verifies the downloaded bytes. It also injects a folder read failure and checks that other files stay visible and retry targets the failed folder. It adds a registration, an upload and an empty folder to the first project. Run the read-only benchmark before this check or regenerate the fixture to restore the original counts.
+
+## Generated files and cleanup
+
+Use [scripts/clean.ps1](../scripts/clean.ps1) from the repository root. The default lists compiler caches older than seven days. Select `-Group Preview`, `Package` or `Verification` and change the minimum age with `-Days`. Stop running builds and previews before applying the same selection with `-Apply`.
+
+~~~powershell
+.\scripts\clean.ps1 -Group Package
+.\scripts\clean.ps1 -Group Package -Apply
+~~~
+
+| Location | Contents |
+| --- | --- |
+| `artifacts/build/preview/<key>` | Reusable preview compiler output per checkout and profile |
+| `artifacts/preview/` | Source launcher logs and generated component lab pages |
+| `artifacts/acceptance/` | Verification packages, API results and load reports |
+| `artifacts/release/` | EXE, installer ZIP, checksums and packaging cache |
+
+Only preview compiler folders and the `.build` caches in release and verifier outputs qualify. Profiles, shared folders, reports, archives, packages and dependencies stay outside the cleanup list. Keep disposable data roots separate from compiler output. Stop a preview with its original launcher before upgrading across a log path change.
+
+The repository keeps `scripts/check-docs.mjs`, `scripts/*.test.mjs` and `scripts/verify.ps1` as stable verification entry points. Find development launchers in `scripts/dev`, fixtures and browser checks in `scripts/test`, validation helpers in `scripts/checks` and packaging in `scripts/release`. The [agent text experiment](audits/agent-text-results.md) lives in `tools/agent-audit` and retains its separate evidence directory.
 
 ## Run from source
 
 For isolated tests, use the [disposable fixtures](#disposable-test-data) or the explicit `-ProfileDir` command below. Default launchers use the configured profile and share.
 
-Double-click `Create-Desktop-Shortcut.cmd` once to create the STLA-TDM development shortcut (STLA-TDM 开发版). The shortcut runs this checkout's `Start.cmd`. You can also double-click `Start.cmd` in the repository. After the frontend and API start, the launcher opens the browser and closes its console. Opening it again reuses the running preview. Closing the browser leaves the preview running. After finishing active work and transfers, double-click `Stop.cmd` to stop the frontend and backend and see the result.
+Double-click `scripts/dev/Create-Desktop-Shortcut.cmd` once to create the STLA-TDM development shortcut (STLA-TDM 开发版). The shortcut runs this checkout's `Start.cmd`. You can also double-click `Start.cmd` in the repository. After the frontend and API start, the launcher opens the browser and closes its console. Opening it again reuses the running preview. Closing the browser leaves the preview running. After finishing active work and transfers, double-click `Stop.cmd` to stop the frontend and backend and see the result.
 
 The `-NoBrowser` and `-ProfileDir` options are available on `Start.cmd`.
 
 If a previously working preview is unreachable, opening it again gives the API time to finish rebuilding. If the API has exited and released the profile, the launcher restarts the preview. A process still using the profile requires an explicit stop after active work finishes.
 
-Save frontend edits to see them through Vite. `dotnet watch` applies backend edits and rebuilds or restarts when necessary. The preview uses the repository's .NET SDK and Node.js versions. It installs frontend dependencies on first use, after a lockfile change or when the expected tools are missing. Startup and update logs are in `artifacts/source-preview-logs`.
+Save frontend edits to see them through Vite. `dotnet watch` applies backend edits and rebuilds or restarts when necessary. The preview uses the repository's .NET SDK and Node.js versions. It installs frontend dependencies on first use, after a lockfile change or when the expected tools are missing. Startup and update logs are in `artifacts/preview/logs`.
 
-The browser normally opens `http://127.0.0.1:5184`. If another program occupies 5184, Vite selects the next free port. A different browser address has its own browser-local state. The API prefers 5183 and can use any available loopback port. The preview uses `%LOCALAPPDATA%\STLA-TDM` and its configured shared folder. If the installed app is using that profile, finish transfers and save work before confirming the switch. When switching from an earlier source preview, press Enter in its console to stop it. The repository's older `Install STLA-TDM.cmd` entry also opens the development preview. The preview keeps its .NET build files under `artifacts/source-preview-build` for reuse.
+The browser normally opens `http://127.0.0.1:5184`. If another program occupies 5184, Vite selects the next free port. A different browser address has its own browser-local state. The API prefers 5183 and can use any available loopback port. The preview uses `%LOCALAPPDATA%\STLA-TDM` and its configured shared folder. If the installed app is using that profile, finish transfers and save work before confirming the switch. When switching from an earlier source preview, press Enter in its console to stop it. The preview keeps its .NET build files under `artifacts/build/preview` for reuse.
 
 For isolated local acceptance, run `Start.cmd -ProfileDir C:\path\to\disposable-profile`. Optionally add `-NoBrowser` to print the URL without opening it. Stop it with `Stop.cmd -ProfileDir C:\path\to\disposable-profile`. Use a separate simulated share when exercising data flows.
 
@@ -130,7 +150,7 @@ dotnet test StlaTdm.slnx
 
 ### Build and update the desktop app
 
-For a packaged desktop build, run `scripts\install-desktop.ps1` from the repository. It builds and smoke-checks the source before updating the installed executable and desktop shortcut. The build log is `%TEMP%\STLA-TDM-install.log` and `.log.err`. The command file in a release ZIP installs its packaged executable.
+For a packaged desktop build, run `scripts\release\install-desktop.ps1` from the repository. It builds and smoke-checks the source before updating the installed executable and desktop shortcut. The build log is `%TEMP%\STLA-TDM-install.log` and `.log.err`. The command file in a release ZIP installs its packaged executable.
 
 ## Get the Windows application
 
@@ -147,7 +167,7 @@ After the new package is available at the team's approved distribution location,
 
 ## Build the release package
 
-Run `.\scripts\publish.ps1` from the repository root with the .NET 10 SDK and Node.js 24. It builds the pages and publishes a self-contained Windows x64 executable in `artifacts\STLA-TDM.exe`. It also creates `artifacts\STLA-TDM-<version>-win-x64.zip` containing the same executable with the desktop installer, and SHA-256 files for both downloads. The smoke check starts the executable from another directory with a throwaway profile and verifies the Windows GUI subsystem, version, web page and JavaScript, loopback-only listener, single-instance behavior, and data location. `-SkipWeb` uses an existing page build, and `-SkipSmokeTest` only builds. CI attempts to upload the executable, ZIP, and checksums with a 14-day retention period. The browser evidence, checked package, and load report uploads are optional. Check the upload step logs if an artifact is missing.
+Run `.\scripts\release\publish.ps1` from the repository root with the .NET 10 SDK and Node.js 24. It builds the pages and publishes a self-contained Windows x64 executable in `artifacts\release\STLA-TDM.exe`. It also creates `artifacts\release\STLA-TDM-<version>-win-x64.zip` containing the same executable with the desktop installer, and SHA-256 files for both downloads. The smoke check starts the executable from another directory with a throwaway profile and verifies the Windows GUI subsystem, version, web page and JavaScript, loopback-only listener, single-instance behavior, and data location. `-SkipWeb` uses an existing page build, and `-SkipSmokeTest` only builds. CI attempts to upload the executable, ZIP, and checksums with a 14-day retention period. The browser evidence, checked package, and load report uploads are optional. Check the upload step logs if an artifact is missing.
 
 ## Start and upgrade the installed application
 
@@ -173,7 +193,7 @@ npx playwright install chromium
 npm run test:browser
 ~~~
 
-The npm command invokes scripts/check-workspace.ps1 through the system Windows PowerShell path. The script builds the current pages and places its API output inside the temporary run directory. It starts two hidden services on loopback ports with independent profiles and a common simulated share. It clears inherited application-data overrides for the child processes and restores them afterward. Cleanup stops only the test processes and removes the bounded temporary run directory.
+The npm command invokes scripts/test/check-workspace.ps1 through the system Windows PowerShell path. The script builds the current pages and places its API output inside the temporary run directory. It starts two hidden services on loopback ports with independent profiles and a common simulated share. It clears inherited application-data overrides for the child processes and restores them afterward. Cleanup stops only the test processes and removes the bounded temporary run directory.
 
 The browser cases use the actual HTTP API and application. They cover sign-in, shared-folder setup and recovery, team decisions across independent devices, canonical navigation, project search, legacy links, record drawers, resumed uploads, and identical downloaded bytes. The glass journey also tests restoring a project, a separately deleted record, and a draft blocked by the project's deletion. It uses a temporary directory junction to disconnect only the originating profile. API tests cover upgrade, archived items, collisions, and replay after a service restart.
 

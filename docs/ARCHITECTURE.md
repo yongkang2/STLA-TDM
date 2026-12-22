@@ -14,7 +14,7 @@ For record validity, see AC05, ExperimentDrawer.tsx and ExperimentService.cs; fo
 | Registration, edits, validity, import, history, or search | [Ledger and search](architecture/records.md) | `server/Features/Experiments`, `Search`; corresponding `web/src/features` |
 | Folders, originals, streaming, withdrawal, or material moves | [Files and catalog](architecture/records.md#files-and-catalog) · [Upload engine](architecture/records.md#upload-engine-download-and-withdrawal) | `server/Features/Catalog`, `Uploads` |
 | Receipts, locks, offline queue, retry, snapshots, or takeover | [Shared publishing](architecture/sync.md) | `server/Storage/SharedFolder`, `server/Features/Sync`, `Uploads` |
-| Local profile, migrations, cache, recovery, or executable | [Local data and recovery](architecture/identity.md#local-data-and-recovery) | `server/Storage`, `server/Features/Experiments/CacheBudget.cs`, `scripts/publish.ps1`, `scripts/install-desktop.ps1` |
+| Local profile, migrations, cache, recovery, or executable | [Local data and recovery](architecture/identity.md#local-data-and-recovery) | `server/Storage`, `server/Features/Experiments/CacheBudget.cs`, `scripts/release/publish.ps1`, `scripts/release/install-desktop.ps1` |
 | UI, localization, calendar, routing, layers, or motion | [Frontend conventions](#frontend-architecture) · [UI decisions](UI.md#approved-design-direction) | `web/src/app`, `web/src/features`, `web/src/i18n` |
 
 ### Regression trace
@@ -61,7 +61,7 @@ Each computer runs one local web process that serves both the browser pages and 
 | `web/src/features/` | Browser business features |
 | `tests/`, `tools/LoadSimulation/` | Automated checks and multi-client load harness |
 | `scripts/`, `.github/`, `.githooks/` | Packaging, CI, PR template, and local push guard |
-| `prototype/` | Approved standalone glass design reference, isolated from the production build |
+| `prototype/` | Glass references and isolated fluidity, material and component experiments. See [approved decisions](UI.md#approved-design-direction) for applicable selections |
 
 The web build outputs ignored assets to `server/wwwroot/`. The local service serves those pages; non-API routes fall back to `index.html`, and unknown `/api/*` routes return JSON `not-found`. The loopback address and host policy are configured in `server/appsettings.json`. The product version is maintained in `Directory.Build.props`.
 

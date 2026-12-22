@@ -16,7 +16,7 @@ public sealed class Options
     public int UploadMegabytes { get; init; } = 100;
     public int UploadSmallFiles { get; init; } = 200;
     public int BasePort { get; init; } = 21000;
-    public string Out { get; init; } = Path.Combine("artifacts", "load-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+    public string Out { get; init; } = Path.Combine("artifacts", "acceptance", "load-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
     public bool Enforce { get; init; }
     public bool Smoke { get; init; }
     public bool Keep { get; init; }
@@ -48,7 +48,7 @@ public sealed class Options
             Clients = clients, Queriers = queriers, Registrars = registrars, Uploaders = uploaders,
             Tests = Number("tests", 500), DurationSeconds = Number("duration", 300), RegisterIntervalSeconds = Number("register-interval", 15),
             UploadMegabytes = Number("upload-mb", 100), UploadSmallFiles = Number("upload-files", 200), BasePort = Number("base-port", 21000),
-            Out = values.TryGetValue("out", out var output) ? output : Path.Combine("artifacts", "load-" + DateTime.Now.ToString("yyyyMMdd-HHmmss")),
+            Out = values.TryGetValue("out", out var output) ? output : Path.Combine("artifacts", "acceptance", "load-" + DateTime.Now.ToString("yyyyMMdd-HHmmss")),
             Enforce = switches.Contains("enforce"), Smoke = switches.Contains("smoke"), Keep = switches.Contains("keep"),
         };
     }

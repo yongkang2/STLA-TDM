@@ -33,7 +33,7 @@ Existing enforcement includes strict TypeScript, C# nullable annotations, biling
 
 New enforcement:
 
-- `scripts/design-register.mjs`: closed blocks require completed rows; every row belongs to one block; missing, overlapping and reversed ranges fail. Four Node tests include negative cases.
+- `scripts/checks/design-register.mjs`: closed blocks require completed rows; every row belongs to one block; missing, overlapping and reversed ranges fail. Four Node tests include negative cases.
 - `scripts/check-docs.mjs`: existing decision IDs must survive comparison with HEAD locally or the PR/push base in CI. This does not detect semantic reuse of an unchanged ID or establish approval.
 - `web/.oxlintrc.json`: feature modules cannot directly import the named Ant Design Drawer, including aliases. A deliberate aliased import returned exit 1; the fixture was removed. Namespace/deep imports and Modal.confirm semantics remain outside this narrow rule.
 
@@ -67,7 +67,7 @@ The evaluator independently ran all nine authored tests with real Vitest in an e
 | B | 9 | 0 | No: below +2 threshold |
 | C | 9 | 0 | Baseline |
 
-The reviewer found the same weakness in all nine tests: they constrain Map.set calls or stored-array lengths rather than actual copy work. A valid linear implementation that repeatedly stores the same mutable array could fail those tests. The independent deterministic work check supplies a reusable counterexample/stress oracle in `scripts/score-agent-text-trials.mjs`; no additional natural-language reminder is relied on. There were no recurring objective correctness failures in the final cohort. Extra text neither improved nor reduced the measured scores.
+The reviewer found the same weakness in all nine tests: they constrain Map.set calls or stored-array lengths rather than actual copy work. A valid linear implementation that repeatedly stores the same mutable array could fail those tests. The independent deterministic work check supplies a reusable counterexample/stress oracle in `tools/agent-audit/score-agent-text-trials.mjs`; no additional natural-language reminder is relied on. There were no recurring objective correctness failures in the final cohort. Extra text neither improved nor reduced the measured scores.
 
 ## Read evidence and isolation
 
@@ -89,4 +89,4 @@ Actual local checks: 4 Node checker tests, documentation validation, 5 bilingual
 
 Compact portable scores, inventory and observed reads are in [structured evidence](agent-text-evidence.json). Raw traces, prompts, stderr, original source copies, private mappings, reviewer results and test output remain under `artifacts/agent-text-audit`. The evidence archive is operator-local and ignored by Git; archive it before removing generated files. The final root wording is a conservative human-constraint candidate, not exactly the 149-byte C entry tested here. One task and three repetitions per arm do not support broad statistical or cross-domain conclusions. Worker model identifiers were not emitted; CLI version was 0.177.0-alpha.2.1.
 
-To repeat, use `node scripts/prepare-agent-text-trials.mjs --revision=e97834a`, then `scripts/run-agent-text-trials.ps1` with a functioning approval-review channel. The preparation creates new trees without overwriting earlier evidence. Use the frozen rubric and another blind reviewer; the historical private plan/scores are not inputs to workers. The automated inventory/export/scoring scripts retain exact evidence paths. Review scores must be produced independently, not copied into a new cohort.
+To repeat, use `node tools/agent-audit/prepare-agent-text-trials.mjs --revision=e97834a`, then `tools/agent-audit/run-agent-text-trials.ps1` with a functioning approval-review channel. The preparation creates new trees without overwriting earlier evidence. Use the frozen rubric and another blind reviewer; the historical private plan/scores are not inputs to workers. The automated inventory/export/scoring scripts retain exact evidence paths. Review scores must be produced independently, not copied into a new cohort.

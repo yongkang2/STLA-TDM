@@ -32,7 +32,7 @@ $oldData = $env:STLA_TDM_DATA_DIR
 Push-Location $repo
 try {
     $env:STLA_TDM_DATA_DIR = $null
-    $info = & (Join-Path $PSScriptRoot 'check-environment.ps1') -ReportOnly
+    $info = & (Join-Path $PSScriptRoot 'checks/check-environment.ps1') -ReportOnly
     if ($info.SdkReady) { $env:PATH = (Split-Path -Parent $info.Dotnet) + ';' + $env:PATH }
     $null = Check 'Node and npm' $true { if (-not $info.NodeReady) { throw 'Required Node/npm unavailable' } }
     $null = Check '.NET SDK' $true { if (-not $info.SdkReady) { throw 'Required SDK unavailable' } }
@@ -65,8 +65,8 @@ try {
         }
     } finally { Pop-Location }
     $null = Check 'Package and smoke test' ($info.SdkReady -and $built) {
-        $output = Join-Path $repo ('artifacts\verify-' + [guid]::NewGuid().ToString('N'))
-        & (Join-Path $PSScriptRoot 'publish.ps1') -SkipWeb -OutputRoot $output
+        $output = Join-Path $repo ('artifacts\acceptance\verify-' + [guid]::NewGuid().ToString('N'))
+        & (Join-Path $PSScriptRoot 'release/publish.ps1') -SkipWeb -OutputRoot $output
     }
 } finally {
     Pop-Location

@@ -1,6 +1,6 @@
 # STLA-TDM material study
 
-Open **review.html** for the visual review or **index.html** for the offline workspace in desktop Edge. Keep the directory intact. No server or installation is needed. This disposable experiment does not change production code. A design decision is pending.
+Open **review.html** for the visual review or **index.html** for the offline workspace in desktop Edge. Keep the directory intact. No server or installation is needed. This disposable experiment does not change production code. The developer selected C. Use the [current material specification](../../docs/UI.md#overlay-levels) for later refinements.
 
 ## What to compare
 
