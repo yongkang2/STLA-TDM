@@ -55,15 +55,15 @@ These samples cover month navigation only. See Gate 2 for B29.
 
 ## Gate 2 evidence
 
-B12–B27 were checked through the workflow suites and focused reviews described above. The register lists review scope, not a claim that every possible data combination was manually exercised. [Verification history](ACCEPTANCE.md#verification-history) records the final suite and packaging results.
+B12–B27 were checked through the workflow suites and focused reviews described above. The register lists review scope, not a claim that every possible data combination was manually exercised. [Verification history](VERIFICATION-HISTORY.md) records the final suite and packaging results.
 
 - B28. The Edge reduced-motion matrix covered 13 states × two languages × two widths (1440 and 390 CSS px). Chromium at 200% zoom added 26 states at 720 CSS px. All 78 passed the page overflow and table filter checks. Separate live navigation captured 50 views including all five settings panes on desktop. No page errors or horizontal page overflow were reported.
 - B29. Across nine controls the maximum change in position or size on hover and press was 0 CSS px. No sampled control acquired an underline. The lowest sampled contrast was 5.16:1. Higher contrast and keyboard fallback checks passed. Six rapid language changes preserved typed input, four month moves restored the selected day and six project changes ended with 0 px selection error. Six sidebar traces kept the toolbar top, height and right edge stable. The 355-frame sign-in trace recorded no missing surface and a minimum root opacity of 1.
 - B29 timing. At 1440 × 900, Edge and Chromium each scrolled the ledger and selected files at DPR 1 and 1.5. Each group used CSS, refraction, refraction, CSS in order, discarding 30 warm-up frames per run and measuring 240 frames per mode. Worst refraction P95 was 8.6 ms and worst P99 was 9.0 ms across eight groups. No filtered table cells or rows were found. Repeating the Gate 1 calendar workload gave worst P95 of 8.6 ms, P99 of 16.6 ms and a maximum observed local title response of 13.5 ms over 18 changes. These are local browser measurements, not hardware input-to-display latency.
-- B30. Local automated verification passed. All three disposable links returned HTTP 200. The login replay reached overview before and after a direct visit. Review pages are excluded from the Windows build. Local evidence is under `artifacts/phase6-gate/`, `artifacts/component-lab/gate68/` and `artifacts/component-lab/final/`. Final developer acceptance is pending.
+- B30. Local automated verification passed. All three disposable links returned HTTP 200. The login replay reached overview before and after a direct visit. Review pages are excluded from the Windows build. Local evidence is under `artifacts/phase6-gate/`, `artifacts/component-lab/gate68/` and `artifacts/component-lab/final/`. The developer subsequently [accepted the final local preview](VERIFICATION-HISTORY.md#phase-6-gate-2--desktop-workflows).
 
 ## Review gates
 
-The developer accepted B01–B11 before B12 began. Final developer review follows B30. Keep automated checks separate from developer acceptance.
+The developer accepted B01–B11 before B12 began. Final developer review followed B30. Keep automated checks separate from developer acceptance.
 
 Target zero blank frames, focus losses, lost input and unintended layout jumps, no fixed-button scale or displacement, selection within 1 CSS px, first local response within 50 ms, P95 frame interval at most 16.7 ms and P99 at most 22 ms on the reference workload. Report samples and gaps. Full browser and unit suites must pass. Never use a business profile for demos.

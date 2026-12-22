@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkDesignBlocks, checkRetainedDecisionIds } from './design-register.mjs';
+import { checkDesignBlocks, checkRetainedDecisionIds } from './checks/design-register.mjs';
 import { execFileSync } from 'node:child_process';
-import { checkMap } from './feature-map.mjs';
-import { checkErrorCodes } from './error-codes.mjs';
+import { checkMap } from './checks/feature-map.mjs';
+import { checkErrorCodes } from './checks/error-codes.mjs';
 
 checkMap();
 checkErrorCodes();

@@ -1,6 +1,6 @@
 namespace StlaTdm.Api;
 
-// Stable error codes: the browser handles each code separately. Regenerate browser codes with node scripts/error-codes.mjs.
+// Stable error codes: the browser handles each code separately. Regenerate browser codes with node scripts/checks/error-codes.mjs.
 public static class ErrorCodes
 {
     public const string ProjectRecycled = "project-recycled";

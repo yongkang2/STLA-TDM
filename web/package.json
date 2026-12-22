@@ -9,7 +9,7 @@
     "lint": "node scripts/check-controls.mjs && oxlint",
     "test": "vitest run --maxWorkers=2",
     "preview": "vite preview",
-    "test:browser": "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File ../scripts/check-workspace.ps1"
+    "test:browser": "\"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -File ../scripts/test/check-workspace.ps1"
   },
   "dependencies": {
     "antd": "^6.7.2",

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkDesignBlocks, checkRetainedDecisionIds } from './design-register.mjs'
+import { checkDesignBlocks, checkRetainedDecisionIds } from './checks/design-register.mjs'
 
 const fixture = `| B1 | Material | VD-001 to VD-002 | Done |
 | VD-001 | Tint | none | Auto | Material | Done |

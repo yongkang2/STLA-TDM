@@ -4,7 +4,7 @@ This is the execution ledger for the original Phase 4 plan. The baseline is the 
 
 ## Progress and gates
 
-Update each affected row with the change, result, evidence and outstanding checks. Planned means no phase-specific review yet. Partial includes implemented work with missing checks. Verified requires passing checks for the stated scope. Accepted requires developer sign-off at the relevant gate. Reopen failures and record the failing case and retest in [verification history](ACCEPTANCE.md#verification-history). A build, implementation, screenshot or broad endorsement alone cannot close a phase. Keep untested environments open.
+These steps apply only when updating the Phase 4 ledger. Planned means no phase-specific review yet. Partial includes implemented work with missing checks. Verified requires passing checks for the stated scope. Accepted requires developer sign-off at the relevant gate. Reopen failures and record the failing case and retest in [verification history](VERIFICATION-HISTORY.md). A build, implementation, screenshot or broad endorsement alone cannot close a phase. Keep untested environments open.
 
 | Stage | Exit criteria | State and evidence |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Update each affected row with the change, result, evidence and outstanding check
 | 4.4 | **Controls** B07–B13 and the state matrix below. | Accepted at gate 2. |
 | 4.5 | **Business screens** B14–B22 after gate 2. | Verified locally. See B14–B22. |
 | 4.6 | **Motion and performance** Pass the motion and performance matrix below. | Local performance and motion checks passed. Native 150% scale open. |
-| 4.7 | **Acceptance** Deliver the evidence page and complete gate 3. | [Review ready](ACCEPTANCE.md#phase-4-gate-3). Native scaling and developer acceptance open. |
+| 4.7 | **Acceptance** Deliver the evidence page and complete gate 3. | [Review ready](VERIFICATION-HISTORY.md#phase-4-gate-3). Native scaling and developer acceptance open. |
 
 **Gate 1** chooses the material direction. **Gate 2** reviews the combined toolbar, sidebar, drawer and core controls in the running app before page refinement. **Gate 3** reviews the complete application before delivery. Pause at each gate. The developer accepted the initial appearance and reported button inconsistency. After the button corrections the developer accepted gate 2 and authorized 4.5–4.7. PR submission requires a separate instruction under [Development](DEVELOPMENT.md#github-workflow).
 
@@ -34,7 +34,7 @@ Local references under `prototype/material-lab/` include index.html and review.h
 
 ## Batch ledger
 
-[Gate 2 evidence](ACCEPTANCE.md#phase-4-gate-2) records the checks and differences for A–F and B01–B13. [Gate 3 evidence](ACCEPTANCE.md#phase-4-gate-3) covers B14–B22.
+[Gate 2 evidence](VERIFICATION-HISTORY.md#phase-4-gate-2) records the checks and differences for A–F and B01–B13. [Gate 3 evidence](VERIFICATION-HISTORY.md#phase-4-gate-3) covers B14–B22.
 
 For every batch, inspect the owning code, exercise the rendered state, review matching visual evidence and run affected regression tests. Record exceptions. For B07–B13 check default, hover, pressed, selected, focus, disabled and loading where applicable, including pointer and keyboard input. Test desktop and narrow layouts in Chinese and English. Preserve danger, link, compact and icon distinctions. Normal text must reach 4.5:1 on the composited surface.
 

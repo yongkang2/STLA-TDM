@@ -2,6 +2,16 @@
 
 ## Approved Design Direction
 
+Apply the approved prototype for the affected surface and any explicit replacements below. The [Glass register](DESIGN-DECISIONS.md) supplies baseline values. A later confirmed change replaces only the details it names. Preserve other behavior. Resolve any remaining conflict with the developer before changing that detail.
+
+| Change | Applicable reference |
+| --- | --- |
+| Motion | [Current transitions](#motion) and [interaction rules](#glass-redesign-interaction-rules). For other FL decisions, use the [selection matrix](FLUIDITY-SPEC.md#1-confirmed-selection-register-and-supersession-matrix). |
+| Materials and controls | [Overlay levels](#overlay-levels) and [action roles](COMPONENT-PLAN.md#acceptance-rules). VD-136 replaces the FL-007 surface treatment. VD-139 updates VD-137 and FL-009 for primary actions. |
+| Project switching, sign-in and locale | [Desktop polish](POLISH-PLAN.md) updates FL-006 and VD-038/039. Preserve the workspace frame and isolate project-specific edits and rows. |
+
+Phase batch lists and review gates record those deliveries. Use them for the named decisions or to reproduce a check. Current PR authorization follows the [delivery workflow](DEVELOPMENT.md#github-workflow).
+
 The team management page uses the approved expandable roster (variant A) from the team management comparison. It replaces the two stacked approval panels with Members & devices and Join requests segments on `/team`. The first tab is the default. Device actions remain under their member. The `/join` entry panel adds an editable application name and read-only device details before submission. Existing account-menu placement, other routes, local sign-in and shared-folder selection are carried forward. The team API extends role selection and roster editing while preserving member IDs and published record attribution. See AC02 for verification.
 
 The [glass prototype](../prototype/glass/index.html) is the visual reference for the current development interface, from sign-in and registration through team setup, project work and administration. Open the file locally and use the prototype navigator to select a screen. The navigator, sample data and layout comparison switch are demonstration controls.
@@ -10,7 +20,7 @@ The approved refinements here govern account fields, the Projects header, sideba
 
 The approved project editing and file-pane decisions supersede the project Rename dialog, right-pane folder controls and cards, and implicit Test data upload destination on the Glass baseline at `ede8587`. The [PRD](PRD.md#2-core-features) owns permissions and the storage and publication contracts.
 
-Material Lab C (VD-136) retains the existing layout, navigation and business flows. The shared light theme owns input and button states. The drawer enters from a 40% edge offset at 0.985 scale over 300 ms and closes over 220 ms. Tab content fades in place over 100 ms.
+Material Lab C (VD-136) retains the existing layout, navigation and business flows. The shared light theme owns input and button states. See [Motion](#motion) for the separate drawer and tab decisions.
 
 | Capability / disposition | UI entry and links | Data and API | Evidence |
 | --- | --- | --- | --- |
@@ -38,8 +48,6 @@ VD-132 to VD-135 refine the baseline. Only a successful empty ledger read offers
 
 ### Tahoe interaction refinements (2026-12-17)
 
-The current requirements below supersede the earlier Glass register where they differ. Preserve the register as the record of the baseline.
-
 - Page titles use the responsive 26–36 px scale and weight 670. Dialog and drawer titles retain their own level. Workspace section headings use 18 px at weight 600, body and primary action labels 15 px, and ledger headers, data and settings help 14 px. Compact metadata and badges use 13 px.
 - Standard workspace actions use a 36 px height, 10 px radius and 600 weight. Filled blue marks the primary action. Secondary actions have a light outline. Compact row actions, icon controls, links, destructive actions and account entry controls retain distinct treatments. Keep settings actions at the lower right with the primary action last.
 - VD-139 replaces the VD-137 primary gradient with P2. Primary fill moves from #2852a2 to #4267ad on hover and #22468a on press. Use an inset shadow with no translation or scaling. Project actions, settings and sidebar tools change foreground color and preserve their hit area. No underline or button shadow on data links or utility icons. The collapsed project menu uses 89% navigation tint, 10 px blur, 117% saturation and the sidebar selected row treatment.
@@ -65,7 +73,7 @@ Below 1024 px use the left navigation drawer and wrapping project controls. At 6
 
 ### Language Toggle
 
-Show a globe and the target language, EN or 中文, in the signed-in workspace toolbar. Account, team entry and drawer views follow the active language. Preserve workspace state when switched.
+Show one globe and target language (EN or 中文) at the top right of sign-in and registration, and in the toolbar after sign-in. Team entry and drawers inherit the active language. Preserve input and view state when switching.
 
 ### Overlay Levels
 
@@ -75,7 +83,7 @@ The toolbar uses a single Glisse background layer beneath the breadcrumb and act
 
 The 51 px toolbar retains a 21 px radius. The decorative Glisse layer in `web/src/app/Material.tsx` ignores pointer input. Use 6 px blur, 155% saturation and a 38% light tint without displacement. Scrolling adds a 33% light wash. The floating file selection bar uses a 62% tint with refraction at rest. During scroll use 6 px blur and 155% saturation without displacement. Restore refraction after 140 ms of inactivity. Use Glisse for the project view selector and notification switch. Reduced transparency, increased contrast and forced colors remove the optical layers and use standard controls. Tables and file lists keep opaque surfaces with stable row geometry and distinct hover and selection treatments.
 
-Use [Phase 5](COMPONENT-PLAN.md) roles for all actions. Action, DownloadAction and WidgetButton own fixed actions, downloads and composite parts respectively. Ant-generated actions share the same CSS. Use 32/36/44 px for compact, standard and identity actions, with existing toolbar and inline space constraints. ViewChoice and PreferenceSwitch use the desktop A2 lens allowance. Retain semantic native controls for form submission, password managers, selection and file picking.
+Use [Phase 5](COMPONENT-PLAN.md#acceptance-rules) roles for all actions. Action, DownloadAction and WidgetButton own fixed actions, downloads and composite parts respectively. Ant-generated actions share the same CSS. Use 32/36/44 px for compact, standard and identity actions, with existing toolbar and inline space constraints. ViewChoice and PreferenceSwitch use the desktop A2 lens allowance. Retain semantic native controls for form submission, password managers, selection and file picking.
 
 The record drawer switches among Details, Files and Record history using a labeled segmented choice. Keep visited panels mounted through section changes and accessibility preference changes. Recent project searches support Down from the input, arrows, Enter and Escape. Preserve input focus on selection. The overview calendar indicates today with a red ring, selected days with a filled disk and events with separate dots. Month and year grids use directional keys, Home and End. Keep keyboard focus visible throughout. Settings use a single tab stop with directional selection.
 
@@ -91,29 +99,31 @@ Apply the principle within the existing material hierarchy: project cards, table
 
 Limit backdrop filtering to the surfaces that benefit from it. Do not apply a filter independently to scrolling rows or add permanent `will-change`/`translateZ(0)` to every item. VD-131 replaces per-cell sticky-heading filtering with an opaque `#f4f7fa` header and `backdrop-filter: none`, while retaining level-2 glass on navigation. Count filtered elements and measure identical scroll workloads; fewer filtered elements alone is not proof of lower GPU time or a faster frame rate. See [MDN backdrop-filter](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/backdrop-filter) for backdrop-root behavior and [WebKit's rendering explanation](https://webkit.org/blog/3632/introducing-backdrop-filters/) for the additional rendering passes.
 
-The developer approved B from the [project comparison](../prototype/glass/previews/tdm-glass-quality-live.html) on 2026-12-11 and requested its application with existing layout and motion unchanged. VD-130 adds `inset 0 0 0 1px #ffffff70` before the existing edge and lift on shared glass surfaces, including the toolbar, sidebar, drawer and dropdown menus. VD-131 supersedes only B8's header material. B10 retained the earlier tints, blur strengths, data surfaces, dimensions, sticky positioning and motion. A in the comparison preserves the earlier edge for reference. Completion evidence belongs to [B10 acceptance](ACCEPTANCE.md#glass-quality-experiment-b10-2026-12-11); B1 to B9 remain closed.
+The developer approved B from the [project comparison](../prototype/glass/previews/tdm-glass-quality-live.html) on 2026-12-11 and requested its application with existing layout and motion unchanged. VD-130 adds `inset 0 0 0 1px #ffffff70` before the existing edge and lift on shared glass surfaces, including the toolbar, sidebar, drawer and dropdown menus. VD-131 supersedes only B8's header material. B10 retained the earlier tints, blur strengths, data surfaces, dimensions, sticky positioning and motion. A in the comparison preserves the earlier edge for reference. Completion evidence belongs to [B10 acceptance](VERIFICATION-HISTORY.md#glass-quality-experiment-b10-2026-12-11); B1 to B9 remain closed.
 
 ### Motion
 
 Match the approved prototype's transitions and reduced-motion behavior where this specification leaves them in effect. Keep sign-in entrance and replay behavior.
 
-Follow the [Apple HIG motion guidance](https://developer.apple.com/design/human-interface-guidelines/motion). Brief feedback follows the action and remains interruptible. Drawers move from their anchor, and populated file results fade in place. The full toolbar tint and shadow change over 160 ms when content scrolls underneath. The breadcrumb has no independent wash. Toolbar buttons use a short, quick press: scale to 0.93 over 50 ms on press and settle back over 165 ms on release, interruptible by repeated presses. With reduced motion, show the final state immediately. These durations and visual effects are choices for this web application.
+Follow the [Apple HIG motion guidance](https://developer.apple.com/design/human-interface-guidelines/motion). Brief feedback follows the action and remains interruptible. Drawers move from their anchor, and populated file results fade in place. The full toolbar tint and shadow change over 160 ms when content scrolls underneath. The breadcrumb has no independent wash. Keep toolbar buttons fixed on press. Follow the [action feedback rules](#glass-redesign-interaction-rules). With reduced motion, show the final state immediately. These durations and visual effects are choices for this web application.
 
 | Interaction | Existing implementation | Observable acceptance |
 | --- | --- | --- |
-| Drawer and short modal | `LayerDrawer` and `LayerModal` in `web/src/app/Layers.tsx`. Panel movement is 300 ms in (40% edge offset, 0.985 scale) and 220 ms out; mask/foreground fade is 200 ms. | Drawers enter from their opening edge. Rapid close and reopen settles on the final request. Escape closes the eligible layer and focus returns to its trigger. |
-| Sidebar and project order | Sidebar width settles over 220 ms. Section icon color changes over 120 ms. Sibling rows settle over 150 ms. | Labels do not jump, the active marker reaches the selected row, and both pointer dragging and Alt+arrow ordering work. |
-| Content and file results | Page content fades in over 120 ms and record tabs over 100 ms (opacity only). Populated file results fade over 160 ms. | The current route and context remain correct during rapid switching. Loading and empty file states retain their compact region. |
+| Drawer and short modal | `LayerDrawer` and `LayerModal` in `web/src/app/Layers.tsx`. FL-005 supersedes the fixed VD-007 tween. Use the [drawer and modal springs](FLUIDITY-SPEC.md#32-per-component-specification-26-components). | Drawers enter from their opening edge. Rapid close and reopen settles on the final request. Escape closes the eligible layer and focus returns to its trigger. |
+| Sidebar and project order | Sidebar width settles over 220 ms and the selection highlight slides over 200 ms. Sibling rows settle over 150 ms. | Labels do not jump, the active marker reaches the selected row, and both pointer dragging and Alt+arrow ordering work. |
+| Content and file results | New route content settles over 170 ms with the workspace frame visible. Record tabs use directional feedback. See the FL-011 note below. Populated file results fade over 160 ms. | The current route and context remain correct during rapid switching. Loading and empty file states retain their compact region. |
 | Reduced motion | CSS and `reducedMotion()` select the final state. | Controls remain usable with no positional transition or fade. |
+
+**Record tab discrepancy.** FL-011 replaced the VD-007 in-place fade with a 140 ms directional transition over 12 px. The [record-tab-in animation](../web/src/index.css) uses 130 ms and 6 px. Preserve the implementation during unrelated work. Confirm the intended values before changing this transition or its acceptance baseline.
 
 ## Glass design baseline
 
-The [Design Decisions Register](DESIGN-DECISIONS.md) records completed blocks B1 through B10 and the [reference previews](../prototype/glass/previews/). The following rationale preserves those decisions. The current Tahoe toolbar material is specified under [Overlay Levels](#overlay-levels). Other confirmed values remain in effect.
+The [Design Decisions Register](DESIGN-DECISIONS.md) records block status and the [reference previews](../prototype/glass/previews/). The following rationale preserves those decisions. The current Tahoe toolbar material is specified under [Overlay Levels](#overlay-levels). Other confirmed values remain in effect.
 
 **Material by surface**
 
 - The sidebar and sign-in panel use 48% tint, 9 px blur and 123% saturation. Drawers use 74% tint, 10 px blur and 117% saturation, with 89% tint on the narrow navigation drawer.
-- Drawer: the motion (300 ms in, 220 ms out, 100 ms tab fade) is unchanged.
+- Drawer and tab motion follow the [later selections](#motion).
 - Toolbar: retain the 21 px radius and controls from VD-002. The Glisse layer replaces the original clear fill in standard contrast.
 - Menus and dropdowns use the drawer material. Confirmation panels increase the tint to 91%.
 - Tables, forms, calendars and project cards: solid or high-opacity surfaces, never glass.
@@ -303,7 +313,7 @@ The [Design Decisions Register](DESIGN-DECISIONS.md) records completed blocks B1
 - Long folder paths collapse only when their measured full width exceeds the available area: keep the root and last two folders, and list hidden parents in order in the middle menu. Project search keeps the 300 ms debounce and shows a small spinner during the request without replacing the focused input.
 - Wide tables show a faint blue right-edge fade only while columns remain hidden to the right. Closing a record and returning from search reset the list to the top and page 1 (VD-124, confirmed 2026-12-11). Toolbar icon controls have a 30 px appearance and a transparent 36 px target.
 - New registrations default to local today and the signed-in member. The executor select supports search and clearing. Battery configuration offers up to five distinct recent project values on focus and while typing, while accepting arbitrary free text. Settings switches retain their existing knob/color state with no On/Off text. Existing layout, dialog safeguards and exclusive-view segmented controls remain the baseline.
-- The developer accepted `prototype/glass/previews/tdm-b9-live.html` in the browser on 2026-12-11. Final block closure and automated evidence are recorded in [acceptance](ACCEPTANCE.md#visual-refinements-block-b9-2026-12-11).
+- The developer accepted `prototype/glass/previews/tdm-b9-live.html` in the browser on 2026-12-11. Final block closure and automated evidence are recorded in [acceptance](VERIFICATION-HISTORY.md#visual-refinements-block-b9-2026-12-11).
 
 **Interface copy (from the Apple Writing guidance, confirmed 2026-12-10)**
 
@@ -327,7 +337,7 @@ Principle from the Apple motion guidance: motion is brief, never the only carrie
 - Menu and dropdown: fade in with a slight scale in about 120 ms from the trigger side; close in about 80 ms.
 - List loading: skeleton bars breathe slowly (cycle about 1.6 s, no flashing).
 - Progress: a linear fill that turns green once at completion.
-- Page switch: the content area fades in over 120 ms; the sidebar does not move.
+- Page switch follows the [route transition](#motion). Keep the sidebar in place.
 - Switch and checkbox: the thumb moves in about 140 ms while the fill turns deep blue.
 - Number change: the number rolls to the new value within 400 ms.
 - Copy and icon state: the label cross-fades to a check mark, then returns after about 1.2 s.
@@ -351,7 +361,7 @@ Phase 6 retains the interruptible sidebar spring and uses a 160 ms shadow transi
 
 ## Verification
 
-Compare the development interface with the approved glass prototype at 1440 and 390 px in both locales, including keyboard and reduced motion. See the [verification record](ACCEPTANCE.md#verification-history) for actual results and environment limits.
+Compare the development interface with the approved glass prototype at 1440 and 390 px in both locales, including keyboard and reduced motion. See the [verification record](VERIFICATION-HISTORY.md) for actual results and environment limits.
 
 ## Interaction contract
 

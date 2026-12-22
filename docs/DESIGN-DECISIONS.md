@@ -1,18 +1,12 @@
 # Design Decisions Register
 
-For the Glass baseline, this register owns the developer-confirmed visual and interaction choices. Each row records its exact value, reference preview, verification method and status. [UI.md](UI.md#glass-design-baseline) explains the reasoning; if a row and the prose differ, the row wins and the prose must be corrected.
+This register preserves confirmed Glass decisions and their original checks. Use [current design direction](UI.md#approved-design-direction) to identify explicit replacements. For every unaffected detail the exact row takes precedence over baseline prose.
 
 ## Rules for development
 
-1. Implement every row. A row is done only when its check passes and its status is changed to `Done` in the same change. Nothing is skipped, merged or reinterpreted.
-2. Values here are exact. Where a row says "about", the value is a target tuned in the browser and the measured result is recorded with the evidence; any other change needs the developer's approval and a register edit first.
-3. The preview is the visual reference. Open it from [prototype/glass/previews/](../prototype/glass/previews/) and compare the running application with it side by side. Previews use synthetic data and are not application code.
-4. Check types: **Auto** is a browser or unit test that reads the real computed value; **Visual** is a side-by-side comparison with the preview plus a screenshot kept with the evidence.
-5. Structural validation lives in [check-docs.mjs](../scripts/check-docs.mjs) and [design-register.mjs](../scripts/design-register.mjs); it does not establish visual acceptance or the truth of evidence.
-6. New decisions are added as new IDs. Never reuse or renumber an ID.
-7. The current interface layout is the core and is not changed. A row changes only the material, value, behavior or element it names. If a row appears to need a layout change, or two rows conflict, stop, report it and wait for the developer; do not choose silently.
-8. A new page or surface with no row follows the project standards in [UI.md](UI.md) (materials, `#243882`, 1.65 icons, Encode Sans with Microsoft YaHei, 12 px floor, bilingual copy).
-9. Develop block by block (table below), with passing checks and case evidence in [ACCEPTANCE.md](ACCEPTANCE.md#verification-history) before closure. A closed block is never redeveloped; later changes need a new ID.
+1. For new decisions, append new IDs and a block. Preserve existing IDs and closed blocks. Identify superseded clauses and keep layout unchanged outside the approved scope. For surfaces without a row, use [UI standards](UI.md).
+2. For each affected row compare the running app with its [preview](../prototype/glass/previews/) in the same state and viewport. Follow the [case and evidence rules](ACCEPTANCE.md#glass-baseline-verification) for exact values, tolerances, Auto and Visual checks.
+3. Mark a row `Done` only with passing evidence in the same change. Close a block only after every row passes. [Structural validation](../scripts/check-docs.mjs) checks IDs, blocks and references. Visual approval requires separate evidence.
 
 ## Development blocks
 
@@ -177,4 +171,3 @@ For the Glass baseline, this register owns the developer-confirmed visual and in
 | VD-137 | Carry the C primary button through settings and team actions, including hover and press. Match the rail project menu to the navigation drawer tint and overlay filter. Use the sidebar selection treatment in the rail list. Preserve destructive actions, icon target sizes, keyboard behavior and solid fallbacks. | none | Auto + Visual | Navigation and actions | Done |
 | VD-138 | Preserve invalid field cues during focus, calendar legibility and tab alignment across wrapping. Refine VD-136 by keeping the file bar tint and frost during scroll and resuming local displacement after 140 ms of inactivity. Keep the toolbar displacement off. | none | Auto + Visual | Business surfaces and scrolling | Pending |
 | VD-139 | Reserve P2 for primary actions. Keep content links and tool icons unboxed, superseding the VD-137 primary gradient and FL-009 fixed action scaling. Preserve desktop glass choices and native semantics. | none | Auto + Visual | Fixed actions and desktop choices | Pending |
-Decisions already shipped (toolbar glass, 21 px radius, breadcrumb wash, Encode Sans with Microsoft YaHei, single deep blue `#243882`, toolbar press 0.956 over 70 ms and 155 ms back) are owned by [UI.md](UI.md) and its existing acceptance cases; they are not repeated here.

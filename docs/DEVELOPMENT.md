@@ -1,28 +1,21 @@
 # STLA-TDM Contribution Guide
 
-This guide applies to the repository and all subdirectories. Read the [task map](#documentation-ownership) after this guide, then follow the relevant product, module, operation, or UI links. The root `AGENTS.md` gives agent-specific task triggers.
-
 ## Documentation ownership
 
-| Question | Owner |
-| --- | --- |
-| Features, fields, permissions, compatibility and terms | [PRD](PRD.md) |
-| Appearance, navigation, interaction and routes | [UI](UI.md) |
-| Confirmed Glass visual and motion decisions, one numbered row each | [Design decisions](DESIGN-DECISIONS.md) |
-| Phase 3 fluidity upgrade decisions, Motion Design System and implementation spec | [Fluidity specification](FLUIDITY-SPEC.md) |
-| Phase 4 plan, batch status, evidence and review gates | [Material and detail refinement](MATERIAL-PLAN.md) |
-| Phase 5 inventory, shared controls and two review gates | [Shared controls](COMPONENT-PLAN.md) |
-| Phase 6 desktop polish, batches and review gates | [Desktop polish](POLISH-PLAN.md) |
-| Module boundaries and technical contracts | [Architecture](ARCHITECTURE.md#read-by-change) |
-| Setup, contribution, issues, release and replacement procedure | [Development](DEVELOPMENT.md) |
-| Verification procedures, results and environment limits | [Acceptance](ACCEPTANCE.md) |
-| Daily usage | [Workspace guide](guides/workspace.md) |
+Start with the row for the change. Follow additional links only for affected contracts.
 
-Read the owner for the task. Source and tests define the implemented behavior; approved product and UI requirements define intended behavior. Resolve disagreements explicitly before editing. Use Git history for retired design and planning records.
+| Task | Start here |
+| --- | --- |
+| Features, permissions, compatibility, terms | [Requirements](PRD.md#2-core-features) · [Retired UI and retained contracts](PRD.md#retired-ui-and-retained-contracts) · [Glossary](PRD.md#glossary) |
+| Code, storage, sync, API or tests | [Module map](ARCHITECTURE.md#read-by-change) · [Test coverage](ARCHITECTURE.md#regression-trace) |
+| UI, motion or navigation | [Design authority](UI.md#approved-design-direction) · [Interaction](UI.md#interaction-contract) · [Routes](UI.md#canonical-ui-map) · [Interface replacement](#replacing-an-interface) |
+| Verification | [Local checks and CI](#engineering-verification) · [Acceptance cases](ACCEPTANCE.md#7-first-release-acceptance-criteria) · [Browser](#workspace-regression-check) · [Load](guides/load-simulation.md) |
+| Run, package or release | [Run and release](#run-and-release) · [Cleanup](#generated-files-and-cleanup) · [Versioning](#product-versioning) · [Workspace guide](guides/workspace.md) |
+| Contribute | [Language](#language-conventions) · [Workflow](#github-workflow) · [Documentation](#ship-documentation-with-project-changes) · [Issues](#issue-tracker) |
 
 ## Current status
 
-Company two-computer SMB, endpoint policy, effective permissions, backup/restore and full load acceptance remain pending. See [verification history](ACCEPTANCE.md#verification-history).
+Company two-computer SMB, endpoint policy, effective permissions, backup/restore and full load acceptance remain pending. See [deployment prerequisites](architecture/identity.md#company-shared-drive-permissions-and-deployment-prerequisites).
 
 ## Language Conventions
 
@@ -30,7 +23,7 @@ Use English for engineering work. Provide English and Simplified Chinese version
 
 | Item | Rule | Example |
 | --- | --- | --- |
-| Branch names | English, lowercase, hyphen-separated, with a type prefix such as `feature/`, `fix/`, or `docs/`. | `feature/language-switch` |
+| Branch names | English, lowercase, hyphen-separated, with an operator or type prefix such as `yongkang/`, `fix/`, or `docs/`. | `feature/language-switch` |
 | Commit messages | English subject in the imperative mood that says what changed. Add the reason in the body when it is not obvious. | `docs: add language conventions` |
 | Pull requests | Use an English title and body, following the [PR template](../.github/PULL_REQUEST_TEMPLATE.md). Format titles as `type(scope): imperative summary`; omit the scope when unnecessary. Common types are `feat`, `fix`, `docs`, `chore`, `test`, and `refactor`. Review comments are in English by default. | `feat(ui): add UI language switch` |
 | Documentation | Keep user instructions in both languages aligned with the labels in the app. Write technical documentation in English. | `Sign in (登录)` |
@@ -42,18 +35,14 @@ The application is bilingual (`zh-CN` and `en-US`); [copy tests](../web/src/i18n
 
 Each collaborator uses their own GitHub account, and each agent acts under its operator's identity. The workflow below applies to every change in this repository, including documentation and configuration.
 
-1. **Branch from the latest `main`.** For every new task, run `git switch main` and `git pull --ff-only origin main`. Once in sync, create your own descriptive branch from that commit, for example `git switch --no-track -c feature/login-form origin/main` or `fix/header-bug`. When working in parallel, each person uses their own branch and working directory and keeps any existing uncommitted changes.
-2. **Commit and push by logical change.** Each commit does one thing, and its message states what changed and why. Commit and push whenever a change can be reviewed on its own. Use `git push -u origin HEAD` for the first push to set up tracking, then `git push`.
+1. **Start from the latest main.** Inspect `git status --short --branch` and `git worktree list`. Resume an existing task on its branch. For a new task, run `git fetch origin main` and branch from the updated `origin/main` with `git switch --no-track -c fix/header-bug origin/main`. If the checkout has other work, use `git worktree add --no-track -b fix/header-bug ../header-bug origin/main` instead. Use independent dependency directories and leave other tasks' processes alone.
+2. **Keep commits focused.** Commit and push logical changes within the operator's authorization. For the first authorized push use `git push -u origin HEAD`.
 3. **Prepare local acceptance before opening a PR.** After development and the relevant available local verification, record any environment-blocked checks for CI and generate a disposable batch of synthetic test data for changes that need application runtime acceptance. Cover the changed behavior's normal cases, empty states, and key failures. Use a separate local data directory and a simulated shared directory; keep existing accounts, business data, and company shares untouched. Give the developer launch and cleanup instructions, the data locations, and the expected results. For documentation-only or other changes that need no test data, explain why and provide the changed files for inspection instead. Keep the task branch without a PR while the developer checks the result. If changes are requested, implement them, re-verify, and refresh the acceptance data and instructions as needed.
 4. **Create and merge the PR when instructed.** The developer's instruction to submit a PR (for example, "提交 PR") confirms acceptance and authorizes the agent to create a PR against `main`, wait for the complete automated acceptance in GitHub CI, merge, and perform post-merge cleanup without separate confirmations. Explain the purpose, actual verification results and environment, and developer acceptance in the PR. Skip human and AI review; no review approval is required. `main` still only accepts changes through PRs.
 5. **Sync and verify before merging.** On the task branch, run `git fetch origin` and `git merge origin/main`. Resolve conflicts locally, re-verify, and push any new commits. Fix verification or CI failures and repeat the affected checks. If a fix or conflict resolution changes behavior already accepted by the developer, return to local acceptance and wait for a renewed instruction to submit the PR before merging. Before merging, run `git fetch origin` again, confirm that `git merge-base --is-ancestor origin/main '@{upstream}'` returns 0, and confirm that the relevant verification and all existing PR CI jobs have passed for the latest commit. If `main` moves again, repeat the sync and checks.
 6. **Clean up the remote branch after merging.** Once the PR status is **Merged**, GitHub deletes the task branch automatically. If the remote branch still exists, the branch author confirms it still points to the PR's last commit and then deletes it. Both clones can clear stale references with `git fetch --prune origin`.
 
-### Interface Replacement Checks
-
-For a replacement of UI, navigation or browser workflows, follow the [replacement procedure](#replacing-an-interface). Record the design authority, superseded clauses and per-layer capability disposition before coding. Each slice owns its removed entries and old-link resolution; the integration task owns the complete user path and negative assertions. Keep company deployment acceptance separate from local completion.
-
-Use the existing rendered/API checks and the [isolated workspace browser check](#workspace-regression-check). Provide the actual source, failure evidence, desktop/narrow screenshots and remaining checks for developer acceptance. This adds no human or AI review requirement to the workflow above.
+Keep secondary worktrees outside the repository. Check for running installers before rebuilding dependencies. Sharing `node_modules` through a junction lets `npm ci` remove another checkout's dependencies. Before removing a worktree, check its status, unique commits and ignored evidence. Use Git worktree removal.
 
 ### Enable the Push Hook in Every Clone
 
@@ -75,63 +64,79 @@ When changing the product version, state the old version, the new version, and t
 
 ## Ship Documentation with Project Changes
 
-The user's explicit request for the current task takes precedence. Before delivery, check the project entry, PRD, and architecture map for impact, then update affected owning pages and their navigation in the same change. Detailed references are loaded by task rather than read in full for every change.
+Update affected sections in the [task map](#documentation-ownership) in the same change. Keep behavior in the PRD, technical contracts in the module references, interaction in UI and pass criteria in acceptance. Update both languages when setup or user instructions change. Preserve acceptance IDs and repair affected links when moving sections.
 
-| Document | Changes to keep in sync |
-| --- | --- |
-| [Project entry](../README.md) and [guides](#run-and-release) | Keep the README focused on getting started and record verification limits under Current status; update operational steps in the owning guide when running, configuration, release, or upgrade methods change. |
-| [PRD](PRD.md) and [acceptance](ACCEPTANCE.md) | Update requirements, user flows, fields, and permissions in the PRD; keep procedures and pass criteria in acceptance. Performance cases specify load and measurement. |
-| [Architecture map](ARCHITECTURE.md) and [module references](ARCHITECTURE.md#read-by-change) | Update the affected technical contract and reasons. Change the map only when module responsibilities or reading routes change. |
-| [UX contract](UI.md#interaction-contract) and [visual specification](UI.md) | Keep interaction behavior and visual decisions at their respective source. |
-| `AGENTS.md` and [ownership map](#documentation-ownership) | When documents move or split, update triggers, navigation, and every affected relative path/heading link; preserve acceptance IDs. |
-
-Before delivery, run `node scripts/check-docs.mjs` from the repository root. CI runs the same check for local Markdown links, heading anchors, and acceptance IDs. Check affected commands, paths, configuration keys, and feature status manually. Distinguish designed, implemented, and accepted, update status with actual verification results, and note the verification environment, such as a local Windows machine, a simulated shared folder, or the company SMB share. When several documents are involved, check that conventions and links are consistent.
-
-List the updated documents and verification results in the PR or delivery summary. If no update is needed, explain why in one sentence. For GitHub PRs, use the repository's documentation checklist. Purely internal changes only require documentation updates when they affect the conventions above.
+Run `node scripts/check-docs.mjs` from the root. Check changed commands, paths, settings and status against their sources. List changed docs or explain why none changed. Record current results and environment limits in the delivery summary or PR. Keep dated evidence separate from instructions.
 
 ## Run and release
 
-Use this guide to develop, package, install, or upgrade STLA-TDM. For product scope and documentation navigation, start with the [project entry](../README.md).
+[Source preview](#run-from-source) · [Build](#build-the-release-package) · [Publish and update the shared marker](#get-the-windows-application) · [Upgrade](#start-and-upgrade-the-installed-application)
 
 ## Engineering verification
 
-Run `node scripts/feature-map.mjs AC04 AC11` from the repository root to list related test commands and manual checks. The [feature map](../scripts/feature-map.json) links acceptance IDs to API methods and browser suites. CI compares these references with the current TRX and Playwright JSON reports. Mapped tests provide partial evidence for each workflow. Manual checks stay open until separately recorded.
+Run `node scripts/checks/feature-map.mjs AC04 AC11` from the repository root to list related test commands and manual checks. The [feature map](../scripts/checks/feature-map.json) links acceptance IDs to API methods and browser suites. CI compares these references with the current TRX and Playwright JSON reports. Mapped tests provide partial evidence for each workflow. Manual checks stay open until separately recorded.
 
-After editing server error codes, run `node scripts/error-codes.mjs` and update both locale files. The documentation check rejects stale generated codes.
+After editing server error codes, run `node scripts/checks/error-codes.mjs` and update both locale files. The documentation check rejects stale generated codes.
 
-The repository pins Node in [the version file](../.node-version) and the .NET SDK feature band in [global.json](../global.json). CI and release setup use these files. Run the environment check before starting work:
+The repository pins Node in [the version file](../.node-version) and the .NET SDK feature band in [global.json](../global.json). CI and release setup use these files. Before building or testing the application, check the environment with
 
-    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-environment.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/checks/check-environment.ps1
 
-GitHub CI is the authoritative complete automated acceptance gate for the exact PR head revision. Local and agent checks are fast feedback, not an additional requirement to duplicate the full CI suite. Run relevant checks locally when available; use the following full local verifier when a normal Windows environment is available or when diagnosing CI failures:
+Run relevant checks locally. For a full Windows run or CI diagnosis, use
 
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -InstallDependencies
 
-Omit the install switch for a faster local rerun using installed dependencies. The verifier reports pass, fail and skipped stages and returns nonzero if any automated stage is incomplete. The required CI jobs in [the CI workflow](../.github/workflows/ci.yml) are build (environment, documentation, dependency/lint checks, frontend tests and build, API tests, Chromium integration), package (self-contained executable and startup smoke), and load-smoke (isolated simulated-share load). All three must pass on the latest PR head before merge. Inspect actual job results; failed, cancelled, skipped, or missing jobs do not count as acceptance. An agent environment may block sockets, test-host communication or online restores: record the exact error and defer the affected automated checks to CI without weakening assertions. A real local failure must still be investigated. Do not claim full automated acceptance until CI passes. The verifier does not install SDKs, change global PATH, install the application, or target company data. Its package output is isolated under ignored artifacts/verify-*; retain needed evidence and remove completed generated output. Company SMB, dual-PC, endpoint policy, and human visual acceptance remain separate gates.
+Omit `-InstallDependencies` when dependencies are ready. Incomplete stages return nonzero. Package output stays under ignored `artifacts/acceptance/verify-*`. Keep unique failure evidence. Diagnose failures and repeat affected checks after a fix. Record environment blocks and defer only the blocked automation to CI. Never weaken assertions to get a pass.
 
-Do not revive retired features without an explicit product change, treat old code as intended requirements, weaken assertions to conceal regressions, or refactor unrelated modules. Record any accepted design/implementation disagreement and its acceptance IDs. Use the architecture task map to trace affected code and tests; run relevant checks during iteration and require the complete CI verification for integration.
+[GitHub CI](../.github/workflows/ci.yml) is the full automated gate. On the latest PR head, verify that build, package and load-smoke all passed. Missing, skipped, cancelled or failed jobs leave acceptance open. Separate [company checks](#current-status) and developer acceptance still apply.
 
-For visual acceptance use the approved Glass prototype and existing browser captures at desktop/narrow sizes in both locales. Do not promote generated screenshots into approved pixel baselines without human approval. Keep unique failure evidence; do not retain duplicate generated logs, old packages, or scratch worktrees in the source tree. Features involving persisted state must exercise existing migration, replay, retry, permissions and recovery cases.
+- Persisted state changes need applicable migration, replay, retry, permission and recovery checks.
+- For UI changes compare the [approved references](UI.md#approved-design-direction) at matching desktop and narrow sizes in both locales. Generated captures require explicit approval to become baselines.
+- Record accepted deviations with affected acceptance IDs. Retired features need an explicit product decision to return.
 
-For local synthetic data, run the demo script with -Scenario Empty or -Scenario Standard (default); add -FromSource for a source build, otherwise it uses the installed executable. The root is unique by default; stop the printed process before deleting only that synthetic root. Use the [load harness](guides/load-simulation.md) for stress scenarios. Never point tests at business profiles or company shares.
+### Disposable test data
+
+For local synthetic data, run [scripts/test/seed-local-demo.ps1](../scripts/test/seed-local-demo.ps1) with -Scenario Empty or -Scenario Standard (default); add -FromSource for a source build, otherwise it uses the installed executable. The root is unique by default; stop the printed process before deleting only that synthetic root. Use the [load harness](guides/load-simulation.md) for stress scenarios. Never point tests at business profiles or company shares.
 
 For a multi-project local data set, choose `-Scenario MultiProject` or `-Scenario MultiProjectLarge` with a free port and a new root. These seed 12 projects with 30 registrations and 90 published files each, or 24 projects with 50 registrations and 250 published files each. Each registration receives an original. The generated `manifest.json` records completed projects, item counts and bytes. This local fixture provides small synthetic files and one 1 MiB file; representative large originals, nested directories and simultaneous client activity require separate load runs. The script prints the service PID and disposable root for cleanup.
 
-With the synthetic service running, use `node scripts/measure-multi-project.cjs http://127.0.0.1:PORT ROOT` to verify counts and download hashes and record sequential Edge timings in `ROOT/measure-report.json`. This browser sample complements the concurrent load harness.
+With the synthetic service running, use `node scripts/test/measure-multi-project.cjs http://127.0.0.1:PORT ROOT` to verify counts and download hashes and record sequential Edge timings in `ROOT/measure-report.json`. This browser sample complements the concurrent load harness.
 
-For a cross-client check, start the same source service with a second, new profile on another loopback port. Run `node scripts/measure-multi-client.cjs PRIMARY_URL PEER_URL ROOT`. It registers and approves a synthetic peer, checks a registration and its retry while an 8 MiB upload is in progress, and verifies the downloaded bytes. It also injects a folder read failure and checks that other files stay visible and retry targets the failed folder. It adds a registration, an upload and an empty folder to the first project. Run the read-only benchmark before this check or regenerate the fixture to restore the original counts.
+For a cross-client check, start the same source service with a second, new profile on another loopback port. Run `node scripts/test/measure-multi-client.cjs PRIMARY_URL PEER_URL ROOT`. It registers and approves a synthetic peer, checks a registration and its retry while an 8 MiB upload is in progress, and verifies the downloaded bytes. It also injects a folder read failure and checks that other files stay visible and retry targets the failed folder. It adds a registration, an upload and an empty folder to the first project. Run the read-only benchmark before this check or regenerate the fixture to restore the original counts.
+
+## Generated files and cleanup
+
+Use [scripts/clean.ps1](../scripts/clean.ps1) from the repository root. The default lists compiler caches older than seven days. Select `-Group Preview`, `Package` or `Verification` and change the minimum age with `-Days`. Stop running builds and previews before applying the same selection with `-Apply`.
+
+~~~powershell
+.\scripts\clean.ps1 -Group Package
+.\scripts\clean.ps1 -Group Package -Apply
+~~~
+
+| Location | Contents |
+| --- | --- |
+| `artifacts/build/preview/<key>` | Reusable preview compiler output per checkout and profile |
+| `artifacts/preview/` | Source launcher logs and generated component lab pages |
+| `artifacts/acceptance/` | Verification packages, API results and load reports |
+| `artifacts/release/` | EXE, installer ZIP, checksums and packaging cache |
+
+Only preview compiler folders and the `.build` caches in release and verifier outputs qualify. Profiles, shared folders, reports, archives, packages and dependencies stay outside the cleanup list. Keep disposable data roots separate from compiler output. Stop a preview with its original launcher before upgrading across a log path change.
+
+The repository keeps `scripts/check-docs.mjs`, `scripts/*.test.mjs` and `scripts/verify.ps1` as stable verification entry points. Find development launchers in `scripts/dev`, fixtures and browser checks in `scripts/test`, validation helpers in `scripts/checks` and packaging in `scripts/release`. The [agent text experiment](audits/agent-text-results.md) lives in `tools/agent-audit` and retains its separate evidence directory.
 
 ## Run from source
 
-Double-click `Create-Desktop-Shortcut.cmd` once to create the STLA-TDM development shortcut (STLA-TDM 开发版). The shortcut runs this checkout's `Start.cmd`. You can also double-click `Start.cmd` in the repository. After the frontend and API start, the launcher opens the browser and closes its console. Opening it again reuses the running preview. Closing the browser leaves the preview running. After finishing active work and transfers, double-click `Stop.cmd` to stop the frontend and backend and see the result.
+For isolated tests, use the [disposable fixtures](#disposable-test-data) or the explicit `-ProfileDir` command below. Default launchers use the configured profile and share.
+
+Double-click `scripts/dev/Create-Desktop-Shortcut.cmd` once to create the STLA-TDM development shortcut (STLA-TDM 开发版). The shortcut runs this checkout's `Start.cmd`. You can also double-click `Start.cmd` in the repository. After the frontend and API start, the launcher opens the browser and closes its console. Opening it again reuses the running preview. Closing the browser leaves the preview running. After finishing active work and transfers, double-click `Stop.cmd` to stop the frontend and backend and see the result.
 
 The `-NoBrowser` and `-ProfileDir` options are available on `Start.cmd`.
 
 If a previously working preview is unreachable, opening it again gives the API time to finish rebuilding. If the API has exited and released the profile, the launcher restarts the preview. A process still using the profile requires an explicit stop after active work finishes.
 
-Save frontend edits to see them through Vite. `dotnet watch` applies backend edits and rebuilds or restarts when necessary. The preview uses the repository's .NET SDK and Node.js versions. It installs frontend dependencies on first use, after a lockfile change or when the expected tools are missing. Startup and update logs are in `artifacts/source-preview-logs`.
+Save frontend edits to see them through Vite. `dotnet watch` applies backend edits and rebuilds or restarts when necessary. The preview uses the repository's .NET SDK and Node.js versions. It installs frontend dependencies on first use, after a lockfile change or when the expected tools are missing. Startup and update logs are in `artifacts/preview/logs`.
 
-The browser normally opens `http://127.0.0.1:5184`. If another program occupies 5184, Vite selects the next free port. A different browser address has its own browser-local state. The API prefers 5183 and can use any available loopback port. The preview uses `%LOCALAPPDATA%\STLA-TDM` and its configured shared folder. If the installed app is using that profile, finish transfers and save work before confirming the switch. When switching from an earlier source preview, press Enter in its console to stop it. The repository's older `Install STLA-TDM.cmd` entry also opens the development preview. The preview keeps its .NET build files under `artifacts/source-preview-build` for reuse.
+The browser normally opens `http://127.0.0.1:5184`. If another program occupies 5184, Vite selects the next free port. A different browser address has its own browser-local state. The API prefers 5183 and can use any available loopback port. The preview uses `%LOCALAPPDATA%\STLA-TDM` and its configured shared folder. If the installed app is using that profile, finish transfers and save work before confirming the switch. When switching from an earlier source preview, press Enter in its console to stop it. The preview keeps its .NET build files under `artifacts/build/preview` for reuse.
 
 For isolated local acceptance, run `Start.cmd -ProfileDir C:\path\to\disposable-profile`. Optionally add `-NoBrowser` to print the URL without opening it. Stop it with `Stop.cmd -ProfileDir C:\path\to\disposable-profile`. Use a separate simulated share when exercising data flows.
 
@@ -145,7 +150,7 @@ dotnet test StlaTdm.slnx
 
 ### Build and update the desktop app
 
-For a packaged desktop build, run `scripts\install-desktop.ps1` from the repository. It builds and smoke-checks the source before updating the installed executable and desktop shortcut. The build log is `%TEMP%\STLA-TDM-install.log` and `.log.err`. The command file in a release ZIP installs its packaged executable.
+For a packaged desktop build, run `scripts\release\install-desktop.ps1` from the repository. It builds and smoke-checks the source before updating the installed executable and desktop shortcut. The build log is `%TEMP%\STLA-TDM-install.log` and `.log.err`. The command file in a release ZIP installs its packaged executable.
 
 ## Get the Windows application
 
@@ -162,7 +167,7 @@ After the new package is available at the team's approved distribution location,
 
 ## Build the release package
 
-Run `.\scripts\publish.ps1` from the repository root with the .NET 10 SDK and Node.js 24. It builds the pages and publishes a self-contained Windows x64 executable in `artifacts\STLA-TDM.exe`. It also creates `artifacts\STLA-TDM-<version>-win-x64.zip` containing the same executable with the desktop installer, and SHA-256 files for both downloads. The smoke check starts the executable from another directory with a throwaway profile and verifies the Windows GUI subsystem, version, web page and JavaScript, loopback-only listener, single-instance behavior, and data location. `-SkipWeb` uses an existing page build, and `-SkipSmokeTest` only builds. CI attempts to upload the executable, ZIP, and checksums with a 14-day retention period. The browser evidence, checked package, and load report uploads are optional. Check the upload step logs if an artifact is missing.
+Run `.\scripts\release\publish.ps1` from the repository root with the .NET 10 SDK and Node.js 24. It builds the pages and publishes a self-contained Windows x64 executable in `artifacts\release\STLA-TDM.exe`. It also creates `artifacts\release\STLA-TDM-<version>-win-x64.zip` containing the same executable with the desktop installer, and SHA-256 files for both downloads. The smoke check starts the executable from another directory with a throwaway profile and verifies the Windows GUI subsystem, version, web page and JavaScript, loopback-only listener, single-instance behavior, and data location. `-SkipWeb` uses an existing page build, and `-SkipSmokeTest` only builds. CI attempts to upload the executable, ZIP, and checksums with a 14-day retention period. The browser evidence, checked package, and load report uploads are optional. Check the upload step logs if an artifact is missing.
 
 ## Start and upgrade the installed application
 
@@ -172,7 +177,7 @@ Run `.\scripts\publish.ps1` from the repository root with the .NET 10 SDK and No
 
 Before go-live, verify access permissions, browser folder upload, concurrent submissions, and takeover after disconnection on actual company computers and a test share. After an administrator changes a display name, the original shared path still works. Historical withdrawals retain their existing download restriction and original-file retention. [Deployment prerequisites](architecture/identity.md#company-shared-drive-permissions-and-deployment-prerequisites) · [Acceptance criteria](PRD.md#7-first-release-acceptance-criteria)
 
-Before using the glass recycle bin on a shared folder, stop older running clients and upgrade all client installations that use that folder. The first recycle operation raises the roster format to 2 and writes a receipt that older clients cannot replay. Older clients with cached approval may still show cached data locally. After activation, use a client that supports the new format to read and publish on the share.
+Stop older clients and upgrade every installation on the share before using the recycle bin or [editing or removing members](architecture/identity.md#team-roster-and-device-approval). Membership changes of those types write roster format 3. The first recycle operation requires at least roster format 2 and writes a receipt that older clients cannot replay. Older clients with cached approval may still show cached data locally. After activation, use a client that supports the new format to read and publish on the share.
 
 The application runs in the background without a console window. Closing the browser leaves it running. Double-click the shortcut again to reopen the page. To stop the application before upgrading, finish active transfers and end `STLA-TDM.exe` in Task Manager. For the older release with a command window, close that window. Then launch the new executable from a permanent folder. Accounts, device identity, pending drafts, and the language preference are stored in the current Windows user's `%LOCALAPPDATA%\STLA-TDM\data`. The new package reuses this folder, and the originals stay on the share. Pending registrations with a test name that has never been published appear under that name in the original category for the account that saved them. [Upgrade acceptance](ACCEPTANCE.md#72-package-upgrade-and-shared-lock-acceptance)
 
@@ -188,27 +193,21 @@ npx playwright install chromium
 npm run test:browser
 ~~~
 
-The npm command invokes scripts/check-workspace.ps1 through the system Windows PowerShell path. The script builds the current pages and places its API output inside the temporary run directory. It starts two hidden services on loopback ports with independent profiles and a common simulated share. It clears inherited application-data overrides for the child processes and restores them afterward. Cleanup stops only the test processes and removes the bounded temporary run directory.
+The npm command invokes scripts/test/check-workspace.ps1 through the system Windows PowerShell path. The script builds the current pages and places its API output inside the temporary run directory. It starts two hidden services on loopback ports with independent profiles and a common simulated share. It clears inherited application-data overrides for the child processes and restores them afterward. Cleanup stops only the test processes and removes the bounded temporary run directory.
 
 The browser cases use the actual HTTP API and application. They cover sign-in, shared-folder setup and recovery, team decisions across independent devices, canonical navigation, project search, legacy links, record drawers, resumed uploads, and identical downloaded bytes. The glass journey also tests restoring a project, a separately deleted record, and a draft blocked by the project's deletion. It uses a temporary directory junction to disconnect only the originating profile. API tests cover upgrade, archived items, collisions, and replay after a service restart.
 
-Reports, key-surface screenshots (1440×1000 and 390×844), service logs and failure traces are written to ignored web/test-results and web/playwright-report. CI attempts to upload this evidence even when the browser check fails. Compare account and setup screens with the approved glass prototype, and the existing workspace with the accepted 1.0.0 references. Intentional reference updates require accepted UI changes because rendering varies by environment.
+Reports, key-surface screenshots (1440×1000 and 390×844), service logs and failure traces are written to ignored web/test-results and web/playwright-report. CI attempts to upload this evidence even when the browser check fails. Compare affected screens against the [approved UI references](UI.md#approved-design-direction) at matching states and viewports. Intentional reference updates require accepted UI changes because rendering varies by environment.
 
 Run npm test for rendered/API-fake interactions; it uses at most two workers. Preserve the first failure log and only repeat affected checks after changes. The browser runner uses one worker and no automatic retries. These checks do not accept company two-computer/SMB deployment or replace the existing package/load checks. Business sample-data generators for developer acceptance remain local.
 
-## Isolated prototypes
-
-The selected calendar-first overview is a sample-data demonstration; see its [run/export guide](https://github.com/yongkang2/STLA-TDM/blob/842e24c529e5438eab5fbf4a4398dea1bdb9a0ee/prototype/overview/README.md). Production uses the application commands above.
-
-### Sign-in HTML demo
-
-The [login demo](https://github.com/yongkang2/STLA-TDM/blob/842e24c529e5438eab5fbf4a4398dea1bdb9a0ee/prototype/login.html) and its styles, font and star-trail script remain available in the historical revision for isolated sign-in reference. Round-one business prototype pages were removed in 1.0.0. Use the integrated application for records and files; see [workspace guide](guides/workspace.md) and [release notes](PRD.md#retired-ui-and-retained-contracts).
+Historical calendar and sign-in demos are available in [Git history](https://github.com/yongkang2/STLA-TDM/tree/842e24c529e5438eab5fbf4a4398dea1bdb9a0ee/prototype).
 
 ## Replacing an interface
 
 Use this procedure when a design replaces an existing interface, changes navigation, or retires browser workflows. The PRD owns product scope; UI.md owns appearance, interaction and route behavior. Keep those meanings at their existing owners.
 
-## Resolve the change before splitting tasks
+### Resolve the change before splitting tasks
 
 Record the following in the specification and link to the relevant owning pages:
 
@@ -223,7 +222,7 @@ Record the following in the specification and link to the relevant owning pages:
 
 Resolve conflicts between the selected design and a retained feature before implementing that feature. A statement such as "preserve existing behavior" must identify its layer; preserving data or service operations does not require preserving their former browser screens. The current disposition is owned by the [PRD](PRD.md#workspace-replacement-baseline), not by this example.
 
-## Give every task a migration boundary
+### Give every task a migration boundary
 
 Each UI task identifies the entries it replaces, removed components and locale keys, old links it resolves, shared mechanisms it reuses, and its evidence. Reuse stable upload, retry, authorization and publishing behavior behind the new presentation. Treat unfinished transfers and offline work as user-visible responsibilities even when a published-item list is replaced.
 
@@ -236,23 +235,9 @@ The task graph includes an integration closeout task blocked by every affected U
 
 Company equipment/SMB deployment acceptance is a separate task with its own environment and blockers. A deployment exception does not mark an untested local UI case as passed.
 
-## Carry decisions across context boundaries
+For cross-session replacements, keep one handoff note in the operator workspace or authorized issue. Link the authority, disposition and protected contracts. Record branch, worktree, verified commit, evidence, open checks, decisions, next action and PR authorization. Recheck those facts on resume.
 
-At task start, read explicitly invoked skills and the repository task pointers. For work spanning sessions, keep one short task note in the operator workspace or issue; refer to source documents instead of copying their bodies. Carry these fields:
-
-~~~text
-Authority / prototype commit:
-Superseded clauses and disposition table:
-Protected contracts and exclusions:
-Branch / worktree / last verified commit:
-Completed evidence and failed or pending checks:
-Unresolved decisions / next action:
-Latest developer acceptance and PR authorization:
-~~~
-
-Update it at integration and handoff boundaries. On resume, verify the current branch, working tree, owning specification and pending checks. A summary saying "tests passed" applies only to its recorded commit and is not completion of missing scope.
-
-## Verify both sides of the replacement
+### Verify both sides of the replacement
 
 Extend the existing tests instead of introducing a second product implementation:
 
@@ -263,17 +248,7 @@ Extend the existing tests instead of introducing a second product implementation
 
 Use explicit route/control assertions for mechanical constraints. Human judgement concerns design intent, visual hierarchy and whether the selected design is the right product experience; additional approval stages are not part of this procedure.
 
-## Visual evidence and delivery
-
-Browser screenshots are evidence of the tested source, not automatic approval of a new design. Compare the generated desktop/narrow images with the selected prototype and accepted screenshots before recording acceptance. Update a visual reference only with an intentional, accepted UI change; a CI rerun cannot approve it.
-
-Keep commands at their [run-guide owner](#workspace-regression-check). The browser runner owns its temporary service/profile/share and removes them on completion. Business sample-data generators used for developer acceptance remain in the operator workspace.
-
-Run relevant checks once after the final change. Bound test workers on local machines; keep the original failure log and distinguish a functional failure from a test-runner startup failure. Re-run affected checks when a fix changes their input, and run a complete suite when integration or cross-cutting changes require it.
-
-Keep secondary worktrees outside the main repository directory; never remove a registered worktree by deleting its directory. Verify its status, unique commits and ignored evidence before using Git worktree removal. Parallel worktrees use independent dependency directories. Check for an active installer before rebuilding dependencies; a junction to another worktree's node_modules makes npm ci destructive to that worktree's running checks. Leave processes owned by other tasks alone.
-
-Verification records identify source, environment and an as-of status. Current acceptance/merge status belongs in the PR; label earlier pending statements as historical rather than presenting them as current status. Delivery follows the GitHub workflow above: developer local acceptance, instruction to submit the PR, existing CI, merge and cleanup.
+For developer acceptance, identify the source and compare desktop and narrow [browser captures](#workspace-regression-check) against the approved references. Include failures and outstanding checks.
 
 ## Issue tracker
 

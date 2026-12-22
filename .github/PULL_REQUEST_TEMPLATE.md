@@ -6,11 +6,11 @@
 
 <!-- When changing the product version, state old version → new version and the reasoning for the level. For breaking changes, list the affected usages and how to migrate. -->
 
-<!-- For a UI replacement: link the authority/supersedes/disposition table; account for retired controls, legacy routes and protected recovery. Include negative-control, upgrade and desktop/narrow browser evidence. For other changes, state that this is not a UI replacement. See docs/DEVELOPMENT.md#replacing-an-interface. -->
+<!-- For a UI replacement: link the authority/supersedes/disposition table; account for retired controls, legacy routes and protected recovery. Include negative-control, upgrade and desktop/narrow browser evidence. See docs/DEVELOPMENT.md#replacing-an-interface. -->
 
 ## Documentation Check
 
-- [ ] Checked `README.md`, `docs/PRD.md`, and `docs/ARCHITECTURE.md` against the actual changes; affected documents are updated in this PR.
+- [ ] Updated the [affected documentation](../docs/DEVELOPMENT.md#ship-documentation-with-project-changes) or explained why no update was needed.
 - [ ] New or changed user-visible strings exist in both Chinese and English.
 
 <!-- List the updated documents. If none need updating, explain why. When features or permissions change, include the related acceptance IDs and results. -->
