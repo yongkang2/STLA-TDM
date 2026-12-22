@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react'
+import type { ExperimentFilters } from '../api/experiments.ts'
+import type { Locale } from '../i18n/messages.ts'
 
 // Preferences belong to the Windows user of this computer, so they live in this browser profile's storage.
 const prefix = 'stla-tdm-'
@@ -27,6 +29,24 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener) }
 }
 
+export function useProjectFavorites(accountId: string, memberId: string | null | undefined) {
+  return useFavorites('favorite-projects.' + JSON.stringify([accountId, memberId]), Boolean(memberId))
+}
+
+export function useFavorites(key: string, enabled: boolean) {
+  const favorites = useStored<string[]>(key, [])
+  return {
+    favorites,
+    toggle(projectId: string) {
+      if (!enabled) return
+      const current = read<string[]>(key, [])
+      const next = current.includes(projectId) ? current.filter(id => id !== projectId) : [...current, projectId]
+      write(key, next)
+      return next
+    },
+  }
+}
+
 // useSyncExternalStore needs a stable snapshot, so the serialized value is the snapshot.
 function useStored<T>(key: string, fallback: T): T {
   const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(prefix + key) ?? '')
@@ -38,8 +58,8 @@ function useStored<T>(key: string, fallback: T): T {
   }
 }
 
-export type TipId = 'drop' | 'reorder' | 'multiselect'
-export const tipIds: TipId[] = ['drop', 'reorder', 'multiselect']
+export type TipId = 'drop' | 'createProject' | 'projectMenu' | 'reorder' | 'multiselect'
+export const tipIds: TipId[] = ['drop', 'createProject', 'projectMenu', 'reorder', 'multiselect']
 
 export function useReadTips(): TipId[] {
   return useStored<TipId[]>('tips-read', [])
@@ -91,6 +111,35 @@ export function setSidebarCollapsed(value: boolean) {
   write('sidebar-collapsed', value)
 }
 
+export type Appearance = 'light' | 'dark' | 'system'
+
+export function useAppearance(): Appearance {
+  return useStored<Appearance>('appearance', 'light')
+}
+
+export function setAppearance(value: Appearance) {
+  write('appearance', value)
+}
+
+const subscribeColorScheme = (listener: () => void) => {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => undefined
+  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  media.addEventListener('change', listener)
+  return () => media.removeEventListener('change', listener)
+}
+
+const getSystemDark = () =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)').matches
+    : false
+
+export function useResolvedAppearance(): 'light' | 'dark' {
+  const appearance = useAppearance()
+  const systemDark = useSyncExternalStore(subscribeColorScheme, getSystemDark, () => false)
+  if (appearance === 'system') return systemDark ? 'dark' : 'light'
+  return appearance
+}
+
 export type ProjectPage = 'experiments' | 'resources'
 
 export function useLastViews(): Record<string, ProjectPage> {
@@ -118,4 +167,30 @@ export function useColumnWidths(table: string): Record<string, number> {
 export function rememberColumnWidth(table: string, column: string, width: number) {
   const all = read<Record<string, Record<string, number>>>('column-widths', {})
   write('column-widths', { ...all, [table]: { ...all[table], [column]: width } })
+}
+
+export type ColumnLayout = { order: string[]; hidden: string[] }
+const defaultColumnLayout: ColumnLayout = { order: [], hidden: [] }
+
+export type ExportTemplate = ColumnLayout & { name: string; locale: Locale; filters: ExperimentFilters }
+
+export function useExportTemplates(memberId: string | null | undefined) {
+  const key = 'export-templates.' + JSON.stringify(memberId)
+  return {
+    templates: useStored<ExportTemplate[]>(key, []),
+    save: (templates: ExportTemplate[]) => write(key, templates),
+  }
+}
+
+export function useColumnLayout(table: string, memberId: string | null | undefined) {
+  const key = 'column-layout.' + JSON.stringify([table, memberId])
+  return {
+    layout: useStored<ColumnLayout>(key, defaultColumnLayout),
+    save: (layout: ColumnLayout) => write(key, layout),
+    resetWidths: () => {
+      const widths = read<Record<string, Record<string, number>>>('column-widths', {})
+      delete widths[table]
+      write('column-widths', widths)
+    },
+  }
 }

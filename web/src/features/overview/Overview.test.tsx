@@ -215,7 +215,7 @@ describe('Selected overview shell', () => {
     expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page')
   })
 
-  it('collapses and expands the project group, with its own new-project action', async () => {
+  it('collapses and expands the project group, with project creation only in Overview', async () => {
     renderAt('/')
     const user = userEvent.setup()
     const group = await screen.findByRole('button', { name: 'Projects' })
@@ -224,11 +224,14 @@ describe('Selected overview shell', () => {
     expect(group.getAttribute('aria-expanded')).toBe('true')
     expect(sidebar.getByRole('link', { name: 'byd01' })).toBeTruthy()
     expect(sidebar.getByRole('region', { name: 'Project list' }).getAttribute('tabindex')).toBe('0')
-    expect(sidebar.getByRole('button', { name: 'New project' })).toBeTruthy()
+    expect(sidebar.queryByRole('button', { name: 'New project' })).toBeNull()
+    await user.click(group)
+    expect(group.parentElement?.dataset.navActive).toBe('true')
+    expect(group.getAttribute('aria-expanded')).toBe('true')
     await user.click(group)
     expect(group.getAttribute('aria-expanded')).toBe('false')
     expect(sidebar.queryByRole('link', { name: 'byd01' })).toBeNull()
-    expect(sidebar.getByRole('button', { name: 'New project' })).toBeTruthy()
+    expect(sidebar.queryByRole('button', { name: 'New project' })).toBeNull()
     await user.click(group)
     expect(sidebar.getByRole('link', { name: 'STLA_m' })).toBeTruthy()
   })

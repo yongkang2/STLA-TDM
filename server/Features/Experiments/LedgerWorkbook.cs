@@ -9,8 +9,28 @@ internal static class LedgerWorkbook
     public const int MaxRows = 1_048_575;
     private const string SheetNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
-    public static byte[] Create(IEnumerable<ExperimentView> rows, bool chinese)
+    private static readonly string[] DefaultColumns = ["name", "date", "vehicle", "model", "executor", "validity", "files"];
+    private sealed record Column(string English, string Chinese, Func<ExperimentView, bool, string> Value);
+    private static readonly Dictionary<string, Column> Columns = new(StringComparer.Ordinal)
     {
+        ["name"] = new("Test name", "试验名称", (row, _) => row.Name),
+        ["date"] = new("Date", "日期", (row, _) => row.TestDate),
+        ["vehicle"] = new("VIN", "VIN", (row, _) => row.Vin),
+        ["model"] = new("Vehicle model", "车型", (row, _) => row.VehicleModel),
+        ["executor"] = new("Executor", "执行人", (row, _) => row.ExecutorName),
+        ["validity"] = new("Validity", "有效性", (row, chinese) => chinese
+            ? row.Validity switch { "valid" => "有效", "invalid" => "无效", _ => "待判定" } : row.Validity),
+        ["files"] = new("Attachments", "附件数", (row, _) => row.AttachmentCount.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        ["battery"] = new("High-voltage battery configuration", "高压电池配置", (row, _) => row.BatteryConfig ?? ""),
+        ["comment"] = new("Comment", "备注", (row, _) => row.Comment ?? ""),
+    };
+
+    public static bool ValidColumns(string[] keys) =>
+        keys.Length > 0 && keys.Length <= Columns.Count && keys.Distinct().Count() == keys.Length && keys.All(Columns.ContainsKey);
+
+    public static byte[] Create(IEnumerable<ExperimentView> rows, bool chinese, string[]? keys = null)
+    {
+        var columns = (keys ?? DefaultColumns).Select(key => Columns[key]).ToArray();
         using var output = new MemoryStream();
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
         {
@@ -40,13 +60,10 @@ internal static class LedgerWorkbook
             using var xml = XmlWriter.Create(sheet);
             xml.WriteStartElement("worksheet", SheetNamespace);
             xml.WriteStartElement("sheetData", SheetNamespace);
-            WriteRow(xml, chinese
-                ? ["试验名称", "日期", "VIN", "车型", "执行人", "有效性", "附件数"]
-                : ["Test name", "Date", "VIN", "Vehicle model", "Executor", "Validity", "Attachments"]);
+            WriteRow(xml, columns.Select(column => chinese ? column.Chinese : column.English).ToArray());
             foreach (var row in rows)
             {
-                var validity = chinese ? row.Validity switch { "valid" => "有效", "invalid" => "无效", _ => "待判定" } : row.Validity;
-                WriteRow(xml, [row.Name, row.TestDate, row.Vin, row.VehicleModel, row.ExecutorName, validity, row.AttachmentCount.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+                WriteRow(xml, columns.Select(column => column.Value(row, chinese)).ToArray());
             }
             xml.WriteEndElement();
             xml.WriteEndElement();

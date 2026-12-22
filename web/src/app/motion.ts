@@ -5,10 +5,16 @@ export function reducedMotion(): boolean {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-// Only animate the destination content. The current page stays interactive during navigation.
+// Smooth desktop page settle: subtle vertical lift + crisp fade, GPU-composited and immediately interactive.
 export function revealSection(target: Element | null) {
   if (!target || reducedMotion() || !target.animate) return
-  return target.animate([{ opacity: .68 }, { opacity: 1 }], { duration: 170, easing: 'cubic-bezier(.2,.75,.25,1)' })
+  return target.animate(
+    [
+      { opacity: 0.35, transform: 'translate3d(0, 7px, 0)' },
+      { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+    ],
+    { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+  )
 }
 
 /** Validation shake (VD-026, VD-083): one 0.24 s horizontal move of about 4 px each way. */

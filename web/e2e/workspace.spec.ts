@@ -130,7 +130,7 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
         await expect(page.locator(selector).first()).toHaveCSS('backdrop-filter', 'none')
       }
       for (const selector of ['.record-name', '.record-date', '.ledger-attachment', '.project-actions',
-        '.topbar .workspace-language', '.sidebar-toggle', '.account-gear', '.project-add']) {
+        '.topbar .workspace-language', '.sidebar-toggle', '.account-gear']) {
         const control = page.locator(selector).first()
         await control.hover()
         const before = await control.boundingBox()
@@ -233,6 +233,11 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
       name: name!, mimeType: 'text/plain', buffer: Buffer.from('resumed original'),
     })
     await expect(page.getByRole('rowheader', { name: name!, exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Preview ' + name, exact: true }).click()
+    const preview = page.getByRole('dialog', { name: name!, exact: true })
+    await expect(preview.getByText('resumed original', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(preview).toBeHidden()
     const listed = await (await call('GET', '/api/projects/' + project.id + '/resource-folders/' + specs.id + '/uploads')).json()
     const matches = listed.filter((item: { rootName: string }) => item.rootName === name)
     expect(matches).toHaveLength(1)
@@ -275,6 +280,9 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await expect(page).toHaveURL(base + '/experiments/' + project.id + '?test=' + record.id)
   await expect(page.getByRole('dialog').getByRole('radio', { name: 'Record history' })).toBeVisible()
   await page.goto('/overview')
+  // Wait for both projects' activity before asserting the filter narrows it to one.
+  await expect(activity.getByRole('link', { name: /^Cold start/ })).toBeVisible({ timeout: 15000 })
+  await expect(activity.getByRole('link', { name: /Overview instructions/ })).toBeVisible()
   await page.getByRole('combobox', { name: 'Project' }).click()
   await page.getByTitle('Aero pilot', { exact: true }).click()
   await expect(activity.getByRole('link')).toHaveCount(1)
@@ -306,6 +314,9 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   const chevron = projects.locator('.project-chevron')
   await expect(chevron).toHaveCSS('transition-duration', '0.22s')
   await expect(chevron).toHaveCSS('transition-timing-function', 'cubic-bezier(0.22, 1.32, 0.32, 1)')
+  // A project page already has the section selected. Its first press should collapse it.
+  await expect(projects).toHaveAttribute('aria-expanded', 'true')
+  await expect(sidebar.locator('.project-group-head')).toHaveAttribute('data-nav-active', 'true')
   const collapseSample = await projects.evaluate(async (button) => {
     const projectGroup = button as HTMLButtonElement
     const arrow = button.querySelector('.project-chevron')!
@@ -344,10 +355,14 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await expect(navRow(initialOrder[1]!)).not.toHaveAttribute('data-drop-target')
   await row(initialOrder[0]!).dragTo(projectList.getByRole('link', { name: initialOrder[1]!, exact: true }))
   await expect(projectList.getByRole('link')).toHaveText(initialOrder)
-  await projectList.getByRole('link', { name: 'Aero pilot', exact: true }).hover()
+  const hovered = projectList.getByRole('link', { name: 'Aero pilot', exact: true })
+  await hovered.hover()
+  await expect(hovered).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(hovered).toHaveCSS('box-shadow', 'none')
+  await expect(hovered).toHaveCSS('color', 'rgb(20, 90, 172)')
   await expect(projectList.getByRole('link', { name: 'Aero pilot', exact: true })).toHaveCSS('text-decoration-line', 'none')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect(page.locator('.navigation-highlight')).toHaveCSS('transition-duration', '0s')
+  await expect(page.locator('.navigation-highlight')).toHaveCount(0)
   await expect(chevron).toHaveCSS('transition-duration', '0s')
 
   const resize = sidebar.getByRole('separator', { name: 'Sidebar width' })
@@ -391,12 +406,15 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   })
   await expect(page).toHaveURL(base + '/experiments/' + second.id)
   await expect(projectList.getByRole('link', { name: 'Aero pilot', exact: true })).toHaveAttribute('aria-current', 'page')
-  await expect.poll(async () => {
-    const marker = await page.locator('.navigation-highlight').boundingBox()
-    const active = await projectList.getByRole('link', { name: 'Aero pilot', exact: true }).boundingBox()
-    return marker && active ? Math.abs(marker.y - active.y) : 99
-  }).toBeLessThan(2)
+  const projectIcon = projects.locator(':scope > svg')
+  await expect(projectIcon).toHaveCSS('color', 'rgb(10, 50, 109)')
+  await expect(projectIcon).toHaveCSS('fill', 'rgb(10, 50, 109)')
+  await expect(projectIcon).toHaveCSS('transform', 'none')
+  await expect(projects).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 
+  const selected = projectList.getByRole('link', { name: 'Aero pilot', exact: true })
+  await expect(selected).toHaveCSS('box-shadow', 'none')
+  expect(await selected.evaluate(link => getComputedStyle(link, '::before').height)).toBe('18px')
   const longName = '低温冷却标定数据复核 Calibration'
   await call('POST', '/api/projects', { opId: operation(), name: longName })
   await page.goto('/overview')
@@ -409,7 +427,8 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await expect(sidebar.locator('.sidebar-project-actions')).toHaveCount(0)
   const mark = await sidebar.locator('.brand-mark').boundingBox()
   const toggle = await sidebar.locator('.sidebar-toggle').boundingBox()
-  expect(mark!.x + mark!.width).toBeLessThan(toggle!.x)
+  await expect(sidebar.locator('.sidebar-toggle .brand-mark')).toBeVisible()
+  expect(Math.abs(mark!.x + mark!.width / 2 - toggle!.x - toggle!.width / 2)).toBeLessThan(1)
   await expect(name).toHaveCSS('white-space', 'nowrap')
   await expect(name).toHaveCSS('text-overflow', 'ellipsis')
   await expect.poll(clipped).toBe(true)
@@ -601,9 +620,9 @@ async function begin(request: APIRequestContext, base: string, csrf: string, pro
 async function checkNavigation(page: Page, projectId: string, width: number) {
   if (width === 390) await page.getByRole('button', { name: 'Show sidebar', exact: true }).click()
   const scope = width === 390 ? page.getByRole('dialog') : page.getByRole('complementary')
-  await expect(scope.getByRole('link')).toHaveCount(2)
+  await expect(scope.getByRole('link')).toHaveCount(3)
   expect(await scope.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual([
-    '/overview', '/experiments/' + projectId,
+    '/overview', '/experiments/' + projectId, '/team',
   ])
   if (width === 390) {
     await page.keyboard.press('Escape')
@@ -626,7 +645,9 @@ async function auditMaterialsAndIcons(page: Page) {
     const staticBlue = [...document.querySelectorAll('body *')].filter((el) =>
       [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) &&
       getComputedStyle(el).color === 'rgb(36, 56, 130)' && !el.closest(interactive)).map((el) => el.tagName + '.' + el.className)
-    const filled = [...document.querySelectorAll('svg')].filter((svg) => !svg.closest('.project-actions') && svg.getBoundingClientRect().width > 0 &&
+    const selectedGlyph = document.querySelector('.sidebar [data-nav-active=true] > button > svg')
+      ?? document.querySelector('.sidebar .nav-item[aria-current=page] > svg')
+    const filled = [...document.querySelectorAll('svg')].filter((svg) => svg !== selectedGlyph && !svg.closest('.project-actions') && svg.getBoundingClientRect().width > 0 &&
       getComputedStyle(svg).fill !== 'none' && !svg.querySelector('text')).map((svg) => svg.parentElement?.parentElement?.className + ' ' + svg.outerHTML.slice(0, 60))
     const nudged = [...document.querySelectorAll('button svg, a svg')].filter((svg) => {
       const host = svg.closest('button,a')!
@@ -636,7 +657,9 @@ async function auditMaterialsAndIcons(page: Page) {
     }).map((svg) => String(svg.getAttribute('class')))
     const current = document.querySelector('.sidebar [aria-current="page"]')
     const other = [...document.querySelectorAll('.sidebar a:not([aria-current])')][0]
-    const navCue = !current || !other || getComputedStyle(current).fontWeight !== getComputedStyle(other).fontWeight
+    const navCue = !current || !other || (current.matches('.project-link')
+      ? getComputedStyle(current, '::before').width === '3px'
+      : selectedGlyph && getComputedStyle(selectedGlyph).fill === 'rgb(10, 50, 109)')
     return { staticBlue, filled, nudged, navCue }
   })
   expect(report).toEqual({ staticBlue: [], filled: [], nudged: [], navCue: true })

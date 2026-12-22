@@ -1,3 +1,4 @@
+import { EmptyState } from '../../app/EmptyState.tsx'
 import { Action } from '../../app/Action.tsx'
 import { Table, Tree } from 'antd'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
@@ -13,6 +14,7 @@ import { Link, useNavigate } from 'react-router'
 import { categoryTrail } from '../../api/catalog.ts'
 import { readViewCache, writeViewCache } from '../../app/viewCache.ts'
 import { downloadItems } from '../uploads/download.ts'
+import { PreviewFileName } from '../uploads/PreviewFileName.tsx'
 import { listUploads, moveUpload, type UploadItem } from '../../api/uploads.ts'
 import { MiddleName, ResizableHeaderCell, SortHeader } from '../../app/TableColumns.tsx'
 import { headerCell, nextSort, useResizableColumns, type SortState } from '../../app/columnSizing.ts'
@@ -41,8 +43,8 @@ const emptyItems: UploadItem[] = []
 const filePageSize = 25
 
 type FileColumn = 'name' | 'folder' | 'size' | 'uploader' | 'time'
-const fileLimits: Record<string, [number, number]> = { name: [180, 560], folder: [120, 360], size: [80, 160], uploader: [100, 220], time: [140, 240], actions: [84, 120] }
-const fileWidths: Record<FileColumn | 'actions', number> = { name: 230, folder: 160, size: 80, uploader: 120, time: 150, actions: 84 }
+const fileLimits: Record<string, [number, number]> = { name: [180, 560], folder: [120, 360], size: [80, 160], uploader: [100, 220], time: [140, 240], actions: [56, 120] }
+const fileWidths: Record<FileColumn | 'actions', number> = { name: 210, folder: 148, size: 90, uploader: 112, time: 164, actions: 56 }
 
 function hasFiles(event: DragEvent<HTMLElement>) {
   return event.dataTransfer.types.includes('Files')
@@ -397,6 +399,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
             disabled={!addReason && (summaryLoading || (!current && !needsFirstFolder && !writableFolders.length))}
             aria-disabled={addReason ? true : undefined} aria-describedby={addReason ? 'add-files-reason' : undefined}
             onClick={() => { if (!addReason) chooseUploadFolder() }}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round"><path d="M5 12h14M12 5v14" /></svg>
             {t('uploads.addFiles')}
           </Action>
         </div>
@@ -438,7 +441,9 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
                     {t('common.retry')}
                   </Action>
                 </>
-              ) : <span role="status">{t(loading ? 'common.loading' : selectedId ? 'resources.emptyFolder' : 'resources.emptyProjectFiles')}</span>}
+              ) : loading
+                ? <span role="status">{t('common.loading')}</span>
+                : <EmptyState icon="folder" title={t(selectedId ? 'resources.emptyFolder' : 'resources.emptyProjectFiles')} />}
             </div>
           ) : (
           <div ref={tableBox} style={{ position: 'relative' }}>
@@ -482,9 +487,10 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
                 ...fileColumn('name', t('uploads.fileName')),
                 dataIndex: 'rootName',
                 rowScope: 'row',
+                onCell: item => ({ 'aria-label': item.rootName }),
                 render: (name, item) => (
                   <div className="file-name-cell">
-                      <MiddleName name={name} />
+                      <PreviewFileName item={item} projectId={projectId}><MiddleName name={name} /></PreviewFileName>
                       {item.state === 'ready' && (
                         <span className="pending-sync-tag">
                           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
@@ -512,7 +518,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
                   ),
               },
               {
-                title: t('files.actions'),
+                title: <span className="sr-only">{t('files.actions')}</span>,
                 width: columns.width('actions'),
                 render: (_, item) => (
                   <ActionMenu items={fileActions(item)}>

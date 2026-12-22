@@ -46,19 +46,41 @@ async function openSettings(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Settings dialog (VD-090 to VD-095)', () => {
-  it('opens from the gear, lists the four panes and closes with Escape', async () => {
+  it('opens from the gear, includes the personal account and closes with Escape', async () => {
     mount('member')
     const user = userEvent.setup()
     const dialog = await openSettings(user)
-    expect(within(dialog).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Shared drive', 'Notifications', 'Usage tips', 'This computer'])
-    expect(within(dialog).getByRole('tab', { name: 'Notifications' }).getAttribute('aria-selected')).toBe('true')
-    within(dialog).getByRole('tab', { name: 'Notifications' }).focus()
+    expect(within(dialog).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Personal account', 'Notifications', 'Usage tips', 'Shared drive', 'This computer'])
+    expect(within(dialog).getByRole('tab', { name: 'Personal account' }).getAttribute('aria-selected')).toBe('true')
+    within(dialog).getByRole('tab', { name: 'Personal account' }).focus()
     await user.keyboard('{ArrowDown}')
-    expect(document.activeElement).toBe(within(dialog).getByRole('tab', { name: 'Usage tips', selected: true }))
+    expect(document.activeElement).toBe(within(dialog).getByRole('tab', { name: 'Notifications', selected: true }))
     await user.keyboard('{Home}')
-    expect(document.activeElement).toBe(within(dialog).getByRole('tab', { name: 'Shared drive', selected: true }))
+    expect(document.activeElement).toBe(within(dialog).getByRole('tab', { name: 'Personal account', selected: true }))
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('loads backup status once per admin settings session and keeps the selected check mode', async () => {
+    const api = mount('admin')
+    const user = userEvent.setup()
+    const dialog = within(await openSettings(user))
+    const requests = () => api.calls.filter(call => call.url === '/api/maintenance/backup')
+    const maintenance = dialog.getByRole('tab', { name: 'Data maintenance' })
+    await user.click(maintenance)
+    await waitFor(() => expect(requests()).toHaveLength(1))
+    await user.click(dialog.getByRole('radio', { name: 'Full' }))
+    await user.click(dialog.getByRole('tab', { name: 'This computer' }))
+    expect(dialog.queryByRole('button', { name: 'Back up now' })).toBeNull()
+    await user.click(maintenance)
+    expect(dialog.getByText(/Verify the contents of every published file/)).toBeTruthy()
+    expect(requests()).toHaveLength(1)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const reopened = within(await openSettings(user))
+    expect(reopened.getByRole('tab', { name: 'Personal account', selected: true })).toBeTruthy()
+    await user.click(reopened.getByRole('tab', { name: 'Data maintenance' }))
+    await waitFor(() => expect(requests()).toHaveLength(2))
   })
 
   it('opens the Shared drive tab from the gear', async () => {
@@ -73,7 +95,8 @@ describe('Settings dialog (VD-090 to VD-095)', () => {
   it('reaches the recycle bin only from Settings and only as an administrator', async () => {
     mount('admin')
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Account menu' }))
+    await user.click(await screen.findByRole('group', { name: 'Personal account' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('menuitem', { name: 'Recycle bin' })).toBeNull()
     await user.keyboard('{Escape}')
     const dialog = await openSettings(user)
@@ -82,7 +105,7 @@ describe('Settings dialog (VD-090 to VD-095)', () => {
     expect(await screen.findByRole('heading', { name: 'Recycle bin' })).toBeTruthy()
   })
 
-  it('shows this computer and clears recent searches', async () => {
+  it('shows this computer, keeps it mounted across repeated switches, and clears recent searches', async () => {
     const api = mount('member')
     const user = userEvent.setup()
     rememberSearch('cold start')
@@ -90,6 +113,11 @@ describe('Settings dialog (VD-090 to VD-095)', () => {
     await user.click(within(dialog).getByRole('tab', { name: 'This computer' }))
     expect(await within(dialog).findByText('LAB-PC-07')).toBeTruthy()
     expect(within(dialog).getByText('ada.lin')).toBeTruthy()
+    const computerCalls = () => api.calls.filter((call) => call.url === '/api/computer').length
+    const beforeSwitch = computerCalls()
+    await user.click(within(dialog).getByRole('tab', { name: 'Shared drive' }))
+    await user.click(within(dialog).getByRole('tab', { name: 'This computer' }))
+    expect(computerCalls()).toBe(beforeSwitch)
     await user.click(within(dialog).getByRole('button', { name: 'Clear recent searches' }))
     expect(await within(dialog).findByText('Recent searches cleared.')).toBeTruthy()
     expect(within(dialog).getByRole('button', { name: 'Clear recent searches' })).toHaveProperty('disabled', true)
@@ -103,6 +131,7 @@ describe('Settings dialog (VD-090 to VD-095)', () => {
     const request = vi.fn().mockResolvedValue('denied')
     vi.stubGlobal('Notification', Object.assign(vi.fn(), { permission: 'default', requestPermission: request }))
     const dialog = await openSettings(user)
+    await user.click(within(dialog).getByRole('tab', { name: 'Notifications' }))
     const toggle = within(dialog).getByRole('switch', { name: 'Background system notifications' })
     // jsdom dispatches the pointer events but does not implement pointer capture.
     Object.assign(toggle, { setPointerCapture: vi.fn(), hasPointerCapture: () => true, releasePointerCapture: vi.fn() })
@@ -120,9 +149,11 @@ describe('Settings dialog (VD-090 to VD-095)', () => {
     const dialog = await openSettings(user)
     await user.click(within(dialog).getByRole('tab', { name: 'Usage tips' }))
     expect(within(dialog).getAllByText('Read')).toHaveLength(1)
-    expect(within(dialog).getAllByText('Not read yet')).toHaveLength(2)
+    expect(within(dialog).getByText('Create a project')).toBeTruthy()
+    expect(within(dialog).getByText('Project shortcuts')).toBeTruthy()
+    expect(within(dialog).getAllByText('Not read yet')).toHaveLength(4)
     await user.click(within(dialog).getByRole('button', { name: 'Show all tips again' }))
-    expect(within(dialog).getAllByText('Not read yet')).toHaveLength(3)
+    expect(within(dialog).getAllByText('Not read yet')).toHaveLength(5)
   })
 })
 

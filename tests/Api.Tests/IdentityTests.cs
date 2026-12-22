@@ -200,6 +200,20 @@ public class IdentityTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Activity_is_available_to_the_signed_in_account()
+    {
+        var browser = new TestBrowser(factory);
+        var username = Unique();
+        await browser.RegisterAsync(username);
+        await browser.LoginAsync(username);
+        var activity = await browser.GetAsync("/api/account/activity");
+        var entries = (await activity.Content.ReadFromJsonAsync<ActivityEntry[]>())!;
+        Assert.Contains(entries, entry => entry.Action == "login" && entry.Status == 200);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await new TestBrowser(factory).GetAsync("/api/account/activity")).StatusCode);
+    }
+
+    [Fact]
     public async Task Remember_login_sets_a_persistent_cookie_and_otherwise_a_session_cookie()
     {
         var browser = new TestBrowser(factory);

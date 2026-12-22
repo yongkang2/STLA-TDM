@@ -418,6 +418,12 @@ public sealed class CatalogService(WorkspaceStore workspace, StateDatabase datab
         return project.Archived ? throw new CommitConflictException(ErrorCodes.Archived, "That vehicle is archived.") : project;
     }
 
+    internal async Task<string[]> BackupDirectoriesAsync(string shared)
+    {
+        var catalog = await RefreshVisibilityAsync(shared);
+        return catalog.Read(state => state.Projects.Values.Select(project => project.DirectoryName).ToArray());
+    }
+
     // Reading and downloading stay possible for archived vehicles.
     public async Task<Node> RequireProjectAsync(string shared, string projectId)
     {

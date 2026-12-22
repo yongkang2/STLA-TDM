@@ -1,3 +1,4 @@
+import { EmptyState } from '../../app/EmptyState.tsx'
 import { Action } from '../../app/Action.tsx'
 import { Pagination } from 'antd'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
@@ -108,10 +109,11 @@ export function SearchPage({ onLoadingChange }: { onLoadingChange?: (loading: bo
         <>
           {result.stale && <Alert type="warning" showIcon title={t('search.stale')} style={{ margin: '12px 0' }} />}
           {result.records.total === 0 && result.files.total === 0 ? (
-            <div>
-              <p role="status" className="setup-intro">{t('search.none', { q: result.query })}</p>
-              <Link to={origin ?? `/experiments/${projectId}`}>{t('search.clearResults')}</Link>
-            </div>
+            <EmptyState
+              icon="search"
+              title={t('search.none', { q: result.query })}
+              action={<Link to={origin ?? `/experiments/${projectId}`}>{t('search.clearResults')}</Link>}
+            />
           ) : (
             <>
               <p className="search-scope">{result.query !== q && <strong>“{result.query}” · </strong>}{projectName ? t('search.scope', { project: projectName }) : t('search.scopeThis')} · {matches(result.records.total + result.files.total)}</p>

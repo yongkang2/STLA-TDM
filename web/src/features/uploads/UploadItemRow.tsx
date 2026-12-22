@@ -8,6 +8,7 @@ import { listUploadEntries, type UploadEntry, type UploadItem } from '../../api/
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { formatBytes } from './collect.ts'
+import { PreviewFileName } from './PreviewFileName.tsx'
 
 const shownEntries = 200
 
@@ -76,7 +77,9 @@ export function UploadItemRow({ projectId, item, selection, location, matches, q
       </svg>
       <div className="upload-info">
         <div className="upload-name">
-          {query ? <Highlight text={item.rootName} query={query} /> : <MiddleName name={item.rootName} />}
+          <PreviewFileName item={item} projectId={projectId}>
+            {query ? <Highlight text={item.rootName} query={query} /> : <MiddleName name={item.rootName} />}
+          </PreviewFileName>
           {item.kind === 'directory' && <span className="upload-tag">{t('uploads.folder')}</span>}
         </div>
         {location && <div className="upload-meta">{t('resources.inFolder', { name: location })}</div>}

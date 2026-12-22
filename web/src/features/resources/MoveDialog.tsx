@@ -94,22 +94,33 @@ export function MoveDialog({ spec, onClose }: { spec: MoveSpec | null; onClose: 
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginBottom: 12 }} />}
       {view?.note && <p className="setup-intro">{view.note}</p>}
       <div ref={destinations} role="radiogroup" aria-label={t('resources.destination')} className="move-options">
-        {options.map((option, index) => (
-          <div key={option.id ?? 'root'}>
-            <label>
-              <input
-                type="radio"
-                name="move-destination"
-                disabled={option.current || busy || naming?.busy}
-                checked={choice !== undefined && choice.id === option.id}
-                aria-describedby={option.current ? `move-current-${index}` : undefined}
-                onChange={() => setChoice({ id: option.id })}
-              />
-              <span>{option.label}</span>
-            </label>
-            {option.current && <span id={`move-current-${index}`} className="upload-meta"> {t('resources.currentLocation')}</span>}
-          </div>
-        ))}
+        {options.map((option, index) => {
+          const selected = choice !== undefined && choice.id === option.id
+          return (
+            <div key={option.id ?? 'root'} className="move-option-row" data-selected={selected || undefined} data-current={option.current || undefined}>
+              <label>
+                <input
+                  type="radio"
+                  name="move-destination"
+                  disabled={option.current || busy || naming?.busy}
+                  checked={selected}
+                  aria-describedby={option.current ? `move-current-${index}` : undefined}
+                  onChange={() => setChoice({ id: option.id })}
+                />
+                <svg className="move-folder-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.38a1.5 1.5 0 0 1 1.12.5l1.25 1.5a1.5 1.5 0 0 0 1.12.5H19.5A1.5 1.5 0 0 1 21 9v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5Z" />
+                </svg>
+                <span className="move-option-label">{option.label}</span>
+                {option.current && <span id={`move-current-${index}`} className="move-current-badge">{t('resources.currentLocation')}</span>}
+                {selected && (
+                  <svg className="move-check-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12.5 9.5 17 19 7.5" />
+                  </svg>
+                )}
+              </label>
+            </div>
+          )
+        })}
       </div>
       {view?.createFolder && (naming ? (
         <div className="move-new-folder">
@@ -119,10 +130,16 @@ export function MoveDialog({ spec, onClose }: { spec: MoveSpec | null; onClose: 
             onChange={(event) => setNaming({ name: event.target.value })}
             onPressEnter={event => { if (!event.nativeEvent.isComposing) void createFolder() }} />
           <Action intent="utility" loading={naming.busy} onClick={() => void createFolder()}>{t('catalog.create')}</Action>
+          <Action intent="secondary" disabled={naming.busy} onClick={() => setNaming(undefined)}>{t('common.cancel')}</Action>
           {naming.error && <p id="move-new-folder-error" className="team-error" role="alert">{t(naming.error)}</p>}
         </div>
       ) : (
-        <Action intent="inline" className="move-new-folder-link" disabled={busy} onClick={() => setNaming({ name: '' })}>{t('resources.newFolderLink')}</Action>
+        <Action intent="utility" className="move-new-folder-link" disabled={busy} onClick={() => setNaming({ name: '' })}>
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          {t('resources.newFolderLink').replace(/^\+\s*/, '')}
+        </Action>
       ))}
     </LayerModal>
   )

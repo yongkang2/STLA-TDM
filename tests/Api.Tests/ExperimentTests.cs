@@ -616,6 +616,73 @@ public class ExperimentTests : IDisposable
     }
 
     [Fact]
+    public async Task Header_options_and_workbooks_match_exact_sets_across_pages()
+    {
+        var s = await SetupAsync();
+        var first = await Created(await Register(s.Engineer, s, Fields(s.EngineerId, "Run", comment: "left, right")));
+        await Created(await Register(s.Other, s, Fields(s.OtherId, "Run 2")));
+        await Created(await Register(s.Other, s, Fields(s.OtherId, "Run 3", comment: "left, right")));
+        var url = $"/api/projects/{s.ProjectId}/experiments/query?pageSize=1";
+        var choice = new { selections = new { name = new[] { "Run", "Run 2" }, comment = new[] { "left, right" }, files = new[] { "0" } } };
+        var names = await (await s.Admin.Browser.PostAsync(url + "&options=name", choice)).Content.ReadFromJsonAsync<string[]>(Json);
+        Assert.Equal(new[] { "Run", "Run 3" }, names!.Order());
+        var list = await (await s.Admin.Browser.PostAsync(url, choice)).Content.ReadFromJsonAsync<ExperimentList>(Json);
+        Assert.Equal(1, list!.Total);
+        Assert.Equal(first.Id, Assert.Single(list.Items).Id);
+        var blank = new { selections = new { comment = new[] { "" }, battery = new[] { "" } } };
+        var blanks = await (await s.Admin.Browser.PostAsync(url, blank)).Content.ReadFromJsonAsync<ExperimentList>(Json);
+        Assert.Equal("Run 2", Assert.Single(blanks!.Items).Name);
+        using var response = await s.Admin.Browser.PostAsync(url + "&columns=name", choice);
+        response.EnsureSuccessStatusCode();
+        using var zip = new System.IO.Compression.ZipArchive(await response.Content.ReadAsStreamAsync());
+        using var sheet = zip.GetEntry("xl/worksheets/sheet1.xml")!.Open();
+        var xml = System.Xml.Linq.XDocument.Load(sheet);
+        Assert.Equal(2, xml.Descendants(xml.Root!.Name.Namespace + "row").Count());
+        Assert.Equal(HttpStatusCode.BadRequest, (await s.Admin.Browser.PostAsync(url + "&options=date", choice)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Backup_requires_admin_and_preserves_metadata_and_project_directories()
+    {
+        var s = await SetupAsync();
+        await Created(await Register(s.Engineer, s, Fields(s.EngineerId)));
+        const string url = "/api/maintenance/backup";
+        Assert.Equal(HttpStatusCode.Forbidden, (await s.Engineer.Browser.PostAsync(url, new { })).StatusCode);
+        using var response = await s.Admin.Browser.PostAsync(url, new { });
+        response.EnsureSuccessStatusCode();
+        var backup = await response.Content.ReadFromJsonAsync<StlaTdm.Api.Features.Uploads.BackupStatus>(Json);
+        Assert.Equal(backup, await (await s.Admin.Browser.GetAsync(url)).Content.ReadFromJsonAsync<StlaTdm.Api.Features.Uploads.BackupStatus>(Json));
+        using var zip = System.IO.Compression.ZipFile.OpenRead(backup!.Path!);
+        Assert.NotNull(zip.GetEntry(".stla-tdm/catalog/commits.log"));
+        Assert.NotNull(zip.GetEntry($".stla-tdm/projects/{s.ProjectId}/commits.log"));
+        Assert.Contains(zip.Entries, entry => entry.FullName.EndsWith("/resources/", StringComparison.Ordinal));
+        Assert.DoesNotContain(zip.Entries, entry => entry.Name == "state.sqlite");
+    }
+
+    [Fact]
+    public async Task Favorite_record_and_vehicle_filters_also_scope_custom_workbook_columns()
+    {
+        var s = await SetupAsync();
+        var first = await Created(await Register(s.Engineer, s, Fields(s.EngineerId, "=Favorite test")));
+        await Created(await Register(s.Other, s, Fields(s.OtherId, "Another test")));
+        var selection = $"recordIds={first.Id}&vehicles={first.Vin}&submitter={s.EngineerId}&originals=missing";
+        Assert.Equal(first.Id, Assert.Single((await Query(s.Admin, s, selection)).Items).Id);
+        Assert.Empty((await Query(s.Admin, s, "recordIds=")).Items);
+
+        var path = $"/api/projects/{s.ProjectId}/experiments/export?{selection}";
+        using var invalid = await s.Admin.Browser.GetAsync(path + "&columns=name,name");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var response = await s.Admin.Browser.GetAsync(path + "&columns=vehicle,name");
+        response.EnsureSuccessStatusCode();
+        using var zip = new System.IO.Compression.ZipArchive(await response.Content.ReadAsStreamAsync());
+        using var sheet = zip.GetEntry("xl/worksheets/sheet1.xml")!.Open();
+        var xml = System.Xml.Linq.XDocument.Load(sheet);
+        var ns = xml.Root!.Name.Namespace;
+        Assert.Equal(new[] { "VIN", "Test name", first.Vin, first.Name }, xml.Descendants(ns + "t").Select(cell => cell.Value));
+        Assert.Empty(xml.Descendants(ns + "f"));
+    }
+
+    [Fact]
     public async Task Test_scoped_filters_and_export_use_the_same_name_key_and_search_only_VIN()
     {
         var s = await SetupAsync();

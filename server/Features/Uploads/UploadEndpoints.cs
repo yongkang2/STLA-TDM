@@ -104,11 +104,17 @@ public static class UploadEndpoints
         app.MapPost("/api/projects/{projectId}/takeover", (string projectId, HttpContext c, AccountStore a, TeamService t, UploadMaintenance m) =>
             Run(c, a, t, async (_, me) => Results.Json(await m.TakeOverAsync(projectId, me.MemberId!))));
 
+        app.MapGet("/api/maintenance/backup", (HttpContext c, AccountStore a, TeamService t, WorkspaceBackup backup) =>
+            Run(c, a, t, (_, _) => Task.FromResult(Results.Json(backup.Latest())), admin: true));
+
+        app.MapPost("/api/maintenance/backup", (HttpContext c, AccountStore a, TeamService t, WorkspaceBackup backup) =>
+            Run(c, a, t, async (_, _) => Results.Json(await backup.CreateAsync(c.RequestAborted)), admin: true));
+
         app.MapGet("/api/projects/{projectId}/maintenance", (string projectId, HttpContext c, AccountStore a, TeamService t, UploadMaintenance m) =>
             Run(c, a, t, async (_, _) => Results.Json(await m.ViewAsync(projectId)), admin: true));
 
-        app.MapGet("/api/projects/{projectId}/maintenance/consistency", (string projectId, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
-            Run(c, a, t, async (_, _) => Results.Json(await x.CheckOriginalsAsync(projectId, c.RequestAborted)), admin: true));
+        app.MapGet("/api/projects/{projectId}/maintenance/consistency", (string projectId, bool? quick, HttpContext c, AccountStore a, TeamService t, UploadAccess x) =>
+            Run(c, a, t, async (_, _) => Results.Json(await x.CheckOriginalsAsync(projectId, c.RequestAborted, verifyContents: quick != true)), admin: true));
 
         app.MapPost("/api/projects/{projectId}/maintenance/cleanup", (string projectId, CleanupRequest? r, HttpContext c, AccountStore a, TeamService t, UploadMaintenance m) =>
             Run(c, a, t, async (_, _) =>

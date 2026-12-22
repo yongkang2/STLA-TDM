@@ -1,13 +1,36 @@
 using System.Text;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using StlaTdm.Api.Features.Catalog;
 using StlaTdm.Api.Storage.Sqlite;
 
 namespace StlaTdm.Api.Features.Experiments;
 
+// SQL and queued registrations use the same displayed values, including empty cells.
+public sealed class LedgerOptions(string key)
+{
+    public static readonly IReadOnlyDictionary<string, (string Sql, Func<ExperimentView, string> Value)> Columns =
+        new Dictionary<string, (string, Func<ExperimentView, string>)>
+        {
+            ["vehicle"] = ("vin", row => row.Vin),
+            ["name"] = ("name", row => row.Name),
+            ["executor"] = ("member_name(executor_id)", row => row.ExecutorName),
+            ["battery"] = ("coalesce(battery_config, '')", row => row.BatteryConfig ?? ""),
+            ["validity"] = ("validity", row => row.Validity),
+            ["files"] = ("cast(attachment_count as text)", row => row.AttachmentCount.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ["comment"] = ("coalesce(comment, '')", row => row.Comment ?? ""),
+        };
+
+    public string Key { get; } = key;
+    public HashSet<string> Values { get; } = new(StringComparer.Ordinal);
+}
+
 public sealed record ExperimentQuery(
     string? CategoryId, string? Text, string? From, string? To, string? Validity, string? ExecutorId, string? Model,     int Page, int PageSize, string? TestName = null,
-        string? Sort = null, bool Descending = false)
+        string? Sort = null, bool Descending = false,
+        IReadOnlyCollection<string>? RecordIds = null, IReadOnlyCollection<string>? Vehicles = null,
+        string? Name = null, string? Submitter = null, string? Battery = null, bool? HasFiles = null,
+        Dictionary<string, string[]>? Selections = null)
 {
     public const int MaxPageSize = 100;
 
@@ -22,7 +45,7 @@ public sealed record ExperimentQuery(
     };
 
     // The same filters applied to a record that is not in the index yet (saved offline, waiting to sync).
-    public bool Matches(string categoryId, ExperimentFields f, string validity, IReadOnlyCollection<string>? categories)
+    public bool Matches(string id, string submitter, string categoryId, ExperimentFields f, string validity, IReadOnlyCollection<string>? categories)
     {
         if (CategoryId is not null && !(categories?.Contains(categoryId) ?? categoryId == CategoryId)) return false;
         if (TestName is not null && TestDefinition.NameKey(f.Name) != TestDefinition.NameKey(TestName)) return false;
@@ -32,6 +55,12 @@ public sealed record ExperimentQuery(
         if (To is not null && string.CompareOrdinal(f.TestDate, To) > 0) return false;
         if (Validity is not null && validity != Validity) return false;
         if (ExecutorId is not null && f.ExecutorId != ExecutorId) return false;
+        if (RecordIds is not null && !RecordIds.Contains(id)) return false;
+        if (Vehicles is not null && !Vehicles.Contains(f.Vin)) return false;
+        if (Name is not null && !f.Name.Contains(Name, StringComparison.OrdinalIgnoreCase)) return false;
+        if (Submitter is not null && submitter != Submitter) return false;
+        if (Battery is not null && !string.Equals(f.BatteryConfig, Battery, StringComparison.OrdinalIgnoreCase)) return false;
+        if (HasFiles == true) return false; // Pending registrations have no published originals.
         return Model is not { Length: > 0 } m || f.VehicleModel.Contains(m, StringComparison.OrdinalIgnoreCase);
     }
 }
@@ -104,7 +133,7 @@ public sealed class ExperimentIndex(StateDatabase database)
         transaction.Commit();
     }
 
-    public (List<Experiment> Rows, int Total) Query(string projectId, ExperimentQuery q,     IReadOnlyCollection<string>? categories, int skip, int take, IReadOnlyDictionary<string, string>? memberNames = null)
+    public (List<Experiment> Rows, int Total) Query(string projectId, ExperimentQuery q,     IReadOnlyCollection<string>? categories, int skip, int take, IReadOnlyDictionary<string, string>? memberNames = null, LedgerOptions? options = null)
     {
         using var connection = database.OpenConnection();
             if (memberNames is not null)
@@ -140,10 +169,34 @@ public sealed class ExperimentIndex(StateDatabase database)
         if (q.To is not null) { where.Append(" AND test_date <= $to"); parameters.Add(("$to", q.To)); }
         if (q.Validity is not null) { where.Append(" AND validity = $validity"); parameters.Add(("$validity", q.Validity)); }
         if (q.ExecutorId is not null) { where.Append(" AND executor_id = $exec"); parameters.Add(("$exec", q.ExecutorId)); }
+        if (q.RecordIds is not null)
+        {
+            where.Append(" AND id IN (SELECT value FROM json_each($records))");
+            parameters.Add(("$records", JsonSerializer.Serialize(q.RecordIds)));
+        }
+        if (q.Vehicles is not null)
+        {
+            where.Append(" AND vin IN (SELECT value FROM json_each($vehicles))");
+            parameters.Add(("$vehicles", JsonSerializer.Serialize(q.Vehicles)));
+        }
+        if (q.Name is not null) { where.Append(" AND instr(lower(name), lower($name)) > 0"); parameters.Add(("$name", q.Name)); }
+        if (q.Submitter is not null) { where.Append(" AND registered_by = $submitter"); parameters.Add(("$submitter", q.Submitter)); }
+        if (q.Battery is not null) { where.Append(" AND battery_config = $battery COLLATE NOCASE"); parameters.Add(("$battery", q.Battery)); }
+        if (q.HasFiles is not null) where.Append(q.HasFiles.Value ? " AND attachment_count > 0" : " AND attachment_count = 0");
         if (q.Model is { Length: > 0 } model)
         {
             where.Append(" AND instr(lower(vehicle_model), lower($model)) > 0");
             parameters.Add(("$model", model));
+        }
+
+        if (q.Selections is not null)
+        {
+            foreach (var (key, values) in q.Selections)
+            {
+                var parameter = "$selected" + parameters.Count;
+                where.Append($" AND {LedgerOptions.Columns[key].Sql} IN (SELECT value FROM json_each({parameter}))");
+                parameters.Add((parameter, JsonSerializer.Serialize(values)));
+            }
         }
 
         count.CommandText = $"SELECT COUNT(*) FROM experiment_index WHERE {where}";
@@ -156,6 +209,13 @@ public sealed class ExperimentIndex(StateDatabase database)
         {
             count.Parameters.AddWithValue(name, value);
             select.Parameters.AddWithValue(name, value);
+        }
+        if (options is not null)
+        {
+            select.CommandText = $"SELECT DISTINCT {LedgerOptions.Columns[options.Key].Sql} FROM experiment_index WHERE {where}";
+            using var values = select.ExecuteReader();
+            while (values.Read()) options.Values.Add(values.GetString(0));
+            return ([], 0);
         }
         select.Parameters.AddWithValue("$take", take);
         select.Parameters.AddWithValue("$skip", skip);

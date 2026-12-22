@@ -102,7 +102,7 @@ public sealed class ExperimentService(
         }
     }
 
-    public async Task<ExperimentList> ListAsync(Account account, string projectId, ExperimentQuery input, bool export = false, Action<double, double>? onTiming = null, string? testId = null)
+    public async Task<ExperimentList> ListAsync(Account account, string projectId, ExperimentQuery input, bool export = false, Action<double, double>? onTiming = null, string? testId = null, LedgerOptions? options = null)
     {
         var q = input.Normalized();
         if (export) q = q with { Page = 1, PageSize = LedgerWorkbook.MaxRows + 1 };
@@ -124,11 +124,19 @@ public sealed class ExperimentService(
             categories = Subtree(projectId, q.CategoryId);
         }
 
-        var waiting = PendingCreates(pending, projectId, q, categories, names).OrderByDescending(e => e.TestDate).ThenByDescending(e => e.CreatedAt).ToList();
+        var waiting = PendingCreates(pending, projectId, q, categories, names)
+            .Where(row => q.Selections is null || q.Selections.All(pair => pair.Value.Contains(LedgerOptions.Columns[pair.Key].Value(row))))
+            .ToList();
+        if (q.Sort == "date" && !q.Descending)
+            waiting = waiting.OrderBy(e => e.TestDate).ThenBy(e => e.CreatedAt).ToList();
+        else
+            waiting = waiting.OrderByDescending(e => e.TestDate).ThenByDescending(e => e.CreatedAt).ToList();
+        if (options is not null)
+            options.Values.UnionWith(waiting.Select(LedgerOptions.Columns[options.Key].Value));
         var skip = (q.Page - 1) * q.PageSize;
         var fromWaiting = waiting.Skip(skip).Take(q.PageSize).ToList();
         started = Stopwatch.GetTimestamp();
-        var (rows, total) = index.Query(projectId, q, categories, Math.Max(0, skip - waiting.Count), q.PageSize - fromWaiting.Count, names);
+        var (rows, total) = index.Query(projectId, q, categories, Math.Max(0, skip - waiting.Count), q.PageSize - fromWaiting.Count, names, options);
 
         onTiming?.Invoke(refreshMs, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         var items = fromWaiting
@@ -434,7 +442,7 @@ public sealed class ExperimentService(
         {
             var c = JsonSerializer.Deserialize<CreateExperiment>(operation.Payload, Json)!;
             var f = c.Fields;
-            if (!q.Matches(c.CategoryId, f, c.Validity ?? Validities.Pending, categories)) continue;
+            if (!q.Matches(c.Id, c.RegisteredBy, c.CategoryId, f, c.Validity ?? Validities.Pending, categories)) continue;
             yield return new ExperimentView(
                 c.Id, projectId, c.CategoryId, f.Name, f.TestDate, f.Vin, f.VehicleModel, f.ExecutorId, NameOf(names, f.ExecutorId),
                 c.RegisteredBy, NameOf(names, c.RegisteredBy), operation.CreatedAt, operation.CreatedAt, c.Validity ?? Validities.Pending,

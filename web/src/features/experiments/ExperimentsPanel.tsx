@@ -1,7 +1,8 @@
 import { Action } from '../../app/Action.tsx'
-import { Select, Table } from 'antd'
+import { Table } from 'antd'
 import { ActionMenu, MenuIcon } from '../../app/ContextMenu.tsx'
 import { useContextMenu } from '../../app/useContextMenu.tsx'
+import { EmptyState } from '../../app/EmptyState.tsx'
 import { LoadingSkeleton } from '../../app/LoadingSkeleton.tsx'
 import { useTableOverflow } from '../../app/TableOverflow.tsx'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
@@ -10,10 +11,11 @@ import { RollingText } from '../../app/RollingNumber.tsx'
 import { ResizableHeaderCell, SortHeader } from '../../app/TableColumns.tsx'
 import { headerCell, nextSort, useResizableColumns, type SortState } from '../../app/columnSizing.ts'
 import { useToast } from '../../app/useToast.ts'
+import { useColumnLayout, useFavorites } from '../../app/preferences.ts'
 import { readViewCache, writeViewCache } from '../../app/viewCache.ts'
 import { ApiError, newOperationId } from '../../api/client.ts'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { type TestDefinition } from '../../api/catalog.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import {
@@ -38,6 +40,9 @@ import { useTeam } from '../team/useTeam.ts'
 import type { ReturnTarget } from '../search/SearchPage.tsx'
 import { RecycleDialog } from '../catalog/RecycleDialog.tsx'
 import { ExperimentDrawer } from './ExperimentDrawer.tsx'
+import { LedgerFilter } from './LedgerFilters.tsx'
+import { LedgerColumns } from './LedgerColumns.tsx'
+import { LedgerExport } from './LedgerExport.tsx'
 import { syncMessageKey } from './syncMessage.ts'
 import { validityText } from './validity.ts'
 
@@ -45,29 +50,54 @@ const pollIntervalMs = 20_000
 const pageSize = 25
 
 type LedgerColumn = 'vehicle' | 'name' | 'date' | 'executor' | 'battery' | 'validity' | 'files' | 'comment'
-const ledgerWidths: Record<LedgerColumn, number> = { vehicle: 190, name: 260, date: 120, executor: 140, battery: 140, validity: 120, files: 90, comment: 210 }
+const ledgerWidths: Record<LedgerColumn, number> = { vehicle: 190, name: 260, date: 120, executor: 184, battery: 276, validity: 120, files: 108, comment: 210 }
+const compactWidths: Record<LedgerColumn, number> = { vehicle: 132, name: 180, date: 120, executor: 122, battery: 138, validity: 96, files: 84, comment: 140 }
+const optionalColumns = ['date', 'executor', 'battery', 'validity', 'files', 'comment'] as const
+const columnLabels: Record<(typeof optionalColumns)[number], MessageKey> = {
+  date: 'ledger.col.date', executor: 'ledger.col.executor', battery: 'ledger.field.battery',
+  validity: 'ledger.col.validity', files: 'ledger.col.files', comment: 'ledger.field.comment',
+}
 
 const ledgerLimits: Record<LedgerColumn, [number, number]> = {
   vehicle: [120, 320], name: [180, 480], date: [120, 180], executor: [110, 240],
-  battery: [120, 320], validity: [110, 160], files: [80, 120], comment: [140, 480],
+  battery: [120, 320], validity: [96, 160], files: [84, 150], comment: [140, 480],
 }
 
 // Project ledger, with the legacy test scope retained for existing links and registration.
 export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: string; test?: TestDefinition; canRegister: boolean }) {
   const categoryId = test?.categoryId
   const testId = test?.id
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const [link, setLink] = useSearchParams()
   const linkedId = link.get('test')
   const { state: team } = useTeam()
   const me = team.status === 'ready' ? team.team : undefined
   const [filters, setFilters] = useState<ExperimentFilters>(noFilters)
+  const [onlyFavorite, setOnlyFavorite] = useState(false)
+  const personalScope = JSON.stringify([me?.memberId, projectId])
+  const recordFavorites = useFavorites('favorite-records.' + personalScope, Boolean(me?.memberId))
+  const favoriteIds = onlyFavorite ? JSON.stringify(recordFavorites.favorites) : undefined
+  const queryFilters = useMemo(() => ({ ...filters, favorites: favoriteIds ? JSON.parse(favoriteIds) as string[] : undefined }),
+    [filters, favoriteIds])
+  const [columnOpen, setColumnOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState<SortState<LedgerColumn>>({ key: 'date', order: 'descend' })
-  const columns = useResizableColumns('ledger', ledgerWidths, ledgerLimits)
-  const viewKey = `ledger/${projectId}/${categoryId}/${testId}/${page}/${JSON.stringify(filters)}/${sort.key}${sort.order}`
+  const columns = useResizableColumns('ledger', locale === 'zh-CN' ? compactWidths : ledgerWidths, ledgerLimits)
+  const columnLayout = useColumnLayout('ledger', me?.memberId)
+  const optionalOrder = [...optionalColumns].sort((a, b) => {
+    const rank = (id: string) => columnLayout.layout.order.includes(id) ? columnLayout.layout.order.indexOf(id) : optionalColumns.length
+    return rank(a) - rank(b)
+  })
+  const shownColumns: string[] = ['vehicle', 'name', ...optionalOrder.filter(id => !columnLayout.layout.hidden.includes(id)), 'actions']
+  const viewKey = `ledger/${projectId}/${categoryId}/${testId}/${page}/${JSON.stringify(queryFilters)}/${sort.key}${sort.order}`
   const cached = readViewCache<{ items: Experiment[]; total: number; stale: boolean }>(viewKey)
   const [items, setItems] = useState<Experiment[]>(cached?.items ?? [])
+  // Ant Table can reuse cells when only the drawer or row highlight changes.
+  // Rebuild their snapshots for every input used by a cell or its menu callbacks.
+  const cellKey = JSON.stringify([locale, personalScope, me?.role, me?.offline, recordFavorites.favorites, onlyFavorite])
+  const tableRows = useMemo(() => items.map(source => ({ ...source, source, cellKey })), [items, cellKey])
+  type LedgerRow = typeof tableRows[number]
   const [total, setTotal] = useState(cached?.total)
   const [stale, setStale] = useState(cached?.stale ?? false)
   const [pending, setPending] = useState(true)
@@ -118,7 +148,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
       setStale(earlier.stale)
     }
     const load = () =>
-      listExperiments(projectId, categoryId, filters, page, pageSize, controller.signal, testId, sort)
+      listExperiments(projectId, categoryId, queryFilters, page, pageSize, controller.signal, testId, sort)
         .then((list) => {
           if (controller.signal.aborted) return
           writeViewCache(viewKey, { items: list.items, total: list.total, stale: list.stale })
@@ -139,7 +169,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
       controller.abort()
       stop()
     }
-  }, [projectId, categoryId, filters, page, reloadKey, testId, viewKey, t, sort])
+  }, [projectId, categoryId, queryFilters, page, reloadKey, testId, viewKey, t, sort])
 
   useEffect(() => {
     getMembers()
@@ -189,20 +219,30 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   }, [projectId, viewedId])
 
   const reload = () => setReloadKey((key) => key + 1)
-  const change = (patch: Partial<ExperimentFilters>) => {
-    setFilters((current) => ({ ...current, ...patch }))
+  const active = onlyFavorite || Boolean(Object.keys(filters.selections ?? {}).length)
+  const resetFilters = () => {
+    setFilters(noFilters)
+    setOnlyFavorite(false)
     setPage(1)
   }
-  const active = Boolean(filters.validity)
   const changeSort = () => {
     setSort((current) => nextSort(current, 'date'))
     setPage(1)
   }
   const column = (key: LedgerColumn, label: string) => ({
     key,
-    title: <SortHeader label={label} order={sort.key === key ? sort.order : undefined} onSort={key === 'date' ? changeSort : undefined} onNudge={(delta) => columns.nudge(key, delta)} />,
+    title: key === 'date'
+      ? <SortHeader label={label} order={sort.order} onSort={changeSort} onNudge={delta => columns.nudge(key, delta)} />
+      : <LedgerFilter column={key} label={label} filters={queryFilters} projectId={projectId} categoryId={categoryId} testId={testId}
+          onNudge={delta => columns.nudge(key, delta)} onApply={values => {
+            const selections = { ...filters.selections }
+            if (values.length) selections[key] = values
+            else delete selections[key]
+            setFilters({ selections })
+            setPage(1)
+          }} />,
     width: columns.width(key),
-    onHeaderCell: () => headerCell(columns.resize(key), sort.key === key ? sort.order : undefined),
+    onHeaderCell: () => ({ ...headerCell(columns.resize(key), sort.key === key ? sort.order : undefined), 'aria-label': label }),
   })
   const open = opened
   const editing = typeof form === 'object' ? form : undefined
@@ -215,7 +255,7 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
   const drawerTrigger = useRef<HTMLElement | null>(null)
   const syncText = (row: Experiment) => (row.syncState === 'synced' ? undefined : t(syncMessageKey(row.syncState, row.syncError)))
   const openRecord = (row: Experiment, tab: 'details' | 'files' = 'details') => {
-    if (!opened && document.activeElement instanceof HTMLElement) {
+    if (!drawerTrigger.current && document.activeElement instanceof HTMLElement) {
       drawerTrigger.current = document.activeElement
     }
     setInitialTab(tab)
@@ -227,13 +267,14 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
     const reason = me?.offline ? t('menu.offlineReason') : row.version <= 0 ? t('ledger.publishFirst') : undefined
     return [
       { key: 'details', icon: <MenuIcon action="open" />, label: t('ledger.viewDetails'), onClick: () => openRecord(row) },
-      { key: 'files', icon: <MenuIcon action="folder" />, label: t('ledger.viewFiles'), onClick: () => openRecord(row, 'files') },
-      { key: 'edit', icon: <MenuIcon action="edit" />, disabled: !canRegister,
-        label: canRegister ? t('ledger.edit') + '…' : t('ledger.edit') + '… · ' + t('menu.archivedReason'),
-        onClick: () => { openRecord(row); setForm(row) } },
       ...(isAdmin ? [{ key: 'recycle', icon: <MenuIcon action="delete" />, danger: true, disabled: Boolean(reason),
         label: t('recycle.move') + '…' + (reason ? ' · ' + reason : ''),
         onClick: () => { openRecord(row); recycleRecord(row) } }] : []),
+      ...(me?.memberId ? [
+        { key: 'favorite', icon: <MenuIcon action="favorite" />,
+          label: t(recordFavorites.favorites.includes(row.id) ? 'ledger.unfavoriteRecord' : 'ledger.favoriteRecord'),
+          onClick: () => { recordFavorites.toggle(row.id); if (onlyFavorite) setPage(1) } },
+      ] : []),
     ]
   }
   const closeDrawer = () => {
@@ -262,9 +303,40 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
     <div className="ledger-panel">
       <div className="ledger-toolbar">
         <h2>{t('project.registration')} {total !== undefined && <span className="search-count" role="status"><RollingText format={(n) => t(n === 1 ? 'ledger.singleCount' : 'ledger.count', { count: n })} values={[total]} /></span>}{updating && <span className="updating-note" role="status">{t('common.updating')}</span>}</h2>
-        <Select variant="borderless" className="validity-filter" aria-label={t('ledger.col.validity')} value={filters.validity} onChange={(validity: Validity | '') => change({ validity })} options={[{ value: '', label: t('ledger.all') }, ...(Object.keys(validityText) as Validity[]).map(v => ({ value: v, label: t(validityText[v]) }))]} />
-        <Action intent="primary" disabled={!canRegister} onClick={openRegistration}>{t('ledger.register')}</Action>
+        <div className="ledger-tools">
+          {active && total !== 0 && <Action intent="inline" className="link-button" onClick={resetFilters}>{t('ledger.clearFilters')}</Action>}
+          <div className="ledger-commands" role="group" aria-label={t('project.registration')}>
+            {me?.memberId && <Action intent="icon" className="ledger-star" aria-label={t('ledger.onlyFavorite')} title={t('ledger.onlyFavorite')}
+              aria-pressed={onlyFavorite} onClick={() => { setOnlyFavorite(!onlyFavorite); setPage(1) }}><MenuIcon action="favorite" /></Action>}
+            <Action intent="utility" onClick={() => setColumnOpen(true)}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
+                <rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16M15 4v16" />
+              </svg>{t('ledger.columns')}
+            </Action>
+            <span aria-hidden="true" className="command-rule" />
+            <Action intent="utility" onClick={() => setExportOpen(true)}><MenuIcon action="download" />{t('ledger.export')}</Action>
+          </div>
+          <Action intent="primary" disabled={!canRegister} onClick={openRegistration}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round"><path d="M5 12h14M12 5v14" /></svg>
+            {t('ledger.register')}
+          </Action>
+        </div>
       </div>
+      {exportOpen && <LedgerExport projectId={projectId} categoryId={categoryId} testId={testId} memberId={me?.memberId}
+        current={queryFilters} ascending={sort.order === 'ascend'} onClose={() => setExportOpen(false)} />}
+      {columnOpen && <LedgerColumns options={optionalOrder.map(id => ({ id, label: t(columnLabels[id]) }))}
+        hidden={columnLayout.layout.hidden} onClose={() => setColumnOpen(false)}
+        onApply={(layout, reset) => {
+          const selections = { ...filters.selections }
+          for (const key of optionalColumns) {
+            if (key !== 'date' && layout.hidden.includes(key)) delete selections[key]
+          }
+          setFilters({ selections })
+          setPage(1)
+          columnLayout.save(layout)
+          if (reset) columnLayout.resetWidths()
+          setColumnOpen(false)
+        }} />}
       {notice && (
         <Alert
           role="status"
@@ -281,35 +353,40 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
       {failure && <Alert type="error" title={total === undefined ? failure : t('ledger.refreshFailed') + ' ' + failure}
         action={<Action intent="utility" onClick={reload}>{t('common.retry')}</Action>} role="alert" style={{ margin: '12px 0' }} />}
       <div ref={regionRef} role="region" aria-label={t('project.registration')} aria-busy={pending} tabIndex={0} style={{ position: 'relative' }}>
-        {loading && <LoadingSkeleton />}
-        {total !== undefined && <Table<Experiment>
+        {loading && <LoadingSkeleton variant="table" />}
+        {total !== undefined && <Table<LedgerRow>
           className="data-table"
           style={{ '--vehicle-width': columns.width('vehicle') + 'px' } as React.CSSProperties}
           tableLayout="fixed"
           components={{ header: { cell: ResizableHeaderCell } }}
-          scroll={{ x: columns.total(Object.keys(ledgerWidths)) + 56 }}
+          scroll={{ x: columns.total(shownColumns.filter(key => key !== 'actions')) + 56 }}
           rowKey="id"
           rowClassName={(row, index) => [index % 2 ? 'row-alt' : '', row.id === open?.id ? 'row-open' : ''].filter(Boolean).join(' ')}
           onRow={(row) => ({
             tabIndex: 0, 'aria-current': row.id === open?.id ? true : undefined,
-            onContextMenu: (event) => contextMenu.show(event, actions(row)),
+            onContextMenu: (event) => contextMenu.show(event, actions(row.source)),
           })}
-          dataSource={items}
+          dataSource={tableRows}
           pagination={{ current: page, pageSize, total, showSizeChanger: false, hideOnSinglePage: true, onChange: setPage }}
           locale={{ emptyText: failure || updating ? <></> : (
-            <div className="ledger-empty">
-              <p role="status">{t(active ? 'ledger.noMatch' : test ? 'ledger.noRecords' : 'ledger.noEntries')}</p>
-              {active ? <Action intent="utility" onClick={() => change({ validity: '' })}>{t('ledger.clearFilter')}</Action>
+            <EmptyState
+              className="ledger-empty"
+              icon={active ? 'search' : 'table'}
+              title={t(active ? 'ledger.noMatch' : test ? 'ledger.noRecords' : 'ledger.noEntries')}
+              action={active
+                ? <Action intent="utility" onClick={resetFilters}>{t('ledger.clearFilters')}</Action>
                 : canRegister && <Action intent="primary" onClick={openRegistration}>{t('ledger.addFirst')}</Action>}
-            </div>
+            />
           ) }}
-          columns={[
+          columns={([
             { ...column('vehicle', t('ledger.col.vehicle')), dataIndex: 'vin', rowScope: 'row', fixed: 'left' },
             {
               ...column('name', t('ledger.col.name')), dataIndex: 'name',
               render: (name: string, row) => (
                 <>
-                  <Action intent="inline" className="link-button record-name" onClick={() => openRecord(row)}>{name}</Action>
+                  <Action intent="inline" className="link-button record-name" onClick={() => openRecord(row.source)}>
+                    {recordFavorites.favorites.includes(row.id) && <span className="ledger-favorite-star" aria-hidden="true">★ </span>}{name}
+                  </Action>
                   {row.syncState !== 'synced' && <div className="upload-meta">{syncText(row)}</div>}
                 </>
               ),
@@ -318,9 +395,8 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               ...column('date', t('ledger.col.date')),
               dataIndex: 'testDate',
               render: (date: string, row) => (
-                <Action intent="inline" className="link-button record-date" onClick={() => openRecord(row)}>
+                <Action intent="inline" className="link-button record-date" onClick={() => openRecord(row.source)}>
                   {date || '-'}
-                  <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="m6 4 4 4-4 4" /></svg>
                 </Action>
               ),
             },
@@ -340,25 +416,29 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
               dataIndex: 'attachmentCount',
               align: 'right',
               render: (count: number, row) => (
-                <Action intent="icon" size="small" className="ledger-attachment" aria-label={`${t('ledger.col.files')}: ${count ?? 0}`} onClick={() => openRecord(row, 'files')}>
+                <Action intent="icon" size="small" className="ledger-attachment" aria-label={`${t('ledger.col.files')}: ${count ?? 0}`} onClick={() => openRecord(row.source, 'files')}>
                   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="m8 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l9-9 M6 15l8-8" /></svg>{count ?? 0}
                 </Action>
               ),
             },
             {
               ...column('comment', t('ledger.field.comment')), dataIndex: 'comment',
-              render: (comment: string | null) => comment && (comment.length > 80 ? <span tabIndex={0} data-full={comment} aria-label={comment}>{`${comment.slice(0, 80)}…`}</span> : comment),
+              render: (comment: string | null) => comment && (comment.length > 14 ? <span className="ledger-comment" tabIndex={0} data-full={comment} aria-label={comment}>{comment.length > 80 ? `${comment.slice(0, 80)}…` : comment}</span> : comment),
             },
             {
-              key: 'actions', width: 56,
+              key: 'actions', width: 56, fixed: 'right',
               title: <span className="sr-only">{t('ledger.actions')}</span>,
               render: (_, row) => (
-                <ActionMenu items={actions(row)}>
+                <ActionMenu items={actions(row.source)}>
                   <Action intent="icon" size="small" aria-label={t('ledger.actions') + ': ' + row.name}>···</Action>
                 </ActionMenu>
               ),
             },
-          ]}
+          ] satisfies NonNullable<React.ComponentProps<typeof Table<LedgerRow>>['columns']>)
+            .filter(item => shownColumns.includes(item.key))
+            .map(item => ({ ...item, shouldCellUpdate: (row: LedgerRow, previous: LedgerRow) =>
+              row.source !== previous.source || row.cellKey !== previous.cellKey }))
+            .sort((a, b) => shownColumns.indexOf(a.key) - shownColumns.indexOf(b.key))}
         />}
       </div>
       {contextMenu.popup}

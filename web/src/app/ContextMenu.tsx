@@ -19,7 +19,7 @@ export function ActionMenu({ items, children }: { items: MenuProps['items']; chi
     }}>{content}</div>}>{children}</Dropdown></span>
 }
 
-export function MenuIcon({ action }: { action: 'edit' | 'download' | 'move' | 'open' | 'delete' | 'team' | 'folder' | 'logout' }) {
+export function MenuIcon({ action }: { action: 'edit' | 'download' | 'move' | 'open' | 'delete' | 'team' | 'folder' | 'logout' | 'favorite' }) {
   const paths = {
     edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
     download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
@@ -29,6 +29,7 @@ export function MenuIcon({ action }: { action: 'edit' | 'download' | 'move' | 'o
     team: 'M3 20v-3a5 5 0 0 1 10 0v3M15 12a5 5 0 0 1 6 5v3M5 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0M16 3a3 3 0 0 1 0 6',
     folder: 'M3 7h6l2 2h10v11H3z',
     logout: 'M9 4H4v16h5M11 12h10M17 8l4 4-4 4',
+    favorite: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z',
   }
   return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={paths[action]} /></svg>
 }

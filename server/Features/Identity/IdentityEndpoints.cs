@@ -93,6 +93,7 @@ public static partial class IdentityEndpoints
         }
 
         var account = accounts.FindByUsername(username);
+        if (account is not null) context.Items[LocalActivity.LoginAccount] = account.Id;
         var result = hasher.VerifyHashedPassword(username, account?.PasswordHash ?? DummyHash, password);
         if (account is null || result == PasswordVerificationResult.Failed)
         {

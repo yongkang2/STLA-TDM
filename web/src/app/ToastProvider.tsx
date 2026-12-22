@@ -111,7 +111,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onPointerEnter={() => { if (!toast.leaving) clearTimer(toast.id) }}
             onPointerLeave={() => { if (!toast.leaving) armDismiss(toast.id, Math.min(toast.ms, 1800)) }}
           >
-            {toast.message}
+            <span className="toast-indicator" aria-hidden="true">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3.5 8.5 6.5 11.5 12.5 4.8" />
+              </svg>
+            </span>
+            <span>{toast.message}</span>
             {toast.undo && <Action intent="inline" className="toast-undo" onClick={() => undo(toast)}>{toast.undo.label}</Action>}
           </p>
         ))}

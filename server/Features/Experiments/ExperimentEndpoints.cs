@@ -14,6 +14,8 @@ public sealed record UpdateExperimentRequest(string? OpId, int BaseVersion, Expe
 
 public sealed record ValidityRequest(string? OpId, int BaseVersion, string? Validity);
 
+public sealed record LedgerRequest(Dictionary<string, string[]>? Selections, string[]? Favorites);
+
 public static class ExperimentEndpoints
 {
     public static void MapExperiments(this IEndpointRouteBuilder app)
@@ -25,11 +27,32 @@ public static class ExperimentEndpoints
             Run(c, a, t, async (account, _) =>
             {
                 var list = await s.ListAsync(account, projectId,
-                    new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId),                     Blank(model), page ?? 1, pageSize ?? 25,
-                                            Sort: sort is not null && ExperimentQuery.SortKeys.Contains(sort) ? sort : null, Descending: dir == "desc"),
+                    Advanced(c, new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId), Blank(model),
+                        page ?? 1, pageSize ?? 25, Sort: sort is not null && ExperimentQuery.SortKeys.Contains(sort) ? sort : null, Descending: dir == "desc")),
                     onTiming: (refresh, sqlite) => c.Response.Headers["Server-Timing"] =
                         FormattableString.Invariant($"refresh;dur={refresh:F3}, sqlite;dur={sqlite:F3}"), testId: Blank(testId));
                 return Results.Json(list);
+            }));
+
+        // Large checkbox selections, including arbitrary comments, do not fit in a URL.
+        group.MapPost("/query", (string projectId, LedgerRequest request, string? categoryId, string? testId,
+            int? page, int? pageSize, string? dir, string? options, string? columns, string? locale,
+            HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            Run(c, a, t, async (account, _) =>
+            {
+                var keys = columns?.Split(',');
+                if ((keys is not null && !LedgerWorkbook.ValidColumns(keys)) ||
+                    (options is not null && !LedgerOptions.Columns.ContainsKey(options)) ||
+                    request.Selections?.Any(pair => !LedgerOptions.Columns.ContainsKey(pair.Key) || pair.Value is null) == true)
+                    return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Choose valid columns.", "columns");
+
+                var choices = options is null ? null : new LedgerOptions(options);
+                request.Selections?.Remove(options ?? "");
+                var query = new ExperimentQuery(categoryId, null, null, null, null, null, null, page ?? 1, pageSize ?? 25,
+                    Sort: "date", Descending: dir != "asc", RecordIds: request.Favorites, Selections: request.Selections);
+                var list = await s.ListAsync(account, projectId, query, export: keys is not null, testId: Blank(testId), options: choices);
+                if (choices is not null) return Results.Json(choices.Values);
+                return keys is null ? Results.Json(list) : Export(list, locale, keys);
             }));
 
         // VD-126: use the same authorized project read as the ledger, including local pending records.
@@ -44,15 +67,16 @@ public static class ExperimentEndpoints
             }));
 
         group.MapGet("/export", (string projectId, string? categoryId, string? q, string? from, string? to, string? validity,
-            string? executorId, string? model, string? locale, string? testId, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
+            string? executorId, string? model, string? locale, string? testId, string? columns, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
             Run(c, a, t, async (account, _) =>
             {
+                var keys = columns?.Split(',');
+                if (keys is not null && !LedgerWorkbook.ValidColumns(keys))
+                    return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Choose valid, unique export columns.", "columns");
                 var list = await s.ListAsync(account, projectId,
-                    new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId), Blank(model), 1, 25), export: true, testId: Blank(testId));
-                if (list.Total > LedgerWorkbook.MaxRows)
-                    return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Narrow the filters to fit the results in one Excel worksheet.");
-                return Results.File(LedgerWorkbook.Create(list.Items, locale == "zh-CN"),
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "STLA-TDM-ledger.xlsx");
+                    Advanced(c, new ExperimentQuery(categoryId, Blank(q), Blank(from), Blank(to), Blank(validity), Blank(executorId), Blank(model), 1, 25)),
+                    export: true, testId: Blank(testId));
+                return Export(list, locale, keys);
             }));
 
         group.MapGet("/{id}", (string projectId, string id, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
@@ -85,6 +109,29 @@ public static class ExperimentEndpoints
         group.MapPost("/{id}/validity", (string projectId, string id, ValidityRequest r, HttpContext c, AccountStore a, TeamService t, ExperimentService s) =>
             Run(c, a, t, async (account, me) =>
                 Results.Json(await s.SetValidityAsync(account, me, projectId, id, Op(r.OpId), r.BaseVersion, r.Validity ?? ""))));
+    }
+
+    private static IResult Export(ExperimentList list, string? locale, string[]? keys)
+    {
+        if (list.Total > LedgerWorkbook.MaxRows)
+            return ApiResults.Error(400, ErrorCodes.FieldInvalid, "Narrow the filters to fit the results in one Excel worksheet.");
+        return Results.File(LedgerWorkbook.Create(list.Items, locale == "zh-CN", keys),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "STLA-TDM-ledger.xlsx");
+    }
+
+    private static ExperimentQuery Advanced(HttpContext context, ExperimentQuery query)
+    {
+        var values = context.Request.Query;
+        static string[] Split(string? value) => (value ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return query with
+        {
+            RecordIds = values.ContainsKey("recordIds") ? Split(values["recordIds"]) : null,
+            Vehicles = values.ContainsKey("vehicles") ? Split(values["vehicles"]).Select(id => id.ToUpperInvariant()).ToArray() : null,
+            Name = Blank(values["name"]),
+            Submitter = Blank(values["submitter"]),
+            Battery = Blank(values["battery"]),
+            HasFiles = values["originals"].ToString() switch { "present" => true, "missing" => false, _ => null },
+        };
     }
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

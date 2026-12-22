@@ -151,7 +151,10 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   await expect(page.getByRole('tooltip')).toHaveText(comment)
   const row = region.locator('tr[data-row-key]')
   await row.click({ button: 'right' })
-  await expect(page.getByRole('menuitem')).toHaveText(['View details', 'View files', 'Edit…', 'Move to recycle bin…'])
+  const actionMenu = page.locator('.ant-dropdown .ant-dropdown-menu')
+  await expect(actionMenu).toHaveCSS('backdrop-filter', 'blur(10px) saturate(1.17)')
+  await expect(actionMenu).toHaveCSS('background-color', 'rgba(241, 247, 254, 0.74)')
+  await expect(page.getByRole('menuitem')).toHaveText(['View details', 'Move to recycle bin…', 'Favorite record'])
   await page.keyboard.press('Escape')
   await expect(row).toBeFocused()
 

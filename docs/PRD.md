@@ -35,8 +35,8 @@ Administrators can remove regular members with a reason and explicit confirmatio
 | --- | --- | --- |
 | Accounts and devices | Preserve sign-in, registration, remember login, approval and revocation. | AC01, AC02 |
 | Overview | Full month calendar with direct month and year selection, keyboard day navigation, daily activity, project filter and project cards with description, counts and last update. | AC03, AC07, AC17 |
-| Projects | Approved members can create projects from the sidebar or Overview with a required name, optional description and project icon. Online administrators can edit all three fields together on an active project with one version check. Existing projects default to the folder icon. Archived projects remain listed. Project pages offer Test records, Project files and one unified search. | AC03 |
-| Test records | Only vehicle identifier and test name required; save without files, supplement later. Expose validity filter and server paging. | AC04, AC07 |
+| Projects | Approved members can create projects from the sidebar context menu or Overview with a required name, optional description and project icon. Online administrators can edit all three fields together on an active project with one version check. Existing projects default to the folder icon. Archived projects remain listed. Project pages offer Test records, Project files and one unified search. | AC03 |
+| Test records | Only vehicle identifier and test name required; save without files, supplement later. Offer existing-value checklists in non-date data headings, date sorting and server paging. | AC04, AC07 |
 | Editing and validity | Any approved member edits basic information; only the submitter judges validity. Record history shows operator, time and before/after values. | AC05, AC12, AC13 |
 | Project files | Browse nested folders and manage them in the left pane. The right pane shows the selected folder's files or the project-wide file summary. Add files or drop onto a writable folder's file pane to upload. The summary requires a destination for Add files and prompts for a folder on drop. Move, download, retry and record links use the existing IDs and operations. | AC08, AC11 |
 | Test data folder | One deterministic root folder per project, kept on disk for record originals and hidden in the interface. Move, archive and nesting of this folder refused. | AC08, AC13 |
@@ -203,10 +203,10 @@ When domain-modeling resolves a term, update `docs/PRD.md#glossary`. Keep implem
 | Category tree, New category/subcategory/test, test-scoped ledger | One project ledger; legacy record links resolve into its drawer |
 | Favorites and recent projects | Scrolling Projects list and Overview cards |
 | Legacy archive and show-archived controls | Archived projects remain readable. Online administrators can edit active projects and use the recycle and restore controls. |
-| Shell search, ledger text/advanced date/executor/model filters, file-area search | One project search for vehicle, test or file name; ledger keeps validity filtering |
-| Excel import and export | None |
+| Shell search, legacy ledger filters, file-area search | One project search for vehicle, test or file name. The independent ledger filter applies record criteria before pagination and also applies to Excel export. |
+| Excel import and export | Excel export is available on the ledger toolbar with field selection, ordering, languages and local templates. Excel import has no workspace entry. |
 | Vehicle model, Dataset and historical-link fields in record forms/details | None; existing values remain stored and are preserved when editing |
-| Consistency check | None |
+| Consistency check | Administrators can run a quick file-size check or a full content check for a selected project in Data maintenance. Both report issues and support cancellation. The same pane creates a local workspace ZIP and shows a reminder after seven days. This supplementary copy excludes file permissions and unsynced data. |
 | Upload withdrawal | None; historical withdrawals remain in record history |
 | Folder move | None; files still have Move to… |
 | Organization-history panel | None; record history remains |

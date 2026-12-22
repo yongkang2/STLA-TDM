@@ -2,28 +2,50 @@
 
 /* VD-022 saved mark */
 .saved-mark-region { display: inline-flex; min-width: 0; }
-.saved-mark { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #1c5a55; animation: saved-mark-fade 1400ms linear both; }
+.saved-mark { display: inline-flex; align-items: center; gap: 4px; font-size: var(--type-footnote, 13px); color: var(--semantic-success, #1f7a4d); animation: saved-mark-fade 1400ms linear both; }
 .saved-mark svg { width: 14px; height: 14px; }
 @keyframes saved-mark-fade { 0% { opacity: 0; } 10% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
 
 /* VD-023, VD-036, VD-041 list rows: leaving rows are inert clones */
 .row-ghost { position: absolute; left: 0; pointer-events: none; margin: 0; }
 
-/* VD-024 & FL-014 C glass notice toast with hover-pause support */
-.toast-region { position: fixed; top: 16px; right: 16px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+/* VD-024 & FL-014 C Apple HIG glass capsule toast with status indicator and hover-pause support */
+.toast-region { position: fixed; top: 16px; right: 16px; z-index: 2000; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
 .toast {
-  margin: 0; padding: 10px 14px; max-width: 360px; pointer-events: auto;
-  background: var(--material-overlay); color: #1c2940; font-size: 13px; font-weight: 500; line-height: 1.5;
-  border: 1px solid #ffffffb0; border-radius: var(--radius-floating);
+  display: inline-flex; align-items: center; gap: 9px;
+  margin: 0; padding: 10px 16px; max-width: 380px; pointer-events: auto;
+  background: var(--material-overlay); color: var(--label-primary, #162033);
+  font-size: var(--type-footnote, 13px); font-weight: 500; line-height: 1.45;
+  border: 1px solid rgba(255, 255, 255, 0.72); border-radius: 999px;
   backdrop-filter: var(--material-overlay-filter);
   box-shadow: var(--material-overlay-shadow);
-  animation: toast-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: toast-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+.toast-indicator {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--brand-tint-subtle, rgba(36, 56, 130, 0.10));
+  color: var(--brand, #243882);
+}
+.toast-indicator svg { width: 11px; height: 11px; }
 .toast[data-leaving] { opacity: 0; transform: translateY(-6px) scale(0.96); transition: opacity 150ms ease-out, transform 150ms ease-out; }
-.toast .toast-undo { margin-inline-start: 12px; padding: 0; border: 0; background: none; color: #243882; font: inherit; font-weight: 600; text-decoration: none; font-weight: 600; cursor: pointer; pointer-events: auto; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(-8px) scale(0.96); } to { opacity: 1; transform: none; } }
+.toast .toast-undo { margin-inline-start: 6px; padding: 2px 10px; border: 0; border-radius: 999px; background: var(--brand-tint-subtle, rgba(36, 56, 130, 0.09)); color: var(--brand-ink, #1e3175); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; pointer-events: auto; transition: background-color 140ms ease-out; }
+.toast .toast-undo:hover { background: var(--brand-tint-selected, rgba(36, 56, 130, 0.16)); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-10px) scale(0.95); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .toast { background: var(--glass-solid); backdrop-filter: none; }
+}
+
+/* Apple HIG frosted backdrop scrim for modals & drawers */
+@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+  html .ant-modal-mask,
+  html .ant-drawer-mask {
+    backdrop-filter: blur(4px) saturate(115%);
+  }
 }
 
 /* VD-025 submit button: three labels share one centered cell so the width never changes and text stays vertically centered. */
@@ -41,18 +63,18 @@
 
 /* VD-026 and VD-083 validation shake is driven by motion.ts (Element.animate) */
 
-/* FL-013 menus: 150 ms in with subtle elastic pop, 80 ms out */
+/* FL-013 menus: silky desktop 160 ms in without bouncy overshoot, 90 ms out */
 html .ant-slide-up-enter.ant-slide-up-enter-active, html .ant-slide-up-appear.ant-slide-up-appear-active,
 html .ant-slide-down-enter.ant-slide-down-enter-active, html .ant-slide-down-appear.ant-slide-down-appear-active {
-  animation-name: menu-in; animation-duration: 150ms; animation-timing-function: cubic-bezier(0.22, 1.12, 0.36, 1);
+  animation-name: menu-in; animation-duration: 160ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 html .ant-slide-up-leave.ant-slide-up-leave-active, html .ant-slide-down-leave.ant-slide-down-leave-active {
-  animation-name: menu-out; animation-duration: 80ms; animation-timing-function: ease-out; pointer-events: none;
+  animation-name: menu-out; animation-duration: 90ms; animation-timing-function: ease-out; pointer-events: none;
 }
 html .ant-slide-up-enter, html .ant-slide-up-appear, html .ant-slide-up-leave { transform-origin: top; }
 html .ant-slide-down-enter, html .ant-slide-down-appear, html .ant-slide-down-leave { transform-origin: bottom; }
-@keyframes menu-in { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
-@keyframes menu-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.97); } }
+@keyframes menu-in { from { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.975); } to { opacity: 1; transform: none; } }
+@keyframes menu-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.985); } }
 .project-flyout:popover-open { animation-duration: 150ms; }
 
 /* VD-028 skeleton: a slow breathing, no shimmer sweep */
@@ -60,8 +82,8 @@ html .ant-slide-down-enter, html .ant-slide-down-appear, html .ant-slide-down-le
 @keyframes skeleton-breathe { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
 
 /* VD-029 progress: linear fill, green only at real completion */
-.ant-progress .ant-progress-bg { transition: width 400ms linear; background: #243882; }
-.ant-progress.ant-progress-status-success .ant-progress-bg { background: #1c5a55; }
+.ant-progress .ant-progress-bg { transition: width 400ms linear; background: var(--brand, #243882); }
+.ant-progress.ant-progress-status-success .ant-progress-bg { background: var(--semantic-success, #1f7a4d); }
 .ant-progress.ant-progress-status-active .ant-progress-bg::before { display: none; }
 
 /* FL-009 switch press stretch and checkbox feedback */

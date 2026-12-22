@@ -1,4 +1,4 @@
-import { apiFetch, newOperationId, postJson } from './client.ts'
+import { apiFetch, apiResponse, newOperationId, postJson } from './client.ts'
 
 export type Validity = 'pending' | 'valid' | 'invalid'
 export type SyncState = 'synced' | 'pending' | 'blocked' | 'conflict'
@@ -40,16 +40,25 @@ export interface ExperimentList {
   pageSize: number
 }
 
+export type FilterColumn = 'vehicle' | 'name' | 'executor' | 'battery' | 'validity' | 'files' | 'comment'
 export interface ExperimentFilters {
-  text: string
-  from: string
-  to: string
-  validity: Validity | ''
-  executorId: string
-  model: string
+  selections?: Partial<Record<FilterColumn, string[]>>
+  favorites?: string[]
 }
 
-export const noFilters: ExperimentFilters = { text: '', from: '', to: '', validity: '', executorId: '', model: '' }
+export const noFilters: ExperimentFilters = {}
+
+function selectionRequest(filters: ExperimentFilters, signal?: AbortSignal): RequestInit {
+  return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(filters), signal }
+}
+
+export function getLedgerOptions(projectId: string, categoryId: string | undefined, testId: string | undefined,
+  filters: ExperimentFilters, column: FilterColumn, signal: AbortSignal) {
+  const query = new URLSearchParams({ options: column })
+  if (categoryId) query.set('categoryId', categoryId)
+  if (testId) query.set('testId', testId)
+  return apiFetch<string[]>(`/api/projects/${projectId}/experiments/query?${query}`, selectionRequest(filters, signal))
+}
 
 export const getBatteryOptions = (projectId: string, signal?: AbortSignal) =>
   apiFetch<string[]>(`/api/projects/${projectId}/experiments/battery-options`, { signal })
@@ -62,7 +71,8 @@ export function listExperiments(projectId: string, categoryId: string | undefine
     query.set('sort', sort.key)
     query.set('dir', sort.order === 'descend' ? 'desc' : 'asc')
   }
-  for (const [key, value] of Object.entries(filters)) if (value) query.set(key === 'text' ? 'q' : key, value)
+  if (filters.favorites || Object.keys(filters.selections ?? {}).length)
+    return apiFetch<ExperimentList>(`/api/projects/${projectId}/experiments/query?${query}`, selectionRequest(filters, signal))
   return apiFetch<ExperimentList>(`/api/projects/${projectId}/experiments?${query}`, { signal })
 }
 
@@ -87,12 +97,12 @@ export interface HistoryEntry {
 export const getExperimentHistory = (projectId: string, id: string, signal?: AbortSignal) =>
   apiFetch<HistoryEntry[]>(`/api/projects/${projectId}/experiments/${encodeURIComponent(id)}/history`, { signal })
 
-export function ledgerExportUrl(projectId: string, categoryId: string | undefined, filters: ExperimentFilters, locale: string, testId?: string) {
-  const query = new URLSearchParams({ locale })
+export function ledgerExport(projectId: string, categoryId: string | undefined, filters: ExperimentFilters, locale: string, testId: string | undefined, columns: string[], ascending: boolean, signal: AbortSignal) {
+  const query = new URLSearchParams({ locale, dir: ascending ? 'asc' : 'desc' })
   if (categoryId) query.set('categoryId', categoryId)
   if (testId) query.set('testId', testId)
-  for (const [key, value] of Object.entries(filters)) if (value) query.set(key === 'text' ? 'q' : key, value)
-  return `/api/projects/${projectId}/experiments/export?${query}`
+  query.set('columns', columns.join(','))
+  return apiResponse(`/api/projects/${projectId}/experiments/query?${query}`, selectionRequest(filters, signal))
 }
 
 export const registerExperiment = (
