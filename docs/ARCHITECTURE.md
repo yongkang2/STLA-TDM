@@ -12,10 +12,10 @@ For record validity, see AC05, ExperimentDrawer.tsx and ExperimentService.cs; fo
 | --- | --- | --- |
 | Sign-in, setup, approval, or revocation | [Identity and workspace](architecture/identity.md) | `server/Features/Identity`, `Workspace`, `Team` |
 | Registration, edits, validity, import, history, or search | [Ledger and search](architecture/records.md) | `server/Features/Experiments`, `Search`; corresponding `web/src/features` |
-| Folders, originals, streaming, withdrawal, or material moves | [Files and catalog](architecture/records.md#files-and-catalog) | `server/Features/Catalog`, `Uploads` |
+| Folders, originals, streaming, withdrawal, or material moves | [Files and catalog](architecture/records.md#files-and-catalog) · [Upload engine](architecture/records.md#upload-engine-download-and-withdrawal) | `server/Features/Catalog`, `Uploads` |
 | Receipts, locks, offline queue, retry, snapshots, or takeover | [Shared publishing](architecture/sync.md) | `server/Storage/SharedFolder`, `server/Features/Sync`, `Uploads` |
 | Local profile, migrations, cache, recovery, or executable | [Local data and recovery](architecture/identity.md#local-data-and-recovery) | `server/Storage`, `server/Features/Experiments/CacheBudget.cs`, `scripts/publish.ps1`, `scripts/install-desktop.ps1` |
-| UI, localization, calendar, routing, layers, or motion | [Frontend conventions](#frontend-architecture), [interaction contract](UI.md#interaction-contract), [visual direction](UI.md) | `web/src/app`, `web/src/features`, `web/src/i18n` |
+| UI, localization, calendar, routing, layers, or motion | [Frontend conventions](#frontend-architecture) · [UI decisions](UI.md#approved-design-direction) | `web/src/app`, `web/src/features`, `web/src/i18n` |
 
 ### Regression trace
 
@@ -87,8 +87,7 @@ The current representations are `Node` and `ProjectScopeState` in `server/Featur
 - `testDate` is a local calendar date; audit timestamps are stored in UTC and converted to local time in the UI. Records and upload items are identified by UUID. Shared protocol version, project change sequence number, and business record version are named separately; ordering and conflict detection use version numbers.
 - SQL uses parameter binding with foreign keys enabled. Database changes use numbered migrations. Upgrades first back up the local database, including drafts. Shared metadata carries a format version, and the user is prompted to upgrade when encountering a write format outside the supported range. Error logs include the operation ID and stage; sensitive credentials and test record content stay in controlled data files.
 - File names may contain Chinese characters and spaces. The server validates each segment against Windows rules and rejects out-of-bounds paths and reparse points that escape the workspace. In-app withdrawal and auditing cover operations performed through the program. Direct access is decided by the file server based on the current Windows identity and SMB/NTFS permissions. Backup and restore cover the control directory, original files, and permissions from the same backup point.
-- Test first: registering while disconnected, then clearing the cache and syncing; two people supplementing uploads to the same test record at the same time; and retrying after a file was moved but the commit receipt was lost. Then cover directory renames, withdrawal permissions, Excel skipped rows, and empty states. Test clients use separate local data directories, and exclusive writes and moves of shared files are accepted in the company's actual SMB environment.
-- Code identifiers, comments, commit messages, branch names, and PRs are written in English.
+- For sync and file changes, prioritize the affected cases from [acceptance](ACCEPTANCE.md). Examples include registering while disconnected, then clearing the cache and syncing; two people supplementing uploads to the same test record at the same time; and retrying after a file was moved but the commit receipt was lost. Then cover directory renames, withdrawal permissions, Excel skipped rows, and empty states. Test clients use separate local data directories, and exclusive writes and moves of shared files are accepted in the company's actual SMB environment.
 
 Performance, consistency, deployment, and upgrade gates are defined in [product acceptance](ACCEPTANCE.md).
 
@@ -106,7 +105,7 @@ Read this reference when changing application UI, localization, routing, layers,
 
 ## Interface language
 
-The browser UI supports `zh-CN` (Simplified Chinese) and `en-US` (English). On first launch the locale follows the browser language: `zh-*` maps to `zh-CN`, anything else to `en-US`. The selection is stored per local account in SQLite user preferences (before sign-in, in browser `localStorage`) and applies without a page reload. The workspace toolbar provides the sole switch. Switching updates the Ant Design `ConfigProvider` locale, dayjs formatting, accessible names, and `<html lang>`.
+The browser UI supports `zh-CN` (Simplified Chinese) and `en-US` (English). On first launch the locale follows the browser language: `zh-*` maps to `zh-CN`, anything else to `en-US`. The selection is stored per local account in SQLite user preferences (before sign-in, in browser `localStorage`) and applies without a page reload. The account page and workspace toolbar share [LanguageToggle](../web/src/i18n/LanguageToggle.tsx). See [placement and state](UI.md#language-toggle). Switching updates the Ant Design `ConfigProvider` locale, dayjs formatting, accessible names, and `<html lang>`.
 
 - Render visible UI strings through `web/src/i18n/`; do not hard-code strings in components. English is the source and fallback language. Locale key and placeholder parity is enforced by [copy tests](../web/src/i18n/copy.test.ts).
 - Map stable API error codes to localized messages. The server's English `message` is diagnostic and is never shown directly. User data is displayed as entered and is never translated.
@@ -139,7 +138,7 @@ The record form keeps its Ant Design inputs mounted while an in-drawer discard c
 
 ### Replacement and regression boundaries
 
-Follow the [replacement procedure](DEVELOPMENT.md#replacing-an-interface) when changing this workspace. Keep old URL parsing at the routing boundary and render the canonical page. Shared components may suppress retired actions, but must retain accessible pending/failed transfer recovery and stable operation identities. The PRD owns capability disposition; the UX contract owns the expected navigation and actions.
+Follow the [replacement procedure](DEVELOPMENT.md#replacing-an-interface) when replacing a surface, changing navigation or retiring a workflow. Keep old URL parsing at the routing boundary and render the canonical page. Shared components may suppress retired actions, but must retain accessible pending/failed transfer recovery and stable operation identities. The PRD owns capability disposition; the UX contract owns the expected navigation and actions.
 
 The rendered App and Resources suites assert removed controls, role/locale differences, legacy destinations and resumed item IDs. Existing RecordOriginalsTests owns real legacy/archived/name-collision and publication-retry fixtures. The [workspace regression command](DEVELOPMENT.md#workspace-regression-check) additionally runs Chromium against the real local service and saves desktop/narrow screenshots and failure traces; no fake API stands in for that service.
 
@@ -151,11 +150,11 @@ The UI renders each code through the `error.<code>` message keys, and the server
 
 ### Overlay and motion implementation
 
-`web/src/app/Layers.tsx` provides `LayerDrawer` and `LayerModal`, which features use instead of Ant Design `Drawer` and `Modal` (one-line confirmations still use `Modal.confirm` or `Popconfirm`). Which one a feature uses follows the [overlay rule](UI.md#components-and-feedback), and the look follows [Overlay Levels](UI.md#overlay-levels). `web/src/app/motion.ts` holds shared settings for GSAP (`gsap` dependency). Use the approved prototype and [interaction contract](UI.md#glass-redesign-interaction-rules) as motion authorities; the shared helper does not override per-control timing or easing. `web/src/test/setup.ts` makes jsdom report reduced motion, so tests check states, not animation.
+`web/src/app/Layers.tsx` provides `LayerDrawer` and `LayerModal`, which features use instead of Ant Design `Drawer` and `Modal` (one-line confirmations still use `Modal.confirm` or `Popconfirm`). Which one a feature uses follows the [overlay rule](UI.md#components-and-feedback), and the look follows [Overlay Levels](UI.md#overlay-levels). [motion.ts](../web/src/app/motion.ts) uses the Web Animations API. [spring.ts](../web/src/app/spring.ts) supplies spring physics. Use the approved prototype and [interaction contract](UI.md#glass-redesign-interaction-rules) as motion authorities; the shared helper does not override per-control timing or easing. `web/src/test/setup.ts` makes jsdom report reduced motion, so tests check states, not animation.
 
 - Choose the container by how much the task holds and whether the engineer must read the page beside it: a route for long multi-step work or wide editable tables, `LayerDrawer` for details, record forms and result lists read against the page, `LayerModal` for short blocking decisions. Ant Design `Modal` is reserved for one-line `Modal.confirm` calls; other modals use the shared layer.
 - Never stack overlays for one task. Forms and confirmations that need space for error and retry feedback replace the drawer content and return to it. Use `Popconfirm` next to the action for a short confirmation without that feedback.
 - A drawer gives its context (for example the test) through `context` and names the record or form in `title`. A route-level page shows its parent in the breadcrumb and returns there when done.
 - An overlay stays mounted while it animates out. Drive it with a separate open flag, or keep the last shown data in state, so its content does not disappear mid-exit.
-- Match each control's animated properties, direction, timing, easing and reduced-motion behavior in the UI contract and its reference prototype. Use CSS or GSAP as appropriate, preserving each control's easing and duration. The desktop sidebar animates width and fades labels in after it starts to widen. Do not add looping or decorative motion.
+- Match each control's animated properties, direction, timing, easing and reduced-motion behavior in the UI contract and its reference prototype. Reuse the existing CSS, Web Animations or spring implementation for the control. The desktop sidebar animates width and fades labels in after it starts to widen. Do not add looping or decorative motion.
 - Keep spacing on the 4 px scale from the `--space-*` tokens, and use the text roles (`--text`, `--muted`) instead of opacity for secondary text.
