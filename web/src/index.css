@@ -2478,6 +2478,366 @@ html .sidebar button.sidebar-toggle[data-action] {
 .record-editor:not([hidden]) { min-height: 100%; display: grid; }
 .record-drawer .record-editor .layer-actions { border-radius: 0 0 var(--radius-inset) var(--radius-inset); }
 .record-drawer .layer-form .ant-form-item-label { padding-bottom: 6px; }
+
+/* ==========================================================================
+   Apple HIG Dark Mode overrides — macOS Neutral Graphite + STLA Blue accent
+   (placed after html.shell-light so every token and widget cleanly adapts).
+   ========================================================================== */
+html.shell-light[data-theme="dark"],
+html[data-theme="dark"],
+html[data-theme="dark"] .prototype-workspace {
+  color-scheme: dark;
+  --navy: #141416;
+  --surface: #242428;
+  --text: #f5f5f7;
+  --muted: #a1a1aa;
+  --link: #7cb2ff;
+  --link-hover: #a8ccff;
+  --selected: rgba(124, 178, 255, 0.20);
+  --hover: rgba(255, 255, 255, 0.08);
+  --divider: rgba(255, 255, 255, 0.10);
+  --border: rgba(255, 255, 255, 0.18);
+  --focus: #7cb2ff;
+  --danger: #ff6b78;
+  --brand: #7cb2ff;
+  --brand-ink: #ffffff;
+  --brand-tint-subtle: rgba(124, 178, 255, 0.14);
+  --brand-tint-selected: rgba(124, 178, 255, 0.20);
+  --brand-tint-active: rgba(124, 178, 255, 0.28);
+  --action-fill: #3b66f5;
+  --action-fill-hover: #5279ff;
+  --action-fill-pressed: #2c52d4;
+  --action-ink: #f5f5f7;
+  --action-danger: #ff5c6a;
+  --layer-edge: rgba(255, 255, 255, 0.14);
+  --panel-border: rgba(255, 255, 255, 0.11);
+  --panel-bg: #242428;
+  --pane-bg: #1d1d21;
+  color: var(--text);
+}
+
+/* Topbar, breadcrumbs, dates, headings */
+html[data-theme="dark"] .toolbar-crumb,
+html[data-theme="dark"] .toolbar-crumb a,
+html[data-theme="dark"] .settings-panel h3 {
+  color: var(--text);
+}
+html[data-theme="dark"] .toolbar-date,
+html[data-theme="dark"] .overview-eyebrow,
+html[data-theme="dark"] .ledger-panel .search-count {
+  color: var(--muted);
+}
+
+/* Inline links & table clickable links — high-contrast sky STLA Blue (>8:1 on #242428) */
+html[data-theme="dark"] button[data-action="inline"],
+html[data-theme="dark"] button.link-button,
+html[data-theme="dark"] .prototype-workspace a {
+  color: #7cb2ff;
+}
+html[data-theme="dark"] button[data-action="inline"]:not(:disabled):hover,
+html[data-theme="dark"] button.link-button:not(:disabled):hover,
+html[data-theme="dark"] .prototype-workspace a:hover {
+  color: #a8ccff;
+}
+
+/* Sidebar navigation, Projects group toggle & account trigger */
+html[data-theme="dark"] .workspace-navigation .nav-item,
+html[data-theme="dark"] .workspace-navigation .project-link,
+html[data-theme="dark"] .workspace-navigation .project-group-toggle,
+html[data-theme="dark"] .workspace-navigation .project-toggle,
+html[data-theme="dark"] .workspace-navigation .project-group-head,
+html[data-theme="dark"] .account-trigger {
+  color: #d4d4d8;
+}
+html[data-theme="dark"] .workspace-navigation .nav-item > svg,
+html[data-theme="dark"] .workspace-navigation .project-link > svg,
+html[data-theme="dark"] .workspace-navigation .project-group-toggle > svg,
+html[data-theme="dark"] .workspace-navigation .project-toggle > svg,
+html[data-theme="dark"] .workspace-navigation .project-chevron {
+  color: #8e8e98;
+}
+html[data-theme="dark"] .workspace-navigation [data-has-current='true'] > .project-group-toggle,
+html[data-theme="dark"] .workspace-navigation [data-has-current='true'] > .project-group-toggle > svg:first-child {
+  color: #8ab8ff;
+}
+html[data-theme="dark"] .workspace-navigation .nav-item:hover,
+html[data-theme="dark"] .workspace-navigation .project-link:hover,
+html[data-theme="dark"] .workspace-navigation .project-group-toggle:hover,
+html[data-theme="dark"] .workspace-navigation .project-toggle:hover,
+html[data-theme="dark"] .workspace-navigation [aria-current='page'],
+html[data-theme="dark"] .workspace-navigation [data-nav-active='true'],
+html[data-theme="dark"] .workspace-navigation [aria-current='page'] > svg,
+html[data-theme="dark"] .workspace-navigation [data-nav-active='true'] > svg {
+  color: #ffffff;
+}
+html[data-theme="dark"] .workspace-navigation .nav-divider {
+  background: rgba(255, 255, 255, 0.10);
+}
+html[data-theme="dark"] .account-trigger small {
+  color: var(--muted);
+}
+html[data-theme="dark"] .account-avatar,
+html[data-theme="dark"] .account-summary .account-avatar {
+  background: rgba(124, 178, 255, 0.20);
+  color: #cfe1ff;
+}
+
+/* Secondary, utility & quiet danger buttons (override --action-* vars from controls.css) */
+html[data-theme="dark"] :is([data-action="secondary"], .ant-btn-default) {
+  --action-bg: rgba(255, 255, 255, 0.09);
+  --action-fg: #f5f5f7;
+  --action-hover: rgba(255, 255, 255, 0.15);
+  --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 0.75px rgba(255, 255, 255, 0.16), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="dark"] :is([data-action="secondary"], .ant-btn-default):not(:disabled, [aria-disabled="true"]):active {
+  background-color: rgba(255, 255, 255, 0.20);
+}
+html[data-theme="dark"] [data-action="utility"]:not(.workspace-language) {
+  --action-bg: rgba(255, 255, 255, 0.09);
+  --action-fg: #f5f5f7;
+  --action-hover: rgba(255, 255, 255, 0.15);
+  --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 0 0.75px rgba(255, 255, 255, 0.14);
+}
+html[data-theme="dark"] [data-action="utility"]:not(.workspace-language):not(:disabled, [aria-disabled="true"]):active {
+  background-color: rgba(255, 255, 255, 0.20);
+}
+html[data-theme="dark"] [data-action="danger"] {
+  --action-bg: rgba(255, 92, 106, 0.16);
+  --action-fg: #ff9aa3;
+  --action-hover: rgba(255, 92, 106, 0.24);
+  --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 0.75px rgba(255, 92, 106, 0.28);
+}
+html[data-theme="dark"] [data-action="icon"] {
+  color: #d4d4d8;
+}
+html[data-theme="dark"] [data-action="icon"]:hover:not(:disabled, [aria-disabled="true"]) {
+  background: rgba(255, 255, 255, 0.10);
+  color: #ffffff;
+}
+
+/* Segmented controls (Test records / Project files, Settings Appearance, etc.) */
+html[data-theme="dark"] .lg-segmented {
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.36), inset 0 0 0 0.75px rgba(255, 255, 255, 0.10);
+}
+html[data-theme="dark"] .lg-segmented .lg-tab,
+html[data-theme="dark"] .lg-segmented .lg-tab-copy {
+  color: #a1a1aa;
+}
+html[data-theme="dark"] .lg-segmented .lg-tab:hover:not([data-selected]) {
+  color: #f5f5f7;
+}
+html[data-theme="dark"] .lg-segmented .lg-tab[data-selected],
+html[data-theme="dark"] .lg-segmented .lg-tab-copy[data-selected],
+html[data-theme="dark"] .lg-segmented .lg-tab[aria-selected="true"],
+html[data-theme="dark"] .lg-segmented .lg-tab[aria-checked="true"] {
+  color: #ffffff;
+}
+html[data-theme="dark"] .lg-segmented .lg-segmented-thumb,
+html[data-theme="dark"] .lg-segmented .lg-lens {
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.36);
+}
+
+/* Ledger toolbar pill group (Favorite star | Column settings | Export to Excel) */
+html[data-theme="dark"] .ledger-commands {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 0 0.75px rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .ledger-commands button[data-action] {
+  --action-bg: transparent;
+  --action-fg: #f5f5f7;
+  --action-hover: rgba(255, 255, 255, 0.12);
+  --action-shadow-rest: none;
+  background: transparent;
+  color: #f5f5f7;
+}
+html[data-theme="dark"] .ledger-commands button[data-action]:not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+html[data-theme="dark"] .ledger-commands button[data-action]:not(:disabled):active {
+  background: rgba(255, 255, 255, 0.20);
+  box-shadow: none;
+}
+html[data-theme="dark"] .ledger-commands .command-rule {
+  background: rgba(255, 255, 255, 0.16);
+}
+html[data-theme="dark"] .ledger-commands .ledger-star[data-action][aria-pressed=true] {
+  background: rgba(255, 186, 73, 0.20);
+  box-shadow: none;
+}
+html[data-theme="dark"] .ledger-commands .ledger-star[aria-pressed=true] svg {
+  color: #ffd166;
+}
+
+/* Project header icon badge & icon picker */
+html[data-theme="dark"] .project-identity-icon {
+  background: rgba(124, 178, 255, 0.16);
+  color: #8ab8ff;
+  box-shadow: inset 0 0 0 1px rgba(124, 178, 255, 0.24);
+}
+html[data-theme="dark"] .project-icon-grid label {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #d4d4d8;
+}
+html[data-theme="dark"] .project-icon-grid label:hover {
+  background: rgba(255, 255, 255, 0.10);
+}
+html[data-theme="dark"] .project-icon-grid label:has(input:checked) {
+  background: rgba(124, 178, 255, 0.20);
+  border-color: #7cb2ff;
+  color: #ffffff;
+}
+
+/* Overview calendar, activity tiles, project cards */
+html[data-theme="dark"] .prototype-workspace .calendar-day {
+  color: #f5f5f7;
+}
+html[data-theme="dark"] .prototype-workspace .calendar-day.outside:not([aria-pressed='true']) {
+  color: #5c5c66;
+}
+html[data-theme="dark"] .prototype-workspace .calendar-day:hover:not([aria-pressed='true']) {
+  background: rgba(255, 255, 255, 0.09);
+}
+html[data-theme="dark"] .prototype-workspace .activity-item {
+  border-bottom-color: var(--divider);
+}
+html[data-theme="dark"] .prototype-workspace .project-card-count:last-child {
+  border-top-color: var(--divider);
+}
+html[data-theme="dark"] .activity-tile {
+  background: rgba(124, 178, 255, 0.16);
+  color: #8ab8ff;
+}
+html[data-theme="dark"] .activity-tile-uploaded {
+  background: rgba(50, 215, 123, 0.16);
+  color: #5ee99b;
+}
+html[data-theme="dark"] .activity-tile-edited,
+html[data-theme="dark"] .activity-tile-validity {
+  background: rgba(255, 186, 73, 0.16);
+  color: #ffd175;
+}
+html[data-theme="dark"] .project-card-icon {
+  background: rgba(124, 178, 255, 0.16);
+  color: #8ab8ff;
+}
+
+/* Ledger validity pills, column picker, table sort & sticky right column */
+html[data-theme="dark"] .ledger-validity {
+  background: rgba(50, 215, 123, 0.16);
+  color: #5ee99b;
+}
+html[data-theme="dark"] .ledger-validity[data-validity='pending'] {
+  background: rgba(255, 186, 73, 0.16);
+  color: #ffd175;
+}
+html[data-theme="dark"] .ledger-validity[data-validity='invalid'] {
+  background: rgba(255, 92, 106, 0.18);
+  color: #ff9aa3;
+}
+html[data-theme="dark"] .column-choices {
+  background: #242428;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .choices-all {
+  background: rgba(255, 255, 255, 0.08);
+}
+html[data-theme="dark"] .sort-head:hover,
+html[data-theme="dark"] .sort-arrow,
+html[data-theme="dark"] .ant-table-thead > tr > th[aria-sort] {
+  color: #8ab8ff;
+}
+html[data-theme="dark"] .ant-table-wrapper .ant-table-cell-fix-right,
+html[data-theme="dark"] .ant-table-wrapper .ant-table-cell-fix-left {
+  background: var(--table-cell-bg);
+}
+html[data-theme="dark"] .ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-right,
+html[data-theme="dark"] .ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-left {
+  background: var(--table-header-bg);
+}
+
+/* Search bar & recent suggestions */
+html[data-theme="dark"] .project-search input.ant-input,
+html[data-theme="dark"] .search-recent button {
+  color: var(--text);
+}
+html[data-theme="dark"] .project-search input.ant-input::placeholder {
+  color: var(--muted);
+}
+html[data-theme="dark"] .project-search .search-kbd {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #a1a1aa;
+}
+
+/* Project files tree, upload drop zone & planned feature cards */
+html[data-theme="dark"] .project-files .files-tree {
+  background: #1d1d21;
+}
+html[data-theme="dark"] .project-files .files-tree button,
+html[data-theme="dark"] .resource-path {
+  color: #e4e4e7;
+}
+html[data-theme="dark"] .record-section .upload-drop {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+html[data-theme="dark"] .record-section .upload-drop[data-dragging] {
+  background: rgba(124, 178, 255, 0.14);
+  border-color: #7cb2ff;
+}
+html[data-theme="dark"] .planned-feature-card {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .planned-feature-card h1 {
+  color: var(--text);
+}
+html[data-theme="dark"] .planned-feature-card p {
+  color: var(--muted);
+}
+html[data-theme="dark"] .planned-feature-badge,
+html[data-theme="dark"] .planned-feature-back {
+  background: rgba(124, 178, 255, 0.16);
+  color: #8ab8ff;
+}
+
+/* Settings dialog tabs & cards */
+html[data-theme="dark"] .settings-pane-tab {
+  color: #a1a1aa;
+}
+html[data-theme="dark"] .settings-pane-tab svg {
+  color: #8e8e98;
+}
+html[data-theme="dark"] .settings-pane-tab:hover,
+html[data-theme="dark"] .settings-pane-tab[aria-selected='true'] {
+  color: #ffffff;
+}
+html[data-theme="dark"] .settings-pane-tab[aria-selected='true'] svg {
+  color: #8ab8ff;
+}
+html[data-theme="dark"] .inline-tip {
+  background: rgba(124, 178, 255, 0.12);
+  border-color: rgba(124, 178, 255, 0.22);
+  color: var(--text);
+}
+
+/* Team setup & roster */
+html[data-theme="dark"] .team-card,
+html[data-theme="dark"] .team-entry-card {
+  background: var(--material-card);
+  color: var(--text);
+}
+html[data-theme="dark"] .team-roster-row:not(.team-roster-head):hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+html[data-theme="dark"] .team-application-device dt,
+html[data-theme="dark"] .team-person strong {
+  color: var(--text);
+}
+
 .record-drawer .layer-form textarea { line-height: 1.6; }
 .record-editor .ant-form-item-control { scroll-margin-block: 16px 80px; }
 .record-drawer .record-section .status-details { align-items: baseline; row-gap: 14px; }

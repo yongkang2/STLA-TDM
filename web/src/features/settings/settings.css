@@ -16,7 +16,7 @@ html .account-row button.account-gear[data-action]:active { color: var(--action-
 .prototype-workspace[data-rail] .account-row > .account-trigger { flex: none; width: 100%; padding-inline: 6px; overflow: hidden; }
 .prototype-workspace[data-rail] .account-row > .account-gear { align-self: center; }
 
-.settings-dialog .settings-layout { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: var(--space-lg); min-height: min(400px, 60dvh); }
+.settings-dialog .settings-layout { display: grid; grid-template-columns: 204px minmax(0, 1fr); gap: var(--space-lg); min-height: min(400px, 60dvh); }
 .settings-panes { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 2px; padding-inline-end: var(--space-md); border-inline-end: 1px solid #52709327; }
 .settings-pane-group { display: contents; }
 .settings-pane-divider { height: 1px; margin: 6px 10px; background: rgba(26, 46, 74, 0.08); flex: none; }
@@ -32,7 +32,7 @@ html .account-row button.account-gear[data-action]:active { color: var(--action-
   pointer-events: none;
   will-change: transform, width, height;
 }
-.settings-pane-tab { position: relative; z-index: 1; display: flex; gap: 9px; align-items: center; text-align: start; padding: 8px 14px; border: 0; border-radius: 999px; background: transparent; color: #465773; font: inherit; cursor: pointer; transition: color 120ms ease; }
+.settings-pane-tab { position: relative; z-index: 1; display: flex; gap: 9px; align-items: center; text-align: start; white-space: nowrap; padding: 8px 14px; border: 0; border-radius: 999px; background: transparent; color: #465773; font: inherit; cursor: pointer; transition: color 120ms ease; }
 .settings-pane-tab:hover:not([aria-selected="true"]) { background: transparent; color: var(--action-fill); }
 .settings-pane-tab[aria-selected="true"] { background: transparent; color: var(--brand-ink); font-weight: 600; }
 .settings-pane-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
