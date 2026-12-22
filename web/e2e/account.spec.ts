@@ -56,8 +56,9 @@ test('registers, reports errors, and remembers sign-in to Overview', async ({ pa
     const nextPage = await reopened.newPage()
     await nextPage.goto('/login')
     await expect(nextPage).toHaveURL(/\/overview$/)
-    await button(nextPage, 'Account menu').click()
-    await nextPage.getByRole('menuitem', { name: 'Sign out' }).click()
+    await button(nextPage, 'Settings').click()
+    await nextPage.getByRole('tab', { name: 'Personal account' }).click()
+    await nextPage.getByRole('button', { name: 'Sign out' }).click()
     await expect(nextPage).toHaveURL(/\/login$/)
     await nextPage.goto('/overview')
     await expect(nextPage).toHaveURL(/\/login$/)
@@ -105,7 +106,7 @@ test('glass account forms fit both widths and languages and honor reduced motion
     const capture = async (name: string) => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
       for (const input of await page.locator('.login-field input').all()) {
-        await expect(input).toHaveCSS('border-top-left-radius', '10px')
+        await expect(input).toHaveCSS('border-top-left-radius', '14px')
         expect(await input.evaluate((field: HTMLInputElement) =>
           field.getBoundingClientRect().top - field.labels![0]!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(4)
       }

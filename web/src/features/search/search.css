@@ -33,11 +33,28 @@
 }
 .search-records .upload-meta { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .search-records a { text-decoration: none; }
-.search-records a:hover { color: #145aac; }
+.search-records a:hover { color: var(--action-fill-hover); }
 .search-records li + li { border-block-start: 1px solid var(--panel-border); }
 
 .project-search { position: relative; }
 .project-search input[type="search"]::-webkit-search-cancel-button { display: none; }
+.project-search .search-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(36, 56, 130, 0.14);
+  background: rgba(36, 56, 130, 0.055);
+  color: var(--label-tertiary, #687892);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
 .project-search input.ant-input::placeholder { color: #40546d; opacity: 1; }
 .project-search .search-clear {
   display: grid;
@@ -79,16 +96,16 @@
 @media (prefers-reduced-motion: reduce) { .search-recent { animation: none; } }
 .search-recent-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 4px; font-size: var(--caption-size); color: var(--muted); }
 .search-recent ul { list-style: none; margin: 0; padding: 0; }
-.search-recent li button { display: block; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--radius-inner); background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-.search-recent li button:hover, .search-recent li button:focus-visible { background: #d6e3f2; }
+.search-recent li button { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: var(--radius-inner); background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; transition: background-color 120ms ease-out, color 120ms ease-out; }
+.search-recent li button:hover, .search-recent li button:focus-visible { background: var(--brand-tint-subtle); color: var(--brand-ink); }
 .search-scope { margin: 4px 0 12px; color: var(--muted); font-size: 0.875rem; }
 .search-results { container-type: inline-size; }
 .search-results .search-glass-segments {
   --lg-tab-width: min(156px, calc((100cqi - 16px) / 3));
-  --lg-tab-height: 36px;
-  --lg-lens-grow-x: 6px;
-  --lg-lens-grow-y: 4px;
-  --lg-segment-label: var(--action-ink);
+  --lg-tab-height: 34px;
+  --lg-lens-grow-x: 0px;
+  --lg-lens-grow-y: 0px;
+  --lg-segment-label: var(--brand-ink);
   font-variant-numeric: tabular-nums;
 }
 .search-results .search-segments { max-width: 100%; }

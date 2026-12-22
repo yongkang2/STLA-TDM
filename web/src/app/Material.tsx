@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useGlass } from './useGlass.ts'
 
 // The full-width toolbar keeps the lit rim without the live displacement filter.
-export function Material({ surface }: { surface: 'toolbar' | 'selection' | 'navigation' }) {
+export function Material({ surface }: { surface: 'toolbar' | 'selection' }) {
   const glass = useGlass()
   const lens = useRef<HTMLDivElement>(null)
   useEffect(() => {

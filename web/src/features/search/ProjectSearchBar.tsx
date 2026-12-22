@@ -32,9 +32,23 @@ export function ProjectSearchBar({ projectId, searching = false }: { projectId: 
   const submitted = useRef(q)
   const recent = useRecentSearches()
   const [focused, setFocused] = useState(false)
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)
   const { state: catalog } = useCatalog()
   const projectName = catalog.status === 'ready' ? catalog.catalog.projects.find((project) => project.id === projectId)?.name : undefined
   useEffect(() => () => window.clearTimeout(timer.current), [location.key])
+
+  // Global Ctrl+K / Cmd+K shortcut to focus and select the search box (Apple HIG discoverability).
+  useEffect(() => {
+    const onGlobalKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
+      event.preventDefault()
+      setFocused(true)
+      input.current?.focus()
+      input.current?.select()
+    }
+    window.addEventListener('keydown', onGlobalKey)
+    return () => window.removeEventListener('keydown', onGlobalKey)
+  }, [])
 
   // A query that arrives from navigation (back, a shared link) replaces the draft; one this field just submitted does not.
   useEffect(() => {
@@ -84,9 +98,13 @@ export function ProjectSearchBar({ projectId, searching = false }: { projectId: 
         prefix={<svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10" cy="10" r="6.75"/><path d="m15 15 5.5 5.5"/></svg>}
         value={draft}
         aria-label={t('search.label')}
+        aria-keyshortcuts="Control+K Meta+K"
         placeholder={projectName ? t('search.placeholderIn', { project: projectName }) : t('search.placeholder')}
         suffix={<>
           {searching && <span role="status" aria-label={t('common.loading')}><Spin size="small" /></span>}
+          {!searching && !focused && draft === '' && (
+            <kbd className="search-kbd" aria-hidden="true">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+          )}
           {draft !== '' && <Action intent="icon" className="search-clear" aria-label={t('search.clear')} onClick={clear}>
             <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </Action>}

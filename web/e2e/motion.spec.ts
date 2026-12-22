@@ -66,7 +66,8 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   await page.getByLabel('Username', { exact: true }).fill('motion-check')
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.route('**/api/session/login', async (route) => { await new Promise((r) => setTimeout(r, 800)); await route.continue() })
-  const submit = page.locator('.auth-submit')
+  // The transient inert press replica is not the interactive submit button.
+  const submit = page.locator('.auth-submit:not([inert])')
   const idleWidth = (await submit.boundingBox())!.width
   await submit.click()
   await expect(submit).toHaveAttribute('data-phase', 'busy')
@@ -86,9 +87,14 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   await live(page)
   await page.locator('.calendar-title').hover()
 
-  // FL-004: sidebar highlight is driven by Spring1D (0.22 s critically damped) with CSS opacity transition.
-  const highlight = await page.evaluate(() => getComputedStyle(document.querySelector('.navigation-highlight')!).transitionDuration)
-  expect(highlight).toBe('0.13s')
+  const overviewIcon = page.locator('.sidebar .nav-item[aria-current="page"] > svg')
+  await expect(overviewIcon).toHaveCSS('color', 'rgb(36, 56, 130)')
+  await expect(overviewIcon).toHaveCSS('fill', 'none')
+  await overviewIcon.click()
+  expect(await overviewIcon.evaluate(icon => icon.getAnimations().some(animation =>
+    (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'transform' in frame || 'scale' in frame)
+  ))).toBe(false)
+  await expect(page.locator('.navigation-highlight')).toHaveCount(0)
 
   // A transform on a fixed toolbar's ancestor makes it move with the table.
   for (const name of ['Collapse sidebar', 'Expand sidebar']) {
@@ -133,7 +139,7 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   await expect(toast.getByRole('button')).toHaveCount(0)
   await expect(rows).toHaveCount(2)
   await expect(page.locator('.row-ghost')).toHaveCount(0)
-  expect(await toast.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(241, 247, 254, 0.74)')
+  expect(await toast.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(245, 249, 255, 0.8)')
 
   // Locale changes must never fade the whole application.
   // Complete the modal focus handoff before driving a keyboard-only toolbar action.

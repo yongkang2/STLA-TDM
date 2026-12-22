@@ -31,7 +31,7 @@ test('data entry: validates on blur, never disables submit, summarizes and focus
     const style = getComputedStyle(element)
     return [style.borderInlineStartWidth, style.borderInlineStartColor, style.color, style.backdropFilter !== 'none']
   })
-  expect(banner).toEqual(['3px', 'rgb(179, 38, 30)', 'rgb(28, 41, 64)', true])
+  expect(banner).toEqual(['3px', 'rgb(200, 40, 56)', 'rgb(22, 32, 51)', true])
 
   // VD-060: the show-password icon uses the 1.65 line weight.
   const stroke = await page.getByRole('button', { name: 'Show password' }).locator('svg').evaluate((svg) => getComputedStyle(svg).strokeWidth)

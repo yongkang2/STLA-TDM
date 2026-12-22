@@ -24,6 +24,7 @@ public static class IdentityServices
         services.AddSingleton(new PasswordHasher<string>());
         services.AddSingleton(sp => new AccountStore(sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new SessionStore(sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<LocalActivity>();
         services.AddSingleton<LoginThrottle>();
 
         // The key ring lives in the data root and is protected by the current Windows user's DPAPI key,

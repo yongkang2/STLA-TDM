@@ -37,6 +37,7 @@ builder.Services.AddSingleton<IOperationHandler>(sp => new UploadPublishHandler(
 builder.Services.AddSingleton<UploadService>();
 builder.Services.AddSingleton<IOperationHandler>(sp => new UploadWithdrawHandler(sp.GetRequiredService<CatalogService>(), sp.GetRequiredService<RosterStore>()));
 builder.Services.AddSingleton<UploadAccess>();
+builder.Services.AddSingleton<WorkspaceBackup>();
 builder.Services.AddSingleton(sp => new UploadMaintenance(sp.GetRequiredService<CatalogService>(), sp.GetServices<IOperationHandler>().OfType<UploadPublishHandler>().Single(), sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddHostedService<UploadTakeoverService>();
 builder.Services.AddSingleton<ExperimentService>();
@@ -80,6 +81,7 @@ app.UseStaticFiles();
 app.UseAuthentication();
 app.UseRequestGuard();
 app.UseAuthorization();
+LocalActivity.MapLocalActivity(app);
 
 app.MapGet("/api/health", () => new HealthResponse("STLA-TDM", AppInfo.Version)).AllowAnonymous();
 app.MapIdentity();

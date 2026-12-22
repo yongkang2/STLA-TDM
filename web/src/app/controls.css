@@ -1,15 +1,23 @@
-/* P2. Reserve geometry at rest. Glisse sets individual transforms inline. */
+/* Apple Liquid Glass + Glisse 5-tier action hierarchy, anchored on STLA Blue (#243882). */
 :root {
-  --action-fill: #2852a2;
-  --action-danger: #af2431;
-  --action-ink: #172944;
-  --action-rest: inset 0 4px 10px #00000005, 0 0 0 .5px #0000000f, 0 1px 3px #00000012;
-  --action-inset: inset 0 2px 5px #081e494d, inset 0 -1px 1px #ffffff59, 0 1px 0 #ffffffaf;
+  --action-fill: #243882;
+  --action-fill-hover: #2f479e;
+  --action-fill-pressed: #1a2a66;
+  --brand-ink: #1e3175;
+  --brand-tint-subtle: rgba(36, 56, 130, 0.075);
+  --brand-tint-selected: rgba(36, 56, 130, 0.105);
+  --brand-tint-active: rgba(36, 56, 130, 0.16);
+  --action-danger: #c82838;
+  --action-danger-hover: #d93545;
+  --action-danger-pressed: #a51e2c;
+  --action-ink: #162033;
+  --action-rest: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 1px 2px rgba(20, 34, 86, 0.18), 0 4px 12px -4px rgba(20, 34, 86, 0.28);
+  --action-inset: inset 0 2px 5px rgba(12, 22, 62, 0.34), inset 0 -1px 1px rgba(255, 255, 255, 0.32), 0 1px 0 rgba(255, 255, 255, 0.72);
   --action-height: 36px;
 }
 
 [data-density="small"] { --action-height: 32px; }
-[data-density="large"] { --action-height: 44px; }
+[data-density="large"] { --action-height: 42px; }
 
 /* Keep the bar frost and the P2 fill. Avoid another backdrop pass per
    fixed action until the existing 140 ms scroll idle timer expires. */
@@ -21,7 +29,7 @@
    The 1.0.2 thumb grows from .65 to .90. A2 uses .7125 at full lift. */
 .preference-switch.lg-switch {
   --lg-on: var(--action-fill);
-  --lg-off: #79899e;
+  --lg-off: #8a99ad;
 }
 .preference-switch.ant-switch.ant-switch-checked { background: var(--action-fill); }
 .preference-switch .lg-switch-thumb {
@@ -33,28 +41,102 @@
 
 /* Native fields retain form validation, password managers and file picker behavior. */
 input:is([type=radio], [type=checkbox]) { accent-color: var(--action-fill); }
-html :is(.ant-input-outlined, .ant-select-outlined .ant-select-selector, .ant-picker, .ant-input-affix-wrapper,
-  .team-field input:not([type=radio], [type=checkbox]), .auth-form input:not([type=checkbox])) {
+html :is(.ant-input-outlined:not(.ant-input-status-error), .ant-select-outlined .ant-select-selector, .ant-picker, .ant-input-affix-wrapper:not(.ant-input-status-error),
+  .team-field input:not([type=radio], [type=checkbox], [aria-invalid='true']), .auth-form input:not([type=checkbox], [aria-invalid='true'])) {
   border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.80);
+  border-color: rgba(42, 74, 118, 0.18);
 }
+html :is(.team-field input:not([type=radio], [type=checkbox]), .auth-form input:not([type=checkbox]))[aria-invalid='true'] {
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.88);
+  border-color: var(--danger, #913d37);
+}
+html :is(.ant-input-outlined, .ant-select-outlined .ant-select-selector, .ant-picker, .ant-input-affix-wrapper):hover {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(36, 56, 130, 0.38);
+}
+html textarea.ant-input-outlined { border-radius: var(--radius-floating); }
 html :is(.project-search, .team-search) .ant-input-affix-wrapper.ant-input-outlined { border-radius: 999px; }
+html .ant-tag {
+  border-radius: 999px;
+  padding-inline: 10px;
+  font-weight: 550;
+}
 html :is(.team-path-form, .team-application) input:not([type=checkbox], [type=radio]) {
   border-radius: var(--radius-control);
   accent-color: var(--action-fill);
 }
 html :is(.team-path-form, .team-application) input:not([aria-invalid=true]):focus-visible {
   box-shadow: var(--field-focus);
-  border-color: #345caa;
+  border-color: var(--action-fill);
 }
 html :is(.ant-select-focused:not(.ant-select-status-error) .ant-select-selector,
   .ant-input-affix-wrapper:not(.ant-input-status-error):focus-within) { box-shadow: var(--field-focus); }
-html .ant-dropdown .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-disabled,.ant-dropdown-menu-item-danger):is(:hover,.ant-dropdown-menu-item-active) {
-  background: #25498310;
-  color: var(--action-ink);
+
+/* Floating Liquid Glass menus, selects & popovers (Dropdown, Select, Popover). */
+html.shell-light .ant-dropdown .ant-dropdown-menu {
+  padding: 5px;
+  min-width: 156px;
+  border-radius: var(--radius-floating);
 }
-html .ant-dropdown .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-disabled):active { opacity: .7; }
-html :is(.ant-dropdown-menu-item, .ant-select-item-option, .ant-pagination-item) {
+html .ant-dropdown .ant-dropdown-menu-item {
+  padding: 7px 12px;
+  min-height: 34px;
   border-radius: var(--radius-inner);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--action-ink);
+  transition: background-color 110ms ease-out, color 110ms ease-out;
+}
+html .ant-dropdown .ant-dropdown-menu-item .ant-dropdown-menu-title-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+html .ant-dropdown .ant-dropdown-menu-item .ant-dropdown-menu-title-content svg {
+  flex: none;
+  margin-inline-end: 0;
+  vertical-align: 0;
+  opacity: .82;
+}
+html .ant-dropdown .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-disabled,.ant-dropdown-menu-item-danger):is(:hover,.ant-dropdown-menu-item-active) {
+  background: var(--brand-tint-selected);
+  color: var(--brand-ink);
+}
+html .ant-dropdown .ant-dropdown-menu-item.ant-dropdown-menu-item-danger {
+  color: #b8222e;
+}
+html .ant-dropdown .ant-dropdown-menu-item.ant-dropdown-menu-item-danger:not(.ant-dropdown-menu-item-disabled):is(:hover,.ant-dropdown-menu-item-active) {
+  background: rgba(201, 42, 55, 0.10);
+  color: #a11b26;
+}
+html .ant-dropdown .ant-dropdown-menu-item-divider {
+  margin: 4px 8px;
+  background: rgba(26, 46, 74, 0.08);
+}
+html .ant-dropdown .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-disabled):active { opacity: .78; }
+html .ant-select-item-option {
+  border-radius: var(--radius-inner);
+}
+html .ant-pagination-item {
+  border-radius: 999px;
+}
+html.shell-light .ant-select-dropdown {
+  padding: 5px;
+  border-radius: var(--radius-floating);
+  background: var(--material-menu);
+  box-shadow: var(--material-menu-shadow);
+  backdrop-filter: var(--material-menu-filter);
+}
+html.shell-light .ant-popover .ant-popover-inner {
+  border-radius: var(--radius-floating);
+  background: var(--material-menu);
+  box-shadow: var(--material-menu-shadow);
+  backdrop-filter: var(--material-menu-filter);
+}
+html.shell-light .ant-popover .ant-popover-arrow::before {
+  background: rgba(248, 251, 255, 0.88);
 }
 html :is(.ant-dropdown-menu-item-disabled, .ant-select-item-option-disabled) { cursor: default; }
 html :is(.ant-pagination-item-link, .ant-modal-close, .ant-drawer-close, .ant-alert-close-icon) {
@@ -69,8 +151,8 @@ html :is(.ant-modal, .ant-drawer, .ant-alert) :is(.ant-modal-close, .ant-drawer-
   height: 32px;
 }
 html :is(.ant-modal-close, .ant-drawer-close, .ant-alert-close-icon, button.ant-btn.ant-btn-default):not(:active, :disabled, .ant-btn-disabled, .ant-btn-loading):hover {
-  background-color: var(--action-hover, #e7f0fc) !important;
-  color: var(--action-fg, var(--action-ink)) !important;
+  background-color: var(--action-hover, var(--brand-tint-subtle)) !important;
+  color: var(--action-fg, var(--brand-ink)) !important;
 }
 /* The library adds a border on hover and on release. Keep the content box fixed. */
 html button.ant-btn.ant-btn { border-width: 0 !important; }
@@ -85,7 +167,7 @@ html :is(.ant-alert, .toast) { border-radius: var(--radius-inset); }
   --lg-fill: var(--action-fill);
   --lg-destructive: var(--action-danger);
   --lg-control-size: var(--action-height);
-  --lg-control-pad: 14px;
+  --lg-control-pad: 15px;
   --lg-control-font: var(--action-size);
   --lg-foreground: var(--action-ink);
   scale: none !important;
@@ -93,54 +175,130 @@ html :is(.ant-alert, .toast) { border-radius: var(--radius-inset); }
 }
 html :is([data-action], .ant-btn, .ant-modal-close, .ant-drawer-close, .ant-alert-close-icon,
   .ant-input-clear-icon, .ant-select-clear, .ant-pagination-item-link, [data-part="menu"]) {
-  transition: background-color 135ms ease-out, color 135ms ease-out, box-shadow 135ms ease-out;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms ease-out, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Shared geometry: smooth, unified full-pill Liquid Glass capsule across all button tiers. */
 html :is([data-action]:not([data-action="inline"], [data-action="icon"], [data-action="direction"], [data-action="close"]), .ant-btn) {
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   min-height: var(--action-height);
   border-radius: 999px;
   border: 0;
-  padding-inline: 14px;
+  padding-inline: 16px;
   font-size: var(--action-size);
-  font-weight: 600;
-  line-height: 1.3;
+  font-weight: 550;
+  gap: 6px;
+  line-height: 1.25;
   text-decoration: none;
   background: var(--action-bg, transparent);
   box-shadow: var(--action-shadow-rest, none);
   color: var(--action-fg, var(--brand));
 }
+html :is([data-action][data-density="small"]:not([data-action="inline"], [data-action="icon"], [data-action="direction"], [data-action="close"]), .ant-btn-sm) {
+  border-radius: 999px;
+  padding-inline: 13px;
+}
 a[data-action], button[data-action]:not(.lg-button, [data-action="icon"], [data-action="direction"], [data-action="inline"], [data-action="close"], .files-folder-toggle) {
   display: inline-flex;
 }
+
+/* Tier 1 — Primary CTA (Glisse filled Liquid Glass). */
 [data-action="primary"], .ant-btn.ant-btn-primary {
   --action-bg: var(--action-fill);
   --action-shadow-rest: var(--action-rest);
-  --action-fg: white;
-  --action-hover: #4267ad;
-  --action-pressed: #22468a;
+  --action-fg: #ffffff;
+  --action-hover: var(--action-fill-hover);
+  --action-pressed: var(--action-fill-pressed);
+  font-weight: 600;
 }
-[data-action="destructive"], .ant-btn.ant-btn-dangerous, .ant-btn.ant-btn-color-dangerous {
-  --action-bg: var(--action-danger);
-  --action-fg: white;
-  --action-hover: #bc3441;
-  --action-pressed: #901e28;
+html :is([data-action="primary"], .ant-btn-primary):not(:disabled, [aria-disabled=true], .ant-btn-disabled, .ant-btn-loading):hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.40), 0 2px 5px rgba(20, 34, 86, 0.22), 0 8px 18px -6px rgba(20, 34, 86, 0.34);
 }
-[data-action="danger"] {
-  --action-fg: var(--action-danger);
-  --action-hover: #b3261e0c;
+
+/* Tier 2 — Secondary action (Glisse frosted translucent Liquid Glass). */
+html :is([data-action="secondary"], .ant-btn-default) {
+  --action-bg: rgba(255, 255, 255, 0.78);
+  --action-fg: #162033;
+  --action-hover: rgba(255, 255, 255, 0.96);
+  --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 0.75px rgba(36, 56, 130, 0.16), 0 2px 6px -2px rgba(20, 34, 86, 0.10);
+  backdrop-filter: blur(12px) saturate(145%);
+  padding-inline: 14px;
+  font-size: .875rem;
+  font-weight: 550;
 }
-[data-action="utility"], [data-action="secondary"] { --action-fg: var(--brand); }
-html :is([data-action="utility"], [data-action="secondary"], [data-action="danger"], .ant-btn-default) {
-  padding-inline: 9px;
-  border-radius: 8px;
+html :is([data-action="secondary"], .ant-btn-default):not(:disabled, [aria-disabled=true]):hover {
+  background-color: var(--action-hover);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 0 0 0.75px rgba(36, 56, 130, 0.28), 0 4px 12px -4px rgba(20, 34, 86, 0.16);
+}
+html :is([data-action="secondary"], .ant-btn-default):not(:disabled, [aria-disabled=true]):active {
+  background-color: rgba(235, 240, 252, 0.92);
+  box-shadow: inset 0 1px 3px rgba(20, 34, 86, 0.16), 0 0 0 0.75px rgba(36, 56, 130, 0.20);
+}
+
+/* Tier 3 — Utility tool chip (compact frosted STLA tint). */
+html [data-action="utility"]:not(.workspace-language) {
+  --action-bg: rgba(232, 238, 250, 0.74);
+  --action-fg: #1d2d66;
+  --action-hover: rgba(220, 229, 248, 0.94);
+  --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 0 0 0.75px rgba(36, 56, 130, 0.14);
+  padding-inline: 13px;
+  font-size: .875rem;
   font-weight: 500;
 }
-html [data-action].workspace-language { --action-fg: var(--action-ink); }
+html [data-action="utility"][data-density="small"] { padding-inline: 10px; font-size: .8125rem; }
+html [data-action="utility"]:not(.workspace-language):not(:disabled, [aria-disabled=true]):hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94), 0 0 0 0.75px rgba(36, 56, 130, 0.24), 0 2px 8px -3px rgba(20, 34, 86, 0.12);
+}
+html [data-action="utility"]:not(.workspace-language):not(:disabled,[aria-disabled=true]):active {
+  background-color: rgba(208, 220, 245, 0.95);
+  box-shadow: inset 0 1px 3px rgba(20, 34, 86, 0.16);
+}
+
+/* Tier 4a — High-stakes destructive commit (Glisse filled crimson). */
+[data-action="destructive"], .ant-btn.ant-btn-dangerous, .ant-btn.ant-btn-color-dangerous {
+  --action-bg: var(--action-danger);
+  --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 1px 2px rgba(138, 22, 32, 0.20), 0 4px 12px -4px rgba(138, 22, 32, 0.28);
+  --action-fg: #ffffff;
+  --action-hover: var(--action-danger-hover);
+  --action-pressed: var(--action-danger-pressed);
+  font-weight: 600;
+}
+
+/* Tier 4b — Quiet danger entry (tinted crimson, identical 10px geometry). */
+html [data-action="danger"] {
+  --action-bg: rgba(201, 42, 55, 0.08);
+  --action-fg: #b8222e;
+  --action-hover: rgba(201, 42, 55, 0.15);
+  --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 0 0 0.75px rgba(201, 42, 55, 0.18);
+  padding-inline: 13px;
+  font-size: .875rem;
+  font-weight: 500;
+}
+html [data-action="danger"]:not(:disabled, [aria-disabled=true]):hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.80), 0 0 0 0.75px rgba(201, 42, 55, 0.28), 0 2px 8px -3px rgba(168, 28, 40, 0.14);
+}
+html [data-action="danger"]:not(:disabled,[aria-disabled=true]):active {
+  background-color: rgba(201, 42, 55, 0.20);
+  box-shadow: inset 0 1px 3px rgba(120, 18, 26, 0.18);
+}
+
+/* Tier 5 — Chrome, icons, and flat inline links. */
+html [data-action].workspace-language {
+  --action-fg: var(--action-ink);
+  padding-inline: 12px;
+  border-radius: 999px;
+  font-size: .875rem;
+  font-weight: 500;
+}
 html :is([data-action="icon"], [data-action="direction"], [data-action="close"]) {
   min-inline-size: var(--action-height);
   min-block-size: var(--action-height);
+  flex-shrink: 0;
   padding: 0;
   border: 0;
   color: var(--action-ink);
@@ -157,7 +315,7 @@ html button[data-action="inline"] {
   background: none;
   border: 0;
   padding: 0;
-  color: var(--brand);
+  color: var(--action-fill);
   cursor: pointer;
 }
 html button[data-action="icon"].password-toggle {
@@ -173,14 +331,17 @@ html button.ledger-attachment[data-action] { padding-inline: 5px; }
 /* Tools and data links keep their complete hit areas without a raised surface. */
 html button[data-action].search-clear { min-inline-size: 24px; min-block-size: 24px; }
 html :is([data-action="inline"], [data-action="icon"], [data-action="direction"], .workspace-language):not(:disabled):hover {
-  color: #145aac;
+  color: var(--brand-ink);
   background: transparent;
   text-decoration: none;
 }
-html :is([data-action="primary"], [data-action="destructive"], [data-action="danger"], [data-action="utility"]:not(.workspace-language)):not(:disabled, [aria-disabled=true]):hover {
-  background-color: var(--action-hover, #1c50960d);
+html :is([data-action="icon"]:not(.sidebar-toggle, .account-gear, .project-actions, .ledger-star), [data-action="direction"], [data-action="close"]):not(:disabled):hover {
+  background: var(--brand-tint-subtle);
 }
-html [data-action]:is(:disabled, [aria-disabled=true]) { opacity: .58; cursor: default; }
+html :is([data-action="primary"], [data-action="destructive"], [data-action="danger"], [data-action="utility"]:not(.workspace-language)):not(:disabled, [aria-disabled=true]):hover {
+  background-color: var(--action-hover, var(--brand-tint-subtle));
+}
+html [data-action]:is(:disabled, [aria-disabled=true]) { opacity: .52; cursor: default; }
 html [data-action][aria-busy=true] { cursor: progress; }
 html :is([data-action]:not([data-action="primary"], [data-action="destructive"]), .ant-btn-default,
   .ant-modal-close, .ant-drawer-close, .ant-alert-close-icon, .ant-input-clear-icon, .ant-select-clear,
@@ -200,10 +361,64 @@ html :is([data-action="primary"], .ant-btn-primary):not(:disabled, [aria-disable
 }
 html :is([data-action="destructive"], .ant-btn-dangerous, .ant-btn-color-dangerous):not(:disabled):active {
   background-color: var(--action-pressed) !important;
+  box-shadow: inset 0 2px 5px rgba(84, 12, 18, 0.30) !important;
+  transition-duration: 45ms;
+}
+/* Consistent desktop micro-press (2% uniform click detent, zero jelly stretch). */
+@media (prefers-reduced-motion: no-preference) {
+  html :is([data-action]:not([data-action="inline"], [data-action="icon"], [data-action="direction"], [data-action="close"]), .ant-btn):not(:disabled, [aria-disabled=true], .ant-btn-disabled, .ant-btn-loading):is(:active, [data-pressed]) {
+    transform: scale(0.98);
+    transition-duration: 60ms;
+  }
+}
+
+/* Unified desktop Liquid Glass segmented controls (zero iOS lens ballooning, smooth full-pill capsule). */
+html .lg-segmented {
+  --lg-tab-inset: 3px;
+  --lg-thumb-inset: 0px;
+  --lg-lens-grow-x: 0px;
+  --lg-lens-grow-y: 0px;
+  --lg-tab-height: 32px;
+  --lg-segment-label: var(--brand-ink);
+  border-radius: 999px !important;
+  padding: var(--lg-tab-inset);
+  background: rgba(226, 232, 246, 0.72);
+  box-shadow: inset 0 1px 2px rgba(20, 34, 86, 0.08), inset 0 0 0 0.75px rgba(36, 56, 130, 0.10);
+}
+html .lg-segmented > .lg-tab-bar-glass {
+  border-radius: 999px !important;
+  background: transparent !important;
   box-shadow: none !important;
 }
+html .lg-segmented .lg-tab,
+html .lg-segmented .lg-tab-copy {
+  border-radius: 999px !important;
+  font-size: .875rem;
+  font-weight: 500;
+  color: #465773;
+  transition: color 130ms ease-out;
+}
+html .lg-segmented .lg-tab:hover:not([data-selected]) {
+  color: var(--action-ink);
+}
+html .lg-segmented .lg-tab[data-selected],
+html .lg-segmented .lg-tab-copy[data-selected] {
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+html .lg-segmented :is(.lg-tab-lens, .lg-tab-tint, .lg-segmented-thumb) {
+  border-radius: 999px !important;
+}
+html .lg-segmented .lg-segmented-thumb {
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 0 0 0.5px rgba(28, 54, 90, 0.09), 0 2px 6px -2px rgba(20, 42, 74, 0.16);
+}
+html .maintenance-glass-segments.lg-segmented {
+  --lg-tab-width: 96px;
+}
+
 html :is([data-action], [data-part], .ant-btn, .ant-modal-close, .ant-drawer-close, .ant-pagination-item-link):focus-visible {
-  outline: 2px solid #2852a2;
+  outline: 2px solid var(--action-fill);
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -211,6 +426,7 @@ html :is([data-action], [data-part], .ant-btn, .ant-modal-close, .ant-drawer-clo
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   html :is([data-action="primary"], .ant-btn-primary) { background-color: var(--action-bg); }
+  html [data-action="secondary"] { background: #ffffff; backdrop-filter: none; }
 }
 @media (forced-colors: active) {
   html :is([data-action], .ant-btn) { outline: 1px solid ButtonText; box-shadow: none; }

@@ -120,9 +120,8 @@ export class Spring1D {
     }
   }
 
-  private tick = (now: number): void => {
-    const dt = Math.min(0.05, Math.max(0.0005, (now - this.last) / 1000))
-    this.last = now
+  // Integration without scheduling a frame, also used to sample compositor keyframes.
+  advance(dt: number) {
     const { stiffness, damping, mass } = toPhysics(this.opts)
     const steps = Math.max(1, Math.ceil(dt / 0.002))
     const h = dt / steps
@@ -132,7 +131,12 @@ export class Spring1D {
       this.velocity += accel * h
       this.value += this.velocity * h
     }
+  }
 
+  private tick = (now: number): void => {
+    const dt = Math.min(0.05, Math.max(0.0005, (now - this.last) / 1000))
+    this.last = now
+    this.advance(dt)
     this.updateListener?.(this.value, this.velocity)
 
     const p = this.opts.precision

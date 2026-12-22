@@ -151,7 +151,10 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   await expect(page.getByRole('tooltip')).toHaveText(comment)
   const row = region.locator('tr[data-row-key]')
   await row.click({ button: 'right' })
-  await expect(page.getByRole('menuitem')).toHaveText(['View details', 'View files', 'Edit…', 'Move to recycle bin…'])
+  const actionMenu = page.locator('.ant-dropdown .ant-dropdown-menu')
+  await expect(actionMenu).toHaveCSS('backdrop-filter', 'blur(24px) saturate(1.75)')
+  await expect(actionMenu).toHaveCSS('background-color', 'rgba(250, 252, 255, 0.84)')
+  await expect(page.getByRole('menuitem')).toHaveText(['View details', 'Move to recycle bin…', 'Favorite record'])
   await page.keyboard.press('Escape')
   await expect(row).toBeFocused()
 
@@ -164,17 +167,16 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   }))
   expect(material).toHaveLength(2)
   for (const surface of material) {
-    expect(surface.edge).toContain('rgba(255, 255, 255, 0.86) 0px 1px 0px 0px inset')
-    expect(surface.radius).toBe('21px')
+    expect(surface.edge).toContain('rgba(255, 255, 255, 0.92) 0px 1px 0px 0px inset')
+    expect(surface.radius).toBe('22px')
   }
-  expect(material.map((surface) => surface.filter).sort()).toEqual(['blur(9px) saturate(1.23)', 'none'])
+  expect(material.map((surface) => surface.filter).sort()).toEqual(['blur(18px) saturate(1.55)', 'none'])
   const headers = await region.locator('thead th').evaluateAll((cells) => cells.map((el) => {
     const style = getComputedStyle(el)
     return { filter: style.backdropFilter, background: style.backgroundColor, position: style.position, color: style.color }
   }))
   for (const header of headers) {
-    expect(header.filter).toBe('none')
-    expect(header.background).toBe('rgb(244, 247, 250)')
+    expect(header.filter).toBe('blur(14px) saturate(1.5)')
     expect(header.position).toBe('sticky')
     expect(contrast(channels(header.color), channels(header.background))).toBeGreaterThanOrEqual(4.5)
   }
@@ -182,7 +184,7 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   await page.screenshot({ path: testInfo.outputPath('b10-material-desktop.png') })
   await page.getByRole('button', { name: 'Alpha', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
-  expect(await page.locator('.layer-drawer .ant-drawer-section').evaluate((el) => getComputedStyle(el).boxShadow)).toContain('rgba(255, 255, 255, 0.86) 0px 1px 0px 0px inset')
+  expect(await page.locator('.layer-drawer .ant-drawer-section').evaluate((el) => getComputedStyle(el).boxShadow)).toContain('rgba(255, 255, 255, 0.92) 0px 1px 0px 0px inset')
   await page.getByRole('dialog').getByRole('button', { name: /close/i }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.emulateMedia({ forcedColors: 'active' })

@@ -34,7 +34,15 @@ export function setUnauthenticatedHandler(handler: (() => void) | undefined) {
   unauthenticatedHandler = handler
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  return request(path, init, response => response.status === 204 ? undefined as T : response.json() as Promise<T>)
+}
+
+export function apiResponse(path: string, init?: RequestInit): Promise<Response> {
+  return request(path, init, response => response)
+}
+
+async function request<T>(path: string, init: RequestInit | undefined, parse: (response: Response) => T | Promise<T>): Promise<T> {
   const method = init?.method ?? 'GET'
   const headers = new Headers(init?.headers)
   if (method !== 'GET' && method !== 'HEAD') {
@@ -68,7 +76,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       typeof body?.field === 'string' ? body.field : undefined,
     )
   }
-  return (response.status === 204 ? undefined : await response.json()) as T
+  return parse(response)
 }
 
 export function postJson<T>(path: string, body?: unknown): Promise<T> {

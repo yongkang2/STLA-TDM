@@ -156,6 +156,9 @@ export function installFakeApi(
       }
       return Response.json(workspace)
     }
+    if (url === '/api/maintenance/backup' && method === 'GET') {
+      return Response.json({ path: null, createdAt: null })
+    }
     if (url === '/api/computer') {
       if (!current) return error(401, 'unauthenticated')
       return Response.json({ computerName: 'LAB-PC-07', windowsUser: 'ada.lin', dataPath: 'C:\\Users\\ada\\AppData\\Local\\STLA-TDM', version: '1.2.3' })

@@ -17,11 +17,20 @@ export function Action({ intent, size = 'medium', loading, disabled, type = 'but
     'data-action': intent, 'data-density': size,
     'aria-busy': loading || props['aria-busy'],
   }
-  // Only the default action in a task gets the filled glass treatment.
-  if (!glass || intent !== 'primary') {
-    return <button {...attributes} />
+  const glassSize = size === 'small' ? 'sm' : size === 'large' ? 'lg' : 'md'
+  // Primary, secondary and destructive actions use Glisse Liquid Glass with clear hierarchy.
+  if (glass && (intent === 'primary' || intent === 'secondary' || intent === 'destructive')) {
+    return (
+      <GlassButton
+        {...attributes}
+        data-theme="light"
+        size={glassSize}
+        variant={intent === 'secondary' ? 'glass' : 'filled'}
+        destructive={intent === 'destructive'}
+      />
+    )
   }
-  return <GlassButton {...attributes} data-theme="light" variant="filled" />
+  return <button {...attributes} />
 }
 
 // An interactive part of a composite widget retains its own selection semantics.

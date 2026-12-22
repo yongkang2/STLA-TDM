@@ -15,6 +15,7 @@ import { Spring1D, springPresets, type SpringOptions } from './spring.ts'
 const noAntdMotion = { token: { motion: false } }
 
 interface LayerPhysics {
+  direction?: 1 | -1
   openSpring: SpringOptions
   closeSpring: SpringOptions
   apply: (panel: HTMLElement, mask: HTMLElement | null, progress: number) => void
@@ -34,6 +35,7 @@ function drawerPhysics(direction: 1 | -1): LayerPhysics {
     }
   }
   return {
+    direction,
     openSpring: springPresets.drawerOpen,
     closeSpring: springPresets.drawerClose,
     apply(panel, mask, progress) {
@@ -67,6 +69,61 @@ const modalPhysics: LayerPhysics = {
 
 const rightDrawerPhysics = drawerPhysics(1)
 const leftDrawerPhysics = drawerPhysics(-1)
+
+// Sample the same spring at 120 Hz. Only transforms and opacity change during travel.
+function animateRecord(panel: HTMLElement, mask: HTMLElement | null, open: boolean, direction: number,
+  spring: Spring1D, onClose: () => void) {
+  const page = document.querySelector<HTMLElement>('.prototype-workspace main .page')
+  const target = open ? 1 : 0
+  spring.target = target
+  const frames = [{ value: spring.value, velocity: spring.velocity }]
+  for (let i = 0; i < 120; i++) {
+    spring.advance(1 / 120)
+    frames.push({ value: spring.value, velocity: spring.velocity })
+    if (Math.abs(spring.value - target) < .002 && Math.abs(spring.velocity) < .02) break
+  }
+  frames[frames.length - 1] = { value: target, velocity: 0 }
+  const duration = (frames.length - 1) * 1000 / 120
+  const options = { duration, fill: 'both' as const }
+  panel.style.transformOrigin = direction === 1 ? '100% 50%' : '0% 50%'
+  panel.style.opacity = ''
+  panel.dataset.moving = 'true'
+  const motion = panel.animate(frames.map(({ value }) => ({
+    transform: `translate3d(${direction * (1 - value) * 28}%,0,0) scale(${.985 + .015 * Math.min(1, value)})`,
+    opacity: Math.min(1, Math.max(0, value * 1.15)),
+  })), options)
+  const fade = mask?.animate(frames.map(({ value }) => ({ opacity: Math.max(0, Math.min(1, value)) })), options)
+  if (page) page.style.transformOrigin = 'center top'
+  const depth = page?.animate(frames.map(({ value }) => ({
+    transform: `scale(${1 - .015 * Math.max(0, Math.min(1, value))})`,
+  })), options)
+  const cancel = () => {
+    motion.onfinish = null
+    motion.cancel()
+    fade?.cancel()
+    depth?.cancel()
+    delete panel.dataset.moving
+  }
+  let finished = false
+  motion.onfinish = () => {
+    finished = true
+    spring.setImmediate(target)
+    if (page) page.style.transform = open ? 'scale(.985)' : ''
+    if (!open) panel.style.opacity = '0'
+    cancel()
+    if (!open) onClose()
+  }
+  return () => {
+    if (!finished) {
+      // Retarget from the displayed frame, including its velocity, on a quick reversal.
+      const index = Math.round(Number(motion.currentTime) * 120 / 1000)
+      const frame = frames[Math.min(frames.length - 1, Math.max(0, index))]!
+      spring.value = frame.value
+      spring.velocity = frame.velocity
+      cancel()
+    }
+  }
+}
 
 function useLayerMotion(open: boolean, layerClass: string, panelSelector: string, physics: LayerPhysics) {
   const [mounted, setMounted] = useState(open)
@@ -106,6 +163,14 @@ function useLayerMotion(open: boolean, layerClass: string, panelSelector: string
 
     const spring = springRef.current ?? new Spring1D(0, { ...physics.openSpring, precision: 0.002 })
     springRef.current = spring
+    spring.configure(open ? physics.openSpring : physics.closeSpring)
+    if (physics.direction && root?.classList.contains('record-drawer') && typeof panel.animate === 'function') {
+      return animateRecord(panel, mask, open, physics.direction, spring, () => {
+        physics.cleanup?.()
+        setMounted(false)
+      })
+    }
+    physics.apply(panel, mask, spring.value)
     spring.onUpdate((v) => physics.apply(panel, mask, v))
     spring.onRest((v) => {
       if (!open && v <= 0.01) {
@@ -116,7 +181,6 @@ function useLayerMotion(open: boolean, layerClass: string, panelSelector: string
         panel.style.opacity = ''
       }
     })
-    spring.configure(open ? physics.openSpring : physics.closeSpring)
     spring.setTarget(open ? 1 : 0)
   }, [open, mounted, layerClass, panelSelector, physics])
 

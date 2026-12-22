@@ -16,6 +16,7 @@ const NotFoundPage = lazy(() => import('./NotFoundPage.tsx').then((module) => ({
 const RecycleBinPage = lazy(() => import('../features/catalog/RecycleBinPage.tsx').then((module) => ({ default: module.RecycleBinPage })))
 const ScopePage = lazy(() => import('../features/catalog/ScopePage.tsx').then((module) => ({ default: module.ScopePage })))
 const OverviewPage = lazy(() => import('../features/overview/OverviewPage.tsx').then((module) => ({ default: module.OverviewPage })))
+const PlannedFeaturePage = lazy(() => import('../features/workspace/PlannedFeaturePage.tsx').then((module) => ({ default: module.PlannedFeaturePage })))
 const TeamPage = lazy(() => import('../features/team/TeamPage.tsx').then((module) => ({ default: module.TeamPage })))
 const AppShell = lazy(() => import('./AppShell.tsx').then((module) => ({ default: module.AppShell })))
 
@@ -46,6 +47,22 @@ export function App() {
             element={
               <RequireTeam>
                 <OverviewPage />
+              </RequireTeam>
+            }
+          />
+          <Route
+            path="board"
+            element={
+              <RequireTeam>
+                <PlannedFeaturePage feature="board" />
+              </RequireTeam>
+            }
+          />
+          <Route
+            path="reports"
+            element={
+              <RequireTeam>
+                <PlannedFeaturePage feature="reports" />
               </RequireTeam>
             }
           />

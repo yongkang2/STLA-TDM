@@ -160,7 +160,7 @@ public sealed class UploadAccess(
         await file.CopyToAsync(stream, cancellationToken);
     }
 
-    public async Task<object> CheckOriginalsAsync(string projectId, CancellationToken cancellationToken)
+    public async Task<object> CheckOriginalsAsync(string projectId, CancellationToken cancellationToken, bool verifyContents = true)
     {
         var shared = Shared();
         await catalog.RequireProjectAsync(shared, projectId);
@@ -199,8 +199,10 @@ public sealed class UploadAccess(
                 try
                 {
                     await using var original = await OpenAsync(new FilePlan(path, item.RootName, entry.Size));
-                    var digest = Convert.ToHexString(await SHA256.HashDataAsync(original, cancellationToken));
-                    if (original.Length != entry.Size || !string.Equals(digest, entry.Sha256, StringComparison.OrdinalIgnoreCase))
+                    var wrongSize = original.Length != entry.Size;
+                    var wrongContent = !wrongSize && verifyContents && !string.Equals(
+                        Convert.ToHexString(await SHA256.HashDataAsync(original, cancellationToken)), entry.Sha256, StringComparison.OrdinalIgnoreCase);
+                    if (wrongSize || wrongContent)
                         issues.Add(new ConsistencyIssue(id, entry.Path, ErrorCodes.UploadIncomplete));
                 }
                 catch (UploadException e)

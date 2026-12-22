@@ -38,7 +38,7 @@ export function SectionPanels({ scope, label, items, value, onChange }: {
 }
 
 export function ViewChoice({ label, items, value, onChange, scope = 'project' }: {
-  scope?: 'project' | 'search'
+  scope?: 'project' | 'search' | 'maintenance'
   label: string
   items: { label: string; value: string }[]
   value: string

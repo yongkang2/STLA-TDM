@@ -1,10 +1,9 @@
-import { Action, WidgetButton } from './Action.tsx'
-import { Dropdown } from 'antd'
+import { Action } from './Action.tsx'
 import { MenuIcon } from './ContextMenu.tsx'
 import { Material } from './Material.tsx'
 import { StatusAlert as Alert } from './StatusAlert.tsx'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router'
 import { errorMessageKey } from '../api/errorMessages.ts'
 import wordmark from '../assets/stellantis-wordmark-light.png'
 import { LanguageToggle } from '../i18n/LanguageToggle.tsx'
@@ -18,11 +17,11 @@ import { gearIcon } from '../features/settings/gearIcon.tsx'
 import { SettingsDialog, type SettingsPane } from '../features/settings/SettingsDialog.tsx'
 import { useWorkspace } from '../features/workspace/useWorkspace.ts'
 import { LayerDrawer } from './Layers.tsx'
-import { NavigationHighlight } from './NavigationHighlight.tsx'
+import { NavigationPill } from './NavigationPill.tsx'
 import { notifyInBackground } from './notify.ts'
 import { SidebarResize } from './SidebarResize.tsx'
 import { LoadingSkeleton } from './LoadingSkeleton.tsx'
-import { reducedMotion, revealSection } from './motion.ts'
+import { revealSection } from './motion.ts'
 import { setSidebarCollapsed, useSidebarCollapsed } from './preferences.ts'
 
 function ToolbarDate() {
@@ -41,7 +40,6 @@ export function AppShell() {
   const { state: team } = useTeam()
   const { state: workspace } = useWorkspace()
   const { state: catalog } = useCatalog()
-  const navigate = useNavigate()
   const { pathname } = useLocation()
   const projectId = /^\/(?:experiments|resources|search)\/([^/]+)/.exec(pathname)?.[1]
   const pageKey = projectId ? `project:${projectId}` : pathname
@@ -100,24 +98,6 @@ export function AppShell() {
   const admin = administrator && !team.team.offline
   const canCollapse = !narrow && 'popover' in HTMLElement.prototype
   const rail = canCollapse && collapsed
-  const contentRef = useRef<HTMLElement>(null)
-  const slide = useRef<Animation | null>(null)
-  const toggleSidebar = () => {
-    const nextCollapsed = !collapsed
-    const content = contentRef.current
-    const offset = content && slide.current?.playState === 'running'
-      ? new DOMMatrixReadOnly(getComputedStyle(content).transform).m41 : 0
-    slide.current?.cancel()
-    const delta = offset + (nextCollapsed ? sidebarWidth - 64 : 64 - sidebarWidth)
-    setSidebarCollapsed(nextCollapsed)
-    // UX-001: Single layout pass + pure GPU compositor slide on workspace content (0 per-frame table reflows).
-    if (!reducedMotion() && content?.animate) {
-      slide.current = content.animate(
-        [{ transform: `translate3d(${delta}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
-        { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-      )
-    }
-  }
   const displayName = state.status === 'authenticated' ? state.account.displayName : ''
   const role = t(administrator ? 'team.role.admin' : 'team.role.member')
   const project = catalog.status === 'ready' ? catalog.catalog.projects.find((p) => p.id === projectId) : undefined
@@ -150,30 +130,34 @@ export function AppShell() {
       </div>
     )
   }
+  const logo = (
+    <span className="brand-mark" role="img" aria-label={t('brand.stellantis')} aria-hidden={rail || undefined}>
+      <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
+    </span>
+  )
   const navigation = (
     <>
       <div className="sidebar-brand">
-        <span className="brand-mark" role="img" aria-label={t('brand.stellantis')} aria-hidden={rail || undefined}>
-          <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
-        </span>
-        {canCollapse && (
+        {canCollapse ? (
           <Action intent="icon" size="small" className="sidebar-toggle"
             aria-label={t(rail ? 'nav.expandSidebar' : 'nav.collapseSidebar')}
             aria-expanded={!rail} aria-controls="sidebar-navigation"
-            onClick={toggleSidebar}
+            onClick={() => setSidebarCollapsed(!collapsed)}
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
-              <rect x="3" y="5" width="18" height="14" rx="2" /><path d="M9 5v14" />
+            {logo}
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m6 6 6 6-6 6m7-12 6 6-6 6" />
             </svg>
           </Action>
-        )}
+        ) : logo}
       </div>
       <div className="workspace-navigation" id="sidebar-navigation">
-        <NavigationHighlight />
+        <NavigationPill />
         <nav aria-label={t('nav.label')} className="primary-nav">
           <NavLink to="/overview" className="nav-item" onClick={() => setNavOpen(false)} aria-label={t('nav.overview')}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65">
-              <rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 10h16M10 10v10" />
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z" />
             </svg>
             <span className="navigation-label">{t('nav.overview')}</span>
           </NavLink>
@@ -181,31 +165,35 @@ export function AppShell() {
         {approved && state.status === 'authenticated' && (
           <CatalogSidebar key={state.account.id} accountId={state.account.id} currentProject={projectId} rail={rail} onNavigate={() => setNavOpen(false)} />
         )}
+        {approved && (
+          <>
+            <hr className="nav-divider" />
+            <div className="feature-nav">
+              <NavLink to="/board" className="nav-item" onClick={() => setNavOpen(false)} aria-label={t('nav.board')}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM9 3v18M15 3v18M9 11h6" />
+                </svg>
+                <span className="navigation-label">{t('nav.board')}</span>
+              </NavLink>
+              <NavLink to="/reports" className="nav-item" onClick={() => setNavOpen(false)} aria-label={t('nav.reports')}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 2.8h8L20 9v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM14 3v6h6M8 13h8m-8 4h6" />
+                </svg>
+                <span className="navigation-label">{t('nav.reports')}</span>
+              </NavLink>
+            </div>
+          </>
+        )}
+        <div className="nav-spacer" aria-hidden="true" />
+        {administrator && <NavLink to="/team" className="nav-item team-nav" aria-label={t('nav.team')}
+          aria-disabled={!admin} title={admin ? t('nav.team') : t('menu.offlineReason')}
+          onClick={event => { if (!admin) event.preventDefault(); else setNavOpen(false) }}>
+          <MenuIcon action="team" />
+          <span className="navigation-label">{t('nav.team')}</span>
+        </NavLink>}
       </div>
       <div className="account-row">
-        <Dropdown
-          trigger={['click']}
-          menu={{
-            items: [
-              ...(administrator
-                ? [
-                    {
-                      key: 'team',
-                      icon: <MenuIcon action="team" />,
-                      label: <>{t('nav.team')}{!admin && <small className="disabled-reason">{t('menu.offlineReason')}</small>}</>,
-                      disabled: !admin,
-                      onClick: () => {
-                        setNavOpen(false)
-                        void navigate('/team')
-                      },
-                    },
-                  ]
-                : []),
-              { key: 'out', icon: <MenuIcon action="logout" />, label: t('auth.signOut'), disabled: signingOut, onClick: () => void leave() },
-            ],
-          }}
-        >
-          <WidgetButton part="menu" className="ghost account-trigger" aria-label={t('account.menu')}
+          <div className="account-trigger" role="group" tabIndex={0} aria-label={t('settings.pane.account')}
             aria-description={[displayName, role].filter(Boolean).join(', ')}>
             <span className="account-avatar" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
@@ -220,9 +208,9 @@ export function AppShell() {
               </svg>
             </span>
             <span className="navigation-label">{displayName}<small>{role}</small></span>
-          </WidgetButton>
-        </Dropdown>
-        <Action intent="icon" className="icon account-gear" aria-label={t('account.settings')} onClick={() => openSettings('notifications')}>{gearIcon}</Action>
+          </div>
+        <Action intent="icon" className="icon account-gear" aria-label={t('account.settings')} aria-haspopup="dialog"
+          onClick={() => openSettings('account')}>{gearIcon}</Action>
       </div>
     </>
   )
@@ -253,14 +241,14 @@ export function AppShell() {
             <nav className="toolbar-crumb" aria-label={t('workspace.breadcrumb')}>
               <span>STLA-TDM</span>
               <span aria-hidden="true">/</span>
-              <span key={pageKey} className="crumb-destination" tabIndex={project ? 0 : undefined}>{project?.name ?? t(pathname === '/team' ? 'nav.team' : pathname === '/recycle-bin' ? 'nav.recycleBin' : 'nav.overview')}</span>
+              <span key={pageKey} className="crumb-destination" tabIndex={project ? 0 : undefined}>{project?.name ?? t(pathname === '/team' ? 'nav.team' : pathname === '/board' ? 'nav.board' : pathname === '/reports' ? 'nav.reports' : pathname === '/recycle-bin' ? 'nav.recycleBin' : 'nav.overview')}</span>
             </nav>
             <div className="header-right">
               <ToolbarDate />
               <LanguageToggle />
             </div>
           </header>
-          <main ref={contentRef}>
+          <main>
             <div className="page">
               {signOutError && <Alert type="error" role="alert" title={t(signOutError)} closable onClose={() => setSignOutError(undefined)} />}
               {workspace.status === 'ready' && ['disconnected', 'readOnly'].includes(workspace.workspace.state) && (
@@ -285,8 +273,8 @@ export function AppShell() {
         </LayerDrawer>
       )}
       {approved && (
-        <SettingsDialog open={settings.open} pane={settings.pane} isAdmin={admin}
-          onPane={(pane) => setSettings({ open: true, pane })} onClose={() => setSettings((s) => ({ ...s, open: false }))} />
+        <SettingsDialog open={settings.open} initialPane={settings.pane} isAdmin={admin}
+          onClose={() => setSettings((s) => ({ ...s, open: false }))} />
       )}
     </>
   )

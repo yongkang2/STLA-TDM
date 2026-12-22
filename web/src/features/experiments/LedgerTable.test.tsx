@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as experiments from '../../api/experiments.ts'
 import { App } from '../../app/App.tsx'
 import { I18nProvider } from '../../i18n/I18nProvider.tsx'
 import { localeStorageKey } from '../../i18n/messages.ts'
@@ -45,7 +46,7 @@ describe('Registration table columns', () => {
     const row = record.closest('tr')!
     expect(screen.queryByRole('button', { name: /File actions/ })).toBeNull()
     fireEvent.contextMenu(row, { clientX: 150, clientY: 150 })
-    const actions = ['View details', 'View files', 'Edit…', 'Move to recycle bin…']
+    const actions = ['View details', 'Move to recycle bin…', 'Favorite record']
     expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(actions)
     await user.keyboard('{Escape}')
     expect(document.activeElement).toBe(row)
@@ -57,16 +58,40 @@ describe('Registration table columns', () => {
     await user.keyboard('{Escape}')
     const project = document.querySelector<HTMLElement>('.project-navigation-row')!
     fireEvent.contextMenu(project, { clientX: 50, clientY: 200 })
-    await waitFor(() => expect(within(document.querySelector<HTMLElement>('[data-context-menu]')!).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit project…', 'Move to recycle bin…']))
+    await waitFor(() => expect(within(document.querySelector<HTMLElement>('[data-context-menu]')!).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['New project', 'Edit project…', 'Move to recycle bin…', 'Add to favorites']))
   })
+  it('lists existing values and applies exact multi-selection across headings without date filters', async () => {
+    const options = vi.spyOn(experiments, 'getLedgerOptions').mockImplementation(async (_, _category, _test, _filters, column) =>
+      column === 'name' ? ['Cold start', 'Hot soak', 'Run, 3'] : ['', 'Battery A'])
+    const list = vi.spyOn(experiments, 'listExperiments')
+    renderLedger()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Filter by Test name' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Cold start' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Run, 3' }))
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    const names = ['Cold start', 'Run, 3']
+    await waitFor(() => expect(list.mock.lastCall?.[2].selections).toEqual({ name: names }))
+    await user.click(screen.getByRole('button', { name: 'Filter by High-voltage battery configuration' }))
+    const battery = within(await screen.findByRole('dialog', { name: 'High-voltage battery configuration' }))
+    await user.click(await battery.findByRole('checkbox', { name: '(Blank)' }))
+    expect(options.mock.lastCall?.[3].selections).toEqual({ name: names })
+    await user.click(battery.getByRole('button', { name: 'Apply' }))
+    await waitFor(() => expect(list.mock.lastCall?.[2].selections).toEqual({ name: names, battery: [''] }))
+    await user.click(screen.getByRole('button', { name: 'Clear all filters' }))
+    await waitFor(() => expect(list.mock.lastCall?.[2].selections).toBeUndefined())
+    expect(screen.queryByRole('button', { name: 'Filter by Test date' })).toBeNull()
+  })
+
   it('sorts only by date through the service, reverses on the second click and marks the active column', async () => {
     const api = renderLedger()
     const user = userEvent.setup()
     const heading = () => screen.getByRole('columnheader', { name: 'Test date' })
     await screen.findByRole('button', { name: 'Cold start' })
     expect(heading().getAttribute('aria-sort')).toBe('descending')
-    expect(screen.getAllByRole('columnheader').filter(h => h.querySelector('button'))).toEqual([heading()])
+    expect(screen.getAllByRole('columnheader').filter(h => h.querySelector('[data-part=sort]'))).toEqual([heading()])
 
+    expect(screen.getAllByRole('button', { name: /^Filter by / })).toHaveLength(7)
     await user.click(within(heading()).getByRole('button'))
     await waitFor(() => expect(heading().getAttribute('aria-sort')).toBe('ascending'))
     expect(api.calls.some((c) => c.url.includes('sort=date') && c.url.includes('dir=asc'))).toBe(true)
@@ -86,7 +111,7 @@ describe('Registration table columns', () => {
     expect(rows[0]!.classList.contains('row-alt')).toBe(false)
     expect(rows[1]!.classList.contains('row-alt')).toBe(true)
 
-    const resizeLabel = within(screen.getByRole('columnheader', { name: 'Test name' })).getByText('Test name')
+    const resizeLabel = within(screen.getByRole('columnheader', { name: 'Test name' })).getByRole('button', { name: 'Filter by Test name' })
     expect(resizeLabel.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowLeft Alt+ArrowRight')
     resizeLabel.focus()
     await user.keyboard('{Alt>}{ArrowRight}{/Alt}')

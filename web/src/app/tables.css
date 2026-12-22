@@ -66,30 +66,52 @@
   top: 0;
   /* UX-004: Stay above Ant Design 6 tbody fixed-left sticky cells (z-index: 11). */
   z-index: 14;
-  /* VD-131 supersedes the B8 header material without changing sticky positioning. */
-  background: #f4f7fa;
-  backdrop-filter: none;
-  border-block-end: 1px solid #dee6ee;
-  transition: box-shadow 120ms ease-out;
+  /* macOS translucent sticky header with hairline separator */
+  background: var(--table-header-bg, rgba(244, 247, 252, 0.88));
+  backdrop-filter: blur(14px) saturate(150%);
+  border-block-end: 1px solid var(--table-hairline, rgba(36, 56, 130, 0.09));
+  transition: box-shadow 160ms ease-out, background-color 160ms ease-out;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .ant-table-wrapper.data-table .ant-table-thead > tr > th {
+    background: var(--glass-solid, #f4f7fc);
+    backdrop-filter: none;
+  }
+}
+:is(.ledger-panel, .project-files) .ant-table-thead > tr > th {
+  color: var(--label-secondary, #51627c);
+  font-size: var(--type-footnote, 0.8125rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 [data-scrolled-y] .ant-table-wrapper.data-table .ant-table-thead > tr > th {
-  box-shadow: 0 4px 12px rgb(24 48 82 / 0.08);
+  box-shadow: 0 6px 16px -4px rgb(20 34 86 / 0.09);
 }
 [data-scrolled-x] .ant-table-wrapper.data-table .ant-table-cell-fix-start {
-  box-shadow: 4px 0 10px -2px rgb(24 48 82 / 0.09);
+  box-shadow: 6px 0 14px -4px rgb(20 34 86 / 0.10);
 }
 .ant-table-wrapper.data-table .ant-table-thead > tr > th.ant-table-cell-fix-start { z-index: 15; }
 /* Keep the sizing pass, but never tab into its duplicate controls. */
 .data-table .ant-table-measure-row * { visibility: hidden; }
-.ledger-panel .ant-table-content { scroll-padding-inline-start: var(--vehicle-width); }
+.ledger-panel .ant-table-content { scroll-padding-inline: var(--vehicle-width) 56px; }
+.ledger-panel .ant-table-wrapper.data-table .ant-table-thead th.ant-table-cell-fix-end { z-index: 15; }
+.ledger-panel .ant-table-tbody td.ant-table-cell-fix-end { background: var(--table-cell-bg, #ffffff); }
+@media (max-width: 680px) {
+  .ledger-panel .ant-table-content { scroll-padding-inline-end: 0; }
+  .ledger-panel .ant-table-cell-fix-end { inset-inline-end: auto !important; }
+}
+.ant-table-wrapper.data-table .ant-table-tbody > tr > :is(td, th) {
+  border-block-end-color: var(--table-row-hairline, rgba(36, 56, 130, 0.065));
+  transition: background-color 140ms ease-out;
+}
 .ant-table-wrapper.data-table .ant-table-tbody > tr > th:not(.ant-table-cell-fix-start) { background: transparent; }
 /* UX: Fixed vehicle column matches alternating white / faint-gray row striping instead of solid header gray. */
-.ant-table-wrapper.data-table .ant-table-tbody > tr > th.ant-table-cell-fix-start { background: #ffffff; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr > th.ant-table-cell-fix-start { background: var(--table-cell-bg, #ffffff); }
 .ant-table-wrapper.data-table .ant-table-tbody > tr.row-alt > :is(td, th),
-.ant-table-wrapper.data-table .ant-table-tbody > tr.row-alt > th.ant-table-cell-fix-start { background: #f8fafe; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-alt > th.ant-table-cell-fix-start { background: var(--table-row-alt, #f8fafe); }
 .ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > :is(td, th),
-.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > th.ant-table-cell-fix-start { background: #eaf0fb; }
-.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > :is(td, th):first-child { box-shadow: inset 3px 0 0 #243882; }
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > th.ant-table-cell-fix-start { background: var(--table-row-open, #eaf0fb); }
+.ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > :is(td, th):first-child { box-shadow: inset 3px 0 0 var(--brand, #243882); }
 
 /* Keep column edges fixed through hover and selection. */
 .ant-table-wrapper.data-table table {
@@ -97,15 +119,15 @@
 }
 .ant-table-wrapper.data-table .ant-table-tbody > tr:not(.row-open, .ant-table-row-selected):hover > :is(td, th),
 .ant-table-wrapper.data-table .ant-table-tbody > tr:not(.row-open, .ant-table-row-selected):hover > th.ant-table-cell-fix-start {
-  background: #edf3fc;
+  background: var(--table-row-hover, #edf3fc);
 }
 .ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row-selected > :is(td, th),
 .ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row-selected > th.ant-table-cell-fix-start {
-  background: #dce8fc;
+  background: var(--table-row-selected, #dce8fc);
 }
 .ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row-selected:hover > :is(td, th),
 .ant-table-wrapper.data-table .ant-table-tbody > tr.ant-table-row-selected:hover > th.ant-table-cell-fix-start {
-  background: #d2e2fb;
+  background: var(--table-row-selected-hover, #d2e2fb);
 }
 
 button.link-button.record-name { flex: 1 1 auto; min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; text-align: start; padding-block: 2px; }
@@ -128,7 +150,8 @@ button.link-button.record-name { flex: 1 1 auto; min-inline-size: 0; white-space
 
 /* A column header, a control and a content link have distinct feedback. */
 .data-table .ant-table-thead th[aria-sort]:not([aria-sort=none]) .sort-head { color: var(--brand); font-weight: 600; }
-.data-table .sort-head { min-block-size: 24px; }
+.data-table .sort-head { min-block-size: 26px; vertical-align: middle; }
+.project-files .sort-head:not(:has(.sort-arrow))::after { content: ""; width: 5px; height: 5px; margin-inline: 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); flex: none; opacity: .8; }
 .data-table .ant-pagination-item { font-variant-numeric: tabular-nums; }
 .data-table .ant-pagination-item-active { background: var(--selected-surface); border-color: transparent; }
 .data-table .ant-pagination-item-active a { color: var(--brand); }

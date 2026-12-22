@@ -12,9 +12,9 @@
 
 .recycle-group h2 { display: flex; align-items: baseline; gap: 8px; }
 .recycle-group h2 span { color: var(--muted); font-size: .875rem; font-weight: 500; font-variant-numeric: tabular-nums; }
-.recycle-group li { padding-inline: 8px; margin-inline: -8px; }
-.recycle-group li:focus-within { background: #edf3fc; }
-@media (hover:hover) { .recycle-group li:hover { background: #f3f7fc; } }
+.recycle-group li { padding-inline: 10px; margin-inline: -10px; border-radius: var(--radius-inner); }
+.recycle-group li:focus-within { background: var(--brand-tint-subtle); }
+@media (hover:hover) { .recycle-group li:hover { background: rgba(36, 56, 130, 0.055); } }
 @media (prefers-reduced-motion: no-preference) {
   .recycle-group li { transition: background-color 120ms ease-out; }
   .recycle-group { animation: label-arrive 160ms ease-out; }
