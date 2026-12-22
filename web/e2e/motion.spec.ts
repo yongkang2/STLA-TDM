@@ -88,8 +88,8 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   await page.locator('.calendar-title').hover()
 
   const overviewIcon = page.locator('.sidebar .nav-item[aria-current="page"] > svg')
-  await expect(overviewIcon).toHaveCSS('color', 'rgb(10, 50, 109)')
-  await expect(overviewIcon).toHaveCSS('fill', 'rgb(10, 50, 109)')
+  await expect(overviewIcon).toHaveCSS('color', 'rgb(36, 56, 130)')
+  await expect(overviewIcon).toHaveCSS('fill', 'none')
   await overviewIcon.click()
   expect(await overviewIcon.evaluate(icon => icon.getAnimations().some(animation =>
     (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'transform' in frame || 'scale' in frame)
@@ -139,7 +139,7 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   await expect(toast.getByRole('button')).toHaveCount(0)
   await expect(rows).toHaveCount(2)
   await expect(page.locator('.row-ghost')).toHaveCount(0)
-  expect(await toast.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(241, 247, 254, 0.74)')
+  expect(await toast.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(245, 249, 255, 0.8)')
 
   // Locale changes must never fade the whole application.
   // Complete the modal focus handoff before driving a keyboard-only toolbar action.

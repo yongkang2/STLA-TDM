@@ -249,7 +249,9 @@ html .search-switch-thumb {
 }
 
 @media (forced-colors: active) {
-  .glass-surface {
+  .glass-surface,
+  .calendar-card,
+  .ant-table-thead > tr > th {
     border: 1px solid CanvasText;
     background: Canvas;
     backdrop-filter: none;

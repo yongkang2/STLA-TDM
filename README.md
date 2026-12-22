@@ -34,4 +34,4 @@ If the app says there is no team, confirm the path with your administrator. Only
 
 To find the test later, open the same project and search for `CAR-07`.
 
-[Workspace guide](docs/guides/workspace.md) · [What's new in 1.0.3](docs/releases/1.0.3.md) · [1.0.2](docs/releases/1.0.2.md) · [Developer guide](docs/DEVELOPMENT.md)
+[Workspace guide](docs/guides/workspace.md) · [What's new in 1.1.0](docs/releases/1.1.0.md) · [1.0.3](docs/releases/1.0.3.md) · [1.0.2](docs/releases/1.0.2.md) · [Developer guide](docs/DEVELOPMENT.md)

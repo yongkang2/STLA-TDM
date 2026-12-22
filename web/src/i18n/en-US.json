@@ -573,7 +573,7 @@
   "settings.computer.data": "Data location",
   "settings.computer.version": "Version",
   "settings.appearance.label": "Appearance",
-  "settings.appearance.help": "Choose light, dark, or match your system appearance.",
+  "settings.appearance.help": "Choose light, dark, or match the system appearance.",
   "settings.appearance.light": "Light",
   "settings.appearance.dark": "Dark",
   "settings.appearance.system": "System",

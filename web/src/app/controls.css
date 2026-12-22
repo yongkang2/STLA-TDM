@@ -41,11 +41,16 @@
 
 /* Native fields retain form validation, password managers and file picker behavior. */
 input:is([type=radio], [type=checkbox]) { accent-color: var(--action-fill); }
-html :is(.ant-input-outlined, .ant-select-outlined .ant-select-selector, .ant-picker, .ant-input-affix-wrapper,
-  .team-field input:not([type=radio], [type=checkbox]), .auth-form input:not([type=checkbox])) {
+html :is(.ant-input-outlined:not(.ant-input-status-error), .ant-select-outlined .ant-select-selector, .ant-picker, .ant-input-affix-wrapper:not(.ant-input-status-error),
+  .team-field input:not([type=radio], [type=checkbox], [aria-invalid='true']), .auth-form input:not([type=checkbox], [aria-invalid='true'])) {
   border-radius: var(--radius-control);
   background: rgba(255, 255, 255, 0.80);
   border-color: rgba(42, 74, 118, 0.18);
+}
+html :is(.team-field input:not([type=radio], [type=checkbox]), .auth-form input:not([type=checkbox]))[aria-invalid='true'] {
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.88);
+  border-color: var(--danger, #913d37);
 }
 html :is(.ant-input-outlined, .ant-select-outlined .ant-select-selector, .ant-picker, .ant-input-affix-wrapper):hover {
   background: rgba(255, 255, 255, 0.94);

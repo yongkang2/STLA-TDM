@@ -2096,7 +2096,7 @@ html.shell-light :is(.project-description, .team-help, .setting-help, .search-sc
   width: 14px;
   height: 14px;
   color: #65778e;
-  transition: transform 200ms ease-out;
+  transition: transform 220ms cubic-bezier(0.22, 1.32, 0.32, 1);
 }
 
 .workspace-navigation [aria-expanded='true'] .project-chevron {
@@ -2317,6 +2317,7 @@ html .sidebar button.sidebar-toggle[data-action] {
 .sidebar .navigation-label { min-width: 0; overflow: hidden; white-space: nowrap; }
 .sidebar .nav-item { overflow: hidden; }
 
+.prototype-workspace[data-rail] .sidebar .sidebar-brand { padding-inline: 4px; }
 .prototype-workspace[data-rail] .sidebar .account-trigger { padding-inline: 5px; }
 .prototype-workspace[data-rail] .workspace-navigation .nav-divider { margin: 8px 6px; }
 .prototype-workspace[data-rail] .workspace-navigation :is(.nav-item, .project-group-toggle) { padding-inline: 11px; }

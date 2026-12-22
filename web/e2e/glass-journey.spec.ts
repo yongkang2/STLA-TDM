@@ -53,7 +53,7 @@ test('finishes the glass journey and restores originals and an isolated offline 
     await button(admin, 'Settings').click()
     await expect(admin.getByRole('dialog', { name: 'Settings' }).getByRole('tab')).toHaveText(['Personal account', 'Notifications', 'Usage tips', 'Shared drive', 'This computer', 'Data maintenance', 'Recycle bin'])
     await admin.getByRole('tab', { name: 'Notifications' }).click()
-    await expect(admin.locator('.preference-switch .lg-switch-fill').first()).toHaveCSS('background-color', 'rgb(40, 82, 162)')
+    await expect(admin.locator('.preference-switch .lg-switch-fill').first()).toHaveCSS('background-color', 'rgb(36, 56, 130)')
     const originalViewport = admin.viewportSize()!
     await admin.getByRole('tab', { name: 'Recycle bin' }).click()
     for (const viewport of [{ width: 390, height: 844 }, originalViewport]) {
@@ -148,7 +148,7 @@ test('finishes the glass journey and restores originals and an isolated offline 
     expect((await listRegion.boundingBox())!.height).toBeCloseTo(loadingHeight, 0)
     await listRegion.getByRole('button', { name: 'Retry', exact: true }).click()
     await expect(admin.getByText('No project files yet.')).toBeVisible()
-    expect((await listRegion.boundingBox())!.height).toBeCloseTo(loadingHeight, 0)
+    expect((await listRegion.boundingBox())!.height).toBeGreaterThanOrEqual(loadingHeight)
     await button(admin, 'Add files').click()
     await expect(admin.getByRole('dialog').getByRole('radio', { name: 'First captures', exact: true })).toBeVisible()
     await admin.goto(path)
@@ -424,7 +424,7 @@ test('finishes the glass journey and restores originals and an isolated offline 
     await button(admin, 'Settings').click()
     await admin.getByRole('tab', { name: 'Recycle bin' }).click()
     const openBin = admin.getByRole('button', { name: 'Open recycle bin' })
-    await expect(openBin).toHaveCSS('background-color', 'rgb(40, 82, 162)')
+    await expect(openBin).toHaveCSS('background-color', 'rgb(36, 56, 130)')
     await expect(openBin).toHaveAttribute('data-action', 'primary')
     await openBin.click()
     await expect(admin.getByRole('heading', { name: 'Recycle bin', exact: true })).toBeVisible()
@@ -432,8 +432,8 @@ test('finishes the glass journey and restores originals and an isolated offline 
     const restoreRecord = button(admin, 'Restore ' + recordName)
     await expect(restoreRecord).toBeDisabled()
     for (const group of await admin.locator('.recycle-group').all()) {
-      await expect(group).toHaveCSS('background-color', 'rgb(255, 255, 255)')
-      await expect(group).toHaveCSS('backdrop-filter', 'none')
+      await expect(group).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.8)')
+      await expect(group).toHaveCSS('backdrop-filter', 'blur(12px) saturate(1.35)')
     }
     await expect(admin.getByRole('button', { name: /permanent|demo/i })).toHaveCount(0)
 

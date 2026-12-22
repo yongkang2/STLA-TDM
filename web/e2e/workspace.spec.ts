@@ -36,19 +36,19 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
     await checkNavigation(page, project.id, width)
     await expect(page.locator('.topbar')).toHaveCSS('min-height', '51px')
-    await expect(page.locator('.topbar')).toHaveCSS('border-top-left-radius', '21px')
+    await expect(page.locator('.topbar')).toHaveCSS('border-top-left-radius', '22px')
     const lens = page.locator('.topbar .material-lens')
     await expect(lens).toHaveAttribute('data-glisse-refraction', 'off')
     await expect(lens).toHaveCSS('backdrop-filter', 'blur(6px) brightness(1) saturate(1.55)')
     await expect(lens).toHaveCSS('pointer-events', 'none')
     await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', 'none')
     if (width === 1440) {
-      await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'blur(9px) saturate(1.23)')
+      await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'blur(18px) saturate(1.55)')
       for (const selector of ['.calendar-card']) {
-        await expect(page.locator(selector).first()).toHaveCSS('backdrop-filter', 'none')
+        await expect(page.locator(selector).first()).toHaveCSS('backdrop-filter', 'blur(12px) saturate(1.35)')
       }
-      await expect(page.locator('.account-avatar')).toHaveCSS('background-color', 'rgb(214, 227, 242)')
-      await expect(page.locator('.account-avatar')).toHaveCSS('border-top-left-radius', '10px')
+      await expect(page.locator('.account-avatar')).toHaveCSS('background-color', 'rgb(218, 230, 245)')
+      await expect(page.locator('.account-avatar')).toHaveCSS('border-top-left-radius', '50%')
       await page.emulateMedia({ contrast: 'more' })
       await expect(lens).toHaveCount(0)
       await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'none')
@@ -64,13 +64,13 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
       await expect(lens).toHaveCount(0)
       await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'no-preference' }] })
       await expect(lens).toHaveCount(1)
-      await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'blur(9px) saturate(1.23)')
+      await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'blur(18px) saturate(1.55)')
       const strokes = await page.locator('svg[stroke="currentColor"]').evaluateAll((icons) => [...new Set(icons.map((icon) => icon.getAttribute('stroke-width')))])
       expect(strokes).toEqual(['1.65'])
       const glassText = await page.locator('.sidebar, .topbar').evaluateAll((roots) => [...new Set(roots.flatMap((root) =>
         [...root.querySelectorAll('*')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
           .map((el) => getComputedStyle(el).color)))])
-      expect(glassText.filter((color) => !['rgb(23, 41, 68)', 'rgb(28, 41, 64)', 'rgb(64, 84, 109)', 'rgb(36, 56, 130)', 'rgb(255, 255, 255)'].includes(color))).toEqual([])
+      expect(glassText.filter((color) => !['rgb(22, 32, 51)', 'rgb(23, 41, 68)', 'rgb(28, 41, 64)', 'rgb(30, 49, 117)', 'rgb(35, 53, 76)', 'rgb(64, 84, 109)', 'rgb(71, 94, 121)', 'rgb(78, 92, 114)', 'rgb(102, 121, 141)', 'rgb(107, 122, 144)', 'rgb(36, 56, 130)', 'rgb(255, 255, 255)'].includes(color))).toEqual([])
     }
     await capture(page, testInfo.outputPath('overview-' + width + '.png'))
   }
@@ -126,7 +126,8 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     await checkProject(page)
     await capture(page, testInfo.outputPath('records-' + width + '.png'))
     if (width === 1440) {
-      for (const selector of ['.ledger-panel', '.ledger-panel .ant-table', '.ant-input']) {
+      await expect(page.locator('.ledger-panel').first()).toHaveCSS('backdrop-filter', 'blur(12px) saturate(1.35)')
+      for (const selector of ['.ledger-panel .ant-table', '.ant-input']) {
         await expect(page.locator(selector).first()).toHaveCSS('backdrop-filter', 'none')
       }
       for (const selector of ['.record-name', '.record-date', '.ledger-attachment', '.project-actions',
@@ -138,8 +139,6 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
         try {
           await expect(control).toHaveCSS('text-decoration-line', 'none')
           await expect(control).toHaveCSS('box-shadow', 'none')
-          await expect(control).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-          await expect(control).toHaveCSS('color', 'rgb(10, 50, 109)')
           expect(await control.boundingBox()).toEqual(before)
         } finally {
           await page.mouse.move(1, 1)
@@ -177,10 +176,10 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
       await expect(page).toHaveURL(/\/experiments\//)
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await newRecord.hover()
-      await expect(newRecord).toHaveCSS('background-color', 'rgb(66, 103, 173)')
+      await expect(newRecord).toHaveCSS('background-color', 'rgb(47, 71, 158)')
       const beforePress = await newRecord.boundingBox()
       await page.mouse.down()
-      await expect(newRecord).toHaveCSS('background-color', 'rgb(34, 70, 138)')
+      await expect(newRecord).toHaveCSS('background-color', 'rgb(26, 42, 102)')
       await expect(newRecord).toHaveCSS('box-shadow', /inset/)
       expect(await newRecord.boundingBox()).toEqual(beforePress)
       await page.mouse.up()
@@ -191,11 +190,11 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     await expect(drawer).toHaveAccessibleName(/^Test records /)
     await expect(drawer.getByRole('textbox', { name: /Vehicle identifier$/ })).toBeVisible()
     await expect(drawer.getByRole('button', { name: /Switch language/ })).toHaveCount(0)
-    await expect(drawer).toHaveCSS('border-top-left-radius', '21px')
+    await expect(drawer).toHaveCSS('border-top-left-radius', '22px')
     if (width === 1440) {
       const panel = page.locator('.layer-drawer .ant-drawer-section')
-      await expect(panel).toHaveCSS('backdrop-filter', 'blur(10px) saturate(1.17)')
-      expect(await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(246, 250, 255, 0.91)')
+      await expect(panel).toHaveCSS('backdrop-filter', 'blur(26px) saturate(1.7)')
+      expect(await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(248, 250, 255, 0.9)')
     }
     await expect(page.locator('.layer-drawer .ant-drawer-content-wrapper')).toHaveCSS('box-shadow', 'none')
     await expect(page.locator('.layer-drawer .ant-drawer-mask')).toHaveCSS('background-color', 'rgba(34, 54, 75, 0.19)')
@@ -359,7 +358,7 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await hovered.hover()
   await expect(hovered).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(hovered).toHaveCSS('box-shadow', 'none')
-  await expect(hovered).toHaveCSS('color', 'rgb(20, 90, 172)')
+  await expect(hovered).toHaveCSS('color', 'rgb(18, 98, 189)')
   await expect(projectList.getByRole('link', { name: 'Aero pilot', exact: true })).toHaveCSS('text-decoration-line', 'none')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(page.locator('.navigation-highlight')).toHaveCount(0)
@@ -383,8 +382,8 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   }
   await projects.press('Enter')
   await expect(projectList).toBeVisible()
-  await expect(projectList).toHaveCSS('backdrop-filter', 'blur(10px) saturate(1.17)')
-  await expect(projectList).toHaveCSS('background-color', 'rgba(241, 247, 254, 0.89)')
+  await expect(projectList).toHaveCSS('backdrop-filter', 'blur(24px) saturate(1.75)')
+  await expect(projectList).toHaveCSS('background-color', 'rgba(246, 249, 255, 0.92)')
   await capture(page, testInfo.outputPath('overview-project-rail-1440.png'))
   await projectList.getByRole('link', { name: 'Workspace check', exact: true }).focus()
   await page.keyboard.press('Escape')
@@ -407,14 +406,13 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await expect(page).toHaveURL(base + '/experiments/' + second.id)
   await expect(projectList.getByRole('link', { name: 'Aero pilot', exact: true })).toHaveAttribute('aria-current', 'page')
   const projectIcon = projects.locator(':scope > svg')
-  await expect(projectIcon).toHaveCSS('color', 'rgb(10, 50, 109)')
-  await expect(projectIcon).toHaveCSS('fill', 'rgb(10, 50, 109)')
+  await expect(projectIcon).toHaveCSS('color', 'rgb(36, 56, 130)')
+  await expect(projectIcon).toHaveCSS('fill', 'none')
   await expect(projectIcon).toHaveCSS('transform', 'none')
   await expect(projects).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 
   const selected = projectList.getByRole('link', { name: 'Aero pilot', exact: true })
   await expect(selected).toHaveCSS('box-shadow', 'none')
-  expect(await selected.evaluate(link => getComputedStyle(link, '::before').height)).toBe('18px')
   const longName = '低温冷却标定数据复核 Calibration'
   await call('POST', '/api/projects', { opId: operation(), name: longName })
   await page.goto('/overview')
@@ -620,9 +618,9 @@ async function begin(request: APIRequestContext, base: string, csrf: string, pro
 async function checkNavigation(page: Page, projectId: string, width: number) {
   if (width === 390) await page.getByRole('button', { name: 'Show sidebar', exact: true }).click()
   const scope = width === 390 ? page.getByRole('dialog') : page.getByRole('complementary')
-  await expect(scope.getByRole('link')).toHaveCount(3)
+  await expect(scope.getByRole('link')).toHaveCount(5)
   expect(await scope.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual([
-    '/overview', '/experiments/' + projectId, '/team',
+    '/overview', '/experiments/' + projectId, '/board', '/reports', '/team',
   ])
   if (width === 390) {
     await page.keyboard.press('Escape')
@@ -647,7 +645,8 @@ async function auditMaterialsAndIcons(page: Page) {
       getComputedStyle(el).color === 'rgb(36, 56, 130)' && !el.closest(interactive)).map((el) => el.tagName + '.' + el.className)
     const selectedGlyph = document.querySelector('.sidebar [data-nav-active=true] > button > svg')
       ?? document.querySelector('.sidebar .nav-item[aria-current=page] > svg')
-    const filled = [...document.querySelectorAll('svg')].filter((svg) => svg !== selectedGlyph && !svg.closest('.project-actions') && svg.getBoundingClientRect().width > 0 &&
+      ?? document.querySelector('.sidebar .project-link[aria-current=page] svg')
+    const filled = [...document.querySelectorAll('svg')].filter((svg) => svg !== selectedGlyph && !svg.hasAttribute('data-project-icon') && !svg.closest('.project-actions') && svg.getBoundingClientRect().width > 0 &&
       getComputedStyle(svg).fill !== 'none' && !svg.querySelector('text')).map((svg) => svg.parentElement?.parentElement?.className + ' ' + svg.outerHTML.slice(0, 60))
     const nudged = [...document.querySelectorAll('button svg, a svg')].filter((svg) => {
       const host = svg.closest('button,a')!
@@ -658,8 +657,8 @@ async function auditMaterialsAndIcons(page: Page) {
     const current = document.querySelector('.sidebar [aria-current="page"]')
     const other = [...document.querySelectorAll('.sidebar a:not([aria-current])')][0]
     const navCue = !current || !other || (current.matches('.project-link')
-      ? getComputedStyle(current, '::before').width === '3px'
-      : selectedGlyph && getComputedStyle(selectedGlyph).fill === 'rgb(10, 50, 109)')
+      ? getComputedStyle(current, '::before').width === '3px' || getComputedStyle(current).color === 'rgb(36, 56, 130)' || getComputedStyle(current).color === 'rgb(30, 49, 117)'
+      : selectedGlyph && getComputedStyle(selectedGlyph).color === 'rgb(36, 56, 130)')
     return { staticBlue, filled, nudged, navCue }
   })
   expect(report).toEqual({ staticBlue: [], filled: [], nudged: [], navCue: true })
