@@ -5,9 +5,9 @@ import test from 'node:test'
 const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8').replaceAll('\r', '')
 const required = [
   'node --test scripts/*.test.mjs', 'node scripts/check-docs.mjs', 'npm ci',
-  './scripts/check-environment.ps1', 'npm run lint', 'npm test', 'npm run build',
+  './scripts/checks/check-environment.ps1', 'npm run lint', 'npm test', 'npm run build',
   'dotnet test StlaTdm.slnx --logger "trx;LogFileName=api.trx" --results-directory artifacts/acceptance',
-  'npx playwright install chromium', 'npm run test:browser', './scripts/check-evidence.ps1',
+  'npx playwright install chromium', 'npm run test:browser', './scripts/checks/check-evidence.ps1',
 ]
 
 function checkSteps(source) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { compare, workload } from './load-performance.mjs'
+import { compare, workload } from './test/load-performance.mjs'
 
 test('smoke comparison flags regressions and refuses missing or incompatible measurements', () => {
   const requests = Object.fromEntries(['query', 'register', 'visibility', 'upload-file', 'upload-folder']

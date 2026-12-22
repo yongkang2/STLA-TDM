@@ -4,11 +4,11 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { publish, releaseNotes } from './release.mjs'
+import { publish, releaseNotes } from './release/release.mjs'
 
 test('manual releases verify main, CI and the downloaded draft before publication', async t => {
   const workflow = readFileSync(new URL('../.github/workflows/release-package.yml', import.meta.url), 'utf8')
-  assert.match(workflow, /node scripts\/release.mjs \$version/)
+  assert.match(workflow, /node scripts\/release\/release.mjs \$version/)
   assert.doesNotMatch(workflow, /--clobber/)
   const cwd = process.cwd()
   const dir = mkdtempSync(join(tmpdir(), 'release-test-'))
@@ -22,13 +22,13 @@ test('manual releases verify main, CI and the downloaded draft before publicatio
   assert.ok(fallback.includes('Task Manager') && fallback.includes('任务管理器'))
   mkdirSync('docs/releases', { recursive: true })
   writeFileSync('docs/releases/1.2.3.md', 'New search\n\n新版搜索\n')
-  mkdirSync('artifacts')
+  mkdirSync('artifacts/release', { recursive: true })
   const sha = 'a'.repeat(40)
   const env = { GITHUB_REF: 'refs/heads/main', GITHUB_SHA: sha }
   const names = ['STLA-TDM.exe', 'STLA-TDM-1.2.3-win-x64.zip']
   for (const name of names) {
-    writeFileSync('artifacts/' + name, name)
-    writeFileSync('artifacts/' + name + '.sha256', createHash('sha256').update(name).digest('hex') + '  ' + name)
+    writeFileSync('artifacts/release/' + name, name)
+    writeFileSync('artifacts/release/' + name + '.sha256', createHash('sha256').update(name).digest('hex') + '  ' + name)
   }
   const assets = names.flatMap(name => [name, name + '.sha256']).map((name, id) => ({ name, id }))
   const actions = []
@@ -45,7 +45,7 @@ test('manual releases verify main, CI and the downloaded draft before publicatio
       if (op === 'download') {
         const target = args.at(-1)
         t.after(() => rmSync(target, { recursive: true, force: true }))
-        for (const { name } of assets) copyFileSync('artifacts/' + name, join(target, name))
+        for (const { name } of assets) copyFileSync('artifacts/release/' + name, join(target, name))
         if (scenario === 'corrupt') writeFileSync(join(target, names[0]), 'bad')
         return
       }
