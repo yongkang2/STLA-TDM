@@ -21,12 +21,15 @@ export function useContextMenu() {
     origin.current?.focus({ preventScroll: true })
   }
   const popup = menu ? createPortal(
-    <Dropdown open autoFocus destroyOnHidden placement={menu.placement} getPopupContainer={() => document.body}
-      menu={{ items: menu.items, onClick: close }}
-      onOpenChange={(open) => { if (!open) close() }}
-      popupRender={(content) => <div data-context-menu style={{ transformOrigin: menu.origin }} onKeyDown={(event) => { if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); close() } }}>{content}</div>}>
-      <span data-context-menu-anchor style={{ position: 'fixed', left: menu.x, top: menu.y, width: 0, height: 0, pointerEvents: 'none' }} />
-    </Dropdown>,
+    <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 1050 }}>
+      <Dropdown open autoFocus destroyOnHidden placement={menu.placement}
+        getPopupContainer={(trigger) => trigger.parentElement ?? document.body}
+        menu={{ items: menu.items, onClick: close }}
+        onOpenChange={(open) => { if (!open) close() }}
+        popupRender={(content) => <div data-context-menu style={{ transformOrigin: menu.origin, pointerEvents: 'auto' }} onKeyDown={(event) => { if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); close() } }}>{content}</div>}>
+        <span data-context-menu-anchor style={{ position: 'fixed', left: menu.x, top: menu.y, width: 1, height: 1, pointerEvents: 'none' }} />
+      </Dropdown>
+    </div>,
     document.body,
   ) : null
   return {

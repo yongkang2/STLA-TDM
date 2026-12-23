@@ -26,16 +26,21 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
   const experimentsPane = useRef<HTMLDivElement>(null)
   const resourcesPane = useRef<HTMLDivElement>(null)
   const [searching, setSearching] = useState(false)
+  const redirecting =
+    (section === 'resources' && itemId === 'records' && Boolean(query.get('record'))) ||
+    (section === 'experiments' && (Boolean(itemId) || location.pathname.endsWith('/import')))
+  const initialSection: ('experiments' | 'resources')[] =
+    !redirecting && (section === 'resources' || section === 'experiments') ? [section] : []
   const [visited, setVisited] = useState<{ projectId: string; sections: ('experiments' | 'resources')[] }>(() => ({
     projectId: projectId ?? '',
-    sections: section === 'resources' ? ['resources'] : section === 'experiments' ? ['experiments'] : [],
+    sections: initialSection,
   }))
   if (visited.projectId !== (projectId ?? '')) {
     setVisited({
       projectId: projectId ?? '',
-      sections: section === 'resources' ? ['resources'] : section === 'experiments' ? ['experiments'] : [],
+      sections: initialSection,
     })
-  } else if ((section === 'experiments' || section === 'resources') && !visited.sections.includes(section)) {
+  } else if (!redirecting && (section === 'experiments' || section === 'resources') && !visited.sections.includes(section)) {
     setVisited({ projectId: visited.projectId, sections: [...visited.sections, section] })
   }
   const scrollKey = `${projectId ?? ''}:${section}`
@@ -130,7 +135,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
           <ResourcesPanel key={project.id}
             projectId={project.id}
             folderId={resourceScope.folderId}
-            legacyOriginals={resourceScope.legacyOriginals}
+            legacyOriginals={section === 'resources' && resourceScope.legacyOriginals}
             canUpload={!project.archived}
             archived={project.archived}
           />
