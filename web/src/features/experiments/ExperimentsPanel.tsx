@@ -64,7 +64,7 @@ const ledgerLimits: Record<LedgerColumn, [number, number]> = {
 }
 
 // Project ledger, with the legacy test scope retained for existing links and registration.
-export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: string; test?: TestDefinition; canRegister: boolean }) {
+export function ExperimentsPanel({ projectId, test, canRegister, visible = true }: { projectId: string; test?: TestDefinition; canRegister: boolean; visible?: boolean }) {
   const categoryId = test?.categoryId
   const testId = test?.id
   const { t, locale } = useI18n()
@@ -163,13 +163,14 @@ export function ExperimentsPanel({ projectId, test, canRegister }: { projectId: 
         })
         .finally(() => { if (!controller.signal.aborted) setPending(false) })
 
+    if (!visible) return
     void load()
     const stop = startPolling(() => void load(), pollIntervalMs)
     return () => {
       controller.abort()
       stop()
     }
-  }, [projectId, categoryId, queryFilters, page, reloadKey, testId, viewKey, t, sort])
+  }, [projectId, categoryId, queryFilters, page, reloadKey, testId, viewKey, t, sort, visible])
 
   useEffect(() => {
     getMembers()

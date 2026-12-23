@@ -314,13 +314,13 @@ html[data-theme="dark"] .prototype-workspace {
   --material-dense: rgba(44, 44, 50, 0.96);
   --material-menu: rgba(48, 48, 54, 0.95);
   --material-card: rgba(36, 36, 40, 0.88);
-  --material-edge: inset 0 1px 0 rgba(255, 255, 255, 0.11), inset 0 0 0 0.75px rgba(255, 255, 255, 0.08),
-    0 0 0 0.5px rgba(0, 0, 0, 0.50);
+  --material-edge: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 0 0 0.75px rgba(255, 255, 255, 0.06),
+    0 0 0 0.5px rgba(0, 0, 0, 0.55);
   --material-shadow: var(--material-edge), 0 4px 12px -2px rgba(0, 0, 0, 0.40),
     0 18px 38px -12px rgba(0, 0, 0, 0.60);
   --material-sheen:
-    radial-gradient(ellipse 52% 3px at 22% 0%, rgba(255, 255, 255, 0.14), transparent),
-    linear-gradient(168deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01) 46%, rgba(255, 255, 255, 0.02));
+    radial-gradient(ellipse 52% 3px at 22% 0%, rgba(255, 255, 255, 0.09), transparent),
+    linear-gradient(168deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.008) 46%, rgba(255, 255, 255, 0.015));
   --material-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 0.75px rgba(255, 255, 255, 0.09),
     0 2px 6px rgba(0, 0, 0, 0.30), 0 14px 30px -16px rgba(0, 0, 0, 0.55);
   --material-menu-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 0.75px rgba(255, 255, 255, 0.11),
@@ -336,8 +336,17 @@ html[data-theme="dark"] .prototype-workspace {
   --table-row-selected-hover: rgba(124, 178, 255, 0.24);
 }
 
+html[data-theme="dark"] .material-lens.lg-glass {
+  --lg-blur: 14px;
+  --lg-rim-shine: .22;
+  --lg-glass-dispersion: .10;
+  --lg-saturate: 1.45;
+}
 html[data-theme="dark"] .prototype-workspace .topbar:has(.material-lens)::before {
   background: #1c1c20;
+}
+html[data-theme="dark"] .prototype-workspace .topbar[data-scrolled]:has(.material-lens) {
+  box-shadow: var(--material-edge), 0 6px 14px -3px rgba(0, 0, 0, 0.48), 0 18px 34px -12px rgba(0, 0, 0, 0.65);
 }
 html[data-theme="dark"] .project-toolbar .project-glass-segments {
   --lg-foreground: #f5f5f7;

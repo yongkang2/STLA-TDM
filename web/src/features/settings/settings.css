@@ -116,7 +116,11 @@ html .catalog-sidebar .inline-tip [data-action] { align-self: flex-end; --action
   .settings-panel .status-details dd:not(:last-child) { margin-bottom: 10px; }
 }
 
-.settings-panel .computer-actions { margin-top: 0; padding-block: 14px; gap: 9px; }
+.computer-data-location { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.computer-data-path { overflow-wrap: anywhere; }
+.computer-data-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.computer-open-data { display: inline-flex; align-items: center; gap: 4px; }
+.computer-recent-row { margin-top: var(--space-md); margin-bottom: var(--space-md); }
 .local-activity { border-block-start: 1px solid var(--divider); padding-top: 10px; }
 .local-activity > button { font: inherit; width: 100%; border: 0; background: transparent; display: flex; align-items: center; gap: 9px; border-radius: 999px; padding: 10px 14px; color: var(--action-ink); font-size: .875rem; font-weight: 500; list-style: none; cursor: pointer; }
 .local-activity > button:hover { background: #dbe7f68c; }

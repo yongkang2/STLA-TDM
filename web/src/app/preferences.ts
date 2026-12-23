@@ -29,10 +29,6 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener) }
 }
 
-export function useProjectFavorites(accountId: string, memberId: string | null | undefined) {
-  return useFavorites('favorite-projects.' + JSON.stringify([accountId, memberId]), Boolean(memberId))
-}
-
 export function useFavorites(key: string, enabled: boolean) {
   const favorites = useStored<string[]>(key, [])
   return {

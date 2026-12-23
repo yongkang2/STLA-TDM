@@ -1,5 +1,6 @@
 import { Button as GlassButton } from 'glisse'
 import type { ComponentPropsWithRef } from 'react'
+import { useResolvedAppearance } from './preferences.ts'
 import { useGlass } from './useGlass.ts'
 
 type Intent = 'primary' | 'secondary' | 'utility' | 'destructive' | 'danger' | 'icon' | 'close' | 'inline' | 'direction'
@@ -12,6 +13,7 @@ export type ActionProps = ComponentPropsWithRef<'button'> & {
 
 export function Action({ intent, size = 'medium', loading, disabled, type = 'button', ...props }: ActionProps) {
   const glass = useGlass()
+  const theme = useResolvedAppearance()
   const attributes = {
     ...props, type, disabled: disabled || loading,
     'data-action': intent, 'data-density': size,
@@ -23,7 +25,7 @@ export function Action({ intent, size = 'medium', loading, disabled, type = 'but
     return (
       <GlassButton
         {...attributes}
-        data-theme="light"
+        data-theme={theme}
         size={glassSize}
         variant={intent === 'secondary' ? 'glass' : 'filled'}
         destructive={intent === 'destructive'}

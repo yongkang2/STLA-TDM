@@ -128,6 +128,19 @@ describe('Workspace shell', () => {
     expect(within(dialog).queryByLabelText('Add files')).toBeNull()
     expect(within(dialog).getByRole('radio', { name: 'Record history' })).toBeTruthy()
   })
+  it('preserves scroll position when switching between Test records and Project files in the same project', async () => {
+    const user = userEvent.setup()
+    mount('/experiments/p1', 'en-US')
+    expect(await screen.findByRole('button', { name: 'New record' })).toBeTruthy()
+    const scroller = document.scrollingElement ?? document.documentElement
+    scroller.scrollTop = 120
+    await user.click(screen.getByRole('radio', { name: 'Project files' }))
+    expect(await screen.findByRole('button', { name: 'New folder' })).toBeTruthy()
+    expect(scroller.scrollTop).toBe(120)
+    await user.click(screen.getByRole('radio', { name: 'Test records' }))
+    expect(await screen.findByRole('button', { name: 'New record' })).toBeTruthy()
+    expect(scroller.scrollTop).toBe(120)
+  })
 })
 
 
