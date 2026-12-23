@@ -34,6 +34,7 @@ public sealed class TrayIconHost : IDisposable
     private readonly string _url;
     private readonly Action _stopApplication;
     private readonly ILogger _logger;
+    private readonly Func<string?>? _statusProvider;
     private readonly WndProcDelegate _wndProc;
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _ready = new(false);
@@ -44,11 +45,12 @@ public sealed class TrayIconHost : IDisposable
     private uint _taskbarCreatedMessage;
     private int _disposed;
 
-    private TrayIconHost(string url, Action stopApplication, ILogger logger)
+    private TrayIconHost(string url, Action stopApplication, ILogger logger, Func<string?>? statusProvider)
     {
         _url = url;
         _stopApplication = stopApplication;
         _logger = logger;
+        _statusProvider = statusProvider;
         _wndProc = WindowProc;
         _thread = new Thread(RunMessageLoop)
         {
@@ -60,12 +62,12 @@ public sealed class TrayIconHost : IDisposable
         _ready.Wait(TimeSpan.FromSeconds(2));
     }
 
-    public static TrayIconHost? TryStart(string? url, Action stopApplication, ILogger logger)
+    public static TrayIconHost? TryStart(string? url, Action stopApplication, ILogger logger, Func<string?>? statusProvider = null)
     {
         if (string.IsNullOrWhiteSpace(url)) return null;
         try
         {
-            return new TrayIconHost(url, stopApplication, logger);
+            return new TrayIconHost(url, stopApplication, logger, statusProvider);
         }
         catch (Exception e)
         {
@@ -217,6 +219,11 @@ public sealed class TrayIconHost : IDisposable
         try
         {
             AppendMenuW(menu, MfString | MfGrayed, UIntPtr.Zero, $"STLA-TDM {AppInfo.Version}");
+            var status = _statusProvider?.Invoke();
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                AppendMenuW(menu, MfString | MfGrayed, UIntPtr.Zero, status);
+            }
             AppendMenuW(menu, MfSeparator, UIntPtr.Zero, null);
             AppendMenuW(menu, MfString, new UIntPtr(CmdOpen), "Open STLA-TDM / 打开页面");
             AppendMenuW(menu, MfString, new UIntPtr(CmdExit), "Exit STLA-TDM / 退出程序");

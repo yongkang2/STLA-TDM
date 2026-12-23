@@ -52,6 +52,10 @@ builder.Services.AddSingleton<SyncEngine>(sp => new SyncEngine(
     sp.GetRequiredService<AccountStore>(), sp.GetServices<IOperationHandler>(), sp.GetRequiredService<StorageContext>().Database,
     sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SyncEngine>>()));
 builder.Services.AddHostedService<SyncService>();
+builder.Services.AddSingleton(sp => new IdleShutdownMonitor(
+    IdleShutdownOptions.From(sp.GetRequiredService<IConfiguration>()),
+    sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddHostedService<IdleShutdownService>();
 builder.Services.AddSingleton(sp => new TeamService(
     sp.GetRequiredService<WorkspaceStore>(), sp.GetRequiredService<RosterStore>(), sp.GetRequiredService<StorageContext>(),
     sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
@@ -90,12 +94,14 @@ var staticFileOptions = new StaticFileOptions
 
 app.UseDefaultFiles();
 app.UseStaticFiles(staticFileOptions);
+app.UseIdleShutdownTracking();
 app.UseAuthentication();
 app.UseRequestGuard();
 app.UseAuthorization();
 LocalActivity.MapLocalActivity(app);
 
 app.MapGet("/api/health", () => new HealthResponse("STLA-TDM", AppInfo.Version)).AllowAnonymous();
+app.MapIdleShutdown();
 app.MapIdentity();
 app.MapWorkspace();
 app.MapTeam();
@@ -124,7 +130,8 @@ app.Lifetime.ApplicationStarted.Register(() =>
     }
     if (OperatingSystem.IsWindows() && app.Configuration.GetValue("Launch:TrayIcon", openBrowser))
     {
-        trayIcon = TrayIconHost.TryStart(listeningUrl, () => app.Lifetime.StopApplication(), app.Logger);
+        var idleMonitor = app.Services.GetRequiredService<IdleShutdownMonitor>();
+        trayIcon = TrayIconHost.TryStart(listeningUrl, () => app.Lifetime.StopApplication(), app.Logger, idleMonitor.FormatTrayStatus);
     }
     if (openBrowser) BrowserLauncher.Open(listeningUrl);
 });
