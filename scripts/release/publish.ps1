@@ -83,6 +83,7 @@ function Test-Package([string]$stage, [string]$version) {
 
         $page = Invoke-WebRequest -Uri "$url/" -UseBasicParsing -TimeoutSec 5
         if ($page.Content -notmatch 'id="root"') { throw 'The start page of the package is not the application page.' }
+        if ($page.Headers['Cache-Control'] -notmatch 'no-cache') { throw "The start page must send Cache-Control: no-cache; got '$($page.Headers['Cache-Control'])'." }
         $asset = [regex]::Match($page.Content, 'src="(/assets/[^"/]+\.js)"').Groups[1].Value
         if (-not $asset) { throw 'The application page does not reference a bundled JavaScript entry point.' }
         $script = Invoke-WebRequest -Uri "$url$asset" -UseBasicParsing -TimeoutSec 5

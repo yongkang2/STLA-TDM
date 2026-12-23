@@ -23,9 +23,22 @@ $urlFile = Join-Path $logs 'url.txt'
 $launcherError = Join-Path $logs 'launcher.err.log'
 $powershell = Join-Path $PSHOME 'powershell.exe'
 
+function Remove-PreviewState {
+    foreach ($file in @($stateFile, $urlFile)) {
+        if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 function Get-PreviewWorker {
     if (-not (Test-Path -LiteralPath $stateFile)) { return }
-    $state = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json
+    try {
+        $raw = Get-Content -LiteralPath $stateFile -Raw -ErrorAction Stop
+        if ([string]::IsNullOrWhiteSpace($raw)) { return }
+        $state = $raw | ConvertFrom-Json
+    } catch {
+        return
+    }
+    if (-not $state -or -not $state.pid) { return }
     $process = Get-Process -Id $state.pid -ErrorAction SilentlyContinue
     if ($process) {
         try {
@@ -36,6 +49,42 @@ function Get-PreviewWorker {
         } catch [InvalidOperationException] {
             if (-not $process.HasExited) { throw }
         }
+    }
+}
+
+function Get-RunningPackagedInstances {
+    $sessionId = (Get-Process -Id $PID).SessionId
+    $found = @{}
+    $lockFile = Join-Path $profile 'instance.lock'
+    if (Test-Path -LiteralPath $lockFile) {
+        try {
+            $stream = [IO.File]::Open($lockFile, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+            try {
+                $reader = [IO.StreamReader]::new($stream)
+                $raw = $reader.ReadToEnd()
+                if (-not [string]::IsNullOrWhiteSpace($raw)) {
+                    $owner = $raw | ConvertFrom-Json
+                    if ($owner -and $owner.Pid) {
+                        $ownerProcess = Get-Process -Id $owner.Pid -ErrorAction SilentlyContinue
+                        if ($ownerProcess -and $ownerProcess.SessionId -eq $sessionId -and $ownerProcess.ProcessName -like 'STLA-TDM*') {
+                            $found[$ownerProcess.Id] = $ownerProcess
+                        }
+                    }
+                }
+            } finally { $stream.Dispose() }
+        } catch { }
+    }
+    foreach ($proc in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $sessionId -and $_.ProcessName -like 'STLA-TDM*' })) {
+        $found[$proc.Id] = $proc
+    }
+    return @($found.Values)
+}
+
+function Stop-PackagedInstances($processes) {
+    foreach ($process in @($processes)) {
+        if ($process.HasExited) { continue }
+        Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+        if (-not $process.WaitForExit(15000)) { throw "Could not stop STLA-TDM (PID $($process.Id))." }
     }
 }
 
@@ -55,14 +104,20 @@ function Get-PreviewUrl {
 }
 
 function Stop-PreviewWorker($current) {
-    try { $signal = [Threading.EventWaitHandle]::OpenExisting($current.EventName) }
-    catch [Threading.WaitHandleCannotBeOpenedException] { $signal = $null }
-    if ($signal) {
-        try { $null = $signal.Set() } finally { $signal.Dispose() }
+    if ($current.EventName) {
+        try { $signal = [Threading.EventWaitHandle]::OpenExisting($current.EventName) }
+        catch [Threading.WaitHandleCannotBeOpenedException] { $signal = $null }
+        if ($signal) {
+            try { $null = $signal.Set() } finally { $signal.Dispose() }
+        }
     }
-    if (-not $current.Process.WaitForExit(30000) -or $current.Process.ExitCode -ne 0) {
-        throw "Could not confirm that the preview stopped. See $logs."
+    if (-not $current.Process.HasExited -and -not $current.Process.WaitForExit(10000)) {
+        Stop-Process -Id $current.Process.Id -Force -ErrorAction SilentlyContinue
+        if (-not $current.Process.WaitForExit(10000)) {
+            throw "Could not confirm that the preview stopped. See $logs."
+        }
     }
+    Remove-PreviewState
 }
 
 function Get-BackendPort {
@@ -134,12 +189,16 @@ function Invoke-PreviewWorker {
         $backendLog = Join-Path $logs 'backend.log'
         $frontendLog = Join-Path $logs 'frontend.log'
         $serviceArgs = @("--Kestrel:Endpoints:Http:Url=$backendUrl",
-            ('"--Storage:ProfileDir=' + $profile + '"'), '--Launch:OpenBrowser=false', '--Launch:CreateDesktopShortcut=false')
+            ('"--Storage:ProfileDir=' + $profile + '"'), '--Launch:OpenBrowser=false', '--Launch:CreateDesktopShortcut=false', '--Launch:TrayIcon=false')
         $backendArgs = @('watch', '--project', ('"' + (Join-Path $repo 'server\StlaTdm.Api.csproj') + '"'),
             'run', '--no-launch-profile', '--') + $serviceArgs
-        $children += Start-Process $environment.Dotnet -ArgumentList $backendArgs -WorkingDirectory $repo -WindowStyle Hidden -PassThru -RedirectStandardOutput $backendLog -RedirectStandardError (Join-Path $logs 'backend.err.log')
+        $backendProcess = Start-Process $environment.Dotnet -ArgumentList $backendArgs -WorkingDirectory $repo -WindowStyle Hidden -PassThru -RedirectStandardOutput $backendLog -RedirectStandardError (Join-Path $logs 'backend.err.log')
+        $null = $backendProcess.Handle
+        $children += $backendProcess
         $vite = Join-Path $web 'node_modules\vite\bin\vite.js'
-        $children += Start-Process 'node.exe' -ArgumentList @('"' + $vite + '"', '--host', '127.0.0.1', '--port', '5184', '--clearScreen', 'false') -WorkingDirectory $web -WindowStyle Hidden -PassThru -RedirectStandardOutput $frontendLog -RedirectStandardError (Join-Path $logs 'frontend.err.log')
+        $frontendProcess = Start-Process 'node.exe' -ArgumentList @('"' + $vite + '"', '--host', '127.0.0.1', '--port', '5184', '--clearScreen', 'false') -WorkingDirectory $web -WindowStyle Hidden -PassThru -RedirectStandardOutput $frontendLog -RedirectStandardError (Join-Path $logs 'frontend.err.log')
+        $null = $frontendProcess.Handle
+        $children += $frontendProcess
         $deadline = [DateTime]::UtcNow.AddMinutes(2)
         $url = $null
         while (-not $stopEvent.WaitOne(250)) {
@@ -148,10 +207,11 @@ function Invoke-PreviewWorker {
             }
             if ($url) { continue }
             if ([DateTime]::UtcNow -ge $deadline) { throw "Preview did not start. See $logs." }
+            if (-not (Test-Path -LiteralPath $frontendLog)) { continue }
             $localUrl = Select-String -LiteralPath $frontendLog -Pattern 'Local:\s+(http://127\.0\.0\.1:\d+)/' | Select-Object -First 1
             if (-not $localUrl) { continue }
             $candidate = $localUrl.Matches[0].Groups[1].Value
-            if (Select-String -LiteralPath $backendLog -SimpleMatch "Now listening on: $backendUrl" -Quiet) {
+            if ((Test-Path -LiteralPath $backendLog) -and (Select-String -LiteralPath $backendLog -SimpleMatch "Now listening on: $backendUrl" -Quiet)) {
                 if (Test-Preview $candidate) {
                     Set-Content -LiteralPath "$urlFile.tmp" -Value $candidate -Encoding ASCII
                     Move-Item -LiteralPath "$urlFile.tmp" -Destination $urlFile -Force
@@ -185,7 +245,20 @@ try {
         if ($current) {
             Stop-PreviewWorker $current
             Write-Host 'Development preview stopped.'
-        } else { Write-Host 'Development preview is already stopped.' }
+        } else {
+            Remove-PreviewState
+            $packaged = if ($defaultProfile) { @(Get-RunningPackagedInstances) } else { @() }
+            if ($packaged.Count -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+                $pids = ($packaged | ForEach-Object { $_.Id }) -join ', '
+                Write-Host "Development preview is not running, but STLA-TDM.exe is running (PID: $pids)."
+                if ((Read-Host 'Close STLA-TDM.exe now? (Y/N)') -match '^[Yy]$') {
+                    Stop-PackagedInstances $packaged
+                    Write-Host 'STLA-TDM stopped.'
+                }
+            } else {
+                Write-Host 'Development preview is already stopped.'
+            }
+        }
         return
     }
 
@@ -199,6 +272,7 @@ try {
                 if (Test-Preview $existingUrl) { break }
             }
             if ($current.Process.HasExited) {
+                Remove-PreviewState
                 $current = $null
             } elseif (-not (Test-Preview $existingUrl)) {
                 # An API still holding the profile may have active requests. Recover only after it releases the profile.
@@ -212,23 +286,17 @@ try {
 
     if (-not $current) {
         if ($defaultProfile) {
-            $installedPath = Join-Path $env:LOCALAPPDATA 'Programs\STLA-TDM\STLA-TDM.exe'
-            $installed = @(Get-Process -Name 'STLA-TDM' -ErrorAction SilentlyContinue | Where-Object Path -eq $installedPath)
-            if ($installed.Count) {
-                Write-Host 'The installed STLA-TDM is using the same profile. Save your work and finish transfers before switching.'
-                if ((Read-Host 'Close the installed app and open the development preview? (Y/N)') -notmatch '^[Yy]$') { return }
-                foreach ($process in $installed) {
-                    if ($process.HasExited) { continue }
-                    Stop-Process -InputObject $process
-                    if (-not $process.WaitForExit(15000)) { throw 'The installed application did not exit.' }
-                }
+            $packaged = @(Get-RunningPackagedInstances)
+            if ($packaged.Count) {
+                $pids = ($packaged | ForEach-Object { $_.Id }) -join ', '
+                Write-Host "STLA-TDM.exe is running (PID: $pids) and using the same profile. Save your work and finish transfers before switching."
+                if ((Read-Host 'Close STLA-TDM.exe and open the development preview? (Y/N)') -notmatch '^[Yy]$') { return }
+                Stop-PackagedInstances $packaged
             }
         }
         Assert-ProfileAvailable
         New-Item -ItemType Directory -Force -Path $logs | Out-Null
-        foreach ($file in @($stateFile, $urlFile)) {
-            if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
-        }
+        Remove-PreviewState
         Write-Host "Starting STLA-TDM development preview. Logs: $logs"
         $workerArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $PSCommandPath + '"'),
             '-Worker', '-ProfileDir', ('"' + $profile + '"'))

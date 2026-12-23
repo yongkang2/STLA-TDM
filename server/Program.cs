@@ -57,18 +57,17 @@ builder.Services.AddSingleton(sp => new TeamService(
     sp.GetRequiredService<StorageContext>().Database, sp.GetRequiredService<TimeProvider>()));
 var app = builder.Build();
 
+StorageContext storage;
 try
 {
-    var storage = app.Services.GetRequiredService<StorageContext>();
-    app.Services.GetRequiredService<ILoggerFactory>().AddProvider(new RotatingFileLoggerProvider(storage.Paths.Logs));
+    storage = await OpenStorageWithHandoffAsync(app, builder.Configuration);
 }
 catch (StorageStartupException e)
 {
     Console.Error.WriteLine($"[{e.Code}] {e.Message}");
     if (e.Code == "instance-running")
     {
-        // Starting the program again just brings the open one to the front.
-        if (builder.Configuration.GetValue("Launch:OpenBrowser", false)) BrowserLauncher.Open(builder.Configuration["Kestrel:Endpoints:Http:Url"]);
+        await app.DisposeAsync();
         return 2;
     }
     // Anything else about the local data: show the recovery page instead of leaving the person with a closed window.
@@ -76,8 +75,21 @@ catch (StorageStartupException e)
     return await RecoveryHost.RunAsync(args, e);
 }
 
+app.Services.GetRequiredService<ILoggerFactory>().AddProvider(new RotatingFileLoggerProvider(storage.Paths.Logs));
+
+var staticFileOptions = new StaticFileOptions
+{
+    OnPrepareResponse = context =>
+    {
+        if (context.File.Name.Equals("index.html", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    }
+};
+
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(staticFileOptions);
 app.UseAuthentication();
 app.UseRequestGuard();
 app.UseAuthorization();
@@ -98,17 +110,25 @@ app.MapGet("/api/diagnostics/download", (StorageContext storage) =>
     Results.File(StlaTdm.Api.Storage.Logging.DiagnosticBundle.Create(storage.Paths.Logs), "application/zip", "STLA-TDM-diagnostics.zip"))
     .RequireAuthorization();
 app.Map("/api/{**path}", () => ApiResults.Error(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "API endpoint not found.")).AllowAnonymous();
-app.MapFallbackToFile("index.html").AllowAnonymous();
+app.MapFallbackToFile("index.html", staticFileOptions).AllowAnonymous();
 
+TrayIconHost? trayIcon = null;
 app.Lifetime.ApplicationStarted.Register(() =>
 {
+    var listeningUrl = app.Urls.FirstOrDefault() ?? app.Configuration["Kestrel:Endpoints:Http:Url"];
+    storage.RecordListeningUrl(listeningUrl);
     var openBrowser = app.Configuration.GetValue("Launch:OpenBrowser", false);
     if (OperatingSystem.IsWindows() && app.Configuration.GetValue("Launch:CreateDesktopShortcut", openBrowser))
     {
         BrowserLauncher.CreateDesktopShortcut(app.Logger);
     }
-    if (openBrowser) BrowserLauncher.Open(app.Urls.FirstOrDefault());
+    if (OperatingSystem.IsWindows() && app.Configuration.GetValue("Launch:TrayIcon", openBrowser))
+    {
+        trayIcon = TrayIconHost.TryStart(listeningUrl, () => app.Lifetime.StopApplication(), app.Logger);
+    }
+    if (openBrowser) BrowserLauncher.Open(listeningUrl);
 });
+app.Lifetime.ApplicationStopping.Register(() => trayIcon?.Dispose());
 
 try
 {
@@ -121,6 +141,44 @@ catch (IOException e) when (e.Message.Contains("address already in use", StringC
     else Console.Error.WriteLine(message);
     return 3;
 }
+finally
+{
+    trayIcon?.Dispose();
+}
 return 0;
+
+static async Task<StorageContext> OpenStorageWithHandoffAsync(WebApplication app, IConfiguration configuration)
+{
+    try
+    {
+        return app.Services.GetRequiredService<StorageContext>();
+    }
+    catch (StorageStartupException e) when (e.Code == "instance-running")
+    {
+        var options = StorageOptions.From(configuration);
+        var profileDir = Path.GetFullPath(options.ProfileDir ?? StorageContext.DefaultProfileDir());
+        var lockPath = Path.Combine(profileDir, "instance.lock");
+        var openBrowser = configuration.GetValue("Launch:OpenBrowser", false);
+        var outcome = await InstanceHandoff.HandleAsync(
+            AppInfo.Version,
+            configuration["Kestrel:Endpoints:Http:Url"],
+            lockPath,
+            openBrowser);
+        if (outcome != HandoffOutcome.RetryStartup) throw;
+
+        for (var attempt = 0; attempt < 25; attempt++)
+        {
+            try
+            {
+                return app.Services.GetRequiredService<StorageContext>();
+            }
+            catch (StorageStartupException retryError) when (retryError.Code == "instance-running" && attempt < 24)
+            {
+                await Task.Delay(200);
+            }
+        }
+        return app.Services.GetRequiredService<StorageContext>();
+    }
+}
 
 public partial class Program;

@@ -240,3 +240,145 @@ public class MigratorTests : IDisposable
         Assert.StartsWith("this is not a database", File.ReadAllText(Path.Combine(_temp.Path, "state.sqlite")));
     }
 }
+
+public class InstanceHandoffTests : IDisposable
+{
+    private readonly TempDirectory _temp = new();
+
+    public void Dispose() => _temp.Dispose();
+
+    [Fact]
+    public void Instance_lock_exposes_owner_metadata_while_blocking_second_instance()
+    {
+        var lockPath = Path.Combine(_temp.Path, "instance.lock");
+        using var held = InstanceLock.Acquire(lockPath);
+        held.UpdateUrl("http://127.0.0.1:5180");
+
+        var error = Assert.Throws<StorageStartupException>(() => InstanceLock.Acquire(lockPath));
+        Assert.Equal("instance-running", error.Code);
+
+        var owner = InstanceLock.TryReadOwner(lockPath);
+        Assert.NotNull(owner);
+        Assert.Equal(Environment.ProcessId, owner.Pid);
+        Assert.Equal(AppInfo.Version, owner.Version);
+        Assert.Equal("http://127.0.0.1:5180", owner.Url);
+    }
+
+    [Fact]
+    public async Task Same_running_version_reopens_browser_without_prompting()
+    {
+        string? opened = null;
+        var prompted = false;
+        var stopped = false;
+
+        var outcome = await InstanceHandoff.HandleAsync(
+            currentVersion: "1.1.0",
+            configuredUrl: "http://127.0.0.1:5180",
+            lockPath: Path.Combine(_temp.Path, "instance.lock"),
+            openBrowser: true,
+            readOwner: () => new InstanceOwner(4242, "1.1.0", "http://127.0.0.1:5180", null),
+            probeHealth: _ => Task.FromResult<HealthResponse?>(new HealthResponse("STLA-TDM", "1.1.0")),
+            openUrl: url => opened = url,
+            confirm: _ => { prompted = true; return true; },
+            showMessage: _ => { },
+            stopRunning: _ => { stopped = true; return true; });
+
+        Assert.Equal(HandoffOutcome.AlreadyHandled, outcome);
+        Assert.Equal("http://127.0.0.1:5180", opened);
+        Assert.False(prompted);
+        Assert.False(stopped);
+    }
+
+    [Fact]
+    public async Task Different_running_version_prompts_and_stops_old_instance_when_confirmed()
+    {
+        string? opened = null;
+        string? promptText = null;
+        int? stoppedPid = -1;
+
+        var outcome = await InstanceHandoff.HandleAsync(
+            currentVersion: "1.1.0",
+            configuredUrl: "http://127.0.0.1:5180",
+            lockPath: Path.Combine(_temp.Path, "instance.lock"),
+            openBrowser: true,
+            readOwner: () => null, // Simulates older 1.0.3 holding FileShare.None
+            probeHealth: _ => Task.FromResult<HealthResponse?>(new HealthResponse("STLA-TDM", "1.0.3")),
+            openUrl: url => opened = url,
+            confirm: text => { promptText = text; return true; },
+            showMessage: _ => { },
+            stopRunning: pid => { stoppedPid = pid; return true; });
+
+        Assert.Equal(HandoffOutcome.RetryStartup, outcome);
+        Assert.Null(opened);
+        Assert.NotNull(promptText);
+        Assert.Contains("1.0.3", promptText);
+        Assert.Contains("1.1.0", promptText);
+        Assert.Null(stoppedPid);
+    }
+
+    [Fact]
+    public async Task Different_running_version_does_not_open_stale_browser_when_declined()
+    {
+        string? opened = null;
+        var stopped = false;
+
+        var outcome = await InstanceHandoff.HandleAsync(
+            currentVersion: "1.1.0",
+            configuredUrl: "http://127.0.0.1:5180",
+            lockPath: Path.Combine(_temp.Path, "instance.lock"),
+            openBrowser: true,
+            readOwner: () => null,
+            probeHealth: _ => Task.FromResult<HealthResponse?>(new HealthResponse("STLA-TDM", "1.0.3")),
+            openUrl: url => opened = url,
+            confirm: _ => false,
+            showMessage: _ => { },
+            stopRunning: _ => { stopped = true; return true; });
+
+        Assert.Equal(HandoffOutcome.AlreadyHandled, outcome);
+        Assert.Null(opened);
+        Assert.False(stopped);
+    }
+
+    [Fact]
+    public async Task Headless_launch_exits_without_ui_or_stopping()
+    {
+        var anyUiOrAction = false;
+
+        var outcome = await InstanceHandoff.HandleAsync(
+            currentVersion: "1.1.0",
+            configuredUrl: "http://127.0.0.1:5180",
+            lockPath: Path.Combine(_temp.Path, "instance.lock"),
+            openBrowser: false,
+            readOwner: () => { anyUiOrAction = true; return null; },
+            probeHealth: _ => { anyUiOrAction = true; return Task.FromResult<HealthResponse?>(null); },
+            openUrl: _ => anyUiOrAction = true,
+            confirm: _ => { anyUiOrAction = true; return true; },
+            showMessage: _ => anyUiOrAction = true,
+            stopRunning: _ => { anyUiOrAction = true; return true; });
+
+        Assert.Equal(HandoffOutcome.AlreadyHandled, outcome);
+        Assert.False(anyUiOrAction);
+    }
+
+    [Fact]
+    public async Task Failed_stop_shows_manual_task_manager_message()
+    {
+        string? errorMessage = null;
+
+        var outcome = await InstanceHandoff.HandleAsync(
+            currentVersion: "1.1.0",
+            configuredUrl: "http://127.0.0.1:5180",
+            lockPath: Path.Combine(_temp.Path, "instance.lock"),
+            openBrowser: true,
+            readOwner: () => new InstanceOwner(9999, "1.0.3", "http://127.0.0.1:5180", null),
+            probeHealth: _ => Task.FromResult<HealthResponse?>(new HealthResponse("STLA-TDM", "1.0.3")),
+            openUrl: _ => { },
+            confirm: _ => true,
+            showMessage: msg => errorMessage = msg,
+            stopRunning: _ => false);
+
+        Assert.Equal(HandoffOutcome.AlreadyHandled, outcome);
+        Assert.NotNull(errorMessage);
+        Assert.Contains("Task Manager", errorMessage);
+    }
+}
