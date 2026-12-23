@@ -219,6 +219,7 @@
 }
 
 .team-card.team-roster { padding: 0; overflow: hidden; }
+.team-roster-loading { padding: 8px 16px; }
 .team-roster-row {
   display: grid;
   grid-template-columns: minmax(10rem, 1.7fr) repeat(2, minmax(5rem, 0.8fr)) minmax(6rem, 0.75fr) minmax(4rem, 0.5fr);

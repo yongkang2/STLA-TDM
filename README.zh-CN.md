@@ -34,4 +34,4 @@ STLA-TDM 用来管理车辆标定试验数据。做完试验后，你可以把�
 
 下次要找这条记录，打开同一个项目，搜索 `CAR-07` 即可。
 
-[日常使用指南](docs/guides/workspace.zh-CN.md) · [1.1.0 更新说明](docs/releases/1.1.0.md#简体中文) · [1.0.3 更新说明](docs/releases/1.0.3.md#简体中文) · [1.0.2 更新说明](docs/releases/1.0.2.md#简体中文) · [开发文档（英文）](docs/DEVELOPMENT.md)
+[日常使用指南](docs/guides/workspace.zh-CN.md) · [1.1.1 更新说明](docs/releases/1.1.1.md#简体中文) · [1.1.0 更新说明](docs/releases/1.1.0.md#简体中文) · [1.0.3 更新说明](docs/releases/1.0.3.md#简体中文) · [1.0.2 更新说明](docs/releases/1.0.2.md#简体中文) · [开发文档（英文）](docs/DEVELOPMENT.md)

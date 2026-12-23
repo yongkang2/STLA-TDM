@@ -269,71 +269,71 @@ html .search-switch-thumb {
 html[data-theme="dark"],
 html[data-theme="dark"] .prototype-workspace {
   color-scheme: dark;
-  --brand: #7cb2ff;
+  --brand: #5882e8;
   --brand-ink: #ffffff;
-  --brand-tint-subtle: rgba(124, 178, 255, 0.14);
-  --brand-tint-selected: rgba(124, 178, 255, 0.20);
-  --brand-tint-active: rgba(124, 178, 255, 0.28);
-  --action-fill: #3b66f5;
-  --action-fill-hover: #5279ff;
-  --action-fill-pressed: #2c52d4;
-  --action-ink: #f5f5f7;
+  --brand-tint-subtle: rgba(52, 97, 200, 0.14);
+  --brand-tint-selected: rgba(52, 97, 200, 0.22);
+  --brand-tint-active: rgba(52, 97, 200, 0.30);
+  --action-fill: #3461c8;
+  --action-fill-hover: #4470d6;
+  --action-fill-pressed: #2a51ad;
+  --action-ink: #ffffff;
   --action-danger: #ff5c6a;
-  --label-primary: #f5f5f7;
-  --label-secondary: #a1a1aa;
-  --label-tertiary: #787882;
-  --label-quaternary: #52525b;
-  --semantic-success: #32d77b;
-  --semantic-success-bg: rgba(50, 215, 123, 0.16);
-  --semantic-warning: #ffba49;
-  --semantic-warning-bg: rgba(255, 186, 73, 0.16);
-  --semantic-danger: #ff5c6a;
-  --semantic-danger-bg: rgba(255, 92, 106, 0.16);
-  --text: #f5f5f7;
-  --muted: #a1a1aa;
-  --link: #7cb2ff;
-  --link-hover: #a8ccff;
-  --divider: rgba(255, 255, 255, 0.10);
-  --panel-border: rgba(255, 255, 255, 0.11);
-  --panel-bg: #242428;
-  --pane-bg: #1d1d21;
+  --label-primary: #f2f2f7;
+  --label-secondary: #98989f;
+  --label-tertiary: #636366;
+  --label-quaternary: #3a3a3c;
+  --semantic-success: #30d158;
+  --semantic-success-bg: rgba(48, 209, 88, 0.16);
+  --semantic-warning: #ffd60a;
+  --semantic-warning-bg: rgba(255, 214, 10, 0.14);
+  --semantic-danger: #ff6961;
+  --semantic-danger-bg: rgba(255, 105, 97, 0.16);
+  --text: #f2f2f7;
+  --muted: #98989f;
+  --link: #f2f2f7;
+  --link-hover: #ffffff;
+  --divider: rgba(255, 255, 255, 0.09);
+  --panel-border: rgba(255, 255, 255, 0.085);
+  --panel-bg: #1e1e21;
+  --pane-bg: #161618;
   --control-track: rgba(255, 255, 255, 0.12);
-  --glass-solid: #18181b;
+  --glass-solid: #18181a;
   --glass-scrim: rgba(0, 0, 0, 0.56);
-  --selected-surface: rgba(124, 178, 255, 0.18);
-  --field-focus: 0 0 0 3px rgba(124, 178, 255, 0.34), inset 0 1px 2px rgba(0, 0, 0, 0.32);
+  --selected-surface: rgba(52, 97, 200, 0.20);
+  --field-focus: 0 0 0 3px rgba(88, 130, 232, 0.34), inset 0 1px 2px rgba(0, 0, 0, 0.32);
   --material-ambient:
-    radial-gradient(ellipse 46% 52% at -6% -4%, rgba(59, 102, 245, 0.16), transparent 78%),
-    radial-gradient(ellipse 44% 42% at 104% -10%, rgba(59, 102, 245, 0.10), transparent 80%),
-    #141416;
-  --material-clear: rgba(32, 32, 36, 0.72);
-  --material-selection: rgba(54, 54, 60, 0.88);
-  --material-sidebar: rgba(28, 28, 32, 0.82);
-  --material-frost: rgba(42, 42, 48, 0.90);
-  --material-navigation: rgba(30, 30, 34, 0.96);
-  --material-dense: rgba(44, 44, 50, 0.96);
-  --material-menu: rgba(48, 48, 54, 0.95);
-  --material-card: rgba(36, 36, 40, 0.88);
-  --material-edge: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 0 0 0.75px rgba(255, 255, 255, 0.06),
+    radial-gradient(ellipse 46% 52% at -6% -4%, rgba(52, 97, 200, 0.08), transparent 78%),
+    radial-gradient(ellipse 44% 42% at 104% -10%, rgba(52, 97, 200, 0.05), transparent 80%),
+    #111113;
+  --material-clear: rgba(28, 28, 30, 0.72);
+  --material-selection: rgba(48, 48, 52, 0.90);
+  --material-sidebar: rgba(28, 28, 30, 0.80);
+  --material-frost: rgba(38, 38, 42, 0.92);
+  --material-navigation: rgba(28, 28, 30, 0.96);
+  --material-dense: rgba(40, 40, 44, 0.96);
+  --material-menu: rgba(42, 42, 46, 0.95);
+  --material-card: rgba(30, 30, 34, 0.92);
+  --material-edge: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 0.75px rgba(255, 255, 255, 0.05),
     0 0 0 0.5px rgba(0, 0, 0, 0.55);
-  --material-shadow: var(--material-edge), 0 4px 12px -2px rgba(0, 0, 0, 0.40),
-    0 18px 38px -12px rgba(0, 0, 0, 0.60);
+  --material-shadow: var(--material-edge), 0 4px 12px -2px rgba(0, 0, 0, 0.42),
+    0 18px 38px -12px rgba(0, 0, 0, 0.62);
   --material-sheen:
-    radial-gradient(ellipse 52% 3px at 22% 0%, rgba(255, 255, 255, 0.09), transparent),
-    linear-gradient(168deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.008) 46%, rgba(255, 255, 255, 0.015));
-  --material-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 0.75px rgba(255, 255, 255, 0.09),
+    radial-gradient(ellipse 52% 3px at 22% 0%, rgba(255, 255, 255, 0.08), transparent),
+    linear-gradient(168deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.006) 46%, rgba(255, 255, 255, 0.012));
+  --material-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 0.75px rgba(255, 255, 255, 0.085),
     0 2px 6px rgba(0, 0, 0, 0.30), 0 14px 30px -16px rgba(0, 0, 0, 0.55);
-  --material-menu-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 0.75px rgba(255, 255, 255, 0.11),
+  --material-menu-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 0 0.75px rgba(255, 255, 255, 0.10),
     0 12px 32px -6px rgba(0, 0, 0, 0.60);
-  --table-header-bg: rgba(42, 42, 48, 0.92);
-  --table-hairline: rgba(255, 255, 255, 0.10);
-  --table-row-hairline: rgba(255, 255, 255, 0.07);
-  --table-cell-bg: #242428;
-  --table-row-alt: rgba(255, 255, 255, 0.025);
-  --table-row-open: rgba(124, 178, 255, 0.16);
-  --table-row-hover: rgba(255, 255, 255, 0.055);
-  --table-row-selected: rgba(124, 178, 255, 0.18);
-  --table-row-selected-hover: rgba(124, 178, 255, 0.24);
+  --table-header-bg: rgba(38, 38, 42, 0.94);
+  --table-hairline: rgba(255, 255, 255, 0.09);
+  --table-row-hairline: rgba(255, 255, 255, 0.065);
+  --table-cell-bg: #1e1e21;
+  --table-row-alt: rgba(255, 255, 255, 0.02);
+  --table-row-open: rgba(52, 97, 200, 0.16);
+  --table-row-hover: rgba(255, 255, 255, 0.045);
+  --table-row-selected: rgba(52, 97, 200, 0.18);
+  --table-row-selected-hover: rgba(52, 97, 200, 0.24);
 }
 
 html[data-theme="dark"] .material-lens.lg-glass {
@@ -353,16 +353,16 @@ html[data-theme="dark"] .project-toolbar .project-glass-segments {
   --lg-segment-label: #ffffff;
 }
 html[data-theme="dark"] :is(.project-search, .team-search) .ant-input-affix-wrapper:not(:focus-within) {
-  background: rgba(22, 32, 54, 0.74);
-  border-color: rgba(180, 202, 240, 0.18);
+  background: rgba(38, 38, 42, 0.82);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 html[data-theme="dark"] .ant-input-outlined:not(.ant-input-status-error, :disabled, .ant-input-disabled) {
-  background: rgba(22, 32, 54, 0.86);
-  border-color: rgba(180, 202, 240, 0.22);
+  background: rgba(38, 38, 42, 0.88);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 html[data-theme="dark"] .project-card:hover {
-  background: rgba(28, 41, 68, 0.88);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 0.75px rgba(99, 136, 245, 0.30),
+  background: rgba(48, 48, 54, 0.92);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 0.75px rgba(255, 255, 255, 0.16),
     0 8px 24px -10px rgba(0, 0, 0, 0.55);
 }
 html[data-theme="dark"] .toast {
