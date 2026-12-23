@@ -103,6 +103,8 @@ public sealed class StorageContext : IDisposable
         return new StorageContext(paths, database, profileId, sid, instanceLock);
     }
 
+    public void RecordListeningUrl(string? url) => _instanceLock.UpdateUrl(url);
+
     public void Dispose() => _instanceLock.Dispose();
 
     public static string DefaultProfileDir() =>

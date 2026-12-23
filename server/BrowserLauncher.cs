@@ -60,6 +60,14 @@ public static class BrowserLauncher
         if (OperatingSystem.IsWindows()) MessageBox(IntPtr.Zero, message, "STLA-TDM", 0x30);
     }
 
+    public static bool ConfirmStartupAction(string message)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        const uint mbYesNoWarning = 0x00000004 | 0x00000030;
+        const int idYes = 6;
+        return MessageBox(IntPtr.Zero, message, "STLA-TDM", mbYesNoWarning) == idYes;
+    }
+
     [DllImport("user32.dll", EntryPoint = "MessageBoxW", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int MessageBox(IntPtr window, string text, string caption, uint type);
 }

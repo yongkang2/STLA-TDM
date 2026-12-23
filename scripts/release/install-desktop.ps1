@@ -89,17 +89,23 @@ function Find-Package {
 }
 
 function Stop-Running([string]$target) {
-    # Only the installed copy locks the file being replaced; other copies are left alone.
-    $running = @(Get-Process -Name 'STLA-TDM' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -and [string]::Equals($_.Path, $target, [StringComparison]::OrdinalIgnoreCase) })
+    # Stop any STLA-TDM executable running in the current Windows session so the upgraded copy can acquire the profile lock.
+    $sessionId = (Get-Process -Id $PID).SessionId
+    $running = @(Get-Process -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.SessionId -eq $sessionId -and
+            $_.ProcessName -like 'STLA-TDM*'
+        })
     if ($running.Count -eq 0) { return $true }
-    if ($Quiet) { throw "STLA-TDM is running from $target." }
+    if ($Quiet) { throw "STLA-TDM is running (PID: $(($running.Id) -join ', '))." }
     $answer = Show-Message ("STLA-TDM is running. Finish any uploads or downloads, then choose OK to close it and continue.`n" +
         "STLA-TDM 正在运行。请先完成上传或下载，然后点击「确定」关闭它并继续安装。") 'Warning' 'OKCancel'
     if ($answer -ne 'OK') { return $false }
     foreach ($process in $running) {
-        Stop-Process -Id $process.Id -Force
-        $process.WaitForExit(15000) | Out-Null
+        if (-not $process.HasExited) {
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+            $process.WaitForExit(15000) | Out-Null
+        }
     }
     return $true
 }
