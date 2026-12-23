@@ -58,7 +58,12 @@ describe('Registration table columns', () => {
     await user.keyboard('{Escape}')
     const project = document.querySelector<HTMLElement>('.project-navigation-row')!
     fireEvent.contextMenu(project, { clientX: 50, clientY: 200 })
-    await waitFor(() => expect(within(document.querySelector<HTMLElement>('[data-context-menu]')!).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['New project', 'Edit project…', 'Move to recycle bin…', 'Add to favorites']))
+    await waitFor(() => expect(within(document.querySelector<HTMLElement>('[data-context-menu]')!).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['New project', 'Edit project…', 'Move to recycle bin…']))
+    const anchor = document.querySelector<HTMLElement>('[data-context-menu-anchor]')!
+    expect(anchor.parentElement?.style.position).toBe('fixed')
+    expect(anchor.parentElement?.parentElement).toBe(document.body)
+    expect(anchor.style.left).toBe('50px')
+    expect(anchor.style.top).toBe('200px')
   })
   it('lists existing values and applies exact multi-selection across headings without date filters', async () => {
     const options = vi.spyOn(experiments, 'getLedgerOptions').mockImplementation(async (_, _category, _test, _filters, column) =>

@@ -17,6 +17,18 @@ export function revealSection(target: Element | null) {
   )
 }
 
+// Horizontal tab settle: matches segmented control thumb direction without vertical jump.
+export function revealTab(target: Element | null, direction: -1 | 1) {
+  if (!target || reducedMotion() || !target.animate) return
+  return target.animate(
+    [
+      { opacity: 0.45, transform: `translate3d(${direction * 10}px, 0, 0)` },
+      { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+    ],
+    { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+  )
+}
+
 /** Validation shake (VD-026, VD-083): one 0.24 s horizontal move of about 4 px each way. */
 export const shakeMs = 240
 export const shakeDistance = 4

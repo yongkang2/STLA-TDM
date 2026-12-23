@@ -130,22 +130,33 @@ function ComputerPane() {
       <dl className="status-details">
         <dt>{t('settings.computer.name')}</dt><dd>{details?.computerName ?? '…'}</dd>
         <dt>{t('settings.computer.user')}</dt><dd>{details?.windowsUser ?? '…'}</dd>
-        <dt>{t('settings.computer.data')}</dt><dd>{details?.dataPath ?? '…'}{details?.dataPath && <> <CopyValueButton value={details.dataPath} what="path" /></>}</dd>
+        <dt>{t('settings.computer.data')}</dt>
+        <dd className="computer-data-location">
+          <span className="computer-data-path">{details?.dataPath ?? '…'}</span>
+          <span className="computer-data-actions">
+            {details?.dataPath && <CopyValueButton value={details.dataPath} what="path" />}
+            <Action intent="inline" size="small" className="computer-open-data"
+              onClick={() => { setFailure(undefined); openDataLocation().catch((error: unknown) => setFailure(errorMessageKey(error))) }}>
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9V6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v2M3 9h18l-2 11H4z" /></svg>
+              {t('settings.computer.openData')}
+            </Action>
+          </span>
+        </dd>
         <dt>{t('settings.computer.version')}</dt><dd>{details?.version ?? '…'}</dd>
       </dl>
-      <div className="pane-actions computer-actions">
+      <div className="setting-row computer-recent-row">
+        <div>
+          <p className="setting-label">{t('settings.computer.recentSearchesLabel')}</p>
+          <p className="setting-help" role={cleared && recent.length === 0 ? 'status' : undefined}>
+            {cleared && recent.length === 0 ? t('settings.computer.searchesCleared') : t('settings.computer.recentSearchesHelp')}
+          </p>
+        </div>
         <Action intent="utility" disabled={recent.length === 0}
           onClick={() => { clearRecentSearches(); setCleared(true) }}>
           <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5v5h5M3 10a9 9 0 1 1 1 7m8-10v5l3 2" /></svg>
           {t('settings.computer.clearSearches')}
         </Action>
-        <Action intent="utility"
-          onClick={() => { setFailure(undefined); openDataLocation().catch((error: unknown) => setFailure(errorMessageKey(error))) }}>
-          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round"><path d="M3 9V6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v2M3 9h18l-2 11H4z" /></svg>
-          {t('settings.computer.openData')}
-        </Action>
       </div>
-      {cleared && recent.length === 0 && <p role="status" className="setting-help">{t('settings.computer.searchesCleared')}</p>}
       {failure && <p role="alert" className="team-error">{t(failure)}</p>}
     </>
   )

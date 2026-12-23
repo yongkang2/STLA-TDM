@@ -11,7 +11,7 @@ import { Link, useLocation, useNavigate, type LinkProps } from 'react-router'
 import type { ProjectView } from '../../api/catalog.ts'
 import { InlineTip } from '../../app/InlineTip.tsx'
 import { reducedMotion } from '../../app/motion.ts'
-import { markTipRead, useLastViews, useProjectFavorites, useReadTips } from '../../app/preferences.ts'
+import { markTipRead, useLastViews, useReadTips } from '../../app/preferences.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { NameDialog, type NameDialogSpec } from './NameDialog.tsx'
 import { ProjectIcon } from './ProjectIcon.tsx'
@@ -67,9 +67,6 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
   const { state, createProject, change, refresh } = useCatalog()
   const { state: team } = useTeam()
   const memberId = team.status === 'ready' ? team.team.memberId : null
-  const { favorites, toggle } = useProjectFavorites(accountId, memberId)
-  const [favoritesOpen, setFavoritesOpen] = useState(true)
-  const favoritesId = useId()
   const canManage = team.status === 'ready' && team.team.role === 'admin' && !team.team.offline
   const contextMenu = useContextMenu()
   const navigate = useNavigate()
@@ -141,7 +138,6 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
   const ranks = new Map(order.map((id, index) => [id, index]))
   const rank = (id: string) => ranks.get(id) ?? order.length
   const projects = [...state.catalog.projects].sort((a, b) => rank(a.id) - rank(b.id))
-  const favoriteProjects = projects.filter(project => favorites.includes(project.id))
   const move = (id: string, destination: number) => {
     const from = projects.findIndex((project) => project.id === id)
     if (from === -1 || from === destination || destination < 0 || destination >= projects.length) return
@@ -186,7 +182,6 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
     createAction,
     ...(!project.archived && canManage ? [{ key: 'edit', icon: <MenuIcon action="edit" />, label: t('project.edit') + '…', onClick: () => setDialog(projectEditDialog(project, change)) }] : []),
     ...(canManage ? [{ key: 'recycle', icon: <MenuIcon action="delete" />, danger: true, label: t('recycle.move') + '…', onClick: () => setRecycle({ projectId: project.id, name: project.name, version: project.version }) }] : []),
-    ...(memberId ? [{ key: 'favorite', icon: <MenuIcon action="favorite" />, label: t(favorites.includes(project.id) ? 'nav.removeFavorite' : 'nav.addFavorite'), onClick: () => toggle(project.id) }] : []),
   ]
   const showProjectMenu = (event: React.MouseEvent<HTMLElement>, project: ProjectView) => {
     markTipRead('projectMenu')
@@ -237,36 +232,14 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
         }} />
     </div>
   ))
-  const favoriteRows = favoriteProjects.map(project => (
-    <div className="project-navigation-row" key={project.id} onContextMenu={event => showProjectMenu(event, project)}>
-      <ProjectLink project={project} current={project.id === currentProject} onNavigate={() => { setGroupFocus(undefined); setGroupOpen(true); closeFlyout(); onNavigate() }} />
-    </div>
-  ))
   const tip = !readTips.includes('createProject') ? 'createProject'
     : projects.length && !readTips.includes('projectMenu') ? 'projectMenu'
     : projects.length > 1 ? 'reorder' : undefined
-  const favoritesGroup = favoriteRows.length > 0 && (
-    <div className="project-group">
-      <div className="project-group-head">
-        <WidgetButton part="disclosure" className="project-group-toggle" aria-expanded={favoritesOpen}
-          aria-controls={favoritesId} onClick={() => setFavoritesOpen(open => !open)}>
-          <MenuIcon action="favorite" />
-          <span className="navigation-label project-group-label">{t('nav.favorites')}</span>
-        </WidgetButton>
-      </div>
-      <div className="project-accordion" data-closed={!favoritesOpen || undefined}>
-        <div id={favoritesId} className="project-list" inert={!favoritesOpen} aria-hidden={!favoritesOpen || undefined}>
-          {favoriteRows}
-        </div>
-      </div>
-    </div>
-  )
 
   return (
     <div className="catalog-sidebar">
       {contextMenu.popup}
       {recycle && <RecycleDialog target={recycle} onClose={() => setRecycle(undefined)} onChanged={() => { void refresh() }} />}
-      {!rail && favoritesGroup}
       <div className="project-group">
         <div className="project-group-head"
           data-nav-active={focused || projects.some(project => project.id === currentProject) || undefined}
@@ -310,12 +283,6 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
             popover="auto" onToggle={(event) => setFlyoutOpen(event.newState === 'open')}
             role="region" aria-label={t('nav.projectList')} tabIndex={0}>
             <div className="project-flyout-heading"><strong>{t('nav.projects')}</strong></div>
-            {flyoutOpen && favoriteRows.length > 0 && (
-              <section aria-label={t('nav.favorites')}>
-                <div className="project-flyout-heading"><strong>{t('nav.favorites')}</strong></div>
-                <div className="project-flyout-rows">{favoriteRows}</div>
-              </section>
-            )}
             <div className="project-flyout-rows">{flyoutOpen && rows}</div>
           </div>
         )}

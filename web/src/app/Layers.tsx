@@ -99,12 +99,16 @@ function animateRecord(panel: HTMLElement, mask: HTMLElement | null, open: boole
   })), options)
   const cancel = () => {
     motion.onfinish = null
+    motion.oncancel = null
     motion.cancel()
     fade?.cancel()
     depth?.cancel()
     delete panel.dataset.moving
   }
   let finished = false
+  motion.oncancel = () => {
+    delete panel.dataset.moving
+  }
   motion.onfinish = () => {
     finished = true
     spring.setImmediate(target)
@@ -153,6 +157,7 @@ function useLayerMotion(open: boolean, layerClass: string, panelSelector: string
       if (panel) {
         panel.style.transform = ''
         panel.style.opacity = ''
+        delete panel.dataset.moving
       }
       if (mask) mask.style.opacity = ''
       physics.cleanup?.()

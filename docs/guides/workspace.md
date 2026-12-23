@@ -30,7 +30,7 @@ If the record is visible but an attachment is missing, check that its upload has
 - Drag a project or focus it and press **Alt + ↑ / ↓** to reorder it. Your browser remembers the order for your account. Drag the sidebar edge or focus it and use **← / →** to resize it.
 - Select **Projects** to highlight the group and show its list. Select it again to hide the list. The current page stays open until you choose a project.
 - Select the Stellantis logo to collapse the sidebar and the double chevron to expand it. With the sidebar collapsed, select **Projects** to open the list. On a narrow screen, open navigation from the toolbar and press **Esc** to close it.
-- Right-click a project to add it to **Favorites**. Favorite a record from its menu and use the star above the table to view favorites. Open the record name to view or edit details. Select the file count to open attachments.
+- Favorite a record from its menu and use the star above the table to view favorites. Open the record name to view or edit details. Select the file count to open attachments.
 
 ## Manage your account
 

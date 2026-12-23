@@ -1,6 +1,7 @@
 import { Segmented, Switch } from 'antd'
 import { SegmentedControl, Switch as GlassSwitch } from 'glisse'
 import { startTransition, useOptimistic, useState, type ReactNode } from 'react'
+import { useResolvedAppearance } from './preferences.ts'
 import { useGlass } from './useGlass.ts'
 
 export function SectionPanels({ scope, label, items, value, onChange }: {
@@ -11,6 +12,7 @@ export function SectionPanels({ scope, label, items, value, onChange }: {
   onChange: (key: string) => void
 }) {
   const glass = useGlass()
+  const theme = useResolvedAppearance()
   // Lazy-mount expensive panels once. A running upload must survive switching sections.
   const active = items.findIndex(item => item.key === value)
   const [panels, setPanels] = useState({ active, visited: [value], backwards: false })
@@ -23,7 +25,7 @@ export function SectionPanels({ scope, label, items, value, onChange }: {
   const options = items.map(item => ({ value: item.key, label: item.label }))
   return <div className={scope + '-tabs'} data-backwards={panels.backwards || undefined}>
     {glass ? (
-      <SegmentedControl className={scope + '-segments'} data-theme="light" aria-label={label}
+      <SegmentedControl className={scope + '-segments'} data-theme={theme} aria-label={label}
         value={value} onValueChange={onChange} items={options} />
     ) : (
       <Segmented block className={scope + '-segments'} aria-label={label}
@@ -45,6 +47,7 @@ export function ViewChoice({ label, items, value, onChange, scope = 'project' }:
   onChange: (value: string) => void
 }) {
   const glass = useGlass()
+  const theme = useResolvedAppearance()
   // Glisse settles on the next frame, before a busy route can commit. Give it
   // the intended selection now and let the router own the settled value.
   const [selected, select] = useOptimistic(value)
@@ -53,7 +56,7 @@ export function ViewChoice({ label, items, value, onChange, scope = 'project' }:
     onChange(next)
   })
   return glass ? (
-    <SegmentedControl className={scope + '-glass-segments'} data-theme="light" aria-label={label}
+    <SegmentedControl className={scope + '-glass-segments'} data-theme={theme} aria-label={label}
       value={selected} items={items} onValueChange={choose} />
   ) : (
     <Segmented className={scope + '-segments'} data-files={value === 'resources' || undefined}
@@ -67,8 +70,9 @@ export function PreferenceSwitch({ labelledBy, checked, onChange }: {
   onChange: (value: boolean) => void
 }) {
   const glass = useGlass()
+  const theme = useResolvedAppearance()
   return glass ? (
-    <GlassSwitch className="preference-switch" data-theme="light" checked={checked}
+    <GlassSwitch className="preference-switch" data-theme={theme} checked={checked}
       aria-labelledby={labelledBy} onCheckedChange={onChange} />
   ) : (
     <Switch className="preference-switch" checked={checked} aria-labelledby={labelledBy} onChange={onChange} />
