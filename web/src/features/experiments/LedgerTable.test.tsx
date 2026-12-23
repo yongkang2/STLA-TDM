@@ -60,7 +60,8 @@ describe('Registration table columns', () => {
     fireEvent.contextMenu(project, { clientX: 50, clientY: 200 })
     await waitFor(() => expect(within(document.querySelector<HTMLElement>('[data-context-menu]')!).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['New project', 'Edit project…', 'Move to recycle bin…']))
     const anchor = document.querySelector<HTMLElement>('[data-context-menu-anchor]')!
-    expect(anchor.parentElement).toBe(document.body)
+    expect(anchor.parentElement?.style.position).toBe('fixed')
+    expect(anchor.parentElement?.parentElement).toBe(document.body)
     expect(anchor.style.left).toBe('50px')
     expect(anchor.style.top).toBe('200px')
   })
