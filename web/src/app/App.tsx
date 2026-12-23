@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { lazy, Suspense } from 'react'
 import { StartupScreen } from './StartupScreen.tsx'
+import { useLifecycleStream } from './useLifecycleStream.ts'
 import { AuthProvider } from '../features/account/AuthProvider.tsx'
 import { LoginPage } from '../features/account/LoginPage.tsx'
 import { RequireAuth } from '../features/account/RequireAuth.tsx'
@@ -21,6 +22,7 @@ const TeamPage = lazy(() => import('../features/team/TeamPage.tsx').then((module
 const AppShell = lazy(() => import('./AppShell.tsx').then((module) => ({ default: module.AppShell })))
 
 export function App() {
+  useLifecycleStream()
   return (
     <AuthProvider>
       <Suspense fallback={<StartupScreen stage="preparing" />}>

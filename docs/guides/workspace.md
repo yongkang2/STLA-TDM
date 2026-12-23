@@ -46,6 +46,6 @@ Use the gear and choose **Settings → Personal account** to sign out. Expand **
 
 ## Upgrade on the same computer
 
-1. Finish transfers. Closing the browser leaves STLA-TDM running. Right-click the **STLA-TDM** tray icon and choose **Exit STLA-TDM** (or end `STLA-TDM.exe` in Windows Task Manager for older releases without a tray icon). Launching a newer executable while an older version is running also prompts to close the older version and start the new one. For older versions with a command window, close that window.
+1. Finish transfers. After the last STLA-TDM browser tab closes, the service waits 3 minutes (and lets active uploads or sync finish) before exiting automatically. To close it immediately, right-click the **STLA-TDM** tray icon and choose **Exit STLA-TDM** (or end `STLA-TDM.exe` in Windows Task Manager for older releases without a tray icon). Launching a newer executable while an older version is running also prompts to close the older version and start the new one. For older versions with a command window, close that window.
 2. [Download the new version](https://github.com/yongkang2/STLA-TDM/releases/latest). Replace the old EXE in its folder or extract the ZIP and run `Install STLA-TDM.cmd` again.
 3. Open the new version under the same Windows account. It reuses your account, device approval data, drafts and language preference. Original files stay on the shared drive.
