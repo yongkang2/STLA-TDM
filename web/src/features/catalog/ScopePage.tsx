@@ -130,7 +130,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
       {section === 'search' && (
         <SearchPage key={'results-' + project.id} onLoadingChange={setSearching} />
       )}
-      {visited.sections.includes('resources') && (
+      {section !== 'search' && visited.sections.includes('resources') && (
         <div ref={resourcesPane} hidden={section !== 'resources'}>
           <ResourcesPanel key={project.id}
             projectId={project.id}
@@ -141,7 +141,7 @@ export function ScopePage({ section }: { section: 'experiments' | 'resources' | 
           />
         </div>
       )}
-      {visited.sections.includes('experiments') && (
+      {section !== 'search' && visited.sections.includes('experiments') && (
         <div ref={experimentsPane} hidden={section !== 'experiments'}>
           <ExperimentsPanel key={project.id} projectId={project.id} canRegister={!project.archived} visible={section === 'experiments'} />
         </div>
