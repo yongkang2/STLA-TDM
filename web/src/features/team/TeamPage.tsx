@@ -205,14 +205,13 @@ export function TeamPage() {
         <p className="team-error" role="alert">{t(failure)}</p>
         <Action intent="utility" onClick={reload}>{t('common.retry')}</Action>
       </div>}
-      {loading && <LoadingSkeleton />}
       <SectionPanels scope="team" label={t('team.management')} value={section} onChange={setSection} items={[
         {
           key: 'members',
           label: t('team.membersDevices'),
           children: <>
             <div className="team-roster-toolbar">
-              {!loading && <span>{t('team.roster.summary', { count: filtered.length, devices: filtered.reduce((sum, member) => sum + effectiveDevices(member), 0) })}</span>}
+              {(!loading || members.length > 0) && <span>{t('team.roster.summary', { count: filtered.length, devices: filtered.reduce((sum, member) => sum + effectiveDevices(member), 0) })}</span>}
               <div className="team-search" data-open={searchOpen || undefined}>
                 <Action intent="icon" className="icon" aria-label={t('team.member.search')}
                   ref={searchButton} aria-expanded={searchOpen} onClick={() => setSearchOpen(true)}>
@@ -235,6 +234,7 @@ export function TeamPage() {
               <div aria-hidden="true" className="team-roster-row team-roster-head">
                 <span>{t('team.col.name')}</span><span>{t('team.col.role')}</span><span>{t('team.col.status')}</span><span>{t('team.col.activeDevices')}</span><span>{t('team.col.actions')}</span>
               </div>
+              {loading && members.length === 0 && <div className="team-roster-loading"><LoadingSkeleton variant="table" /></div>}
               {!locked && filtered.length === 0 && <p className="team-empty">{t('team.member.empty')}</p>}
               <ul className="team-list">
                 {filtered.map((member) => <MemberRow key={member.memberId} member={member} locked={locked}
@@ -248,6 +248,7 @@ export function TeamPage() {
           key: 'requests',
           label: t('team.requests') + (requests.length ? ' · ' + requests.length : ''),
           children: <section className="team-card" aria-label={t('team.requests')}>
+            {loading && requests.length === 0 && <LoadingSkeleton />}
             {!locked && requests.length === 0 && <p className="team-help" role="status">{t('team.requests.empty')}</p>}
             <ul className="team-list">
               {requests.map((request) => (
