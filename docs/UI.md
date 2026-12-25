@@ -114,7 +114,7 @@ Follow the [Apple HIG motion guidance](https://developer.apple.com/design/human-
 | Content and file results | New route content settles over 170 ms with the workspace frame visible. Record tabs use directional feedback. See the FL-011 note below. Populated file results fade over 160 ms. | The current route and context remain correct during rapid switching. Loading and empty file states retain their compact region. |
 | Reduced motion | CSS and `reducedMotion()` select the final state. | Controls remain usable with no positional transition or fade. |
 
-**Record tab discrepancy.** FL-011 replaced the VD-007 in-place fade with a 140 ms directional transition over 12 px. The [record-tab-in animation](../web/src/index.css) uses 130 ms and 6 px. Preserve the implementation during unrelated work. Confirm the intended values before changing this transition or its acceptance baseline.
+**Record tab discrepancy.** FL-011 replaced the VD-007 in-place fade with a 140 ms directional transition over 12 px. The [record-tab-in animation](../web/src/styles/scope.css) uses 130 ms and 6 px. Preserve the implementation during unrelated work. Confirm the intended values before changing this transition or its acceptance baseline.
 
 ## Glass design baseline
 
