@@ -43,7 +43,7 @@
   font-weight: 600;
 }
 
-.team-entry-identity b { display: block; font-size: 24px; letter-spacing: -.04em; font-weight: 650; }
+.team-entry-identity b { display: block; font-size: var(--type-large-title, 1.5rem); letter-spacing: -0.02em; font-weight: 650; font-optical-sizing: auto; }
 .team-entry-identity small { display: block; margin-top: 7px; color: var(--muted); font-size: var(--caption-size); }
 
 .team-entry-form {
@@ -55,8 +55,10 @@
 
 .team-entry-form h1 {
   margin-bottom: 6px;
-  font-size: 26px;
-  letter-spacing: -0.04em;
+  font-size: var(--type-large-title, 1.5rem);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  font-optical-sizing: auto;
 }
 
 .team-entry-path {
@@ -196,8 +198,15 @@
 .team-search[data-open] > button.icon { display: none; }
 .team-search button.icon { display: grid; place-items: center; padding: 0; width: 36px; height: 36px; }
 @media (prefers-reduced-motion: no-preference) {
-  .team-search { transition: width 220ms var(--workspace-settle); }
+  .team-search[data-open] .ant-input-affix-wrapper {
+    transform-origin: right center;
+    animation: team-search-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
   .team-chevron { transition: transform 155ms ease-out; }
+}
+@keyframes team-search-in {
+  from { opacity: 0; transform: scaleX(0.92); }
+  to { opacity: 1; transform: none; }
 }
 .team-search-icon, .team-chevron, .team-person-icon svg {
   width: 16px;
@@ -399,7 +408,7 @@
     padding: 24px 18px;
     border-radius: 0 0 1.125rem 1.125rem;
   }
-  .team-entry-identity b { font-size: 13px; }
+  .team-entry-identity b { font-size: var(--type-footnote, 0.8125rem); letter-spacing: 0; }
   .team-entry-identity small { display: none; }
 }
 

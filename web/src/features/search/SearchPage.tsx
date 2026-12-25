@@ -94,13 +94,23 @@ export function SearchPage({ onLoadingChange }: { onLoadingChange?: (loading: bo
   return (
     <section aria-busy={loading} className="search-results">
       <h1>{t('search.label')}</h1>
-      {(current?.failure ?? notice) && (
+      {current?.failure && (
         <Alert
           type="error"
           showIcon
           role="alert"
-          title={current?.failure ? t('search.failed', { reason: current.failure }) : notice}
-          action={<Action intent="utility" size="small" onClick={() => { setNotice(undefined); reload() }}>{t('common.retry')}</Action>}
+          title={t('search.failed', { reason: current.failure })}
+          action={<Action intent="utility" size="small" onClick={reload}>{t('common.retry')}</Action>}
+          style={{ margin: '12px 0' }}
+        />
+      )}
+      {notice && (
+        <Alert
+          type="error"
+          showIcon
+          role="alert"
+          title={notice}
+          action={<Action intent="utility" size="small" onClick={() => setNotice(undefined)}>{t('common.dismiss')}</Action>}
           style={{ margin: '12px 0' }}
         />
       )}

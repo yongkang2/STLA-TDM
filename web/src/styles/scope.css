@@ -514,7 +514,7 @@ h2 {
 
 .auth-notice-error {
   margin: 0;
-  color: var(--danger);
+  color: var(--label-primary, var(--text));
 }
 
 .auth-remember {

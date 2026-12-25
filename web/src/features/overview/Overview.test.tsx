@@ -56,7 +56,7 @@ const dayButton = (label: string) => screen.findByRole('button', { name: label }
 const feed = () => screen.getByRole('region', { name: 'Daily activity' })
 
 describe('Overview', () => {
-  it('is the workspace entry and leads with the real month calendar and the selected day above the project cards', async () => {
+  it('is the workspace entry and leads with the real month calendar and the selected day without project cards', async () => {
     renderAt('/')
 
     expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy()
@@ -72,19 +72,23 @@ describe('Overview', () => {
       expect.stringContaining('run.bin'),
       expect.stringContaining('Cold start'),
     ])
-    const projects = screen.getByRole('region', { name: 'Projects' })
-    expect(feed().compareDocumentPosition(projects) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Activity calendar' }).compareDocumentPosition(projects) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Projects' })).toBeNull()
   })
 
-  it('opens the associated record, original or folder from an activity item, and a project card opens its ledger', async () => {
+  it('opens the associated record, original or folder from an activity item, and opens Projects cards from the sidebar', async () => {
     renderAt('/overview')
+    const user = userEvent.setup()
     await dayButton('2026-12-02, 4 changes')
 
     const hrefs = within(feed()).getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(hrefs).toEqual(['/experiments/p2?test=r2', '/resources/p1/f1', '/experiments/p1?test=r1', '/experiments/p1?test=r1'])
-    const cards = within(screen.getByRole('region', { name: 'Projects' })).getAllByRole('link')
+
+    await user.click(screen.getByRole('button', { name: 'Projects' }))
+    const cards = within(await screen.findByRole('region', { name: 'Projects' })).getAllByRole('link')
     expect(cards.map((link) => link.getAttribute('href'))).toEqual(['/experiments/p1', '/experiments/p2'])
+
+    await user.click(cards[0]!)
+    expect(await screen.findByRole('heading', { name: 'byd01' })).toBeTruthy()
   })
 
   it('selects another day and another month and asks the service for exactly that window', async () => {
@@ -110,7 +114,7 @@ describe('Overview', () => {
     expect(await screen.findByRole('heading', { name: 'December 2026' })).toBeTruthy()
   })
 
-  it('filters daily activity and project cards by project', async () => {
+  it('filters daily activity by project', async () => {
     const api = renderAt('/')
     const user = userEvent.setup()
     await dayButton('2026-12-02, 4 changes')
@@ -120,7 +124,6 @@ describe('Overview', () => {
 
     expect(await dayButton('2026-12-02, 1 changes')).toBeTruthy()
     expect(within(feed()).getAllByRole('link')).toHaveLength(1)
-    expect(within(screen.getByRole('region', { name: 'Projects' })).getAllByRole('link')).toHaveLength(1)
     expect(api.calls.at(-1)!.url).toContain('projectId=p2')
   })
 
@@ -215,7 +218,7 @@ describe('Selected overview shell', () => {
     expect(screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBe('page')
   })
 
-  it('collapses and expands the project group, with project creation only in Overview', async () => {
+  it('opens the Projects index on first click and collapses and expands the project group on repeat clicks', async () => {
     renderAt('/')
     const user = userEvent.setup()
     const group = await screen.findByRole('button', { name: 'Projects' })
@@ -226,6 +229,8 @@ describe('Selected overview shell', () => {
     expect(sidebar.getByRole('region', { name: 'Project list' }).getAttribute('tabindex')).toBe('0')
     expect(sidebar.queryByRole('button', { name: 'New project' })).toBeNull()
     await user.click(group)
+    expect(await screen.findByRole('heading', { name: /^Projects/ })).toBeTruthy()
+    expect(group.getAttribute('aria-current')).toBe('page')
     expect(group.parentElement?.dataset.navActive).toBe('true')
     expect(group.getAttribute('aria-expanded')).toBe('true')
     await user.click(group)

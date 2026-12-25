@@ -546,6 +546,7 @@ html.shell-light :is(.project-description, .team-help, .setting-help, .search-sc
 }
 
 .workspace-navigation .nav-item[aria-current='page'],
+.workspace-navigation .project-group-toggle[aria-current='page'],
 .workspace-navigation .project-group:has(.project-accordion[data-closed]) [data-has-current='true'] > .project-group-toggle,
 .prototype-workspace[data-rail] .workspace-navigation [data-has-current='true'] > .project-group-toggle {
   color: var(--brand-ink);
@@ -553,11 +554,13 @@ html.shell-light :is(.project-description, .team-help, .setting-help, .search-sc
 }
 
 .workspace-navigation .nav-item[aria-current='page'] > svg,
+.workspace-navigation .project-group-toggle[aria-current='page'] > svg:first-child,
 .workspace-navigation [data-has-current='true'] > .project-group-toggle > svg:first-child {
   color: var(--action-fill);
 }
 
 .workspace-navigation .nav-item[aria-current='page'] > svg,
+.workspace-navigation .project-group-toggle[aria-current='page'] > svg:first-child,
 .workspace-navigation .project-group:has(.project-accordion[data-closed]) [data-has-current='true'] > .project-group-toggle > svg:first-child,
 .prototype-workspace[data-rail] .workspace-navigation [data-has-current='true'] > .project-group-toggle > svg:first-child {
   stroke-width: 1.9;
@@ -716,6 +719,13 @@ html.shell-light :is(.project-description, .team-help, .setting-help, .search-sc
   color: #4e6480;
   line-height: 1.6;
 }
+.planned-feature-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
 .planned-feature-back {
   display: inline-flex;
   align-items: center;
@@ -817,14 +827,28 @@ html .sidebar button.sidebar-toggle[data-action] {
 
 .overview-filter { width: min(100%, 13.75rem); }
 .overview-filter .ant-select { width: 100%; }
-.overview .overview-head { margin-bottom: 21px; }
-.overview .overview-head h1 { margin: 0; }
+.overview .overview-head,
+.projects-page .projects-head { margin-bottom: 21px; }
+.overview .overview-head h1,
+.projects-page .projects-head h1 { margin: 0; }
+.projects-page .projects-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.projects-page .projects-head h1 small {
+  color: var(--muted);
+  font-size: var(--caption-size);
+  font-weight: 450;
+  margin-inline-start: 4px;
+}
 .overview-eyebrow { display: block; margin-bottom: 5px; color: #40546d; font-size: var(--caption-size); font-weight: 650; letter-spacing: .06em; }
 .overview .activity-item { border-radius: var(--radius-inner); transition: background-color 140ms ease-out; }
 .overview .activity-detail { font-weight: 650; }
 .overview .activity-kind { font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
-.overview .project-cards .files-actions { flex-wrap: nowrap; margin: 24px 0 13px; }
-.overview .project-cards .files-actions h2 { flex: 1; }
+.project-cards .files-actions { flex-wrap: nowrap; margin: 24px 0 13px; }
+.project-cards .files-actions h2 { flex: 1; }
 
 @media (prefers-reduced-motion: no-preference) {
   .prototype-workspace { --rail-motion: 220ms cubic-bezier(0.22, 1, 0.36, 1); }
@@ -841,11 +865,25 @@ html .sidebar button.sidebar-toggle[data-action] {
   .prototype-workspace[data-rail] .sidebar :is(.navigation-label, .brand-mark, .project-accordion) { transition-delay: 0ms; }
   .auth-form .login-field:has(input[autocomplete="name"]), .auth-remember { animation: label-arrive 160ms ease-out; }
   .project-segments::before { transition: transform 220ms cubic-bezier(0.22, 1.08, 0.36, 1); }
-  .overview .project-card { transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms var(--workspace-settle); }
-  .overview .project-card:hover { transform: translateY(-2px); box-shadow: 0 7px 19px #31496817; }
+  .project-card-item {
+    animation: project-card-arrive 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--card-index, 0) * 26ms);
+  }
+  .project-card {
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms var(--workspace-settle);
+  }
+  .project-card:hover { transform: translateY(-2px); box-shadow: 0 7px 19px #31496817; }
+  .project-card:active { transform: scale(0.985); transition-duration: 90ms; }
+  .project-card-arrow { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease-out; }
+  .project-card:hover .project-card-arrow { transform: translateX(3px); }
   .workspace-navigation .project-flyout:popover-open {
     animation: project-flyout-in 150ms cubic-bezier(0.22, 1.12, 0.36, 1);
   }
+}
+
+@keyframes project-card-arrive {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.985); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes project-flyout-in {

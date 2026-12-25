@@ -43,6 +43,18 @@ export function Calendar({ month, selected, today, days, focusSelected, onSelect
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'Escape') {
+      if (document.activeElement instanceof HTMLElement && grid.current?.contains(document.activeElement)) {
+        event.preventDefault()
+        document.activeElement.blur()
+      }
+      return
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      onSelect(selected, true)
+      return
+    }
     let target: Date | undefined
     const step = keyMoves[event.key]
     if (step !== undefined) target = addDays(selected, step)

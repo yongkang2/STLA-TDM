@@ -1,16 +1,13 @@
 import { Action, WidgetButton } from '../../app/Action.tsx'
-import { RollingNumber, RollingText } from '../../app/RollingNumber.tsx'
+import { RollingText } from '../../app/RollingNumber.tsx'
 import { Select } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { activityHref, getActivity, type ActivityItem, type OverviewActivity } from '../../api/overview.ts'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 import { keepIfEqual, startPolling } from '../../app/polling.ts'
 import { useCatalog } from '../catalog/useCatalog.ts'
-import { NameDialog, type NameDialogSpec } from '../catalog/NameDialog.tsx'
-import { ProjectIcon } from '../catalog/ProjectIcon.tsx'
-import { projectCreateDialog } from '../catalog/projectDialog.ts'
 import { Calendar } from './Calendar.tsx'
 import { addDays, dayKey, kinds, monthGrid, sameMonth, startOfMonth, type DaySummary } from './calendarDays.ts'
 
@@ -26,9 +23,7 @@ const pollIntervalMs = 20_000
 
 export function OverviewPage() {
   const { t, locale } = useI18n()
-  const { state, createProject } = useCatalog()
-  const navigate = useNavigate()
-  const [dialog, setDialog] = useState<NameDialogSpec | null>(null)
+  const { state } = useCatalog()
   const [today] = useState(() => new Date())
   const [selected, setSelected] = useState(() => new Date(today.getFullYear(), today.getMonth(), today.getDate()))
   const [month, setMonth] = useState(() => startOfMonth(today))
@@ -95,8 +90,6 @@ export function OverviewPage() {
   const dayItems = items
     .filter((item) => dayKey(new Date(item.at)) === selectedKey)
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-  const projects = (state.status === 'ready' ? state.catalog.projects : [])
-    .filter((project) => (!activeProjectId || project.id === activeProjectId))
   const allProjects = state.status === 'ready' ? state.catalog.projects : []
 
   const choose = (date: Date, byKeyboard: boolean) => {
@@ -236,33 +229,6 @@ export function OverviewPage() {
           </WidgetButton>}
         </section>
       </div>
-      <section className="project-cards" role="region" aria-label={t('overview.projects')}>
-        <div className="files-actions">
-          <h2>{t('overview.projects')} <small><RollingNumber value={projects.length} /></small></h2>
-          <Action intent="primary" onClick={() => setDialog(projectCreateDialog(createProject, (project) => { void navigate(`/experiments/${project.id}`) }))}>
-            {t('catalog.newVehicle')}
-          </Action>
-        </div>
-        <ul>
-          {projects.map((project) => (
-            <li key={project.id}>
-              <Link to={`/experiments/${encodeURIComponent(project.id)}`} className="project-card">
-                <span className="project-card-top" aria-hidden="true">
-                  <span className="project-card-icon"><ProjectIcon icon={project.icon} /></span>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65"><path d="M5 12h14 m-6-6 6 6-6 6" /></svg>
-                </span>
-                <span className="project-card-text">
-                  <span className="project-card-name">{project.name}</span>
-                  <span className="project-card-count project-card-description">{project.description || t('project.noDescription')}</span>
-                  <span className="project-card-count"><RollingText format={(a, b) => t('overview.summary', { records: a, files: b })} values={[project.recordCount ?? 0, project.fileCount ?? 0]} /></span>
-                  <span className="project-card-count">{project.updatedAt ? t('overview.updated', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(project.updatedAt)) }) : t('overview.noUpdate')}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <NameDialog spec={dialog} onClose={() => setDialog(null)} />
     </div>
   )
 }

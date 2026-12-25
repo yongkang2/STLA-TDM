@@ -1,4 +1,5 @@
 import { Action } from '../../app/Action.tsx'
+import { CopyValueButton } from '../../app/CopyValueButton.tsx'
 import { Input, Popconfirm, Table } from 'antd'
 import { StatusAlert as Alert } from '../../app/StatusAlert.tsx'
 import { useCallback, useEffect, useState } from 'react'
@@ -71,9 +72,14 @@ export function RecoveryPage({ code, message }: { code: string; message: string 
         <h1>{t('recovery.title')}</h1>
         <Alert type="success" showIcon title={t('recovery.done')} description={done.message} role="status" />
         <p className="setup-intro">{t('recovery.restart')}</p>
+        <div className="setup-actions">
+          <Action intent="utility" onClick={() => window.location.reload()}>{t('recovery.recheck')}</Action>
+        </div>
       </main>
     )
   }
+
+  const diagnostic = `${code} — ${message}`
 
   return (
     <main className="recovery">
@@ -81,9 +87,10 @@ export function RecoveryPage({ code, message }: { code: string; message: string 
       <Alert type="error" showIcon title={reason} role="alert" />
       <details className="recovery-details">
         <summary>{t('recovery.details')}</summary>
-        <p>
-          <code>{code}</code> — {message}
-        </p>
+        <div className="recovery-diagnostic">
+          <code>{diagnostic}</code>
+          <CopyValueButton value={diagnostic} what="error" />
+        </div>
       </details>
       {failure && <Alert type="error" showIcon title={failure} role="alert" style={{ marginTop: 12 }} />}
 
