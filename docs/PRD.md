@@ -45,7 +45,7 @@ Administrators can remove regular members with a reason and explicit confirmatio
 | Recycle and restore | Online administrators recycle and restore projects and published records; permanent deletion is deferred. | AC18 |
 | Languages | Simplified Chinese and English, preserving inputs and view position. | AC17 |
 
-Excel import/export, consistency checking, advanced ledger filters, withdrawal, folder moves, organization history, category/test navigation, favorites, recent projects are not offered from 1.0.0. The server retains historical operations and endpoints; see [retired UI and retained contracts](#retired-ui-and-retained-contracts).
+Excel import, withdrawal, organization history, category/test navigation and recent projects are not offered in the workspace. Excel ledger export, administrator consistency checking, independent ledger filters and local project favorites were introduced in 1.1.0; see [retired UI and retained contracts](#retired-ui-and-retained-contracts).
 
 ## 3. User Workflows
 

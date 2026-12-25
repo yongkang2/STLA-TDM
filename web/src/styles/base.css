@@ -1,0 +1,305 @@
+
+@font-face {
+  font-family: 'Encode Sans';
+  src: url('/fonts/EncodeSans.ttf') format('truetype');
+  font-weight: 100 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+}
+
+:root {
+  --caption-size: .8125rem;
+  --action-size: .9375rem;
+  color-scheme: dark;
+  --primary: #3860c7;
+  --navy: #0a1334;
+  --link: #b4c8ff;
+  --link-hover: #dbe5ff;
+  --selected: rgba(255, 255, 255, 0.14);
+  --text: #f2f5fc;
+  --muted: #b9c3dc;
+  --surface: rgba(255, 255, 255, 0.07);
+  --hover: rgba(255, 255, 255, 0.12);
+  --divider: rgba(255, 255, 255, 0.14);
+  --border: rgba(255, 255, 255, 0.45);
+  --focus: #a9c1ff;
+  --danger: #ff9ea6;
+  --radius: 0.25rem;
+  --space-xxs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --control-height: 2.25rem;
+  --bar: 4rem;
+  --nav: 14.5rem;
+  --feedback-duration: 120ms;
+  --blur: blur(18px) saturate(140%);
+  --brand: #ffffff;
+  /* Overlay levels: a drawer keeps the page readable beside it, a modal blocks it. */
+  --layer-1: rgba(15, 25, 68, 0.88);
+  --layer-1-scrim: rgba(3, 7, 28, 0.32);
+  --layer-2-scrim: rgba(3, 7, 28, 0.64);
+  --layer-edge: rgba(255, 255, 255, 0.18);
+  --font-ui: 'Encode Sans', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  color: var(--text);
+  background: var(--navy);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html { scrollbar-gutter: stable; }
+/* The gutter is already reserved, so the dialog scroll lock must not shrink the page by the scrollbar width again. */
+html:root body { width: auto !important; }
+
+/* macOS-style auto-hiding scrollbars: invisible at rest, smoothly revealed while scrolling or hovering thumb. */
+@media (forced-colors: none) {
+  @supports selector(::-webkit-scrollbar) {
+    /* Ant tables set a standard color on the ancestor, which the scroll container inherits. */
+    html .ant-table-wrapper .ant-table, html .ant-picker-panel-container { scrollbar-color: auto; }
+    *::-webkit-scrollbar { width: 10px; height: 10px; }
+    *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+    *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
+    *::-webkit-scrollbar-thumb {
+      background: transparent padding-box;
+      border: 3px solid transparent;
+      border-radius: 999px;
+      min-height: 30px;
+      min-width: 30px;
+    }
+    [data-scrolling="true"]::-webkit-scrollbar-thumb {
+      background: rgb(36 56 130 / .28) padding-box;
+    }
+    *::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: rgb(36 56 130 / .46); }
+    *::-webkit-scrollbar-thumb:active { background-color: rgb(36 56 130 / .64); }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+    [data-scrolling="true"] { scrollbar-color: rgb(36 56 130 / .34) transparent; }
+  }
+}
+
+body {
+  margin: 0;
+  font: 0.9375rem/1.55 var(--font-ui);
+}
+
+h1 {
+  margin: 0 0 var(--space-lg);
+  font: 600 clamp(26px, 2.4vw, 36px)/1.25 var(--font-ui);
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.brand-scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  opacity: 0.45;
+}
+
+.topbar {
+  min-height: var(--bar);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-xs) var(--space-xl);
+  border-bottom: 1px solid var(--divider);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.topbar:not(.glass-surface) {
+  background: rgba(8, 14, 40, 0.38);
+  backdrop-filter: var(--blur);
+}
+
+button.ghost,
+button.link-button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  transition: background-color var(--feedback-duration) ease-out;
+}
+
+button.icon {
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  display: inline-grid;
+  place-items: center;
+}
+
+button.icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+button.ghost:hover {
+  background: var(--hover);
+}
+
+button.link-button {
+  color: var(--link);
+  padding: 0 0.25rem;
+}
+
+button.link-button:hover {
+  color: #145aac;
+}
+
+.brand-mark {
+  width: 9rem;
+  height: 2.125rem;
+  position: relative;
+  overflow: hidden;
+  flex: none;
+}
+
+/* The wordmark is a mask so it takes the brand colour of the surface it sits on. */
+.brand-glyph {
+  width: 10.73rem;
+  aspect-ratio: 1199 / 848;
+  position: absolute;
+  left: -0.86rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--brand);
+  mask: var(--wordmark) center / contain no-repeat;
+}
+
+@media (forced-colors: active) {
+  .brand-glyph {
+    background: CanvasText;
+  }
+}
+
+.app-name {
+  border-left: 1px solid var(--divider);
+  padding-left: var(--space-md);
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.header-right {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.account {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  border-left: 1px solid var(--divider);
+  padding-left: var(--space-md);
+  font-weight: 600;
+}
+
+.screen-center {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-md);
+  text-align: center;
+}
+
+.status-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.25rem;
+  border-radius: 50%;
+  vertical-align: 0.0625rem;
+  background: var(--muted);
+}
+
+.status-connected {
+  background: #7fdcaa;
+}
+
+.status-disconnected {
+  background: var(--danger);
+}
+
+.status-readOnly,
+.status-checking {
+  background: #f0c36b;
+}
+
+.validity-valid {
+  background: #7fdcaa;
+}
+
+.validity-invalid {
+  background: var(--danger);
+}
+
+.validity-pending {
+  background: var(--muted);
+}
+
+.nowrap,
+.ant-table-cell > button.link-button {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.error-boundary-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+}
+
+.error-boundary-card {
+  max-width: 440px;
+  padding: 28px 32px;
+  border-radius: var(--radius-floating, 16px);
+  background: var(--panel-bg, #ffffff);
+  border: 1px solid var(--border, rgba(28, 41, 64, 0.12));
+  box-shadow: 0 8px 28px rgba(20, 34, 86, 0.10);
+  text-align: center;
+}
+
+.error-boundary-card h2 {
+  margin: 0 0 8px;
+  font-size: 1.125rem;
+}
+
+.error-boundary-card p {
+  margin: 0 0 20px;
+  color: var(--muted, #516176);
+  font-size: 0.9375rem;
+}
+
+.error-boundary-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+

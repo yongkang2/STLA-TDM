@@ -36,9 +36,9 @@ public sealed class ExperimentException(string code, string message, string? fie
 
 // Registering and editing tests. Every change is saved locally first (so it survives being offline) and then
 // published to the shared drive by the sync engine; reads come from the replayed project log.
-public sealed class ExperimentService(
+public sealed partial class ExperimentService(
     CatalogService catalog, TeamService team, OutboxStore outbox, SyncEngine engine, WorkspaceStore workspace, TimeProvider time,
-    ExperimentIndex index, CacheBudget cache)
+    ExperimentIndex index, CacheBudget cache, ILogger<ExperimentService> logger)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -320,73 +320,8 @@ public sealed class ExperimentService(
         catch (Exception e) when (e is not OperationCanceledException)
         {
             // The change stays queued and is retried; the caller sees it as waiting to sync.
+            logger.LogWarning(e, "Immediate publish failed at stage experiment-publish; change remains queued.");
         }
-    }
-
-    public const int MaxImportRows = 2000;
-
-    // Creates one registration per row, all or nothing per row: a row that fails validation is reported and skipped, the
-    // others are queued like any registration and published in one run. Row operation IDs come from the batch ID and the
-    // row number, so sending the same batch again (after a lost answer) creates nothing twice.
-    public async Task<ImportResult> ImportAsync(Account account, TeamStatus me, string projectId, string categoryId, string batchId, List<ImportRow> rows, string? testId = null)
-    {
-        if (!Guid.TryParse(batchId, out var batch)) throw new ExperimentException(ErrorCodes.FieldInvalid, "A batch ID is required.", "batchId");
-        if (rows.Count is 0 or > MaxImportRows) throw new ExperimentException(ErrorCodes.FieldInvalid, $"Send between 1 and {MaxImportRows} rows.", "rows");
-        if (categoryId.Length > 0) await RequireOpenCategoryAsync(projectId, categoryId);
-        else await RequireOpenProjectAsync(projectId);
-        var test = testId is null || categoryId.Length == 0 ? null : await RequireTestForCategoryAsync(projectId, categoryId, testId);
-        var active = await ActiveMembersAsync();
-
-        var known = outbox.List(account.Id).Select(o => o.OpId).ToHashSet();
-        var results = new List<ImportRowResult>();
-        var queued = new List<(int Row, string OpId, string Id)>();
-        foreach (var row in rows)
-        {
-            if (row.Fields is null)
-            {
-                results.Add(new ImportRowResult(row.Row, "invalid", null, "fields", ErrorCodes.FieldInvalid));
-                continue;
-            }
-            var fields = ExperimentRules.Normalize(test is null ? row.Fields : row.Fields with { Name = test.Name });
-            var bad = ExperimentRules.FirstInvalidField(fields)
-                ?? (row.Validity is not null && !Validities.IsKnown(row.Validity) ? "validity" : null)
-                ?? (active is not null && fields.ExecutorId.Length > 0 && !active.Contains(fields.ExecutorId) ? "executorId" : null);
-            if (bad is not null)
-            {
-                results.Add(new ImportRowResult(row.Row, "invalid", null, bad, ErrorCodes.FieldInvalid));
-                continue;
-            }
-            var opId = ImportOperationId(batch, row.Row);
-            var id = Guid.ParseExact(opId, "N").ToString("D");
-            Enqueue(account, me, projectId, opId, ExperimentActions.Create, id, 0, new CreateExperiment(id, categoryId, me.MemberId!, row.Validity, fields, test?.Id, Evidence(row.Evidence)), known);
-            queued.Add((row.Row, opId, id));
-        }
-
-        await TryPublishAsync();
-        var refused = outbox.List(account.Id, OutboxStatus.Conflict).ToDictionary(o => o.OpId, o => o.LastErrorCode);
-        foreach (var (row, opId, id) in queued)
-        {
-            results.Add(refused.TryGetValue(opId, out var code)
-                ? new ImportRowResult(row, "refused", id, null, code)
-                : new ImportRowResult(row, "created", id, null, null));
-        }
-        results.Sort((a, b) => a.Row.CompareTo(b.Row));
-        return new ImportResult(results.Count(r => r.Status == "created"), results.Count(r => r.Status != "created"), results);
-    }
-
-    private static string? Evidence(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim()[..Math.Min(text.Trim().Length, 100)];
-
-    private static string ImportOperationId(Guid batch, int row)
-    {
-        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{batch:N}:{row}"));
-        return new Guid(hash.AsSpan(0, 16)).ToString("N");
-    }
-
-    private async Task<TestDefinition> RequireTestForCategoryAsync(string projectId, string categoryId, string testId)
-    {
-        var test = await catalog.RequireTestAsync(projectId, testId);
-        return test.CategoryId == categoryId ? test
-            : throw new ExperimentException(ErrorCodes.FieldInvalid, "The test belongs to a different category.", "categoryId");
     }
 
     // Checked up front only while the shared drive answers; a queued entry is checked again when it is published.

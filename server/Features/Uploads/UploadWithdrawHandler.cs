@@ -29,9 +29,9 @@ public sealed class UploadWithdrawHandler(CatalogService catalog, RosterStore ro
         var digest = await SharedIo.RunAsync(() => replayer.Changes.Write(operation.OpId, operation.Payload));
         var result = await replayer.AppendAsync(
             operation.OpId, operation.Action, operation.TargetId, digest, memberId,
-            receipts =>
+            async receipts =>
             {
-                catalog.RequireProjectAsync(sharedPath, operation.Scope).GetAwaiter().GetResult();
+                await catalog.RequireProjectAsync(sharedPath, operation.Scope);
                 replayer.CatchUp(receipts);
                 replayer.Read(s =>
                 {

@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { lazy, Suspense } from 'react'
+import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { StartupScreen } from './StartupScreen.tsx'
 import { useLifecycleStream } from './useLifecycleStream.ts'
 import { AuthProvider } from '../features/account/AuthProvider.tsx'
@@ -24,9 +25,10 @@ const AppShell = lazy(() => import('./AppShell.tsx').then((module) => ({ default
 export function App() {
   useLifecycleStream()
   return (
-    <AuthProvider>
-      <Suspense fallback={<StartupScreen stage="preparing" />}>
-      <Routes>
+    <ErrorBoundary fullScreen>
+      <AuthProvider>
+        <Suspense fallback={<StartupScreen stage="preparing" />}>
+        <Routes>
         <Route path="login" element={<LoginPage />} />
         <Route
           element={
@@ -121,8 +123,9 @@ export function App() {
           />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
-      </Routes>
-      </Suspense>
-    </AuthProvider>
+        </Routes>
+        </Suspense>
+      </AuthProvider>
+    </ErrorBoundary>
   )
 }

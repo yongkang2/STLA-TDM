@@ -623,5 +623,9 @@
   "planned.boardBody": "该模块用于追踪各项目试验进度与状态，功能规划中，敬请期待。",
   "planned.reportsTitle": "报告中心",
   "planned.reportsBody": "该模块用于自动化生成与管理试验报告，功能规划中，敬请期待。",
-  "planned.backToOverview": "返回概览"
+  "planned.backToOverview": "返回概览",
+  "errorBoundary.title": "页面显示遇到问题",
+  "errorBoundary.body": "当前视图无法正常显示。请重试或刷新页面。",
+  "errorBoundary.retry": "重试",
+  "errorBoundary.reload": "刷新页面"
 }

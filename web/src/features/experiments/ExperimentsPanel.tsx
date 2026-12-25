@@ -15,7 +15,7 @@ import { useColumnLayout, useFavorites } from '../../app/preferences.ts'
 import { readViewCache, writeViewCache } from '../../app/viewCache.ts'
 import { ApiError, newOperationId } from '../../api/client.ts'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { type TestDefinition } from '../../api/catalog.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
 import {
@@ -42,9 +42,10 @@ import { RecycleDialog } from '../catalog/RecycleDialog.tsx'
 import { ExperimentDrawer } from './ExperimentDrawer.tsx'
 import { LedgerFilter } from './LedgerFilters.tsx'
 import { LedgerColumns } from './LedgerColumns.tsx'
-import { LedgerExport } from './LedgerExport.tsx'
 import { syncMessageKey } from './syncMessage.ts'
 import { validityText } from './validity.ts'
+
+const LedgerExport = lazy(() => import('./LedgerExport.tsx').then((m) => ({ default: m.LedgerExport })))
 
 const pollIntervalMs = 20_000
 const pageSize = 25
@@ -323,8 +324,12 @@ export function ExperimentsPanel({ projectId, test, canRegister, visible = true 
           </Action>
         </div>
       </div>
-      {exportOpen && <LedgerExport projectId={projectId} categoryId={categoryId} testId={testId} memberId={me?.memberId}
-        current={queryFilters} ascending={sort.order === 'ascend'} onClose={() => setExportOpen(false)} />}
+      {exportOpen && (
+        <Suspense fallback={null}>
+          <LedgerExport projectId={projectId} categoryId={categoryId} testId={testId} memberId={me?.memberId}
+            current={queryFilters} ascending={sort.order === 'ascend'} onClose={() => setExportOpen(false)} />
+        </Suspense>
+      )}
       {columnOpen && <LedgerColumns options={optionalOrder.map(id => ({ id, label: t(columnLabels[id]) }))}
         hidden={columnLayout.layout.hidden} onClose={() => setColumnOpen(false)}
         onApply={(layout, reset) => {

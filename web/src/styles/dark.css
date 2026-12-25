@@ -1,0 +1,516 @@
+/* ==========================================================================
+   Apple HIG Dark Mode overrides — macOS Neutral Graphite + STLA Blue accent
+   (placed after html.shell-light so every token and widget cleanly adapts).
+   ========================================================================== */
+html.shell-light[data-theme="dark"],
+html[data-theme="dark"],
+html[data-theme="dark"] .prototype-workspace {
+  color-scheme: dark;
+  --navy: #111113;
+  --surface: #1e1e21;
+  --text: #f2f2f7;
+  --muted: #98989f;
+  --link: #f2f2f7;
+  --link-hover: #ffffff;
+  --selected: rgba(52, 97, 200, 0.22);
+  --hover: rgba(255, 255, 255, 0.07);
+  --divider: rgba(255, 255, 255, 0.09);
+  --border: rgba(255, 255, 255, 0.16);
+  --focus: #5882e8;
+  --danger: #ff6961;
+  --brand: #5882e8;
+  --brand-ink: #ffffff;
+  --brand-tint-subtle: rgba(52, 97, 200, 0.14);
+  --brand-tint-selected: rgba(52, 97, 200, 0.22);
+  --brand-tint-active: rgba(52, 97, 200, 0.30);
+  --action-fill: #3461c8;
+  --action-fill-hover: #4470d6;
+  --action-fill-pressed: #2a51ad;
+  --action-ink: #ffffff;
+  --action-danger: #ff5c6a;
+  --layer-edge: rgba(255, 255, 255, 0.12);
+  --panel-border: rgba(255, 255, 255, 0.085);
+  --panel-bg: #1e1e21;
+  --pane-bg: #161618;
+  color: var(--text);
+}
+
+/* Topbar, breadcrumbs, dates, headings */
+html[data-theme="dark"] .toolbar-crumb,
+html[data-theme="dark"] .toolbar-crumb a,
+html[data-theme="dark"] .settings-panel h3 {
+  color: var(--text);
+}
+html[data-theme="dark"] .toolbar-date,
+html[data-theme="dark"] .overview-eyebrow,
+html[data-theme="dark"] .ledger-panel .search-count {
+  color: var(--muted);
+}
+
+/* Brand wordmark stays crisp white in dark mode */
+html[data-theme="dark"] .brand-glyph {
+  background: #f5f5f7;
+}
+html[data-theme="dark"] .sidebar-toggle:hover .brand-glyph {
+  background: #ffffff;
+}
+
+/* Inline links & table clickable links — clean Apple HIG dark mode white */
+html[data-theme="dark"] button[data-action="inline"],
+html[data-theme="dark"] button.link-button,
+html[data-theme="dark"] .prototype-workspace a,
+html[data-theme="dark"] .resource-path a,
+html[data-theme="dark"] .missing-page .return-overview {
+  color: #f5f5f7;
+}
+html[data-theme="dark"] button[data-action="inline"]:not(:disabled):hover,
+html[data-theme="dark"] button.link-button:not(:disabled):hover,
+html[data-theme="dark"] .prototype-workspace a:hover,
+html[data-theme="dark"] .resource-path a:hover,
+html[data-theme="dark"] .missing-page .return-overview:hover {
+  color: #ffffff;
+}
+html[data-theme="dark"] .project-card {
+  color: var(--text);
+}
+html[data-theme="dark"] .project-card svg {
+  color: var(--muted);
+}
+html[data-theme="dark"] .project-card:hover svg {
+  color: var(--text);
+}
+
+/* Sidebar navigation, Projects group toggle & account trigger
+   Unified with light mode: unselected icons are neutral white outlines;
+   selected items get STLA Blue filled icons and white semibold labels. */
+html[data-theme="dark"] .workspace-navigation .nav-item,
+html[data-theme="dark"] .workspace-navigation .project-link,
+html[data-theme="dark"] .workspace-navigation .project-group-toggle,
+html[data-theme="dark"] .workspace-navigation .project-toggle,
+html[data-theme="dark"] .workspace-navigation .project-group-head,
+html[data-theme="dark"] .account-trigger {
+  color: rgba(255, 255, 255, 0.82);
+}
+html[data-theme="dark"] .workspace-navigation .nav-item > svg,
+html[data-theme="dark"] .workspace-navigation .project-link > svg,
+html[data-theme="dark"] .workspace-navigation .project-group-toggle > svg,
+html[data-theme="dark"] .workspace-navigation .project-toggle > svg,
+html[data-theme="dark"] .workspace-navigation .project-chevron {
+  color: rgba(255, 255, 255, 0.72);
+}
+html[data-theme="dark"] .workspace-navigation .nav-item:hover,
+html[data-theme="dark"] .workspace-navigation .project-link:hover,
+html[data-theme="dark"] .workspace-navigation .project-group-toggle:hover,
+html[data-theme="dark"] .workspace-navigation .project-toggle:hover,
+html[data-theme="dark"] .workspace-navigation :is(.nav-item, .project-link, .project-group-toggle):not([aria-disabled=true], [aria-current='page']):hover > svg {
+  color: #ffffff;
+}
+html[data-theme="dark"] .workspace-navigation [aria-current='page'],
+html[data-theme="dark"] .workspace-navigation [data-nav-active='true'],
+html[data-theme="dark"] .workspace-navigation [data-has-current='true'] > .project-group-toggle {
+  color: #ffffff;
+}
+html[data-theme="dark"] .workspace-navigation .nav-item[aria-current='page'] > svg,
+html[data-theme="dark"] .workspace-navigation [data-has-current='true'] > .project-group-toggle > svg:first-child {
+  color: var(--brand);
+}
+html[data-theme="dark"] .workspace-navigation .project-link[aria-current='page'] > svg {
+  color: var(--brand);
+  fill: currentColor;
+}
+html[data-theme="dark"] .workspace-navigation .nav-divider {
+  background: rgba(255, 255, 255, 0.10);
+}
+html[data-theme="dark"] .account-trigger small {
+  color: var(--muted);
+}
+html[data-theme="dark"] .account-avatar,
+html[data-theme="dark"] .account-summary .account-avatar {
+  background: rgba(255, 255, 255, 0.10);
+  color: #f5f5f7;
+}
+
+/* Secondary, utility & quiet danger buttons (override --action-* vars from controls.css) */
+html[data-theme="dark"] :is([data-action="secondary"], .ant-btn-default) {
+  --action-bg: rgba(255, 255, 255, 0.09);
+  --action-fg: #f5f5f7;
+  --action-hover: rgba(255, 255, 255, 0.15);
+  --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 0.75px rgba(255, 255, 255, 0.16), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="dark"] :is([data-action="secondary"], .ant-btn-default):not(:disabled, [aria-disabled="true"]):active {
+  background-color: rgba(255, 255, 255, 0.20);
+}
+html[data-theme="dark"] [data-action="utility"]:not(.workspace-language) {
+  --action-bg: rgba(255, 255, 255, 0.09);
+  --action-fg: #f5f5f7;
+  --action-hover: rgba(255, 255, 255, 0.15);
+  --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 0 0.75px rgba(255, 255, 255, 0.14);
+}
+html[data-theme="dark"] [data-action="utility"]:not(.workspace-language):not(:disabled, [aria-disabled="true"]):active {
+  background-color: rgba(255, 255, 255, 0.20);
+}
+html[data-theme="dark"] [data-action="danger"] {
+  --action-bg: rgba(255, 92, 106, 0.16);
+  --action-fg: #ff9aa3;
+  --action-hover: rgba(255, 92, 106, 0.24);
+  --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 0.75px rgba(255, 92, 106, 0.28);
+}
+html[data-theme="dark"] [data-action="icon"] {
+  color: #d4d4d8;
+}
+html[data-theme="dark"] [data-action="icon"]:not(.sidebar-toggle, .account-gear, .project-actions, .ledger-star):hover:not(:disabled, [aria-disabled="true"]) {
+  background: rgba(255, 255, 255, 0.10);
+  color: #ffffff;
+}
+html[data-theme="dark"] .sidebar button.sidebar-toggle[data-action]:is(:hover, :focus-visible) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--link-hover);
+}
+html[data-theme="dark"] .column-resizer::after {
+  background: rgba(255, 255, 255, 0.14);
+}
+html[data-theme="dark"] .column-resizer:hover::after {
+  background: var(--brand);
+}
+
+/* Segmented controls (Test records / Project files, Settings Appearance, etc.) */
+html[data-theme="dark"] .lg-segmented {
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.36), inset 0 0 0 0.75px rgba(255, 255, 255, 0.10);
+}
+html[data-theme="dark"] .lg-segmented .lg-tab,
+html[data-theme="dark"] .lg-segmented .lg-tab-copy {
+  color: #a1a1aa;
+}
+html[data-theme="dark"] .lg-segmented .lg-tab:hover:not([data-selected]) {
+  color: #f5f5f7;
+}
+html[data-theme="dark"] .lg-segmented .lg-tab[data-selected],
+html[data-theme="dark"] .lg-segmented .lg-tab-copy[data-selected],
+html[data-theme="dark"] .lg-segmented .lg-tab[aria-selected="true"],
+html[data-theme="dark"] .lg-segmented .lg-tab[aria-checked="true"] {
+  color: #ffffff;
+}
+html[data-theme="dark"] .lg-segmented .lg-segmented-thumb,
+html[data-theme="dark"] .lg-segmented .lg-lens {
+  background: rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.36);
+}
+
+/* Ledger toolbar pill group (Favorite star | Column settings | Export to Excel) */
+html[data-theme="dark"] .ledger-commands {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 0 0.75px rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .ledger-commands button[data-action] {
+  --action-bg: transparent;
+  --action-fg: #f5f5f7;
+  --action-hover: rgba(255, 255, 255, 0.12);
+  --action-shadow-rest: none;
+  background: transparent;
+  color: #f5f5f7;
+}
+html[data-theme="dark"] .ledger-commands button[data-action]:not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+html[data-theme="dark"] .ledger-commands button[data-action]:not(:disabled):active {
+  background: rgba(255, 255, 255, 0.20);
+  box-shadow: none;
+}
+html[data-theme="dark"] .ledger-commands .command-rule {
+  background: rgba(255, 255, 255, 0.16);
+}
+html[data-theme="dark"] .ledger-commands .ledger-star[data-action][aria-pressed=true] {
+  background: rgba(255, 186, 73, 0.20);
+  box-shadow: none;
+}
+html[data-theme="dark"] .ledger-commands .ledger-star[aria-pressed=true] svg {
+  color: #ffd166;
+}
+
+/* Project header icon badge & icon picker (STLA Blue accent) */
+html[data-theme="dark"] .project-identity-icon {
+  background: rgba(52, 97, 200, 0.16);
+  color: #6b91f0;
+  box-shadow: inset 0 0 0 1px rgba(88, 130, 232, 0.24);
+}
+html[data-theme="dark"] .project-icon-grid label {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.11);
+  color: #d4d4d8;
+}
+html[data-theme="dark"] .project-icon-grid label:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+html[data-theme="dark"] .project-icon-grid label:has(input:checked) {
+  background: rgba(52, 97, 200, 0.22);
+  border-color: var(--brand);
+  color: #ffffff;
+}
+
+/* Overview calendar, activity tiles, project cards */
+html[data-theme="dark"] .prototype-workspace .calendar-day {
+  color: #f5f5f7;
+}
+html[data-theme="dark"] .prototype-workspace .calendar-day.outside:not([aria-pressed='true']) {
+  color: #5c5c66;
+}
+html[data-theme="dark"] .prototype-workspace .calendar-day:hover:not([aria-pressed='true']) .calendar-number {
+  background: rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .prototype-workspace .calendar-day.today:not([aria-pressed='true']) .calendar-number {
+  color: #ff6b78;
+}
+html[data-theme="dark"] .record-drawer [data-moving] .ant-drawer-section {
+  background: var(--material-sheen), #2c2c32;
+}
+html[data-theme="dark"] :is(.record-tabs, .team-tabs) .lg-segmented {
+  --lg-segment-label: #ffffff;
+}
+html[data-theme="dark"] .record-section .upload-drop {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+html[data-theme="dark"] .record-section .upload-drop[data-dragging] {
+  background: rgba(92, 124, 230, 0.14);
+  border-color: var(--brand);
+}
+html[data-theme="dark"] .prototype-workspace .activity-item {
+  border-bottom-color: var(--divider);
+}
+html[data-theme="dark"] .prototype-workspace .project-card-count:last-child {
+  border-top-color: var(--divider);
+}
+html[data-theme="dark"] .activity-tile {
+  background: rgba(52, 97, 200, 0.16);
+  color: #6b91f0;
+}
+html[data-theme="dark"] .activity-tile-uploaded {
+  background: rgba(50, 215, 123, 0.16);
+  color: #5ee99b;
+}
+html[data-theme="dark"] .activity-tile-edited,
+html[data-theme="dark"] .activity-tile-validity {
+  background: rgba(255, 186, 73, 0.16);
+  color: #ffd175;
+}
+html[data-theme="dark"] .project-card-icon {
+  background: rgba(52, 97, 200, 0.16);
+  color: #6b91f0;
+}
+
+/* Ledger validity pills, column picker, table sort & sticky right column */
+html[data-theme="dark"] .ledger-validity {
+  background: rgba(50, 215, 123, 0.16);
+  color: #5ee99b;
+}
+html[data-theme="dark"] .ledger-validity[data-validity='pending'] {
+  background: rgba(255, 186, 73, 0.16);
+  color: #ffd175;
+}
+html[data-theme="dark"] .ledger-validity[data-validity='invalid'] {
+  background: rgba(255, 92, 106, 0.18);
+  color: #ff9aa3;
+}
+html[data-theme="dark"] .column-choices {
+  background: #242428;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .choices-all {
+  background: rgba(255, 255, 255, 0.08);
+}
+html[data-theme="dark"] .sort-head:hover,
+html[data-theme="dark"] .sort-arrow,
+html[data-theme="dark"] .ant-table-thead > tr > th[aria-sort],
+html[data-theme="dark"] .data-table .ant-table-thead th[aria-sort]:not([aria-sort=none]) .sort-head,
+html[data-theme="dark"] .ledger-heading:is(:hover, [aria-expanded=true], [data-filtered]),
+html[data-theme="dark"] .ledger-heading[data-filtered] svg,
+html[data-theme="dark"] .calendar-title:hover,
+html[data-theme="dark"] .record-drawer .judge-controls .ant-radio-wrapper-checked,
+html[data-theme="dark"] .data-table .ant-pagination-item-active a,
+html[data-theme="dark"] .files-tree .ant-tree-node-content-wrapper.ant-tree-node-selected {
+  color: #ffffff;
+}
+html[data-theme="dark"] .ant-table-wrapper .ant-table-cell-fix-right,
+html[data-theme="dark"] .ant-table-wrapper .ant-table-cell-fix-left {
+  background: var(--table-cell-bg);
+}
+html[data-theme="dark"] .ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-right,
+html[data-theme="dark"] .ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-left {
+  background: var(--table-header-bg);
+}
+
+/* Search bar & recent suggestions */
+html[data-theme="dark"] .project-search input.ant-input,
+html[data-theme="dark"] .search-recent button {
+  color: var(--text);
+}
+html[data-theme="dark"] .project-search input.ant-input::placeholder {
+  color: var(--muted);
+}
+html[data-theme="dark"] .project-search .search-kbd {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #a1a1aa;
+}
+
+/* Project files tree, upload drop zone & planned feature cards */
+html[data-theme="dark"] .project-files .files-tree {
+  background: #1d1d21;
+}
+html[data-theme="dark"] .project-files .files-tree button,
+html[data-theme="dark"] .resource-path {
+  color: #e4e4e7;
+}
+html[data-theme="dark"] .record-section .upload-drop {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+html[data-theme="dark"] .record-section .upload-drop[data-dragging] {
+  background: rgba(92, 124, 230, 0.14);
+  border-color: #5c7ce6;
+}
+html[data-theme="dark"] .planned-feature-card {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .planned-feature-card h1 {
+  color: var(--text);
+}
+html[data-theme="dark"] .planned-feature-card p {
+  color: var(--muted);
+}
+html[data-theme="dark"] .planned-feature-badge,
+html[data-theme="dark"] .planned-feature-back {
+  background: rgba(255, 255, 255, 0.09);
+  color: #f5f5f7;
+}
+
+/* Settings dialog tabs & cards */
+html[data-theme="dark"] .settings-pane-tab {
+  color: #a1a1aa;
+}
+html[data-theme="dark"] .settings-pane-tab svg {
+  color: #8e8e98;
+}
+html[data-theme="dark"] .settings-pane-tab:hover,
+html[data-theme="dark"] .settings-pane-tab[aria-selected='true'] {
+  color: #ffffff;
+}
+html[data-theme="dark"] .settings-pane-tab[aria-selected='true'] svg {
+  color: #ffffff;
+}
+html[data-theme="dark"] .inline-tip {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+/* Team setup & roster */
+html[data-theme="dark"] .team-page {
+  --muted: var(--label-secondary, #a1a1aa);
+}
+html[data-theme="dark"] .team-card,
+html[data-theme="dark"] .team-entry-card {
+  background: var(--material-card);
+  color: var(--text);
+}
+html[data-theme="dark"] .team-roster-head {
+  background: var(--table-header-bg, rgba(42, 42, 48, 0.92));
+  border-bottom-color: var(--table-hairline, rgba(255, 255, 255, 0.10));
+  color: var(--label-secondary, #a1a1aa);
+}
+html[data-theme="dark"] .team-list > li + li {
+  border-top-color: var(--table-row-hairline, rgba(255, 255, 255, 0.07));
+}
+html[data-theme="dark"] .team-roster-row:not(.team-roster-head):hover {
+  background: rgba(255, 255, 255, 0.055);
+}
+html[data-theme="dark"] .team-devices {
+  background: var(--pane-bg, #1d1d21);
+  border-top-color: var(--divider, rgba(255, 255, 255, 0.10));
+}
+html[data-theme="dark"] .team-person strong,
+html[data-theme="dark"] .team-person:hover strong,
+html[data-theme="dark"] .team-person[aria-expanded='true'] {
+  color: #f5f5f7;
+}
+html[data-theme="dark"] .team-chevron {
+  color: var(--muted);
+}
+html[data-theme="dark"] .team-person:hover .team-chevron,
+html[data-theme="dark"] .team-person[aria-expanded='true'] .team-chevron {
+  color: #ffffff;
+}
+html[data-theme="dark"] .team-member-status::before,
+html[data-theme="dark"] .team-device-state::before {
+  background: #71717a;
+}
+html[data-theme="dark"] .team-member-status[data-enabled='true']::before,
+html[data-theme="dark"] .team-device-state[data-state='approved']::before {
+  background: var(--semantic-success, #32d77b);
+}
+html[data-theme="dark"] .team-application-device {
+  background: rgba(255, 255, 255, 0.05);
+}
+html[data-theme="dark"] .team-application-device dt {
+  color: var(--muted);
+}
+html[data-theme="dark"] .team-approval-modes label {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+html[data-theme="dark"] .team-error {
+  color: var(--danger);
+}
+html[data-theme="dark"] .team-application input {
+  border-color: var(--border);
+}
+html[data-theme="dark"] .skeleton-bars > * {
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.record-drawer .layer-form textarea { line-height: 1.6; }
+.record-editor .ant-form-item-control { scroll-margin-block: 16px 80px; }
+.record-drawer .record-section .status-details { align-items: baseline; row-gap: 14px; }
+.record-drawer .record-section .status-details dd { font-variant-numeric: tabular-nums; }
+.record-drawer .judge-controls .ant-radio-wrapper { min-height: 32px; align-items: center; }
+.record-drawer .judge-controls .ant-radio-wrapper-checked { color: var(--brand); font-weight: 500; }
+.record-drawer .judge-controls .ant-radio-wrapper:focus-within { border-radius: 6px; }
+.record-section .upload-drop {
+  border-radius: var(--radius-inset);
+  border: 1px dashed #97aecb;
+  background: #f6f9fd;
+  padding: 12px 14px;
+}
+.record-section .upload-drop .setup-actions { flex-wrap: wrap; margin-inline: -6px; }
+.record-section .upload-list > li { border-color: var(--divider); }
+.upload-detail, .upload-progress .upload-meta { font-variant-numeric: tabular-nums; }
+.upload-progress .ant-progress { margin: 4px 0; line-height: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .project-icon-grid label { transition: background-color 140ms ease-out, border-color 140ms ease-out, box-shadow 140ms ease-out; }
+  .project-icon-check, .project-identity-icon svg, .upload-progress > li { animation: label-arrive 160ms ease-out; }
+  .team-section:not([hidden]) { animation: record-tab-in 130ms cubic-bezier(.22, 1, .36, 1); }
+}
+
+.record-section .upload-drop[data-dragging] { background: #e7f0ff; border-color: var(--action-fill); box-shadow: var(--field-focus); }
+.upload-progress > li[data-transfer=failed] { border-inline-start: 3px solid var(--action-danger); padding-inline-start: 12px; }
+.missing-page, .recovery-details {
+  border-radius: var(--radius-panel);
+  background: var(--panel-bg);
+  padding: clamp(16px, 2vw, 24px);
+  box-shadow: var(--panel-shadow);
+  overflow-wrap: anywhere;
+}
+.missing-page p { color: var(--muted); }
+.missing-page .return-overview { color: var(--brand); font-weight: 600; text-decoration: none; }
+.missing-page .return-overview:hover { color: #145aac; }
+.recovery :is(code, dd, .setup-intro) { overflow-wrap: anywhere; user-select: text; }
+.recovery-details summary { padding-block: 4px; }
+.recovery-details[open] summary { margin-bottom: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .record-section .upload-drop { transition: border-color 120ms ease-out, background-color 120ms ease-out; }
+  .recovery > section, .recovery-details[open] > :not(summary) { animation: label-arrive 170ms ease-out; }
+}
