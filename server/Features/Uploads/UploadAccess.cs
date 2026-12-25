@@ -25,7 +25,8 @@ public sealed record ZipPlan(string Root, string FileName, Manifest Manifest) : 
 // Reads what was published (the item's file list, its originals) and withdraws items. Every read checks the
 // latest published state first, so an item withdrawn on another computer is refused here too.
 public sealed class UploadAccess(
-    CatalogService catalog, UploadService uploads, OutboxStore outbox, SyncEngine engine, WorkspaceStore workspace, TimeProvider time)
+    CatalogService catalog, UploadService uploads, OutboxStore outbox, SyncEngine engine, WorkspaceStore workspace, TimeProvider time,
+    ILogger<UploadAccess> logger)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -354,6 +355,7 @@ public sealed class UploadAccess(
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 // Stays queued; the item shows that its withdrawal is waiting to sync.
+                logger.LogWarning(e, "Immediate publish for withdrawal {OpId} of upload {ItemId} failed at stage upload-withdraw; withdrawal remains queued.", opId, itemId);
             }
             var saved = outbox.List(account.Id).First(o => o.OpId == opId);
             if (saved.Status == OutboxStatus.Conflict)

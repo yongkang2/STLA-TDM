@@ -109,7 +109,7 @@ app.MapSync();
 app.MapCatalog();
 app.MapExperiments();
 app.MapOverview();
-app.MapGet("/api/cache", (CacheBudget cache) => Results.Json(cache.Report()));
+app.MapGet("/api/cache", (CacheBudget cache) => Results.Json(cache.Report())).RequireAuthorization();
 app.MapUploads();
 app.MapSearch();
 app.MapGet("/api/diagnostics/download", (StorageContext storage) =>

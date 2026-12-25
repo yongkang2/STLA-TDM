@@ -34,17 +34,53 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
 
     // Appends one receipt. `validate` sees every receipt so far and throws CommitConflictException to refuse
     // (for example on a stale record version). Repeating an operation ID with the same digest returns the
-    // original receipt, so a write whose outcome was lost can simply be retried. 	akenOverBy names the member whose\r\n    // computer finished an unfinished publish for ctor.
+    // original receipt, so a write whose outcome was lost can simply be retried. `takenOverBy` names the member whose
+    // computer finished an unfinished publish for `actor`.
     public Task<AppendResult> AppendAsync(
         string opId, string action, string targetId, string digest, string actor,
         Action<IReadOnlyList<CommitRecord>>? validate = null,
         TimeSpan? budget = null, TimeProvider? time = null, string? takenOverBy = null,
+        LogPosition? from = null, Func<string, CommitRecord?>? known = null) =>
+        AppendAsync(
+            opId, action, targetId, digest, actor,
+            validate is null
+                ? null
+                : records =>
+                {
+                    validate(records);
+                    return Task.CompletedTask;
+                },
+            budget, time, takenOverBy, from, known);
+
+    public async Task<AppendResult> AppendAsync(
+        string opId, string action, string targetId, string digest, string actor,
+        Func<IReadOnlyList<CommitRecord>, Task>? validateAsync,
+        TimeSpan? budget = null, TimeProvider? time = null, string? takenOverBy = null,
         LogPosition? from = null, Func<string, CommitRecord?>? known = null)
     {
         var wait = budget ?? InteractiveBudget;
-        return SharedIo.RunAsync(
-            () => AppendBlocking(opId, action, targetId, digest, actor, validate, wait, time ?? TimeProvider.System, takenOverBy, from, known),
-            wait + TimeSpan.FromSeconds(7));
+        var ioBudget = wait + TimeSpan.FromSeconds(7);
+        var clock = time ?? TimeProvider.System;
+        var prepared = await SharedIo.RunAsync(
+            () => AcquireAndReadTail(opId, action, targetId, digest, wait, from, known),
+            ioBudget);
+
+        if (prepared.Existing is not null)
+        {
+            return prepared.Existing;
+        }
+
+        await using (prepared.Stream)
+        {
+            if (validateAsync is not null)
+            {
+                await validateAsync(prepared.Records);
+            }
+
+            return await SharedIo.RunAsync(
+                () => WriteAndFlush(prepared.Stream!, prepared.LastSeq, opId, action, targetId, digest, actor, takenOverBy, clock, prepared.Waited, prepared.Held, prepared.Retries, prepared.BytesRead),
+                ioBudget);
+        }
     }
 
     public Task<CommitLogContents> ReadAsync(TimeSpan? budget = null)
@@ -53,15 +89,19 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
         return SharedIo.RunAsync(() => ReadBlocking(wait, 0, 1, null), wait + TimeSpan.FromSeconds(7));
     }
 
-    internal Task WithWriteLockAsync(Func<Task> action) =>
-        SharedIo.RunAsync(() =>
+    internal async Task WithWriteLockAsync(Func<Task> action)
+    {
+        var stream = await SharedIo.RunAsync(() =>
         {
             RequireShare();
             Directory.CreateDirectory(scopeDirectory);
-            using var stream = Acquire(InteractiveBudget).Stream;
-            action().GetAwaiter().GetResult();
-            return true;
-        }, InteractiveBudget + InteractiveBudget + TimeSpan.FromSeconds(14));
+            return Acquire(InteractiveBudget).Stream;
+        }, InteractiveBudget + TimeSpan.FromSeconds(7));
+        await using (stream)
+        {
+            await action();
+        }
+    }
 
     // Reads the receipts after a position a reader already holds (and, with `length`, only that many bytes), so catching up
     // costs the size of what is new, not of the whole history.
@@ -71,19 +111,28 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
         return SharedIo.RunAsync(() => ReadBlocking(wait, from.Offset, from.Seq + 1, length), wait + TimeSpan.FromSeconds(7));
     }
 
+    private sealed record PreparedAppend(
+        FileStream? Stream,
+        IReadOnlyList<CommitRecord> Records,
+        long LastSeq,
+        Stopwatch Waited,
+        Stopwatch Held,
+        int Retries,
+        long BytesRead,
+        AppendResult? Existing);
+
     // With `from`, only the bytes after that position are read while holding the log: the history is covered by `known`
     // (the caller's receipt index), and `validate` sees just the receipts that arrived since. Without it the whole log is read.
-    private AppendResult AppendBlocking(
-        string opId, string action, string targetId, string digest, string actor,
-        Action<IReadOnlyList<CommitRecord>>? validate, TimeSpan budget, TimeProvider time, string? takenOverBy,
-        LogPosition? from, Func<string, CommitRecord?>? known)
+    private PreparedAppend AcquireAndReadTail(
+        string opId, string action, string targetId, string digest,
+        TimeSpan budget, LogPosition? from, Func<string, CommitRecord?>? known)
     {
         RequireShare();
         Directory.CreateDirectory(scopeDirectory);
         var waited = Stopwatch.StartNew();
         var (stream, retries) = Acquire(budget);
         var held = Stopwatch.StartNew();
-        using (stream)
+        try
         {
             long bytesRead = 0;
             CommitLogContents Read(long offset, long firstSeq)
@@ -120,18 +169,30 @@ public sealed class CommitLog(string scopeDirectory, string? sharedRoot = null)
                 {
                     throw new CommitConflictException(ErrorCodes.NameConflict, "That operation ID was already used for different content.");
                 }
-                return new AppendResult(existing, true, Diagnostics(waited, held, retries, bytesRead));
+                var result = new AppendResult(existing, true, Diagnostics(waited, held, retries, bytesRead));
+                stream.Dispose();
+                return new PreparedAppend(null, contents.Records, 0, waited, held, retries, bytesRead, result);
             }
 
-            validate?.Invoke(contents.Records);
-
             var lastSeq = contents.Records.Count > 0 ? contents.Records[^1].Seq : position.Seq;
-            var record = new CommitRecord(lastSeq + 1, opId, action, targetId, digest, actor, takenOverBy, time.GetUtcNow());
-            stream.Seek(0, SeekOrigin.End);
-            stream.Write(CommitFormat.Encode(record));
-            stream.Flush(flushToDisk: true);
-            return new AppendResult(record, false, Diagnostics(waited, held, retries, bytesRead));
+            return new PreparedAppend(stream, contents.Records, lastSeq, waited, held, retries, bytesRead, null);
         }
+        catch
+        {
+            stream.Dispose();
+            throw;
+        }
+    }
+
+    private static AppendResult WriteAndFlush(
+        FileStream stream, long lastSeq, string opId, string action, string targetId, string digest,
+        string actor, string? takenOverBy, TimeProvider time, Stopwatch waited, Stopwatch held, int retries, long bytesRead)
+    {
+        var record = new CommitRecord(lastSeq + 1, opId, action, targetId, digest, actor, takenOverBy, time.GetUtcNow());
+        stream.Seek(0, SeekOrigin.End);
+        stream.Write(CommitFormat.Encode(record));
+        stream.Flush(flushToDisk: true);
+        return new AppendResult(record, false, Diagnostics(waited, held, retries, bytesRead));
     }
 
     private CommitLogContents ReadBlocking(TimeSpan budget, long offset, long firstSeq, long? length)

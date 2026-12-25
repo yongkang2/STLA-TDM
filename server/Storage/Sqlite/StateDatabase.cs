@@ -22,7 +22,7 @@ public sealed class StateDatabase
         var database = new StateDatabase(connectionString);
         using var connection = database.OpenConnection();
         using var wal = connection.CreateCommand();
-        wal.CommandText = "PRAGMA journal_mode = WAL";
+        wal.CommandText = "PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;";
         wal.ExecuteNonQuery();
         return database;
     }
@@ -31,6 +31,9 @@ public sealed class StateDatabase
     {
         var connection = new SqliteConnection(_connectionString);
         connection.Open();
+        using var busy = connection.CreateCommand();
+        busy.CommandText = "PRAGMA busy_timeout = 5000;";
+        busy.ExecuteNonQuery();
         return connection;
     }
 

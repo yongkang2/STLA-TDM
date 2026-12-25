@@ -45,7 +45,7 @@ public static class UploadPaths
 // manifest with sizes and SHA-256 values, verifies it by reading back, and queues the publish.
 public sealed class UploadService(
     CatalogService catalog, ExperimentService experiments, UploadStore store, OutboxStore outbox, SyncEngine engine,
-    WorkspaceStore workspace, TeamService team, TimeProvider time)
+    WorkspaceStore workspace, TeamService team, TimeProvider time, ILogger<UploadService> logger)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -200,6 +200,7 @@ public sealed class UploadService(
         catch (Exception e) when (e is not OperationCanceledException)
         {
             // Stays queued; the item shows as waiting to publish.
+            logger.LogWarning(e, "Immediate publish for upload {ItemId} failed at stage upload-publish; item remains queued.", itemId);
         }
         var saved = outbox.Find(itemId) ?? throw new UploadException(ErrorCodes.UploadIncomplete, "Missing publish operation.");
         if (saved.Status == OutboxStatus.Conflict)

@@ -144,6 +144,11 @@ public sealed class ScopeReplayer<TState>(
         Action<IReadOnlyList<CommitRecord>>? validate = null, string? takenOverBy = null) =>
         Log.AppendAsync(opId, action, targetId, digest, actor, validate, takenOverBy: takenOverBy, from: Position, known: FindReceipt);
 
+    public Task<AppendResult> AppendAsync(
+        string opId, string action, string targetId, string digest, string actor,
+        Func<IReadOnlyList<CommitRecord>, Task> validateAsync, string? takenOverBy = null) =>
+        Log.AppendAsync(opId, action, targetId, digest, actor, validateAsync, takenOverBy: takenOverBy, from: Position, known: FindReceipt);
+
     // Reads the new part of the log (shared reading) and brings the state up to date. A reader that has nothing yet starts
     // from the newest snapshot that matches the log.
     public async Task<TState> RefreshAsync()

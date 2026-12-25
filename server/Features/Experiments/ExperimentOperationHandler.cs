@@ -25,16 +25,16 @@ public sealed class ExperimentOperationHandler(string action, CatalogService cat
         var digest = ChangeStore.Digest(operation.Payload);
         var result = await replayer.AppendAsync(
             operation.OpId, operation.Action, operation.TargetId, digest, memberId,
-            receipts =>
+            async receipts =>
             {
-                catalog.RequireOpenProjectAsync(sharedPath, operation.Scope).GetAwaiter().GetResult();
+                await catalog.RequireOpenProjectAsync(sharedPath, operation.Scope);
                 replayer.CatchUp(receipts);
                 replayer.Read(state =>
                 {
                     Validate(operation, state, roster, memberId);
                     return true;
                 });
-                replayer.Changes.Write(operation.OpId, operation.Payload);
+                await SharedIo.RunAsync(() => replayer.Changes.Write(operation.OpId, operation.Payload));
             });
         return new PublishOutcome.Published(result.Record);
     }
