@@ -37,7 +37,7 @@
   --material-dense: rgb(248 250 255 / .90);
   --material-menu: rgba(250, 252, 255, 0.84);
   --material-menu-filter: blur(24px) saturate(175%);
-  --material-card: rgba(255, 255, 255, 0.80);
+  --material-card: #ffffff;
   --radius-glass: 22px;
   --radius-floating: 16px;
   --radius-panel: 18px;
@@ -187,8 +187,18 @@
 
 html :is(.ledger-panel, .project-files, .project-card, .overview-calendar, .calendar-card, .calendar-day-panel, .planned-feature, .recycle-group, .team-card, .recovery > section) {
   background: var(--material-card);
-  backdrop-filter: blur(12px) saturate(135%);
   box-shadow: var(--material-card-shadow);
+}
+
+.auth-content.lg-glass {
+  --lg-glass: rgb(246 250 255 / .54);
+  --lg-blur: 16px;
+  --lg-glass-bend: 1.55;
+  --lg-glass-depth: .28;
+  --lg-glass-dispersion: .22;
+  --lg-rim-shine: .90;
+  --lg-saturate: 1.55;
+  box-shadow: var(--material-shadow);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -197,7 +207,7 @@ html :is(.ledger-panel, .project-files, .project-card, .overview-calendar, .cale
   }
   html .project-card:hover {
     transform: translate3d(0, -1px, 0);
-    background: rgba(255, 255, 255, 0.88);
+    background: #ffffff;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 0 0 0.75px rgba(36, 56, 130, 0.18),
       0 4px 10px rgba(24, 48, 82, 0.06), 0 16px 32px -16px rgba(24, 48, 82, 0.18);
   }
@@ -313,7 +323,7 @@ html[data-theme="dark"] .prototype-workspace {
   --material-navigation: rgba(28, 28, 30, 0.96);
   --material-dense: rgba(40, 40, 44, 0.96);
   --material-menu: rgba(42, 42, 46, 0.95);
-  --material-card: rgba(30, 30, 34, 0.92);
+  --material-card: #1e1e21;
   --material-edge: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 0.75px rgba(255, 255, 255, 0.05),
     0 0 0 0.5px rgba(0, 0, 0, 0.55);
   --material-shadow: var(--material-edge), 0 4px 12px -2px rgba(0, 0, 0, 0.42),
@@ -340,6 +350,13 @@ html[data-theme="dark"] .material-lens.lg-glass {
   --lg-blur: 14px;
   --lg-rim-shine: .22;
   --lg-glass-dispersion: .10;
+  --lg-saturate: 1.45;
+}
+html[data-theme="dark"] .auth-content.lg-glass {
+  --lg-glass: rgba(28, 30, 38, 0.68);
+  --lg-blur: 18px;
+  --lg-rim-shine: .28;
+  --lg-glass-dispersion: .12;
   --lg-saturate: 1.45;
 }
 html[data-theme="dark"] .prototype-workspace .topbar:has(.material-lens)::before {

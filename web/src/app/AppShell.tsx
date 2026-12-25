@@ -257,7 +257,7 @@ export function AppShell() {
               <LanguageToggle />
             </div>
           </header>
-          <main>
+          <main data-glisse-backdrop="">
             <div className="page">
               {signOutError && <Alert type="error" role="alert" title={t(signOutError)} closable onClose={() => setSignOutError(undefined)} />}
               {workspace.status === 'ready' && ['disconnected', 'readOnly'].includes(workspace.workspace.state) && (

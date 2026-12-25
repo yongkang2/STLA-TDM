@@ -132,14 +132,19 @@ html[data-theme="dark"] .account-summary .account-avatar {
   color: #f5f5f7;
 }
 
-/* Secondary, utility & quiet danger buttons (override --action-* vars from controls.css) */
-html[data-theme="dark"] :is([data-action="secondary"], .ant-btn-default) {
+/* Secondary, utility & quiet danger buttons (override --action-* / --lg-* vars from controls.css) */
+html[data-theme="dark"] .lg-button[data-action="secondary"] {
+  --lg-glass: rgba(255, 255, 255, 0.11);
+  --lg-rim-shine: 0.24;
+  --lg-foreground: #f5f5f7;
+}
+html[data-theme="dark"] :is([data-action="secondary"]:not(.lg-button), .ant-btn-default) {
   --action-bg: rgba(255, 255, 255, 0.09);
   --action-fg: #f5f5f7;
   --action-hover: rgba(255, 255, 255, 0.15);
   --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 0.75px rgba(255, 255, 255, 0.16), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
 }
-html[data-theme="dark"] :is([data-action="secondary"], .ant-btn-default):not(:disabled, [aria-disabled="true"]):active {
+html[data-theme="dark"] :is([data-action="secondary"]:not(.lg-button), .ant-btn-default):not(:disabled, [aria-disabled="true"]):active {
   background-color: rgba(255, 255, 255, 0.20);
 }
 html[data-theme="dark"] [data-action="utility"]:not(.workspace-language) {
@@ -178,8 +183,8 @@ html[data-theme="dark"] .column-resizer:hover::after {
 
 /* Segmented controls (Test records / Project files, Settings Appearance, etc.) */
 html[data-theme="dark"] .lg-segmented {
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.36), inset 0 0 0 0.75px rgba(255, 255, 255, 0.10);
+  --lg-glass: rgba(255, 255, 255, 0.09);
+  --lg-rim-shine: 0.22;
 }
 html[data-theme="dark"] .lg-segmented .lg-tab,
 html[data-theme="dark"] .lg-segmented .lg-tab-copy {
@@ -544,6 +549,10 @@ html[data-theme="dark"] .auth-shell {
   --danger: #ff6961;
   --brand: #5882e8;
   color: var(--text);
+}
+html[data-theme="dark"] .auth-language {
+  background: rgba(30, 32, 40, 0.64);
+  box-shadow: var(--material-edge), 0 6px 18px -4px rgba(0, 0, 0, 0.45);
 }
 html[data-theme="dark"] .auth-language button.workspace-language {
   color: rgba(242, 242, 247, 0.88);

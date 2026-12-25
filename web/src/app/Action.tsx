@@ -27,6 +27,7 @@ export function Action({ intent, size = 'medium', loading, disabled, type = 'but
         {...attributes}
         data-theme={theme}
         size={glassSize}
+        loading={loading}
         variant={intent === 'secondary' ? 'glass' : 'filled'}
         destructive={intent === 'destructive'}
       />

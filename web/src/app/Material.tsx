@@ -10,7 +10,7 @@ export function Material({ surface }: { surface: 'toolbar' | 'selection' }) {
   const lens = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = lens.current
-    if (!glass || !el) return
+    if (!glass || !el || surface !== 'selection') return
     // Displacement exceeds the scroll budget on high-density integrated displays.
     let timer = 0
     const scroll = () => {

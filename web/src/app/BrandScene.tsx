@@ -25,18 +25,18 @@ interface OrbitPalette {
 }
 
 const lightPalette: OrbitPalette = {
-  base: ['#c5d7e8', '#e6eef6', '#f4f6fa'],
-  glow: ['rgba(139, 166, 201, .32)', 'rgba(139, 166, 201, .1)', 'rgba(139, 166, 201, 0)'],
-  wash: ['rgba(102, 146, 192, .42)', 'rgba(102, 146, 192, 0)'],
-  starRgb: '111, 139, 172',
-  starAlphaScale: 1,
-  ringRgb: '72, 107, 153',
-  ringAlphaScale: 0.16,
-  accentRgb: '67, 100, 144',
-  dotRgb: '96, 129, 169',
-  dotAlphaScale: 1,
-  coreRgb: ['220, 235, 255', '110, 160, 255', '80, 130, 255'],
-  coreAlpha: [0.5, 0.16],
+  base: ['#b8cde4', '#dce8f5', '#f1f5fb'],
+  glow: ['rgba(104, 138, 188, .40)', 'rgba(124, 156, 200, .14)', 'rgba(139, 166, 201, 0)'],
+  wash: ['rgba(86, 132, 196, .46)', 'rgba(102, 146, 192, 0)'],
+  starRgb: '84, 114, 156',
+  starAlphaScale: 1.15,
+  ringRgb: '54, 90, 142',
+  ringAlphaScale: 0.24,
+  accentRgb: '44, 78, 132',
+  dotRgb: '72, 108, 156',
+  dotAlphaScale: 1.1,
+  coreRgb: ['214, 232, 255', '94, 146, 245', '64, 116, 240'],
+  coreAlpha: [0.56, 0.22],
 }
 
 const darkPalette: OrbitPalette = {
@@ -249,5 +249,5 @@ export function BrandScene({ animate = false, replayKey = 0, className = 'brand-
     }
   }, [animate, replayKey, dark])
 
-  return <canvas ref={ref} className={className} aria-hidden="true" />
+  return <canvas ref={ref} className={className} aria-hidden="true" data-glisse-backdrop="" />
 }

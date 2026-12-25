@@ -1,3 +1,4 @@
+import { Checkbox, Glass } from 'glisse'
 import { Action } from '../../app/Action.tsx'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
@@ -8,7 +9,9 @@ import wordmark from '../../assets/stellantis-wordmark-light.png'
 import { BrandScene } from '../../app/BrandScene.tsx'
 import { FormSummary } from '../../app/FormSummary.tsx'
 import { reducedMotion, shake } from '../../app/motion.ts'
+import { useResolvedAppearance } from '../../app/preferences.ts'
 import { StatusIcon } from '../../app/StatusAlert.tsx'
+import { useGlass } from '../../app/useGlass.ts'
 import { LanguageToggle } from '../../i18n/LanguageToggle.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
@@ -27,6 +30,8 @@ const minPasswordLength = 8
 export function LoginPage() {
   const { t } = useI18n()
   const { state, signIn, retry } = useAuth()
+  const glass = useGlass()
+  const theme = useResolvedAppearance()
   const location = useLocation()
   const [mode, setMode] = useState<Mode>('signIn')
   const [replayKey, setReplayKey] = useState(0)
@@ -161,79 +166,91 @@ export function LoginPage() {
   }
   const message = (name: FieldName) => (errors[name] ? t(errors[name]) : undefined)
 
+  const cardContent = (
+    <>
+      <span className="brand-mark login-brand" role="img" aria-label={t('brand.stellantis')}>
+        <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
+      </span>
+      <h1 ref={heading} tabIndex={-1} id="auth-title">
+        {registering ? t('auth.register') : t('auth.signIn')}
+      </h1>
+      {notice?.kind === 'info' && <p className="auth-notice" role="status"><StatusIcon type="success" />{t(notice.key)}</p>}
+      <form className="auth-form" noValidate aria-labelledby="auth-title" aria-busy={busy} onSubmit={submit}>
+        <FormSummary labels={summary.filter((name) => errors[name]).map((name) => t(fieldLabels[name]))} />
+        <AuthField
+          id="username"
+          label={t('auth.username')}
+          icon="user"
+          autoComplete="username"
+          value={username}
+          onChange={(value) => setField('username', value, setUsername)}
+          onBlur={() => leaveField('username', username)}
+          error={message('username')}
+          inputRef={bind('username')}
+        />
+        {registering && (
+          <AuthField
+            id="displayName"
+            label={t('auth.displayName')}
+            icon="user"
+            autoComplete="name"
+            value={displayName}
+            onChange={(value) => setField('displayName', value, setDisplayName)}
+            onBlur={() => leaveField('displayName', displayName)}
+            error={message('displayName')}
+            inputRef={bind('displayName')}
+          />
+        )}
+        <AuthField
+          key={mode}
+          id="password"
+          label={t('auth.password')}
+          icon="lock"
+          password
+          autoComplete={registering ? 'new-password' : 'current-password'}
+          value={password}
+          onChange={(value) => setField('password', value, setPassword)}
+          onBlur={() => leaveField('password', password)}
+          error={message('password')}
+          inputRef={bind('password')}
+        />
+        {!registering && (
+          <label className="auth-remember">
+            <Checkbox checked={remember} onCheckedChange={setRemember} data-theme={theme} />
+            {t('auth.remember')}
+          </label>
+        )}
+        {notice?.kind === 'error' && <p className="auth-notice auth-notice-error" role="alert"><StatusIcon type="error" />{t(notice.key)}</p>}
+        <Action intent="primary" size="large" loading={busy} className="auth-submit submit-button" type="submit" aria-disabled={busy || undefined} data-phase={authed ? 'done' : busy ? 'busy' : 'idle'}>
+          <span className="submit-label" data-for="idle" aria-hidden={busy || authed}>{registering ? t('auth.register') : t('auth.signIn')}</span>
+          <span className="submit-label" data-for="busy" aria-hidden={!busy || authed}>{t('auth.signingIn')}</span>
+          <span className="submit-label" data-for="done" aria-hidden={!authed}>{t('auth.signedIn')}</span>
+        </Action>
+      </form>
+      <p className="auth-footer">
+        <span>{registering ? t('auth.haveAccount') : t('auth.noAccount')}</span>{' '}
+        <Action intent="inline" onClick={switchMode} disabled={busy}>
+          {registering ? t('auth.signIn') : t('auth.register')}
+        </Action>
+      </p>
+    </>
+  )
+
   return (
-    <main className="auth-shell" inert={authed} onClick={replay}>
+    <main className="auth-shell" inert={authed} onDoubleClick={replay}>
       <BrandScene animate replayKey={replayKey} className="auth-scene" />
       <div className="auth-language">
         <LanguageToggle />
       </div>
-      <div ref={panel} className="auth-content glass-surface">
-        <span className="brand-mark login-brand" role="img" aria-label={t('brand.stellantis')}>
-          <span className="brand-glyph" style={{ '--wordmark': `url(${wordmark})` } as CSSProperties} />
-        </span>
-        <h1 ref={heading} tabIndex={-1} id="auth-title">
-          {registering ? t('auth.register') : t('auth.signIn')}
-        </h1>
-        {notice?.kind === 'info' && <p className="auth-notice" role="status"><StatusIcon type="success" />{t(notice.key)}</p>}
-        <form className="auth-form" noValidate aria-labelledby="auth-title" aria-busy={busy} onSubmit={submit}>
-          <FormSummary labels={summary.filter((name) => errors[name]).map((name) => t(fieldLabels[name]))} />
-          <AuthField
-            id="username"
-            label={t('auth.username')}
-            icon="user"
-            autoComplete="username"
-            value={username}
-            onChange={(value) => setField('username', value, setUsername)}
-            onBlur={() => leaveField('username', username)}
-            error={message('username')}
-            inputRef={bind('username')}
-          />
-          {registering && (
-            <AuthField
-              id="displayName"
-              label={t('auth.displayName')}
-              icon="user"
-              autoComplete="name"
-              value={displayName}
-              onChange={(value) => setField('displayName', value, setDisplayName)}
-              onBlur={() => leaveField('displayName', displayName)}
-              error={message('displayName')}
-              inputRef={bind('displayName')}
-            />
-          )}
-          <AuthField
-            key={mode}
-            id="password"
-            label={t('auth.password')}
-            icon="lock"
-            password
-            autoComplete={registering ? 'new-password' : 'current-password'}
-            value={password}
-            onChange={(value) => setField('password', value, setPassword)}
-            onBlur={() => leaveField('password', password)}
-            error={message('password')}
-            inputRef={bind('password')}
-          />
-          {!registering && (
-            <label className="auth-remember">
-              <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
-              {t('auth.remember')}
-            </label>
-          )}
-          {notice?.kind === 'error' && <p className="auth-notice auth-notice-error" role="alert"><StatusIcon type="error" />{t(notice.key)}</p>}
-          <Action intent="primary" size="large" className="auth-submit submit-button" type="submit" aria-disabled={busy || undefined} data-phase={authed ? 'done' : busy ? 'busy' : 'idle'}>
-            <span className="submit-label" data-for="idle" aria-hidden={busy || authed}>{registering ? t('auth.register') : t('auth.signIn')}</span>
-            <span className="submit-label" data-for="busy" aria-hidden={!busy || authed}>{t('auth.signingIn')}</span>
-            <span className="submit-label" data-for="done" aria-hidden={!authed}>{t('auth.signedIn')}</span>
-          </Action>
-        </form>
-        <p className="auth-footer">
-          <span>{registering ? t('auth.haveAccount') : t('auth.noAccount')}</span>{' '}
-          <Action intent="secondary" onClick={switchMode} disabled={busy}>
-            {registering ? t('auth.signIn') : t('auth.register')}
-          </Action>
-        </p>
-      </div>
+      {glass ? (
+        <Glass ref={panel} variant="regular" data-theme={theme} className="auth-content">
+          {cardContent}
+        </Glass>
+      ) : (
+        <div ref={panel} className="auth-content glass-surface">
+          {cardContent}
+        </div>
+      )}
       {destination}
     </main>
   )

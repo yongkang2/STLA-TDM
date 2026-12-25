@@ -19,12 +19,6 @@
 [data-density="small"] { --action-height: 32px; }
 [data-density="large"] { --action-height: 42px; }
 
-/* Keep the bar frost and the P2 fill. Avoid another backdrop pass per
-   fixed action until the existing 140 ms scroll idle timer expires. */
-.prototype-workspace:has(.topbar .material-lens[data-scrolling]) .lg-button[data-action] {
-  backdrop-filter: none !important;
-}
-
 /* Retain Glisse travel and lighting. Change only the extra size of the lifted lens.
    The 1.0.2 thumb grows from .65 to .90. A2 uses .7125 at full lift. */
 .preference-switch.lg-switch {
@@ -170,8 +164,6 @@ html :is(.ant-alert, .toast) { border-radius: var(--radius-inset); }
   --lg-control-pad: 15px;
   --lg-control-font: var(--action-size);
   --lg-foreground: var(--action-ink);
-  scale: none !important;
-  translate: none !important;
 }
 html :is([data-action], .ant-btn, .ant-modal-close, .ant-drawer-close, .ant-alert-close-icon,
   .ant-input-clear-icon, .ant-select-clear, .ant-pagination-item-link, [data-part="menu"]) {
@@ -221,21 +213,29 @@ html :is([data-action="primary"], .ant-btn-primary):not(:disabled, [aria-disable
 }
 
 /* Tier 2 — Secondary action (Glisse frosted translucent Liquid Glass). */
-html :is([data-action="secondary"], .ant-btn-default) {
-  --action-bg: rgba(255, 255, 255, 0.78);
-  --action-fg: #162033;
-  --action-hover: rgba(255, 255, 255, 0.96);
-  --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 0.75px rgba(36, 56, 130, 0.16), 0 2px 6px -2px rgba(20, 34, 86, 0.10);
-  backdrop-filter: blur(12px) saturate(145%);
+html .lg-button[data-action="secondary"] {
+  --lg-glass: rgba(255, 255, 255, 0.56);
+  --lg-blur: 10px;
+  --lg-rim-shine: 0.78;
+  --lg-foreground: #162033;
   padding-inline: 14px;
   font-size: .875rem;
   font-weight: 550;
 }
-html :is([data-action="secondary"], .ant-btn-default):not(:disabled, [aria-disabled=true]):hover {
+html :is([data-action="secondary"]:not(.lg-button), .ant-btn-default) {
+  --action-bg: rgba(255, 255, 255, 0.88);
+  --action-fg: #162033;
+  --action-hover: #ffffff;
+  --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 0.75px rgba(36, 56, 130, 0.16), 0 2px 6px -2px rgba(20, 34, 86, 0.10);
+  padding-inline: 14px;
+  font-size: .875rem;
+  font-weight: 550;
+}
+html :is([data-action="secondary"]:not(.lg-button), .ant-btn-default):not(:disabled, [aria-disabled=true]):hover {
   background-color: var(--action-hover);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.98), 0 0 0 0.75px rgba(36, 56, 130, 0.28), 0 4px 12px -4px rgba(20, 34, 86, 0.16);
 }
-html :is([data-action="secondary"], .ant-btn-default):not(:disabled, [aria-disabled=true]):active {
+html :is([data-action="secondary"]:not(.lg-button), .ant-btn-default):not(:disabled, [aria-disabled=true]):active {
   background-color: rgba(235, 240, 252, 0.92);
   box-shadow: inset 0 1px 3px rgba(20, 34, 86, 0.16), 0 0 0 0.75px rgba(36, 56, 130, 0.20);
 }
@@ -372,27 +372,20 @@ html :is([data-action="destructive"], .ant-btn-dangerous, .ant-btn-color-dangero
   }
 }
 
-/* Unified desktop Liquid Glass segmented controls (zero iOS lens ballooning, smooth full-pill capsule). */
+/* Unified desktop Liquid Glass segmented controls via Glisse tokens. */
 html .lg-segmented {
   --lg-tab-inset: 3px;
   --lg-thumb-inset: 0px;
   --lg-lens-grow-x: 0px;
   --lg-lens-grow-y: 0px;
   --lg-tab-height: 32px;
+  --lg-glass: rgba(226, 232, 246, 0.62);
+  --lg-rim-shine: 0.72;
   --lg-segment-label: var(--brand-ink);
-  border-radius: 999px !important;
-  padding: var(--lg-tab-inset);
-  background: rgba(226, 232, 246, 0.72);
-  box-shadow: inset 0 1px 2px rgba(20, 34, 86, 0.08), inset 0 0 0 0.75px rgba(36, 56, 130, 0.10);
-}
-html .lg-segmented > .lg-tab-bar-glass {
-  border-radius: 999px !important;
-  background: transparent !important;
-  box-shadow: none !important;
+  border-radius: 999px;
 }
 html .lg-segmented .lg-tab,
 html .lg-segmented .lg-tab-copy {
-  border-radius: 999px !important;
   font-size: .875rem;
   font-weight: 500;
   color: #465773;
