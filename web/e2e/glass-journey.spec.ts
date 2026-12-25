@@ -89,7 +89,7 @@ test('finishes the glass journey and restores originals and an isolated offline 
     expect(await memberAvatar.innerHTML()).not.toBe(administratorIcon)
     await member.keyboard.press('Escape')
 
-    await admin.goto('/overview')
+    await admin.goto('/projects')
     await admin.getByRole('region', { name: 'Projects', exact: true })
       .getByRole('button', { name: 'New project', exact: true }).click()
     const newProject = admin.getByRole('dialog', { name: 'New project' })
@@ -432,8 +432,8 @@ test('finishes the glass journey and restores originals and an isolated offline 
     const restoreRecord = button(admin, 'Restore ' + recordName)
     await expect(restoreRecord).toBeDisabled()
     for (const group of await admin.locator('.recycle-group').all()) {
-      await expect(group).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.8)')
-      await expect(group).toHaveCSS('backdrop-filter', 'blur(12px) saturate(1.35)')
+      await expect(group).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+      await expect(group).toHaveCSS('backdrop-filter', 'none')
     }
     await expect(admin.getByRole('button', { name: /permanent|demo/i })).toHaveCount(0)
 

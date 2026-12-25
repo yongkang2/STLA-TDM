@@ -164,6 +164,8 @@ html :is(.ant-alert, .toast) { border-radius: var(--radius-inset); }
   --lg-control-pad: 15px;
   --lg-control-font: var(--action-size);
   --lg-foreground: var(--action-ink);
+  scale: none !important;
+  translate: none !important;
 }
 html :is([data-action], .ant-btn, .ant-modal-close, .ant-drawer-close, .ant-alert-close-icon,
   .ant-input-clear-icon, .ant-select-clear, .ant-pagination-item-link, [data-part="menu"]) {

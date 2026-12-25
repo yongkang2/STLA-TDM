@@ -96,7 +96,7 @@ test('uses two independent profiles to connect, approve, decline, revoke and rec
     await expect(admin.getByRole('heading', { name: 'Team management' })).toBeVisible()
     await expect(admin.locator('.team-segments.lg-segmented')).toBeVisible()
     await expect(admin.getByRole('radio', { name: 'Members & devices' })).toBeChecked()
-    await expect(admin.locator('.team-card').first()).toHaveCSS('backdrop-filter', 'blur(12px) saturate(1.35)')
+    await expect(admin.locator('.team-card').first()).toHaveCSS('backdrop-filter', 'none')
     const avatar = admin.locator('.team-person-icon').first()
     await expect(avatar).toHaveText('T')
     const search = admin.getByRole('searchbox')

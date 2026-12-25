@@ -221,7 +221,7 @@ export function LoginPage() {
           </label>
         )}
         {notice?.kind === 'error' && <p className="auth-notice auth-notice-error" role="alert"><StatusIcon type="error" />{t(notice.key)}</p>}
-        <Action intent="primary" size="large" loading={busy} className="auth-submit submit-button" type="submit" aria-disabled={busy || undefined} data-phase={authed ? 'done' : busy ? 'busy' : 'idle'}>
+        <Action intent="primary" size="large" className="auth-submit submit-button" type="submit" aria-disabled={busy || undefined} data-phase={authed ? 'done' : busy ? 'busy' : 'idle'}>
           <span className="submit-label" data-for="idle" aria-hidden={busy || authed}>{registering ? t('auth.register') : t('auth.signIn')}</span>
           <span className="submit-label" data-for="busy" aria-hidden={!busy || authed}>{t('auth.signingIn')}</span>
           <span className="submit-label" data-for="done" aria-hidden={!authed}>{t('auth.signedIn')}</span>
