@@ -243,7 +243,7 @@ export function LoginPage() {
         <LanguageToggle />
       </div>
       {glass ? (
-        <Glass ref={panel} variant="regular" data-theme={theme} className="auth-content">
+        <Glass ref={panel} variant="regular" data-theme={theme} data-glisse-refraction="off" className="auth-content">
           {cardContent}
         </Glass>
       ) : (

@@ -249,5 +249,5 @@ export function BrandScene({ animate = false, replayKey = 0, className = 'brand-
     }
   }, [animate, replayKey, dark])
 
-  return <canvas ref={ref} className={className} aria-hidden="true" data-glisse-backdrop="" />
+  return <canvas ref={ref} className={className} aria-hidden="true" />
 }

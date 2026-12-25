@@ -45,7 +45,8 @@ test('shares project metadata and rejects edits from members and stale administr
     await expect(await adminApi('POST', '/api/team/requests/' + request.key + '/approve', {})).toBeOK()
 
     await member.goto('/projects')
-    await member.getByRole('button', { name: 'New project', exact: true }).click()
+    await member.getByRole('region', { name: 'Projects', exact: true })
+      .getByRole('button', { name: 'New project', exact: true }).click()
     const create = member.getByRole('dialog', { name: 'New project', exact: true })
     await expect(create.getByRole('radio')).toHaveCount(12)
     // VD-013: twelve distinct pure line shapes, no characters.

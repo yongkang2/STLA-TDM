@@ -451,9 +451,9 @@ test('finishes the glass journey and restores originals and an isolated offline 
 
     await restoreProject.press('Enter')
     await expect(restoreProject).toHaveCount(0)
-    await expect(admin.getByRole('status').filter({ hasText: `Restored ${projectName}.` })).toBeVisible()
+    await expect(admin.getByRole('status').filter({ hasText: `Restored ${projectName}.` }).first()).toBeVisible()
     await button(admin, 'Switch language: 中文').click()
-    await expect(admin.getByRole('status').filter({ hasText: `已恢复 ${projectName}。` })).toBeVisible()
+    await expect(admin.getByRole('status').filter({ hasText: `已恢复 ${projectName}。` }).first()).toBeVisible()
     await button(admin, '切换语言：English').click()
     await expect(restoreRecord).toBeEnabled()
     expect((await member.request.get(recordApi)).status()).toBe(404)
