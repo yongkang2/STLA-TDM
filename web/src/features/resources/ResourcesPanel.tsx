@@ -12,10 +12,9 @@ import type { DataNode } from 'antd/es/tree'
 import { useEffect, useId, useRef, useState, type DragEvent, type Key } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { categoryTrail } from '../../api/catalog.ts'
-import { readViewCache, writeViewCache } from '../../app/viewCache.ts'
 import { downloadItems } from '../uploads/download.ts'
 import { PreviewFileName } from '../uploads/PreviewFileName.tsx'
-import { listUploads, moveUpload, type UploadItem } from '../../api/uploads.ts'
+import { moveUpload, type UploadItem } from '../../api/uploads.ts'
 import { MiddleName, ResizableHeaderCell, SortHeader } from '../../app/TableColumns.tsx'
 import { headerCell, nextSort, useResizableColumns, type SortState } from '../../app/columnSizing.ts'
 import { errorMessageKey } from '../../api/errorMessages.ts'
@@ -29,6 +28,7 @@ import { formatBytes } from '../uploads/collect.ts'
 import { FolderName } from './FolderName.tsx'
 import { FolderBreadcrumb } from './FolderBreadcrumb.tsx'
 import { MoveDialog, type MoveSpec } from './MoveDialog.tsx'
+import { useFolderInventory } from './useFolderInventory.ts'
 import './resources.css'
 
 interface Props {
@@ -39,7 +39,6 @@ interface Props {
   archived: boolean
 }
 
-const emptyItems: UploadItem[] = []
 const filePageSize = 25
 
 type FileColumn = 'name' | 'folder' | 'size' | 'uploader' | 'time'
@@ -61,12 +60,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const dataId = project?.testDataFolderId ?? undefined
   const folders = (project?.folders ?? []).filter((folder) => folder.id !== dataId)
   const [failure, setFailure] = useState<string>()
-  const [inventory, setInventory] = useState<{ folder: string | undefined; items: UploadItem[]; failed?: string[]; retrying?: boolean }>()
-  const [revision, setRevision] = useState(0)
   const tableBox = useRef<HTMLDivElement>(null)
-  useTableOverflow(tableBox, inventory)
-  const cachedFolders = useRef(new Map<string, UploadItem[]>())
-  const retryFolders = useRef<Set<string> | null>(null)
   const [pickerFolder, setPickerFolder] = useState<string>()
   const [queuedFolders, setQueuedFolders] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
@@ -79,7 +73,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const [downloading, setDownloading] = useState(false)
   const [foldersOpen, setFoldersOpen] = useState(false)
   const [fileSort, setFileSort] = useState<SortState<FileColumn>>()
-  const [filePage, setFilePage] = useState(1)
+  const [filePageState, setFilePageState] = useState<{ path: string; page: number }>({ path: '', page: 1 })
   const columns = useResizableColumns('files', fileWidths, fileLimits)
   const [activeFolder, setActiveFolder] = useState<Key | null>(null)
   const [expansion, setExpansion] = useState<{ path: string; keys: Key[]; direction?: string }>(() => ({ path: '', keys: readOpenFolders(projectId) }))
@@ -95,8 +89,9 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   const trail = selectedId ? categoryTrail(folders, selectedId) : []
   const current = trail.at(-1)
   const path = trail.map((folder) => folder.id).join('/')
+  const filePage = filePageState.path === path ? filePageState.page : 1
+  const setFilePage = (page: number) => setFilePageState({ path, page })
   if (expansion.path !== path) {
-    setFilePage(1)
     setExpansion({
       path,
       direction: !path || expansion.path.startsWith(path + '/') ? 'back' : 'forward',
@@ -105,12 +100,9 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   }
   const canWriteHere = writable && !trail.some((n) => n.archived)
   const canDrop = canWriteHere && current !== undefined
-  const loading = !inventory || inventory.folder !== selectedId
-  const filesKey = `files/${projectId}/${selectedId ?? ''}`
-  // Earlier data of a folder already viewed stays on screen with an "Updating…" note while the new data loads (VD-071).
-  const earlier = loading ? readViewCache<{ items: UploadItem[] }>(filesKey) : undefined
-  const items = loading ? (earlier?.items ?? emptyItems) : inventory.items
-  const failedFolders = loading ? undefined : inventory.failed
+  const signature = folders.map((n) => n.id).join('|')
+  const { inventory, loading, earlier, items, failedFolders, retrying, refresh: refreshInventory, retryFailed: retryRead } = useFolderInventory(projectId, selectedId, signature)
+  useTableOverflow(tableBox, inventory)
   const readError = failedFolders?.length ? t('resources.folderReadFailed', {
     folders: failedFolders.map((id) => folders.find((item) => item.id === id)?.name ?? id).join(', '),
   }) : undefined
@@ -120,43 +112,12 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
   useEffect(() => {
     if (hiddenRoute && project) void navigate(`/resources/${projectId}`, { replace: true })
   }, [hiddenRoute, project, projectId, navigate])
-  const signature = folders.map((n) => n.id).join('|')
   useEffect(() => {
     // Only folders that still exist are remembered, so a deleted folder cannot leave a stale entry.
     if (signature === '') return
     const existing = new Set(signature.split('|'))
     rememberOpenFolders(projectId, expansion.keys.map(String).filter((key) => existing.has(key)))
   }, [projectId, signature, expansion.keys])
-  useEffect(() => {
-    const controller = new AbortController()
-    const folderIds = signature.split('|').filter(Boolean)
-    const ids = selectedId ? [selectedId] : folderIds
-    const retryOnly = retryFolders.current
-    retryFolders.current = null
-    const readFolder = (id: string) => {
-      const cached = cachedFolders.current.get(id)
-      if (retryOnly && !retryOnly.has(id) && cached) return Promise.resolve(cached)
-      return listUploads(projectId, { kind: 'folder', id }, controller.signal).then((list) => {
-        if (!controller.signal.aborted) cachedFolders.current.set(id, list)
-        return list
-      })
-    }
-    Promise.allSettled(ids.map(readFolder))
-      .then((results) => {
-        if (controller.signal.aborted) return
-        const failed = results.flatMap((result, index) => result.status === 'rejected' ? [ids[index]!] : [])
-        const items = results.flatMap((result, index) => result.status === 'fulfilled'
-          ? result.value.map((item) => ({ ...item, folderId: item.folderId ?? ids[index] }))
-          : [])
-        writeViewCache(filesKey, { items: [...new Map(items.filter((item) => !item.withdrawn).map((item) => [item.itemId, item])).values()] })
-        setInventory({
-          folder: selectedId,
-          items: [...new Map(items.filter((item) => !item.withdrawn).map((item) => [item.itemId, item])).values()],
-          failed,
-        })
-      })
-    return () => controller.abort()
-  }, [projectId, selectedId, signature, revision, filesKey, t])
   useEffect(() => {
     if (!foldersOpen || dialog) return
     const dismiss = (event: PointerEvent) => {
@@ -168,11 +129,6 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [foldersOpen, dialog])
   const recoveryFolders = [...new Set(items.filter((i) => i.state === 'staging' || i.state === 'failed').map((i) => i.folderId!))]
-  const retryRead = () => {
-    retryFolders.current = new Set(failedFolders)
-    setInventory((previous) => previous ? { ...previous, retrying: true } : previous)
-    setRevision((n) => n + 1)
-  }
   const uploadFolders = [...new Set([...recoveryFolders, ...queuedFolders, ...(current ? [current.id] : [])])]
   const label = (id: string) =>
     categoryTrail(folders, id)
@@ -306,7 +262,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
     submit: async (destination) => {
       for (const item of chosen) await moveUpload(projectId, item.itemId, destination!)
       setSelection({ folder: selectedId, ids: [] })
-      setRevision((n) => n + 1)
+      refreshInventory()
     },
   })
   const fileActions = (item: UploadItem) => [
@@ -314,7 +270,7 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
       disabled: !writable || !item.folderId || !writableFolders.some((folder) => folder.id === item.folderId),
       onClick: () => setMoving({ title: t('resources.moveItemTitle', { name: item.rootName }), note: t('resources.moveNote'),
         options: writableFolders.map((n) => ({ id: n.id, label: label(n.id), current: n.id === item.folderId })), createFolder: folderCreator,
-        submit: async (destination) => { await moveUpload(projectId, item.itemId, destination!); setRevision((n) => n + 1) } }) },
+        submit: async (destination) => { await moveUpload(projectId, item.itemId, destination!); refreshInventory() } }) },
     { key: 'download', icon: <MenuIcon action="download" />, label: t('uploads.download'), onClick: () => void download([item]) },
   ]
 
@@ -422,22 +378,22 @@ export function ResourcesPanel({ projectId, folderId, legacyOriginals, canUpload
               listedItems={items.filter((item) => item.folderId === id)}
               dropRef={current?.id === id ? activeUpload : undefined}
               onQueued={() => setQueuedFolders((previous) => previous.includes(id) ? previous : [...previous, id])}
-              onChanged={() => setRevision((n) => n + 1)}
+              onChanged={refreshInventory}
             />
           </div>
         ))}
         <div ref={folderView} data-direction={expansion.direction} key={selectedId ?? 'summary'} role="region" aria-label={t('resources.files')} tabIndex={0}
-          className="project-file-table" aria-busy={loading || inventory?.retrying || false} data-loaded={published.length > 0 || undefined}>
+          className="project-file-table" aria-busy={loading || retrying || false} data-loaded={published.length > 0 || undefined}>
           {readError && published.length > 0 && (
             <Alert role="alert" type="warning" showIcon title={readError}
-              action={<Action intent="utility" size="small" loading={inventory?.retrying} onClick={retryRead}>{t('common.retry')}</Action>} />
+              action={<Action intent="utility" size="small" loading={retrying} onClick={retryRead}>{t('common.retry')}</Action>} />
           )}
           {published.length === 0 ? (
             <div className="project-file-empty">
               {readError ? (
                 <>
                   <span role="alert">{readError}</span>
-                  <Action intent="utility" size="small" loading={inventory?.retrying} onClick={retryRead}>
+                  <Action intent="utility" size="small" loading={retrying} onClick={retryRead}>
                     {t('common.retry')}
                   </Action>
                 </>

@@ -1,8 +1,9 @@
 import { Action } from './Action.tsx'
+import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { MenuIcon } from './ContextMenu.tsx'
 import { Material } from './Material.tsx'
 import { StatusAlert as Alert } from './StatusAlert.tsx'
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router'
 import { errorMessageKey } from '../api/errorMessages.ts'
 import wordmark from '../assets/stellantis-wordmark-light.png'
@@ -14,8 +15,10 @@ import { CatalogSidebar } from '../features/catalog/CatalogSidebar.tsx'
 import { useCatalog } from '../features/catalog/useCatalog.ts'
 import { useTeam } from '../features/team/useTeam.ts'
 import { gearIcon } from '../features/settings/gearIcon.tsx'
-import { SettingsDialog, type SettingsPane } from '../features/settings/SettingsDialog.tsx'
+import type { SettingsPane } from '../features/settings/SettingsDialog.tsx'
 import { useWorkspace } from '../features/workspace/useWorkspace.ts'
+
+const SettingsDialog = lazy(() => import('../features/settings/SettingsDialog.tsx').then((m) => ({ default: m.SettingsDialog })))
 import { LayerDrawer } from './Layers.tsx'
 import { NavigationPill } from './NavigationPill.tsx'
 import { notifyInBackground } from './notify.ts'
@@ -254,7 +257,11 @@ export function AppShell() {
               {workspace.status === 'ready' && ['disconnected', 'readOnly'].includes(workspace.workspace.state) && (
                 <Alert role="status" type="warning" showIcon title={<>{t('workspace.unreachable')} <Action intent="inline" className="link-button" onClick={() => openSettings('shared')}>{t('shared.drive')}</Action></>} />
               )}
-              <div ref={page}><Suspense fallback={<LoadingSkeleton />}><Outlet /></Suspense></div>
+              <div ref={page}>
+                <ErrorBoundary resetKey={pathname}>
+                  <Suspense fallback={<LoadingSkeleton />}><Outlet /></Suspense>
+                </ErrorBoundary>
+              </div>
             </div>
           </main>
         </div>
@@ -272,9 +279,11 @@ export function AppShell() {
           </aside>
         </LayerDrawer>
       )}
-      {approved && (
-        <SettingsDialog open={settings.open} initialPane={settings.pane} isAdmin={admin}
-          onClose={() => setSettings((s) => ({ ...s, open: false }))} />
+      {approved && settings.open && (
+        <Suspense fallback={null}>
+          <SettingsDialog open={settings.open} initialPane={settings.pane} isAdmin={admin}
+            onClose={() => setSettings((s) => ({ ...s, open: false }))} />
+        </Suspense>
       )}
     </>
   )

@@ -1,0 +1,173 @@
+/* Level 1: drawers. A light scrim keeps the ledger readable for comparison. */
+.layer-drawer .ant-drawer-mask {
+  background: var(--layer-1-scrim);
+}
+
+.layer-drawer .ant-drawer-content-wrapper {
+  box-shadow: none;
+}
+
+.layer-drawer .ant-drawer-section {
+  --layer-1: var(--material-dense);
+  background: var(--material-sheen), var(--layer-1);
+  border-left: 0;
+  border-radius: var(--radius-glass) 0 0 var(--radius-glass);
+  backdrop-filter: var(--material-overlay-filter);
+  box-shadow: var(--material-overlay-shadow);
+}
+
+.layer-drawer.ant-drawer-left .ant-drawer-section {
+  border-radius: 0 var(--radius-glass) var(--radius-glass) 0;
+}
+
+.layer-drawer .ant-drawer-section:where(:has(.navigation-drawer)) {
+  background-color: var(--material-navigation);
+}
+
+.layer-drawer .ant-drawer-close {
+  border-radius: 50%;
+  outline-offset: -2px;
+}
+
+.layer-drawer .ant-drawer-header {
+  align-items: flex-start;
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--divider);
+}
+
+.layer-drawer .ant-drawer-body {
+  padding: var(--space-lg);
+}
+
+.layer-drawer .ant-drawer-footer {
+  padding: var(--space-sm) var(--space-lg);
+  border-top: 1px solid var(--divider);
+}
+
+.layer-title {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.layer-context {
+  color: var(--muted);
+  font-size: var(--caption-size);
+  line-height: 1.125rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.layer-heading {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.layer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+}
+
+/* Inside a drawer body the form's actions sit on the bottom edge and stay in reach while scrolling. */
+.layer-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.layer-form .layer-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--space-lg));
+  margin: auto calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg));
+  padding: var(--space-sm) var(--space-lg);
+  border-top: 1px solid var(--divider);
+  background: var(--layer-1);
+}
+
+.form-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-md);
+}
+
+/* Level 2: modals. Short blocking decisions on the most opaque surface and a darker scrim. */
+.layer-modal .ant-modal-mask {
+  background: var(--layer-2-scrim);
+}
+
+.workspace-navigation .project-flyout,
+html.shell-light .ant-dropdown .ant-dropdown-menu {
+  background: var(--material-menu);
+  border: 0;
+  border-radius: var(--radius-floating);
+  box-shadow: var(--material-menu-shadow);
+  backdrop-filter: var(--material-menu-filter);
+}
+
+.layer-modal .ant-modal-container {
+  background: var(--material-sheen), var(--material-dense);
+  border: 0;
+  border-radius: var(--radius-glass);
+  box-shadow: var(--material-overlay-shadow);
+  backdrop-filter: var(--material-overlay-filter);
+}
+
+.import-page {
+  max-width: 90rem;
+}
+
+.test-groups {
+  display: grid;
+  gap: var(--space-lg);
+  margin-top: var(--space-md);
+}
+
+.test-groups ul {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.test-groups h2 {
+  margin-bottom: var(--space-xs);
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.test-groups a {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.test-groups a:hover,
+.test-groups a:focus-visible {
+  color: #145aac;
+}
+
+@media (max-width: 1023px) {
+  .scope {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scope-body > div > .title-row {
+    grid-column: 1;
+    grid-row: 4;
+    justify-content: flex-start;
+    margin-bottom: var(--space-md);
+  }
+
+  .form-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+

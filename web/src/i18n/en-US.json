@@ -623,5 +623,9 @@
   "planned.boardBody": "This workspace will track experiment progress and status across projects. Currently in planning.",
   "planned.reportsTitle": "Report center",
   "planned.reportsBody": "This workspace will automate generating and managing test reports. Currently in planning.",
-  "planned.backToOverview": "Back to overview"
+  "planned.backToOverview": "Back to overview",
+  "errorBoundary.title": "Something went wrong",
+  "errorBoundary.body": "This view could not be displayed. Try again or reload the page.",
+  "errorBoundary.retry": "Try again",
+  "errorBoundary.reload": "Reload page"
 }
