@@ -10,7 +10,7 @@
 .row-ghost { position: absolute; left: 0; pointer-events: none; margin: 0; }
 
 /* VD-024 & FL-014 C Apple HIG glass capsule toast with status indicator and hover-pause support */
-.toast-region { position: fixed; top: 16px; right: 16px; z-index: 2000; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.toast-region { position: fixed; top: 68px; right: 16px; z-index: 2000; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
 .toast {
   display: inline-flex; align-items: center; gap: 9px;
   margin: 0; padding: 10px 16px; max-width: 380px; pointer-events: auto;

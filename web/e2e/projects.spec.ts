@@ -89,7 +89,7 @@ test('shares project metadata and rejects edits from members and stale administr
     await createOnPage(admin, 'Plain project')
     await expect(admin.getByText('No project description')).toBeVisible()
     await expect(admin.locator('.project-identity [data-project-icon]')).toHaveAttribute('data-project-icon', 'folder')
-    await admin.goto('/overview')
+    await admin.goto('/projects')
     await expect(cards.getByRole('link', { name: /Plain project.*No project description/ })).toBeVisible()
     await expect(cards.getByRole('link', { name: /Glacier.*Winter calibration/ })).toHaveCount(1)
     await admin.screenshot({ path: testInfo.outputPath('projects-overview-en-1440.png'), fullPage: true })
