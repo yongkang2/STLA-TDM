@@ -57,6 +57,21 @@ export function RecycleBinPage() {
       })
       void refreshCatalog().catch(() => undefined)
       setNotice(target.name)
+      toast.show(t('recycle.restored', { name: target.name }), {
+        key: `restore:${target.projectId}/${target.recordId ?? ''}`,
+        undo: {
+          label: t('common.undo'),
+          run: () => {
+            void changeRecycled({ ...target, version: target.version + 1 }, true, newOperationId())
+              .then(() => {
+                setNotice('')
+                void refreshCatalog().catch(() => undefined)
+                setAttempt((value) => value + 1)
+              })
+              .catch((error: unknown) => setFailure(errorMessageKey(error)))
+          },
+        },
+      })
       heading.current?.focus()
     } catch (error) {
       setFailure(errorMessageKey(error))

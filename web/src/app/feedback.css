@@ -1,19 +1,37 @@
-/* VD-061 in-page banners: level-2 glass with a 3 px semantic bar, body-color text and a line icon. */
+/* Apple HIG tinted-glass inline callouts: semantic translucent fill, uniform 1 px hairline border, 1.65 line icon and primary-label text. */
 .ant-alert,
 .form-summary,
 .auth-notice-error {
   --banner: var(--brand, #243882);
-  background: var(--material-frost);
-  backdrop-filter: var(--material-overlay-filter);
-  border: 1px solid #ffffffa0;
-  border-inline-start: 3px solid var(--banner);
-  border-radius: var(--radius-control);
+  --banner-bg: rgba(36, 56, 130, 0.08);
+  --banner-border: rgba(36, 56, 130, 0.20);
+  background: var(--banner-bg);
+  backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid var(--banner-border);
+  border-radius: var(--radius-inner, 11px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 1px 2px rgba(20, 34, 86, 0.04);
   color: var(--label-primary, #162033);
 }
-.ant-alert.ant-alert-error, .form-summary, .auth-notice-error { --banner: var(--semantic-danger, #c82838); }
-.ant-alert.ant-alert-warning { --banner: var(--semantic-warning, #9a6200); }
-.ant-alert.ant-alert-success { --banner: var(--semantic-success, #1f7a4d); }
-.ant-alert.ant-alert-info { --banner: var(--brand, #243882); }
+.ant-alert.ant-alert-error, .form-summary, .auth-notice-error {
+  --banner: var(--semantic-danger, #c82838);
+  --banner-bg: rgba(200, 40, 56, 0.085);
+  --banner-border: rgba(200, 40, 56, 0.22);
+}
+.ant-alert.ant-alert-warning {
+  --banner: var(--semantic-warning, #9a6200);
+  --banner-bg: rgba(154, 98, 0, 0.09);
+  --banner-border: rgba(154, 98, 0, 0.24);
+}
+.ant-alert.ant-alert-success {
+  --banner: var(--semantic-success, #1f7a4d);
+  --banner-bg: rgba(31, 122, 77, 0.085);
+  --banner-border: rgba(31, 122, 77, 0.22);
+}
+.ant-alert.ant-alert-info {
+  --banner: var(--brand, #243882);
+  --banner-bg: rgba(36, 56, 130, 0.08);
+  --banner-border: rgba(36, 56, 130, 0.20);
+}
 .ant-alert .ant-alert-title,
 .ant-alert .ant-alert-description { color: inherit; }
 .ant-alert .status-icon,
@@ -24,13 +42,33 @@
 .form-summary {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: 9px;
   margin: 0 0 12px;
-  padding: 8px 12px;
-  font-size: var(--type-footnote, 13px);
+  padding: 9px 12px;
+  font-size: var(--type-footnote, 0.8125rem);
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.005em;
 }
-.form-summary .status-icon { flex: none; width: 16px; height: 16px; margin-top: 0.15em; }
-.auth-notice-error { padding: 8px 12px; }
+.form-summary .status-icon { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.auth-notice-error {
+  gap: 9px;
+  padding: 9px 12px;
+  font-size: var(--type-footnote, 0.8125rem);
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.005em;
+}
+.auth-notice-error .status-icon { width: 16px; height: 16px; margin-top: 1px; }
+@keyframes callout-arrive {
+  from { opacity: 0; transform: translateY(-2px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .form-summary, .auth-notice-error {
+    animation: callout-arrive 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
 .loading-skeleton { width: min(420px, 90vw, 100%); min-height: 96px; }
 .loading-skeleton[data-variant='table'],
 .loading-skeleton[data-variant='cards'] { width: 100%; }
@@ -57,18 +95,6 @@
   padding: 40px 24px;
   color: var(--label-secondary, #51627c);
 }
-.empty-state-icon {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 4px;
-  border-radius: 999px;
-  background: var(--brand-tint-subtle, rgba(36, 56, 130, 0.075));
-  color: var(--brand, #243882);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 0 0 1px rgba(36, 56, 130, 0.08);
-}
-.empty-state-icon svg { width: 22px; height: 22px; }
 .empty-state-title {
   margin: 0;
   color: var(--label-primary, #162033);
@@ -85,11 +111,19 @@
 }
 .empty-state-action { margin-top: 8px; }
 
-@media (forced-colors: active), (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .ant-alert, .form-summary, .auth-notice-error { backdrop-filter: none; background: var(--glass-solid); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ant-alert, .form-summary, .auth-notice-error {
+    backdrop-filter: none;
+    background: var(--glass-solid);
+    border-color: var(--banner);
+  }
 }
 @media (forced-colors: active) {
-  .ant-alert, .form-summary, .auth-notice-error { border: 1px solid CanvasText; border-inline-start-width: 3px; }
+  .ant-alert, .form-summary, .auth-notice-error {
+    backdrop-filter: none;
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
 }
 
 /* A control that cannot run is aria-disabled, stays focusable and is explained by text beside it. */

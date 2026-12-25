@@ -79,9 +79,15 @@ export function AppShell() {
   }, [])
   const lastPage = useRef(pageKey)
   useLayoutEffect(() => {
-    if (lastPage.current === pageKey) return
+    const previous = lastPage.current
+    if (previous === pageKey) return
     lastPage.current = pageKey
-    const animation = revealSection(page.current)
+    const direction = previous === '/projects' && pageKey.startsWith('project:')
+      ? 'forward'
+      : previous.startsWith('project:') && pageKey === '/projects'
+        ? 'backward'
+        : 'peer'
+    const animation = revealSection(page.current, direction)
     return () => animation?.cancel()
   }, [pageKey])
   useLayoutEffect(() => {
@@ -244,14 +250,14 @@ export function AppShell() {
             <nav className="toolbar-crumb" aria-label={t('workspace.breadcrumb')}>
               <span>STLA-TDM</span>
               <span aria-hidden="true">/</span>
-              <span key={pageKey} className="crumb-destination" tabIndex={project ? 0 : undefined}>{project?.name ?? t(pathname === '/team' ? 'nav.team' : pathname === '/board' ? 'nav.board' : pathname === '/reports' ? 'nav.reports' : pathname === '/recycle-bin' ? 'nav.recycleBin' : 'nav.overview')}</span>
+              <span key={pageKey} className="crumb-destination" tabIndex={project ? 0 : undefined}>{project?.name ?? t(pathname === '/projects' ? 'nav.projects' : pathname === '/team' ? 'nav.team' : pathname === '/board' ? 'nav.board' : pathname === '/reports' ? 'nav.reports' : pathname === '/recycle-bin' ? 'nav.recycleBin' : 'nav.overview')}</span>
             </nav>
             <div className="header-right">
               <ToolbarDate />
               <LanguageToggle />
             </div>
           </header>
-          <main>
+          <main data-glisse-backdrop="">
             <div className="page">
               {signOutError && <Alert type="error" role="alert" title={t(signOutError)} closable onClose={() => setSignOutError(undefined)} />}
               {workspace.status === 'ready' && ['disconnected', 'readOnly'].includes(workspace.workspace.state) && (

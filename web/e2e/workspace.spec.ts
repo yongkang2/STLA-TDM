@@ -45,7 +45,7 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     if (width === 1440) {
       await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'blur(18px) saturate(1.55)')
       for (const selector of ['.calendar-card']) {
-        await expect(page.locator(selector).first()).toHaveCSS('backdrop-filter', 'blur(12px) saturate(1.35)')
+        await expect(page.locator(selector).first()).toHaveCSS('backdrop-filter', 'none')
       }
       await expect(page.locator('.account-avatar')).toHaveCSS('background-color', 'rgb(218, 230, 245)')
       await expect(page.locator('.account-avatar')).toHaveCSS('border-top-left-radius', '50%')
@@ -126,7 +126,7 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     await checkProject(page)
     await capture(page, testInfo.outputPath('records-' + width + '.png'))
     if (width === 1440) {
-      await expect(page.locator('.ledger-panel').first()).toHaveCSS('backdrop-filter', 'blur(12px) saturate(1.35)')
+      await expect(page.locator('.ledger-panel').first()).toHaveCSS('backdrop-filter', 'none')
       for (const selector of ['.ledger-panel .ant-table', '.ant-input']) {
         await expect(page.locator(selector).first()).toHaveCSS('backdrop-filter', 'none')
       }
@@ -285,8 +285,6 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await page.getByRole('combobox', { name: 'Project' }).click()
   await page.getByTitle('Aero pilot', { exact: true }).click()
   await expect(activity.getByRole('link')).toHaveCount(1)
-  const cards = page.getByRole('region', { name: 'Projects', exact: true })
-  await expect(cards.getByRole('link')).toHaveCount(1)
   await activity.getByRole('link', { name: /Overview instructions/ }).click()
   await expect(page).toHaveURL(base + '/resources/' + second.id + '/' + docs.id)
   await expect(page.getByRole('rowheader', { name: fileName })).toBeVisible()
@@ -295,6 +293,8 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await expect(activity.getByText('No changes on this day')).toBeVisible()
   await page.getByRole('button', { name: 'Today', exact: true }).click()
   await expect(activity.getByRole('link', { name: /Overview instructions/ })).toBeVisible()
+  await page.goto('/projects')
+  const cards = page.getByRole('region', { name: 'Projects', exact: true })
   await cards.getByRole('link', { name: /^Aero pilot/ }).click()
   await expect(page).toHaveURL(base + '/experiments/' + second.id)
 
@@ -317,14 +317,13 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await expect(projects).toHaveAttribute('aria-expanded', 'true')
   await expect(sidebar.locator('.project-group-head')).toHaveAttribute('data-nav-active', 'true')
   const collapseSample = await projects.evaluate(async (button) => {
-    const projectGroup = button as HTMLButtonElement
     const arrow = button.querySelector('.project-chevron')!
     const angle = () => {
       const matrix = new DOMMatrixReadOnly(getComputedStyle(arrow).transform)
       return Math.atan2(matrix.b, matrix.a) * 180 / Math.PI
     }
     const start = angle()
-    projectGroup.click()
+    arrow.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
     angle() // Flush styles so Chromium creates the transition before it is sampled.
     const transition = arrow.getAnimations().find((animation) => animation instanceof CSSTransition && animation.transitionProperty === 'transform')!

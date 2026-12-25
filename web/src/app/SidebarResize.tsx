@@ -11,7 +11,7 @@ export function SidebarResize({ width, onResize, onDrag }: {
   onDrag: (dragging: boolean) => void
 }) {
   const { t } = useI18n()
-  const drag = useRef<{ x: number; width: number; latest: number; workspace: HTMLElement | null }>(null)
+  const drag = useRef<{ left: number; grabOffset: number; startWidth: number; latest: number; workspace: HTMLElement | null }>(null)
   const raf = useRef(0)
   const spring = useRef<Spring1D | null>(null)
   const clamp = (value: number) => Math.min(sidebarMax, Math.max(sidebarMin, Math.round(value)))
@@ -32,7 +32,12 @@ export function SidebarResize({ width, onResize, onDrag }: {
     event.currentTarget.focus()
     event.currentTarget.setPointerCapture(event.pointerId)
     const workspace = event.currentTarget.closest<HTMLElement>('.prototype-workspace')
-    drag.current = { x: event.clientX, width, latest: width, workspace }
+    const sidebar = workspace?.querySelector<HTMLElement>('#sidebar')
+    const rect = sidebar?.getBoundingClientRect()
+    const liveWidth = rect && rect.width > 0 ? rect.width : width
+    const left = rect ? rect.left : event.clientX - liveWidth
+    const grabOffset = rect ? event.clientX - rect.right : 0
+    drag.current = { left, grabOffset, startWidth: width, latest: liveWidth, workspace }
     onDrag(true)
   }
 
@@ -44,7 +49,7 @@ export function SidebarResize({ width, onResize, onDrag }: {
       cancelAnimationFrame(raf.current)
       raf.current = 0
     }
-    const target = cancelled ? active.width : clamp(active.latest)
+    const target = cancelled ? active.startWidth : clamp(active.latest)
     onDrag(false)
     if (!cancelled && active.workspace && Math.abs(active.latest - target) > 0.5) {
       spring.current?.stop()
@@ -77,7 +82,7 @@ export function SidebarResize({ width, onResize, onDrag }: {
       onPointerMove={(event) => {
         const active = drag.current
         if (!active || !event.currentTarget.hasPointerCapture(event.pointerId)) return
-        const raw = active.width + event.clientX - active.x
+        const raw = event.clientX - active.left - active.grabOffset
         // FL-002: Direct rAF CSS-var update (zero per-move React re-renders) + Apple 0.55 boundary rubber-banding.
         active.latest = raw < sidebarMin
           ? sidebarMin - rubberband(sidebarMin - raw, 90, 0.55)

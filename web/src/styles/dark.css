@@ -32,6 +32,7 @@ html[data-theme="dark"] .prototype-workspace {
   --panel-border: rgba(255, 255, 255, 0.085);
   --panel-bg: #1e1e21;
   --pane-bg: #161618;
+  --glass-solid: #1e1f24;
   color: var(--text);
 }
 
@@ -111,6 +112,7 @@ html[data-theme="dark"] .workspace-navigation [data-has-current='true'] > .proje
   color: #ffffff;
 }
 html[data-theme="dark"] .workspace-navigation .nav-item[aria-current='page'] > svg,
+html[data-theme="dark"] .workspace-navigation .project-group-toggle[aria-current='page'] > svg:first-child,
 html[data-theme="dark"] .workspace-navigation [data-has-current='true'] > .project-group-toggle > svg:first-child {
   color: var(--brand);
 }
@@ -130,14 +132,19 @@ html[data-theme="dark"] .account-summary .account-avatar {
   color: #f5f5f7;
 }
 
-/* Secondary, utility & quiet danger buttons (override --action-* vars from controls.css) */
-html[data-theme="dark"] :is([data-action="secondary"], .ant-btn-default) {
+/* Secondary, utility & quiet danger buttons (override --action-* / --lg-* vars from controls.css) */
+html[data-theme="dark"] .lg-button[data-action="secondary"] {
+  --lg-glass: rgba(255, 255, 255, 0.11);
+  --lg-rim-shine: 0.24;
+  --lg-foreground: #f5f5f7;
+}
+html[data-theme="dark"] :is([data-action="secondary"]:not(.lg-button), .ant-btn-default) {
   --action-bg: rgba(255, 255, 255, 0.09);
   --action-fg: #f5f5f7;
   --action-hover: rgba(255, 255, 255, 0.15);
   --action-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 0.75px rgba(255, 255, 255, 0.16), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
 }
-html[data-theme="dark"] :is([data-action="secondary"], .ant-btn-default):not(:disabled, [aria-disabled="true"]):active {
+html[data-theme="dark"] :is([data-action="secondary"]:not(.lg-button), .ant-btn-default):not(:disabled, [aria-disabled="true"]):active {
   background-color: rgba(255, 255, 255, 0.20);
 }
 html[data-theme="dark"] [data-action="utility"]:not(.workspace-language) {
@@ -176,8 +183,8 @@ html[data-theme="dark"] .column-resizer:hover::after {
 
 /* Segmented controls (Test records / Project files, Settings Appearance, etc.) */
 html[data-theme="dark"] .lg-segmented {
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.36), inset 0 0 0 0.75px rgba(255, 255, 255, 0.10);
+  --lg-glass: rgba(255, 255, 255, 0.09);
+  --lg-rim-shine: 0.22;
 }
 html[data-theme="dark"] .lg-segmented .lg-tab,
 html[data-theme="dark"] .lg-segmented .lg-tab-copy {
@@ -350,10 +357,22 @@ html[data-theme="dark"] .search-recent button {
 html[data-theme="dark"] .project-search input.ant-input::placeholder {
   color: var(--muted);
 }
+html[data-theme="dark"] .project-search .search-clear {
+  color: var(--muted);
+}
 html[data-theme="dark"] .project-search .search-kbd {
   border-color: rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.08);
   color: #a1a1aa;
+}
+html[data-theme="dark"] .search-recent {
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+html[data-theme="dark"] .search-results mark,
+html[data-theme="dark"] .upload-name mark {
+  background: rgba(88, 130, 232, 0.36);
+  color: #ffffff;
 }
 
 /* Project files tree, upload drop zone & planned feature cards */
@@ -406,8 +425,55 @@ html[data-theme="dark"] .inline-tip {
   border-color: rgba(255, 255, 255, 0.12);
   color: var(--text);
 }
+html[data-theme="dark"] .local-activity > button:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+html[data-theme="dark"] .local-activity > button:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+html[data-theme="dark"] .check-mode .maintenance-glass-segments {
+  --lg-segment-label: var(--text);
+  --lg-foreground: var(--text);
+}
 
 /* Team setup & roster */
+html[data-theme="dark"] .team-entry-shell {
+  --muted: var(--label-secondary, #a1a1aa);
+  color: var(--text);
+}
+html[data-theme="dark"] .team-entry-brand {
+  --brand: #5882e8;
+  border-inline-end-color: rgba(255, 255, 255, 0.10);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.04), rgba(52, 97, 200, 0.14));
+  color: var(--text);
+}
+html[data-theme="dark"] .team-entry-form {
+  background: var(--material-card);
+  color: var(--text);
+}
+html[data-theme="dark"] .team-entry-notice {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+}
+html[data-theme="dark"] .team-entry-link {
+  color: #8bb0ff;
+}
+html[data-theme="dark"] .team-entry-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+html[data-theme="dark"] .team-path-form input {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: var(--text);
+}
+html[data-theme="dark"] .team-path-form input[aria-invalid='true'] {
+  background: rgba(255, 105, 97, 0.10);
+  border-color: var(--danger);
+}
+html[data-theme="dark"] .team-path-form input:focus-visible,
+html[data-theme="dark"] .team-entry-shell :is(button, a):focus-visible {
+  outline-color: var(--focus);
+}
 html[data-theme="dark"] .team-page {
   --muted: var(--label-secondary, #a1a1aa);
 }
@@ -472,6 +538,90 @@ html[data-theme="dark"] .skeleton-bars > * {
   background: rgba(255, 255, 255, 0.10);
 }
 
+/* Login, registration & startup screens */
+html[data-theme="dark"] .auth-shell {
+  color-scheme: dark;
+  --text: #f2f2f7;
+  --muted: #a1a1aa;
+  --link: #82a8ff;
+  --border: rgba(255, 255, 255, 0.16);
+  --focus: #5882e8;
+  --danger: #ff6961;
+  --brand: #5882e8;
+  color: var(--text);
+}
+html[data-theme="dark"] .auth-language {
+  background: rgba(30, 32, 40, 0.64);
+  box-shadow: var(--material-edge), 0 6px 18px -4px rgba(0, 0, 0, 0.45);
+}
+html[data-theme="dark"] .auth-language button.workspace-language {
+  color: rgba(242, 242, 247, 0.88);
+}
+html[data-theme="dark"] .auth-language button.workspace-language:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.10);
+}
+html[data-theme="dark"] :is([data-action="inline"], [data-action="icon"], [data-action="direction"], .workspace-language):not(:disabled):active {
+  color: #ffffff;
+}
+html[data-theme="dark"] .auth-form input:not([type=checkbox], [aria-invalid='true']) {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+html[data-theme="dark"] .auth-form input:not([type=checkbox], [aria-invalid='true']):hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+html[data-theme="dark"] .auth-form input:not([type=checkbox], [aria-invalid='true']):focus,
+html[data-theme="dark"] .auth-form input:not([type=checkbox], [aria-invalid='true']):focus-visible {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: var(--focus);
+  box-shadow: var(--field-focus);
+}
+html[data-theme="dark"] .auth-form input:not([type=checkbox])[aria-invalid='true'] {
+  color: var(--text);
+  background: rgba(255, 105, 97, 0.10);
+  border-color: var(--danger);
+}
+html[data-theme="dark"] .auth-form input:not([type=checkbox])[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 3px rgba(255, 105, 97, 0.28);
+}
+html[data-theme="dark"] .login-field input:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  box-shadow: 0 0 0 100px #252730 inset;
+}
+html[data-theme="dark"] .auth-remember input {
+  accent-color: var(--action-fill);
+}
+html[data-theme="dark"] :is(.ant-alert, .form-summary, .auth-notice-error) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 8px rgba(0, 0, 0, 0.18);
+  color: var(--label-primary, #f2f2f7);
+}
+html[data-theme="dark"] :is(.ant-alert.ant-alert-error, .form-summary, .auth-notice-error) {
+  --banner-bg: rgba(255, 105, 97, 0.14);
+  --banner-border: rgba(255, 105, 97, 0.30);
+}
+html[data-theme="dark"] .ant-alert.ant-alert-warning {
+  --banner-bg: rgba(255, 214, 10, 0.13);
+  --banner-border: rgba(255, 214, 10, 0.28);
+}
+html[data-theme="dark"] .ant-alert.ant-alert-success {
+  --banner-bg: rgba(48, 209, 88, 0.13);
+  --banner-border: rgba(48, 209, 88, 0.28);
+}
+html[data-theme="dark"] .ant-alert.ant-alert-info {
+  --banner-bg: rgba(88, 130, 232, 0.15);
+  --banner-border: rgba(88, 130, 232, 0.32);
+}
+html[data-theme="dark"] .startup-screen {
+  --brand: #5882e8;
+  --muted: #a1a1aa;
+  color: var(--text);
+}
+
 .record-drawer .layer-form textarea { line-height: 1.6; }
 .record-editor .ant-form-item-control { scroll-margin-block: 16px 80px; }
 .record-drawer .record-section .status-details { align-items: baseline; row-gap: 14px; }
@@ -508,6 +658,22 @@ html[data-theme="dark"] .skeleton-bars > * {
 .missing-page .return-overview { color: var(--brand); font-weight: 600; text-decoration: none; }
 .missing-page .return-overview:hover { color: #145aac; }
 .recovery :is(code, dd, .setup-intro) { overflow-wrap: anywhere; user-select: text; }
+.recovery-diagnostic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--divider);
+  background: var(--pane-bg);
+}
+.recovery-diagnostic code {
+  font-size: var(--type-footnote, 0.8125rem);
+  line-height: 1.5;
+  flex: 1 1 220px;
+}
 .recovery-details summary { padding-block: 4px; }
 .recovery-details[open] summary { margin-bottom: 12px; }
 @media (prefers-reduced-motion: no-preference) {

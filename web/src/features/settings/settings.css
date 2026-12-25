@@ -30,7 +30,7 @@ html .account-row button.account-gear[data-action]:active { color: var(--action-
   box-shadow: none;
   opacity: 0;
   pointer-events: none;
-  will-change: transform, width, height;
+  will-change: transform;
 }
 .settings-pane-tab { position: relative; z-index: 1; display: flex; gap: 9px; align-items: center; text-align: start; white-space: nowrap; padding: 8px 14px; border: 0; border-radius: 999px; background: transparent; color: #465773; font: inherit; cursor: pointer; transition: color 120ms ease; }
 .settings-pane-tab:hover:not([aria-selected="true"]) { background: transparent; color: var(--action-fill); }
@@ -42,7 +42,6 @@ html .account-row button.account-gear[data-action]:active { color: var(--action-
 .settings-panel :is(.status-details, .tip-list, .setting-row) {
   padding: 16px;
   background: var(--material-card);
-  backdrop-filter: blur(10px) saturate(130%);
   box-shadow: var(--material-card-shadow);
   border-radius: 16px;
 }
@@ -95,7 +94,6 @@ html .catalog-sidebar .inline-tip [data-action] { align-self: flex-end; --action
 .account-summary, .maintenance-card {
   border-radius: 16px;
   background: var(--material-card);
-  backdrop-filter: blur(10px) saturate(130%);
   box-shadow: var(--material-card-shadow);
   padding: 16px;
 }
@@ -144,4 +142,12 @@ html .catalog-sidebar .inline-tip [data-action] { align-self: flex-end; --action
 .check-mode button { font-family: inherit; }
 @media (min-width: 681px) {
   .settings-dialog .settings-layout { height: min(500px, 66dvh); min-height: 0; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .settings-panel :is(.status-details, .tip-list, .setting-row),
+  .account-summary,
+  .maintenance-card {
+    background: var(--glass-solid);
+    border: 1px solid var(--border);
+  }
 }

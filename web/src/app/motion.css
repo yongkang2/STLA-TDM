@@ -10,7 +10,7 @@
 .row-ghost { position: absolute; left: 0; pointer-events: none; margin: 0; }
 
 /* VD-024 & FL-014 C Apple HIG glass capsule toast with status indicator and hover-pause support */
-.toast-region { position: fixed; top: 16px; right: 16px; z-index: 2000; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.toast-region { position: fixed; top: 68px; right: 16px; z-index: 2000; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
 .toast {
   display: inline-flex; align-items: center; gap: 9px;
   margin: 0; padding: 10px 16px; max-width: 380px; pointer-events: auto;
@@ -73,6 +73,10 @@ html .ant-slide-up-leave.ant-slide-up-leave-active, html .ant-slide-down-leave.a
 }
 html .ant-slide-up-enter, html .ant-slide-up-appear, html .ant-slide-up-leave { transform-origin: top; }
 html .ant-slide-down-enter, html .ant-slide-down-appear, html .ant-slide-down-leave { transform-origin: bottom; }
+html .ant-dropdown-placement-bottomLeft { transform-origin: top left; }
+html .ant-dropdown-placement-bottomRight { transform-origin: top right; }
+html .ant-dropdown-placement-topLeft { transform-origin: bottom left; }
+html .ant-dropdown-placement-topRight { transform-origin: bottom right; }
 @keyframes menu-in { from { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.975); } to { opacity: 1; transform: none; } }
 @keyframes menu-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.985); } }
 .project-flyout:popover-open { animation-duration: 150ms; }

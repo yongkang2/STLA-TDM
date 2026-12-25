@@ -7,6 +7,7 @@ import { AuthProvider } from '../features/account/AuthProvider.tsx'
 import { LoginPage } from '../features/account/LoginPage.tsx'
 import { RequireAuth } from '../features/account/RequireAuth.tsx'
 import { CatalogProvider } from '../features/catalog/CatalogProvider.tsx'
+import { ProjectsPage } from '../features/catalog/ProjectsPage.tsx'
 import { SyncProvider } from '../features/sync/SyncProvider.tsx'
 import { RequireTeam } from '../features/team/RequireTeam.tsx'
 import { TeamProvider } from '../features/team/TeamProvider.tsx'
@@ -78,6 +79,14 @@ export function App() {
             element={
               <RequireTeam admin>
                 <TeamPage />
+              </RequireTeam>
+            }
+          />
+          <Route
+            path="projects"
+            element={
+              <RequireTeam>
+                <ProjectsPage />
               </RequireTeam>
             }
           />

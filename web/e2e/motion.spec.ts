@@ -79,12 +79,14 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   await expect(page).toHaveURL(/\/overview$/)
   await expect(page.getByRole('link', { name: 'Motion check', exact: true })).toBeVisible()
 
+  await page.goto('/projects')
   const projectCard = page.locator('.project-card').filter({ hasText: 'Motion check' })
   await projectCard.hover()
-  await expect(projectCard).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -2)')
+  await expect(projectCard).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -1)')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(projectCard).toHaveCSS('transform', 'none')
   await live(page)
+  await page.goto('/overview')
   await page.locator('.calendar-title').hover()
 
   const overviewIcon = page.locator('.sidebar .nav-item[aria-current="page"] > svg')

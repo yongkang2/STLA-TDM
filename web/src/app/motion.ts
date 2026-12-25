@@ -5,9 +5,39 @@ export function reducedMotion(): boolean {
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-// Smooth desktop page settle: subtle vertical lift + crisp fade, GPU-composited and immediately interactive.
-export function revealSection(target: Element | null) {
-  if (!target || reducedMotion() || !target.animate) return
+export type PageTransitionDirection = 'peer' | 'forward' | 'backward'
+
+// Smooth desktop page settle: directional push/pop for hierarchy depth, vertical settle for peer routes,
+// and gentle opacity cross-fade under prefers-reduced-motion. Always interruptible.
+export function revealSection(target: Element | null, direction: PageTransitionDirection = 'peer') {
+  if (!target || !target.animate) return
+  if (typeof target.getAnimations === 'function') {
+    for (const running of target.getAnimations()) running.cancel()
+  }
+  if (reducedMotion()) {
+    return target.animate(
+      [{ opacity: 0.65 }, { opacity: 1 }],
+      { duration: 150, easing: 'ease-out' },
+    )
+  }
+  if (direction === 'forward') {
+    return target.animate(
+      [
+        { opacity: 0, transform: 'translate3d(18px, 0, 0) scale(0.992)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+      ],
+      { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
+  }
+  if (direction === 'backward') {
+    return target.animate(
+      [
+        { opacity: 0, transform: 'translate3d(-18px, 0, 0) scale(0.992)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+      ],
+      { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
+  }
   return target.animate(
     [
       { opacity: 0.35, transform: 'translate3d(0, 7px, 0)' },

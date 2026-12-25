@@ -26,12 +26,12 @@ test('data entry: validates on blur, never disables submit, summarizes and focus
   const summary = page.locator('.form-summary')
   await expect(summary).toHaveText('2 items need changes: Username, Password.')
 
-  // VD-061: the banner is level-2 glass with a 3 px semantic bar and body-color text.
+  // VD-061: the banner is a tinted-glass callout with a uniform 1 px semantic hairline border and body-color text.
   const banner = await summary.evaluate((element) => {
     const style = getComputedStyle(element)
-    return [style.borderInlineStartWidth, style.borderInlineStartColor, style.color, style.backdropFilter !== 'none']
+    return [style.borderInlineStartWidth, style.borderTopWidth, style.color, style.backdropFilter !== 'none']
   })
-  expect(banner).toEqual(['3px', 'rgb(200, 40, 56)', 'rgb(22, 32, 51)', true])
+  expect(banner).toEqual(['1px', '1px', 'rgb(22, 32, 51)', true])
 
   // VD-060: the show-password icon uses the 1.65 line weight.
   const stroke = await page.getByRole('button', { name: 'Show password' }).locator('svg').evaluate((svg) => getComputedStyle(svg).strokeWidth)

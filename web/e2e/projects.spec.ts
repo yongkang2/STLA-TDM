@@ -44,8 +44,9 @@ test('shares project metadata and rejects edits from members and stale administr
     const [request] = await (await adminApi('GET', '/api/team/requests')).json()
     await expect(await adminApi('POST', '/api/team/requests/' + request.key + '/approve', {})).toBeOK()
 
-    await member.goto('/overview')
-    await member.getByRole('button', { name: 'New project', exact: true }).click()
+    await member.goto('/projects')
+    await member.getByRole('region', { name: 'Projects', exact: true })
+      .getByRole('button', { name: 'New project', exact: true }).click()
     const create = member.getByRole('dialog', { name: 'New project', exact: true })
     await expect(create.getByRole('radio')).toHaveCount(12)
     // VD-013: twelve distinct pure line shapes, no characters.
@@ -80,7 +81,7 @@ test('shares project metadata and rejects edits from members and stale administr
     const denied = await memberApi('PATCH', '/api/projects/' + id, { opId: operation(), name: 'Denied', baseVersion: 1 })
     expect(denied.status()).toBe(403)
 
-    await admin.goto('/overview')
+    await admin.goto('/projects')
     const cards = admin.getByRole('region', { name: 'Projects', exact: true })
     await expect(cards.getByRole('link', { name: /Glacier.*Winter calibration/ })).toBeVisible()
     await admin.getByRole('complementary').getByRole('button', { name: 'Projects', exact: true }).click({ button: 'right' })
@@ -88,7 +89,7 @@ test('shares project metadata and rejects edits from members and stale administr
     await createOnPage(admin, 'Plain project')
     await expect(admin.getByText('No project description')).toBeVisible()
     await expect(admin.locator('.project-identity [data-project-icon]')).toHaveAttribute('data-project-icon', 'folder')
-    await admin.goto('/overview')
+    await admin.goto('/projects')
     await expect(cards.getByRole('link', { name: /Plain project.*No project description/ })).toBeVisible()
     await expect(cards.getByRole('link', { name: /Glacier.*Winter calibration/ })).toHaveCount(1)
     await admin.screenshot({ path: testInfo.outputPath('projects-overview-en-1440.png'), fullPage: true })

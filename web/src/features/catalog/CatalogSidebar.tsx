@@ -232,6 +232,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
         }} />
     </div>
   ))
+  const onProjectsPage = location.pathname === '/projects'
   const tip = !readTips.includes('createProject') ? 'createProject'
     : projects.length && !readTips.includes('projectMenu') ? 'projectMenu'
     : projects.length > 1 ? 'reorder' : undefined
@@ -242,21 +243,37 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
       {recycle && <RecycleDialog target={recycle} onClose={() => setRecycle(undefined)} onChanged={() => { void refresh() }} />}
       <div className="project-group">
         <div className="project-group-head"
-          data-nav-active={focused || projects.some(project => project.id === currentProject) || undefined}
+          data-nav-active={focused || onProjectsPage || projects.some(project => project.id === currentProject) || undefined}
           data-has-current={projects.some(project => project.id === currentProject) || undefined}>
           <WidgetButton part="disclosure"
             className="project-group-toggle"
             aria-label={t('nav.projects')}
+            aria-current={onProjectsPage ? 'page' : undefined}
             aria-expanded={rail ? undefined : groupOpen}
             aria-controls={rail ? flyoutId : listId}
             popoverTarget={rail ? flyoutId : undefined}
             onContextMenu={event => contextMenu.show(event, [createAction])}
             onClick={(event) => {
               setGroupFocus(location.key)
-              if (rail) flyout.current?.style.setProperty('--flyout-top', event.currentTarget.getBoundingClientRect().top + 'px')
-              else {
-                const arrow = (event.target as Element).closest('.project-chevron')
-                setGroupOpen(!groupOpen || (!arrow && !focused && !currentProject))
+              if (rail) {
+                flyout.current?.style.setProperty('--flyout-top', event.currentTarget.getBoundingClientRect().top + 'px')
+                if (!onProjectsPage) {
+                  void navigate('/projects')
+                  onNavigate()
+                }
+                return
+              }
+              const arrow = (event.target as Element).closest('.project-chevron')
+              if (arrow) {
+                setGroupOpen(!groupOpen)
+                return
+              }
+              if (!onProjectsPage) {
+                setGroupOpen(true)
+                void navigate('/projects')
+                onNavigate()
+              } else {
+                setGroupOpen(!groupOpen)
               }
             }}
           >

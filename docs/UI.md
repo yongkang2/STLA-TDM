@@ -258,7 +258,7 @@ The [Design Decisions Register](DESIGN-DECISIONS.md) records block status and th
 
 **Feedback (chosen from the 2026-12-10 feedback preview)**
 
-- Banners (error, warning, success, info) sit next to the content they describe: level-2 glass, a 3 px left bar in the semantic color (error `#b3261e`, warning `#8a5a00`, success `#2f7d4f`, info `#243882`), a 1.65 line icon, and body-color text. Color is never the only signal.
+- Banners (error, warning, success, info) sit next to the content they describe: semantic tinted translucent glass with a uniform 1 px hairline border, a 1.65 line icon in the semantic color (error `#c82838` / `#ff6961`, warning `#9a6200` / `#ffd60a`, success `#1f7a4d` / `#30d158`, info `#243882` / `#5882e8`), and body-color text. Color is never the only signal.
 - Loading shows nothing for the first 300 ms, then a skeleton of the content; it is static under reduce motion. Centered page spinners go away.
 - A disabled action stays focusable (aria-disabled) and its reason is permanent text under it, not only a tooltip.
 - Success is confirmed only for important outcomes (restore, publish, upload complete); routine saves use the inline "saved" text. Interrupting confirmations are only for unexpected, irreversible data loss.
