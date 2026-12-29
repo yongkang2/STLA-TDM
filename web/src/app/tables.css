@@ -66,17 +66,10 @@
   top: 0;
   /* UX-004: Stay above Ant Design 6 tbody fixed-left sticky cells (z-index: 11). */
   z-index: 14;
-  /* macOS translucent sticky header with hairline separator */
-  background: var(--table-header-bg, rgba(244, 247, 252, 0.88));
-  backdrop-filter: blur(14px) saturate(150%);
+  /* Keep scrolling cell contents from showing through the sticky header. */
+  background: var(--table-header-bg, #f4f7fa);
   border-block-end: 1px solid var(--table-hairline, rgba(36, 56, 130, 0.09));
   transition: box-shadow 160ms ease-out, background-color 160ms ease-out;
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  .ant-table-wrapper.data-table .ant-table-thead > tr > th {
-    background: var(--glass-solid, #f4f7fc);
-    backdrop-filter: none;
-  }
 }
 :is(.ledger-panel, .project-files) .ant-table-thead > tr > th {
   color: var(--label-secondary, #51627c);
@@ -141,11 +134,8 @@ button.link-button.record-name { flex: 1 1 auto; min-inline-size: 0; white-space
 @media (forced-colors: active) {
   .ant-table-wrapper.data-table .ant-table-tbody > tr.row-open > :is(td, th):first-child { border-inline-start: 3px solid Highlight; }
 }
-@media (forced-colors: active), (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .ant-table-wrapper.data-table .ant-table-thead > tr > th { background: Canvas; backdrop-filter: none; }
-}
-@media (prefers-reduced-transparency: reduce) and (forced-colors: none) {
-  .ant-table-wrapper.data-table .ant-table-thead > tr > th { background: #f4f7fa; }
+@media (forced-colors: active) {
+  .ant-table-wrapper.data-table .ant-table-thead > tr > th { background: Canvas; }
 }
 
 /* A column header, a control and a content link have distinct feedback. */

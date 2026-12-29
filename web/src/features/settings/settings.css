@@ -12,9 +12,16 @@ html .account-row button.account-gear[data-action]:active { color: var(--action-
 @media (prefers-reduced-motion: no-preference) {
   html .account-row button.account-gear[data-action] { transition: color 120ms ease-out; }
 }
-.prototype-workspace[data-rail] .account-row { flex-direction: column-reverse; align-items: stretch; }
-.prototype-workspace[data-rail] .account-row > .account-trigger { flex: none; width: 100%; padding-inline: 6px; overflow: hidden; }
-.prototype-workspace[data-rail] .account-row > .account-gear { align-self: center; }
+.prototype-workspace[data-rail] .account-row { flex-direction: column-reverse; gap: 2px; }
+.prototype-workspace[data-rail] .account-row > :is(.account-trigger, .account-gear) {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+.prototype-workspace[data-rail] .account-trigger { justify-content: center; gap: 0; }
+.prototype-workspace[data-rail] .account-trigger .navigation-label { flex: 0 0 0; }
+.prototype-workspace[data-rail] button.account-gear > svg { width: 18px; height: 18px; }
 
 .settings-dialog .settings-layout { display: grid; grid-template-columns: 204px minmax(0, 1fr); gap: var(--space-lg); min-height: min(400px, 60dvh); }
 .settings-panes { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 2px; padding-inline-end: var(--space-md); border-inline-end: 1px solid #52709327; }

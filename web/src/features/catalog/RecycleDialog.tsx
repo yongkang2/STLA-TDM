@@ -8,11 +8,13 @@ import { LayerModal } from '../../app/Layers.tsx'
 import type { MessageKey } from '../../i18n/messages.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 
-export function RecycleDialog({ target, onClose, onChanged, inline = false }: {
+export function RecycleDialog({ target, onClose, afterClose, onChanged, inline = false, open = true }: {
   target: RecycleTarget
   onClose: () => void
+  afterClose?: () => void
   onChanged: (committed: boolean) => void
   inline?: boolean
+  open?: boolean
 }) {
   const { t } = useI18n()
   const [operationId] = useState(newOperationId)
@@ -21,7 +23,7 @@ export function RecycleDialog({ target, onClose, onChanged, inline = false }: {
   const headingId = useId()
 
   const commit = async () => {
-    if (busy || failure === 'error.version-conflict') return
+    if (!open || busy || failure === 'error.version-conflict') return
     setBusy(true)
     setFailure(undefined)
     try {
@@ -58,7 +60,7 @@ export function RecycleDialog({ target, onClose, onChanged, inline = false }: {
     </section>
   )
   return (
-    <LayerModal open title={title}
+    <LayerModal open={open} title={title} afterClose={afterClose}
       okText={t('recycle.move')} cancelText={t('common.cancel')} confirmLoading={busy}
       okButtonProps={{ danger: true, disabled: failure === 'error.version-conflict' }}
       cancelButtonProps={{ autoFocus: true, disabled: busy }}

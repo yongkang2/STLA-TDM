@@ -41,7 +41,7 @@
 }
 
 /* Apple HIG frosted backdrop scrim for modals & drawers */
-@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
   html .ant-modal-mask,
   html .ant-drawer-mask {
     backdrop-filter: blur(4px) saturate(115%);
@@ -142,6 +142,7 @@ html .ant-dropdown-placement-topRight { transform-origin: bottom right; }
     opacity: 0;
     animation: backdrop-settle 320ms ease-out;
   }
+  html[data-theme="dark"] .prototype-workspace::after { background: var(--material-ambient-dark); }
   .prototype-workspace > .sidebar, .prototype-workspace .topbar,
   .prototype-workspace main > .page { animation: workspace-arrive 300ms cubic-bezier(.2,.75,.25,1); }
   .auth-shell[inert] .auth-content { opacity: .8; transition: opacity 130ms ease-out; }

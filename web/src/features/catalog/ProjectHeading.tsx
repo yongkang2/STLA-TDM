@@ -19,7 +19,7 @@ export function ProjectHeading({ project }: { project: ProjectView }) {
   const { change, refresh } = useCatalog()
   const navigate = useNavigate()
   const [dialog, setDialog] = useState<NameDialogSpec | null>(null)
-  const [recycle, setRecycle] = useState<RecycleTarget>()
+  const [recycle, setRecycle] = useState<{ target: RecycleTarget; open: boolean }>()
   const canManage = state.status === 'ready' &&
     state.team.state === 'approved' && state.team.role === 'admin' && !state.team.offline
 
@@ -36,7 +36,8 @@ export function ProjectHeading({ project }: { project: ProjectView }) {
         {canManage && (
           <Dropdown trigger={['click']} menu={{ items: [
             ...(project.archived ? [] : [{ key: 'edit', icon: <MenuIcon action="edit" />, label: t('project.edit') + '…', onClick: () => setDialog(projectEditDialog(project, change)) }]),
-            { key: 'recycle', icon: <MenuIcon action="delete" />, danger: true, label: t('recycle.move') + '…', onClick: () => setRecycle({ projectId: project.id, name: project.name, version: project.version }) },
+            { key: 'recycle', icon: <MenuIcon action="delete" />, danger: true, label: t('recycle.move') + '…',
+              onClick: () => setRecycle({ open: true, target: { projectId: project.id, name: project.name, version: project.version } }) },
           ] }}>
             <Action intent="icon" className="project-actions" aria-label={t('project.actions')} aria-haspopup="menu">
               <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor">
@@ -47,10 +48,13 @@ export function ProjectHeading({ project }: { project: ProjectView }) {
         )}
       </div>
       <NameDialog spec={canManage && !project.archived ? dialog : null} onClose={() => setDialog(null)} />
-      {canManage && recycle && <RecycleDialog target={recycle} onClose={() => setRecycle(undefined)} onChanged={(committed) => {
-        if (committed) void navigate('/overview', { replace: true })
-        void refresh().catch(() => undefined)
-      }} />}
+      {canManage && recycle && <RecycleDialog open={recycle.open} target={recycle.target}
+        onClose={() => setRecycle((current) => current && { ...current, open: false })}
+        afterClose={() => setRecycle((current) => current?.open ? current : undefined)}
+        onChanged={(committed) => {
+          if (committed) void navigate('/overview', { replace: true })
+          void refresh().catch(() => undefined)
+        }} />}
     </>
   )
 }

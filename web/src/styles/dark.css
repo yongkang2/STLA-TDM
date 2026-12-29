@@ -37,6 +37,9 @@ html[data-theme="dark"] .prototype-workspace {
 }
 
 /* Topbar, breadcrumbs, dates, headings */
+html[data-theme="dark"] .prototype-workspace :is(.topbar, .sidebar) {
+  --muted: #d9deea;
+}
 html[data-theme="dark"] .toolbar-crumb,
 html[data-theme="dark"] .toolbar-crumb a,
 html[data-theme="dark"] .settings-panel h3 {
@@ -269,9 +272,6 @@ html[data-theme="dark"] .prototype-workspace .calendar-day:hover:not([aria-press
 }
 html[data-theme="dark"] .prototype-workspace .calendar-day.today:not([aria-pressed='true']) .calendar-number {
   color: #ff6b78;
-}
-html[data-theme="dark"] .record-drawer [data-moving] .ant-drawer-section {
-  background: var(--material-sheen), #2c2c32;
 }
 html[data-theme="dark"] :is(.record-tabs, .team-tabs) .lg-segmented {
   --lg-segment-label: #ffffff;
@@ -551,7 +551,7 @@ html[data-theme="dark"] .auth-shell {
   color: var(--text);
 }
 html[data-theme="dark"] .auth-language {
-  background: rgba(30, 32, 40, 0.64);
+  --auth-language-tint: rgb(30 32 40 / .64);
   box-shadow: var(--material-edge), 0 6px 18px -4px rgba(0, 0, 0, 0.45);
 }
 html[data-theme="dark"] .auth-language button.workspace-language {

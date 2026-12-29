@@ -24,6 +24,55 @@ async function createOnPage(page: Page, name: string, details?: string, icon?: s
   await dialog.getByRole('button', { name: 'Create', exact: true }).click()
 }
 
+test('project fields keep their theme on hover and focus', async ({ page }, testInfo) => {
+  const sharedPath = join(process.env.STLA_TDM_BROWSER_SHARE!, 'project-field-appearance')
+  await mkdir(sharedPath)
+  const api = service(page.request, process.env.STLA_TDM_BROWSER_URL!)
+  const username = 'project-field-owner'
+  await expect(await api('POST', '/api/account/register', { username, displayName: username, password })).toBeOK()
+  await expect(await api('POST', '/api/session/login', { username, password })).toBeOK()
+  await expect(await api('PUT', '/api/workspace', { sharedPath })).toBeOK()
+  await expect(await api('POST', '/api/team/create')).toBeOK()
+
+  for (const theme of ['dark', 'light'] as const) {
+    await page.goto('/projects')
+    await page.evaluate(appearance => localStorage.setItem('stla-tdm-appearance', JSON.stringify(appearance)), theme)
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    const projects = page.getByRole('region', { name: 'Projects', exact: true })
+    const newProject = projects.getByRole('button', { name: 'New project', exact: true })
+    await expect(newProject).toBeVisible()
+    await expect(page.locator('.topbar .material-lens')).toHaveAttribute('data-rim', '')
+    await expect(page.locator('.sidebar .material-lens')).toHaveAttribute('data-rim', '')
+    await page.screenshot({ path: testInfo.outputPath(`project-edges-${theme}.png`) })
+    await newProject.click()
+    const dialog = page.getByRole('dialog', { name: 'New project', exact: true })
+    const name = dialog.getByRole('textbox', { name: 'Name', exact: true })
+    const description = dialog.getByRole('textbox', { name: 'Project description (optional)' })
+    await name.fill('Calibration')
+    await name.press('End')
+    await name.hover()
+    await expect(name).toBeFocused()
+    await expect(name).toHaveCSS('background-color', theme === 'dark' ? 'rgb(46, 46, 51)' : 'rgba(255, 255, 255, 0.94)')
+    await expect(name).toHaveCSS('box-shadow', /0px 0px 0px 3px/)
+    await dialog.screenshot({ path: testInfo.outputPath(`project-fields-${theme}.png`) })
+    await description.hover()
+    await expect(description).toHaveCSS('background-color', theme === 'dark' ? 'rgb(46, 46, 51)' : 'rgba(255, 255, 255, 0.94)')
+    await page.keyboard.press('Tab')
+    await expect(description).toBeFocused()
+    await expect(description).toHaveCSS('box-shadow', /0px 0px 0px 3px/)
+    await name.clear()
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click()
+    await expect(name).toHaveAttribute('aria-invalid', 'true')
+    await name.hover()
+    await expect(name).toBeFocused()
+    await expect.poll(() => name.evaluate(field => {
+      const [red, green, blue] = getComputedStyle(field).borderTopColor.match(/\d+/g)!.map(Number)
+      return red - Math.max(green, blue)
+    })).toBeGreaterThan(100)
+  }
+})
+
 test('shares project metadata and rejects edits from members and stale administrators', async ({ page: admin, browser }, testInfo) => {
   const base = process.env.STLA_TDM_BROWSER_URL!
   const peerBase = process.env.STLA_TDM_BROWSER_PEER_URL!

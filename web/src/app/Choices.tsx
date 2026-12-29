@@ -57,6 +57,7 @@ export function ViewChoice({ label, items, value, onChange, scope = 'project' }:
   })
   return glass ? (
     <SegmentedControl className={scope + '-glass-segments'} data-theme={theme} aria-label={label}
+      data-glisse-refraction={scope === 'project' ? 'off' : undefined}
       value={selected} items={items} onValueChange={choose} />
   ) : (
     <Segmented className={scope + '-segments'} data-files={value === 'resources' || undefined}

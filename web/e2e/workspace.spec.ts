@@ -1,8 +1,22 @@
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 
 const operation = () => randomUUID().replaceAll('-', '')
+
+async function expectCenteredSelection(picker: Locator) {
+  await expect(picker).toBeVisible()
+  await expect.poll(() => picker.evaluate((track) => {
+    const options = [...track.querySelectorAll('[role="radio"]')]
+    const index = options.findIndex((option) => option.getAttribute('aria-checked') === 'true')
+    const selected = options[index]!.getBoundingClientRect()
+    const thumb = track.querySelector('.lg-segmented-thumb')!.getBoundingClientRect()
+    const lensLabel = track.querySelectorAll('.lg-tab-lensed .lg-tab-copy')[index]!.getBoundingClientRect()
+    const gaps = [thumb.left - selected.left, selected.right - thumb.right,
+      thumb.top - selected.top, selected.bottom - thumb.bottom]
+    return [...gaps, selected.x - lensLabel.x, selected.y - lensLabel.y].map(Math.round)
+  })).toEqual([2, 2, 2, 2, 0, 0])
+}
 
 test('one workspace survives legacy links and interrupted uploads at desktop and narrow widths', async ({ page, request }, testInfo) => {
   const base = process.env.STLA_TDM_BROWSER_URL!
@@ -38,12 +52,14 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     await expect(page.locator('.topbar')).toHaveCSS('min-height', '51px')
     await expect(page.locator('.topbar')).toHaveCSS('border-top-left-radius', '22px')
     const lens = page.locator('.topbar .material-lens')
-    await expect(lens).toHaveAttribute('data-glisse-refraction', 'off')
-    await expect(lens).toHaveCSS('backdrop-filter', 'blur(6px) brightness(1) saturate(1.55)')
+    await expect(page.locator('.topbar > .lg-glass')).toHaveCount(1)
+    await expect(lens).toHaveCSS('backdrop-filter', 'blur(10px) brightness(1) saturate(1.55)')
     await expect(lens).toHaveCSS('pointer-events', 'none')
     await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', 'none')
     if (width === 1440) {
-      await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'blur(18px) saturate(1.55)')
+      await expect(page.locator('.sidebar .material-lens')).toHaveCSS('backdrop-filter', 'blur(8px) brightness(1) saturate(1.55)')
+      await expect(page.locator('.workspace-ambient-sidebar')).toHaveCSS('filter', /url\("#glisse-lens-/)
+      await expect(page.locator('main')).toHaveCSS('filter', 'none')
       for (const selector of ['.calendar-card']) {
         await expect(page.locator(selector).first()).toHaveCSS('backdrop-filter', 'none')
       }
@@ -51,7 +67,14 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
       await expect(page.locator('.account-avatar')).toHaveCSS('border-top-left-radius', '50%')
       await page.emulateMedia({ contrast: 'more' })
       await expect(lens).toHaveCount(0)
+      await expect(page.locator('.sidebar .material-lens')).toHaveCount(0)
       await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'none')
+      await page.getByRole('combobox', { name: 'Project' }).click()
+      const choices = page.locator('.ant-select-dropdown:visible')
+      await expect(choices).toHaveCSS('backdrop-filter', 'none')
+      await expect(choices).toHaveCSS('background-color', 'rgb(238, 243, 248)')
+      await page.keyboard.press('Escape')
+      await expect(choices).toBeHidden()
       await page.emulateMedia({ contrast: 'no-preference', forcedColors: 'active' })
       await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'none')
       await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', 'none')
@@ -64,7 +87,7 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
       await expect(lens).toHaveCount(0)
       await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'no-preference' }] })
       await expect(lens).toHaveCount(1)
-      await expect(page.locator('.sidebar')).toHaveCSS('backdrop-filter', 'blur(18px) saturate(1.55)')
+      await expect(page.locator('.sidebar .material-lens')).toHaveCSS('backdrop-filter', 'blur(8px) brightness(1) saturate(1.55)')
       const strokes = await page.locator('svg[stroke="currentColor"]').evaluateAll((icons) => [...new Set(icons.map((icon) => icon.getAttribute('stroke-width')))])
       expect(strokes).toEqual(['1.65'])
       const glassText = await page.locator('.sidebar, .topbar').evaluateAll((roots) => [...new Set(roots.flatMap((root) =>
@@ -119,6 +142,130 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   expect(incomplete.status()).toBe(409)
   expect((await incomplete.json()).code).toBe('upload-incomplete')
 
+  await page.setViewportSize({ width: 1440, height: 440 })
+  const toolbar = page.locator('.topbar')
+  const toolbarLens = toolbar.locator('.material-lens')
+  const sidebarSurface = page.locator('.sidebar .material-lens')
+  const ambient = page.locator('.workspace-ambient:not(.workspace-ambient-sidebar) > .workspace-ambient-dark')
+  for (const [theme, toolbarTint, sidebarTint] of [
+    ['Dark', 'rgba(28, 28, 30, 0.56)', 'rgba(28, 28, 30, 0.52)'],
+    ['Light', 'rgba(247, 250, 255, 0.46)', 'rgba(245, 248, 255, 0.34)'],
+  ] as const) {
+    await page.goto('/experiments/' + project.id)
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByRole('tab', { name: 'This computer' }).click()
+    const appearance = page.getByRole('radiogroup', { name: 'Appearance' })
+    await expectCenteredSelection(appearance)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const midFade = await appearance.getByRole('radio', { name: theme, exact: true }).evaluate((button: HTMLButtonElement) => {
+      const workspace = document.querySelector('.prototype-workspace')!
+      const backdrop = workspace.querySelector('.workspace-ambient-dark')!
+      const signal = AbortSignal.timeout(2000)
+      return new Promise<number>((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('The workspace background did not transition')), { once: true })
+        workspace.addEventListener('transitionrun', (event: Event) => {
+          if ((event as TransitionEvent).propertyName !== '--workspace-darkness') return
+          const transition = workspace.getAnimations().find((animation) =>
+            animation instanceof CSSTransition && animation.transitionProperty === '--workspace-darkness')!
+          transition.currentTime = 110
+          resolve(Number(getComputedStyle(backdrop).opacity))
+        }, { signal })
+        button.click()
+      })
+    })
+    expect(midFade).toBeGreaterThan(0)
+    expect(midFade).toBeLessThan(1)
+    await expect(ambient).toHaveCSS('opacity', theme === 'Dark' ? '1' : '0')
+    await expectCenteredSelection(appearance)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    if (theme === 'Light') {
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await appearance.getByRole('radio', { name: 'System', exact: true }).click()
+      await expect(ambient).toHaveCSS('opacity', '1')
+      await expect(page.locator('.prototype-workspace')).toHaveCSS('transition-duration', '0s')
+      await appearance.getByRole('radio', { name: 'Light', exact: true }).click()
+      await expect(ambient).toHaveCSS('opacity', '0')
+      await page.emulateMedia({ colorScheme: null })
+    }
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(toolbarLens).toHaveCSS('background-color', toolbarTint)
+    await expect(sidebarSurface).toHaveCSS('background-color', sidebarTint)
+    const header = page.locator('.ledger-panel .ant-table-thead th').first()
+    await expect(header).toHaveCSS('backdrop-filter', 'none')
+    await expect(header).toHaveCSS('background-color', theme === 'Dark' ? 'rgb(38, 38, 42)' : 'rgb(244, 247, 250)')
+    await expect(page.locator('.ledger-commands')).toHaveCSS('backdrop-filter', 'none')
+    await page.evaluate(() => window.scrollTo(0, 100))
+    await expect(toolbar).toHaveAttribute('data-scrolled', '')
+    await expect(toolbarLens).toHaveCSS('background-color', toolbarTint)
+    const recordButton = page.getByRole('button', { name: 'Cold start', exact: true })
+    const scrollBefore = await page.evaluate(() => window.scrollY)
+    await capture(page, testInfo.outputPath(`glass-${theme.toLowerCase()}-before.png`), false)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await recordButton.click()
+    const details = page.getByRole('dialog', { name: /Cold start/ })
+    await expect(details).toBeVisible()
+    const sections = details.locator('.record-segments')
+    await sections.getByRole('radio').nth(1).click()
+    await expectCenteredSelection(sections)
+    await expect(page.locator('.record-drawer [data-moving]')).toHaveCount(0)
+    const handoff = await details.getByRole('button', { name: /close/i }).evaluate((closeButton: HTMLButtonElement) => {
+      const mask = closeButton.closest('.record-drawer')!.querySelector<HTMLElement>('.ant-drawer-mask')!
+      const chrome = document.querySelectorAll('.topbar .material-lens, .sidebar .material-lens')
+      const filters = () => Array.from(chrome, (surface) => {
+        const style = getComputedStyle(surface)
+        return style.backdropFilter + ' ' + style.visibility
+      }).join(' / ')
+      const before = filters()
+      const samples = new Set<string>()
+      let frame = 0
+      const sample = () => {
+        samples.add(filters())
+        frame = requestAnimationFrame(sample)
+      }
+      const animate = mask.animate.bind(mask)
+      return new Promise<{ exitOpacity: number[]; before: string; sampled: string[] }>((resolve) => {
+        mask.animate = (...args) => {
+          samples.add(filters())
+          const fade = animate(...args)
+          const cancel = fade.cancel.bind(fade)
+          fade.cancel = () => {
+            // Read both sides of the handoff before the drawer unmounts.
+            const opacity = Number(getComputedStyle(mask).opacity)
+            cancel()
+            cancelAnimationFrame(frame)
+            resolve({ exitOpacity: [opacity, Number(getComputedStyle(mask).opacity)], before, sampled: [...samples] })
+          }
+          return fade
+        }
+        frame = requestAnimationFrame(sample)
+        closeButton.click()
+      })
+    })
+    expect(handoff.exitOpacity).toEqual([0, 0])
+    expect(handoff.before).not.toContain('none')
+    expect(handoff.sampled).toEqual([handoff.before])
+    await expect(details).toBeHidden()
+    await expect(recordButton).toBeFocused()
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore)
+    await expect(toolbarLens).toHaveCSS('background-color', toolbarTint)
+    await capture(page, testInfo.outputPath(`glass-${theme.toLowerCase()}-after.png`), false)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.emulateMedia({ contrast: 'more' })
+    await page.getByRole('button', { name: 'Filter by Vehicle identifier' }).click()
+    const popover = page.locator('.ant-popover:visible .ant-popover-container')
+    await expect(popover).toHaveCSS('backdrop-filter', 'none')
+    await page.keyboard.press('Escape')
+    await expect(popover).toBeHidden()
+    await page.getByRole('button', { name: 'New record', exact: true }).click()
+    await expect(page.locator('.record-drawer .ant-drawer-mask')).toHaveCSS('backdrop-filter', 'none')
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }))
+      .toHaveCSS('background-color', theme === 'Dark' ? 'rgb(30, 30, 33)' : 'rgb(255, 255, 255)')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await page.emulateMedia({ contrast: 'no-preference' })
+  }
+
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
     await page.goto('/experiments/' + project.id)
@@ -149,23 +296,30 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
     const newRecord = page.getByRole('button', { name: 'New record', exact: true })
     if (width === 1440) {
       await page.emulateMedia({ reducedMotion: 'no-preference' })
-      const picker = page.locator('.project-glass-segments').first()
-      const lens = picker.locator('.lg-tab-lens')
-      await expect(lens).toBeVisible()
+      const picker = page.getByRole('radiogroup', { name: 'Project workspace' })
+      const thumb = picker.locator(':scope > .lg-segmented-thumb')
+      await expect(thumb).toBeVisible()
+      await expectCenteredSelection(picker)
       const box = (await picker.boundingBox())!
       const x = box.x + box.width / 4
       const y = box.y + box.height / 2
       await page.mouse.move(x, y)
       await page.mouse.down()
-      await expect.poll(async () => (await lens.boundingBox())?.height).toBeCloseTo(32, 0)
+      await expect.poll(async () => (await thumb.boundingBox())?.height).toBeCloseTo(28, 0)
       await page.mouse.move(x + box.width * .38, y, { steps: 8 })
+      await expect(picker).toHaveAttribute('data-lensing', '')
+      await expect(thumb).toHaveCSS('opacity', '1')
+      await expect(picker.locator(':scope > .lg-tab-lens')).toHaveCSS('opacity', '0')
+      await expect(picker.locator(':scope > .lg-tab-lensed')).toHaveCSS('visibility', 'hidden')
+      await expect(picker.locator(':scope > .lg-tab-lensed')).toHaveCSS('filter', 'none')
+      await expect(picker.locator(':scope > .lg-tab-labels:not(.lg-tab-lensed)')).toHaveCSS('mask-image', 'none')
       await page.mouse.up()
-      // Track the center because the lens shrinks as the router changes views.
+      // Track the moving marker as the router changes views.
       const centers = await picker.evaluate(async (track) => {
         const samples: number[] = []
         for (let i = 0; i < 40; i++) {
           await new Promise(requestAnimationFrame)
-          const rect = track.querySelector('.lg-tab-lens')!.getBoundingClientRect()
+          const rect = track.querySelector('.lg-segmented-thumb')!.getBoundingClientRect()
           samples.push(rect.x + rect.width / 2)
         }
         return samples
@@ -246,6 +400,7 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
     await checkProject(page)
+    await expect(page.locator('.project-files .ant-table-thead th').first()).toHaveCSS('backdrop-filter', 'none')
     await capture(page, testInfo.outputPath('files-' + width + '.png'))
   }
   await page.goto('/resources/' + project.id)
@@ -268,7 +423,7 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await expect(activity.getByRole('link', { name: /^Cold start/ })).toBeVisible()
   await expect(activity.getByRole('link', { name: /Overview instructions/ })).toBeVisible()
   await capture(page, testInfo.outputPath('overview-populated-en-1440.png'))
-  await expect(page.locator('.topbar .material-lens')).toHaveCSS('backdrop-filter', 'blur(6px) brightness(1) saturate(1.55)')
+  await expect(page.locator('.topbar .material-lens')).toHaveCSS('backdrop-filter', 'blur(10px) brightness(1) saturate(1.55)')
   await page.setViewportSize({ width: 1440, height: 480 })
   await page.evaluate(() => window.scrollTo(0, 120))
   await expect(page.locator('.topbar')).toHaveAttribute('data-scrolled', '')
@@ -375,10 +530,16 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await sidebar.getByRole('button', { name: 'Collapse sidebar' }).press('Enter')
   await expect(sidebar).toHaveCSS('width', '64px')
   const railCenter = (await sidebar.boundingBox())!
-  for (const item of [projects, sidebar.getByRole('link', { name: 'Overview', exact: true }), sidebar.getByRole('button', { name: 'Expand sidebar' })]) {
-    const icon = (await item.locator('svg:not(.project-chevron)').boundingBox())!
-    expect(Math.abs((icon.x + icon.width / 2) - (railCenter.x + railCenter.width / 2))).toBeLessThan(2)
+  for (const icon of await sidebar.locator('.sidebar-toggle > svg, .nav-item > svg, .project-group-toggle > svg, .account-row svg').all()) {
+    const box = (await icon.boundingBox())!
+    expect(box.x + box.width / 2).toBeCloseTo(railCenter.x + railCenter.width / 2)
+    expect(box.width).toBe(18)
   }
+  const gear = (await sidebar.getByRole('button', { name: 'Settings', exact: true }).boundingBox())!
+  const avatar = (await sidebar.locator('.account-avatar').boundingBox())!
+  expect(gear.width).toBe(40)
+  expect(gear.height).toBe(40)
+  expect(avatar.y + avatar.height / 2 - (gear.y + gear.height / 2)).toBe(42)
   await projects.press('Enter')
   await expect(projectList).toBeVisible()
   await expect(projectList).toHaveCSS('backdrop-filter', 'blur(24px) saturate(1.75)')
@@ -438,6 +599,8 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await expect(fullName).toBeHidden()
   await sidebar.getByRole('button', { name: 'Collapse sidebar' }).press('Enter')
   await projects.press('Enter')
+  await expect(longLink).toBeVisible()
+  await expect.poll(clipped).toBe(true)
   await longLink.focus()
   await expect(fullName).toBeVisible()
   await page.keyboard.press('Escape')

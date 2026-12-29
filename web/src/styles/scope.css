@@ -324,25 +324,36 @@ h2 {
   font-family: var(--font-ui);
 }
 
-.auth-scene {
+.auth-backdrop {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
   z-index: -1;
   pointer-events: none;
 }
 
+.auth-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .auth-language {
+  --auth-language-tint: rgb(255 255 255 / .56);
   position: fixed;
   top: 16px;
   right: 20px;
   z-index: 10;
   border-radius: 999px;
   padding: 2px;
-  background: rgba(255, 255, 255, 0.56);
+  background: var(--auth-language-tint);
   box-shadow: var(--material-edge), 0 4px 14px -4px rgba(20, 42, 74, 0.14);
   backdrop-filter: blur(12px) saturate(145%);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .auth-language { background: var(--glass-solid); backdrop-filter: none; }
+}
+@media (forced-colors: active) {
+  .auth-language { background: Canvas; outline: 1px solid CanvasText; }
 }
 .auth-language button.workspace-language {
   display: inline-flex;

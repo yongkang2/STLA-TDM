@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -13,6 +13,52 @@ const animations = (page: Page, selector: string) => page.evaluate((s) =>
     const keyframes = (a.effect as KeyframeEffect).getKeyframes()
     return { duration: timing.duration, properties: Object.keys(keyframes[0] ?? {}).filter((k) => !['offset', 'easing', 'composite', 'computedOffset'].includes(k)) }
   })), selector)
+
+async function expectScrimExit(dialog: Locator, label: string, buttonName = 'Close') {
+  await expect(dialog).toBeVisible()
+  const panel = dialog.page().locator('.layer-modal .ant-modal:visible, .layer-drawer .ant-drawer-content-wrapper:visible')
+  await expect(panel).toHaveCSS('transform', 'none')
+  await expect(dialog.page().locator('.ant-drawer-mask:visible, .layer-modal .ant-modal-mask:visible')).toHaveCSS('opacity', '1')
+  const samples = await dialog.getByRole('button', { name: buttonName, exact: true }).evaluate(async (button: HTMLButtonElement) => {
+    const mask = button.closest('.layer-modal, .layer-drawer')!.querySelector('.ant-modal-mask, .ant-drawer-mask')!
+    const opacities = [Number(getComputedStyle(mask).opacity)]
+    button.click()
+    const stop = performance.now() + 600
+    while (mask.isConnected && performance.now() < stop) {
+      await new Promise(requestAnimationFrame)
+      opacities.push(mask.isConnected ? Number(getComputedStyle(mask).opacity) : 0)
+    }
+    return opacities
+  })
+  expect.soft(samples.some(opacity => opacity > 0 && opacity < 1), label + ' should fade out: ' + samples.join(', ')).toBe(true)
+  expect.soft(samples.every((opacity, index) => index === 0 || opacity <= samples[index - 1]!),
+    label + ' scrim should not flash during dismissal').toBe(true)
+  await expect(dialog).toBeHidden()
+}
+
+async function expectFolderToggleFits(page: Page) {
+  const tree = page.getByRole('navigation', { name: 'Project folders', exact: true })
+  const row = tree.locator('.ant-tree-treenode').filter({ has: page.getByText('Preview', { exact: true }) })
+  const toggle = row.locator('.ant-tree-switcher')
+  const child = tree.getByText('Nested folder', { exact: true })
+  const url = page.url()
+  await expect(row.locator('.ant-tree-node-selected')).toBeVisible()
+  const wasExpanded = await child.isVisible()
+  await toggle.hover()
+  const { hoverWidth, slotWidth, end, labelStart } = await toggle.evaluate((button) => {
+    const rect = button.getBoundingClientRect()
+    const hover = getComputedStyle(button, '::before')
+    return { hoverWidth: parseFloat(hover.width), slotWidth: rect.width,
+      end: rect.left + parseFloat(hover.left) + parseFloat(hover.width),
+      labelStart: button.parentElement!.querySelector('.ant-tree-node-content-wrapper')!.getBoundingClientRect().left }
+  })
+  expect.soft(hoverWidth).toBeLessThanOrEqual(slotWidth)
+  expect.soft(end).toBeLessThanOrEqual(labelStart)
+  await toggle.click()
+  if (wasExpanded) await expect(child).toBeHidden()
+  else await expect(child).toBeVisible()
+  await expect(page).toHaveURL(url)
+}
 
 test('motion: login, workspace, records and menus', async ({ page, request }) => {
   const base = process.env.STLA_TDM_BROWSER_URL!
@@ -33,6 +79,15 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   const project = await (await call('POST', '/api/projects', { opId: operation(), name: 'Motion check' })).json()
   const fields = (name: string) => ({ name, testDate: '', vin: 'VIN-' + name, vehicleModel: '', executorId: '', batteryConfig: '', comment: '', dataset: null, legacyUrl: null })
   for (const name of ['Alpha', 'Bravo', 'Charlie']) await call('POST', `/api/projects/${project.id}/experiments`, { opId: operation(), fields: fields(name) })
+  const source = Buffer.from('Motion check preview')
+  const file = { name: 'motion.txt', size: source.length }
+  const itemId = operation()
+  const upload = '/api/uploads/' + itemId
+  const folder = await (await call('POST', '/api/projects/' + project.id + '/resource-folders', { opId: operation(), name: 'Preview' })).json()
+  await call('POST', '/api/projects/' + project.id + '/resource-folders', { opId: operation(), name: 'Nested folder', parentId: folder.id })
+  await call('POST', '/api/uploads', { projectId: project.id, folderId: folder.id, itemId, kind: 'file', name: file.name })
+  await call('PUT', upload + '/files', source)
+  await call('POST', upload + '/complete', { entries: [{ path: '', kind: 'file', size: file.size }] })
   await request.dispose()
 
   await live(page)
@@ -156,6 +211,62 @@ test('motion: login, workspace, records and menus', async ({ page, request }) =>
   await expect.poll(() => animations(page, '#root')).toEqual([])
   await page.locator('.workspace-language').click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US')
+  for (const name of ['Settings', 'Column settings', 'Export to Excel']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expectScrimExit(page.getByRole('dialog', { name, exact: true }), name)
+  }
+
+  const projectActions = page.getByRole('button', { name: 'Project actions' })
+  await projectActions.click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await projectActions.click()
+  await menu.getByRole('menuitem', { name: 'Edit project…', exact: true }).click()
+  await expectScrimExit(page.getByRole('dialog', { name: 'Edit project', exact: true }), 'Edit project')
+  await projectActions.click()
+  await menu.getByRole('menuitem', { name: 'Move to recycle bin…', exact: true }).click()
+  await expectScrimExit(page.getByRole('dialog', { name: 'Move this project to the recycle bin?' }), 'Project recycle confirmation', 'Cancel')
+
+  await page.getByRole('button', { name: 'Bravo', exact: true }).click()
+  const bravo = page.getByRole('dialog', { name: /Bravo/ })
+  const reopenedWhileClosing = await bravo.getByRole('button', { name: 'Close', exact: true }).evaluate(async (close: HTMLButtonElement) => {
+    close.click()
+    await new Promise(requestAnimationFrame)
+    const mask = document.querySelector('.record-drawer .ant-drawer-mask')
+    const next = [...document.querySelectorAll<HTMLButtonElement>('button.record-name')].find(button => button.textContent === 'Alpha')!
+    const { x, y, width, height } = next.getBoundingClientRect()
+    const hit = document.elementFromPoint(x + width / 2, y + height / 2)
+    if (!mask || getComputedStyle(mask).pointerEvents !== 'none' || !next.contains(hit)) return false
+    next.click()
+    return true
+  })
+  expect(reopenedWhileClosing).toBe(true)
+  const alpha = page.getByRole('dialog', { name: /Alpha/ })
+  await expect(alpha).toBeVisible()
+  await expectScrimExit(alpha, 'Reopened record drawer')
+
+  await page.goto('/resources/' + project.id + '/' + folder.id)
+  await expectFolderToggleFits(page)
+  await page.getByRole('button', { name: 'Preview ' + file.name, exact: true }).click()
+  const preview = page.getByRole('dialog', { name: file.name, exact: true })
+  await expect(preview.getByText(source.toString(), { exact: true })).toBeVisible()
+  await expectScrimExit(preview, 'File preview')
+
+  await page.evaluate(() => localStorage.setItem('stla-tdm-appearance', '"dark"'))
+  await page.reload()
+  const workspace = page.locator('.prototype-workspace')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(workspace).toBeVisible()
+  const entryUsesDarkBackdrop = await workspace.evaluate(workspace =>
+    getComputedStyle(workspace, '::after').backgroundImage ===
+    getComputedStyle(workspace.querySelector('.workspace-ambient-dark')!).backgroundImage)
+  expect(entryUsesDarkBackdrop).toBe(true)
+  await expectFolderToggleFits(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Show sidebar' }).click()
+  await expectScrimExit(page.getByRole('dialog', { name: 'Tests and resources' }), 'Navigation drawer')
   // VD-037: nothing observes scroll entry.
   expect(await page.evaluate(() => 'IntersectionObserver' in window && !document.querySelector('[data-reveal]'))).toBe(true)
 })

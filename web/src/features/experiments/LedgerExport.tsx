@@ -15,7 +15,8 @@ const labels = {
 } satisfies Record<string, MessageKey>
 const columnIds = Object.keys(labels) as (keyof typeof labels)[]
 
-export function LedgerExport({ projectId, categoryId, testId, memberId, current, ascending, onClose }: {
+export function LedgerExport({ open, projectId, categoryId, testId, memberId, current, ascending, onClose, afterClose }: {
+  open: boolean
   projectId: string
   categoryId?: string
   testId?: string
@@ -23,6 +24,7 @@ export function LedgerExport({ projectId, categoryId, testId, memberId, current,
   ascending: boolean
   current: ExperimentFilters
   onClose: () => void
+  afterClose: () => void
 }) {
   const { t, locale } = useI18n()
   const { templates, save } = useExportTemplates(memberId)
@@ -39,6 +41,12 @@ export function LedgerExport({ projectId, categoryId, testId, memberId, current,
   const template = templates.find(item => item.name === selected)
   const filters = scope === 'all' ? noFilters : scope === 'template' && template ? template.filters : current
   const selectedColumns = order.filter(id => !hidden.includes(id))
+
+  function cancel() {
+    request.current?.abort()
+    setBusy(false)
+    onClose()
+  }
 
   function applyTemplate(name: string) {
     setSelected(name)
@@ -85,7 +93,7 @@ export function LedgerExport({ projectId, categoryId, testId, memberId, current,
   }
 
   return (
-    <LayerModal open centered width={560} title={t('ledger.export')} onCancel={onClose} footer={null}>
+    <LayerModal open={open} centered width={560} title={t('ledger.export')} onCancel={cancel} afterClose={afterClose} footer={null}>
       <div className="ledger-filter-form export-form">
         <div className="export-fields">
           <div>
@@ -123,7 +131,7 @@ export function LedgerExport({ projectId, categoryId, testId, memberId, current,
         </div>
         {error && <p role="alert" className="team-error">{t(error)}</p>}
         <div className="ledger-filter-actions">
-          <Action intent="secondary" onClick={onClose}>{t('common.cancel')}</Action>
+          <Action intent="secondary" onClick={cancel}>{t('common.cancel')}</Action>
           <Action intent="primary" loading={busy} disabled={!selectedColumns.length} onClick={() => void download()}>{t('ledger.export')}</Action>
         </div>
       </div>

@@ -80,8 +80,9 @@ export function ExperimentsPanel({ projectId, test, canRegister, visible = true 
   const favoriteIds = onlyFavorite ? JSON.stringify(recordFavorites.favorites) : undefined
   const queryFilters = useMemo(() => ({ ...filters, favorites: favoriteIds ? JSON.parse(favoriteIds) as string[] : undefined }),
     [filters, favoriteIds])
-  const [columnOpen, setColumnOpen] = useState(false)
-  const [exportOpen, setExportOpen] = useState(false)
+  // False keeps the dialog mounted through its exit. Undefined releases the closed session.
+  const [columnOpen, setColumnOpen] = useState<boolean>()
+  const [exportOpen, setExportOpen] = useState<boolean>()
   const [page, setPage] = useState(1)
   const [sort, setSort] = useState<SortState<LedgerColumn>>({ key: 'date', order: 'descend' })
   const columns = useResizableColumns('ledger', locale === 'zh-CN' ? compactWidths : ledgerWidths, ledgerLimits)
@@ -324,14 +325,16 @@ export function ExperimentsPanel({ projectId, test, canRegister, visible = true 
           </Action>
         </div>
       </div>
-      {exportOpen && (
+      {exportOpen !== undefined && (
         <Suspense fallback={null}>
-          <LedgerExport projectId={projectId} categoryId={categoryId} testId={testId} memberId={me?.memberId}
-            current={queryFilters} ascending={sort.order === 'ascend'} onClose={() => setExportOpen(false)} />
+          <LedgerExport open={exportOpen} projectId={projectId} categoryId={categoryId} testId={testId} memberId={me?.memberId}
+            current={queryFilters} ascending={sort.order === 'ascend'} onClose={() => setExportOpen(false)}
+            afterClose={() => setExportOpen((open) => open || undefined)} />
         </Suspense>
       )}
-      {columnOpen && <LedgerColumns options={optionalOrder.map(id => ({ id, label: t(columnLabels[id]) }))}
+      {columnOpen !== undefined && <LedgerColumns open={columnOpen} options={optionalOrder.map(id => ({ id, label: t(columnLabels[id]) }))}
         hidden={columnLayout.layout.hidden} onClose={() => setColumnOpen(false)}
+        afterClose={() => setColumnOpen((open) => open || undefined)}
         onApply={(layout, reset) => {
           const selections = { ...filters.selections }
           for (const key of optionalColumns) {

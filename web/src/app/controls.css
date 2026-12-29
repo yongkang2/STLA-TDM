@@ -14,6 +14,10 @@
   --action-rest: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 1px 2px rgba(20, 34, 86, 0.18), 0 4px 12px -4px rgba(20, 34, 86, 0.28);
   --action-inset: inset 0 2px 5px rgba(12, 22, 62, 0.34), inset 0 -1px 1px rgba(255, 255, 255, 0.32), 0 1px 0 rgba(255, 255, 255, 0.72);
   --action-height: 36px;
+  --field-surface: rgba(255, 255, 255, 0.80);
+  --field-border: rgba(42, 74, 118, 0.18);
+  --field-hover-surface: rgba(255, 255, 255, 0.94);
+  --field-hover-border: rgba(36, 56, 130, 0.38);
 }
 
 [data-density="small"] { --action-height: 32px; }
@@ -38,17 +42,20 @@ input:is([type=radio], [type=checkbox]) { accent-color: var(--action-fill); }
 html :is(.ant-input-outlined:not(.ant-input-status-error), .ant-select-outlined .ant-select-selector, .ant-picker, .ant-input-affix-wrapper:not(.ant-input-status-error),
   .team-field input:not([type=radio], [type=checkbox], [aria-invalid='true']), .auth-form input:not([type=checkbox], [aria-invalid='true'])) {
   border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, 0.80);
-  border-color: rgba(42, 74, 118, 0.18);
+  background: var(--field-surface);
+  border-color: var(--field-border);
 }
 html :is(.team-field input:not([type=radio], [type=checkbox]), .auth-form input:not([type=checkbox]))[aria-invalid='true'] {
   border-radius: var(--radius-control);
   background: rgba(255, 255, 255, 0.88);
   border-color: var(--danger, #913d37);
 }
-html :is(.ant-input-outlined, .ant-select-outlined .ant-select-selector, .ant-picker, .ant-input-affix-wrapper):hover {
-  background: rgba(255, 255, 255, 0.94);
-  border-color: rgba(36, 56, 130, 0.38);
+html :is(.ant-input-outlined, .ant-input-affix-wrapper, .ant-picker,
+  .ant-select-outlined:where(:not(.ant-select-status-error, .ant-select-disabled)) .ant-select-selector):hover:where(:not(
+  :disabled, .ant-input-disabled, .ant-input-affix-wrapper-disabled, .ant-picker-disabled, .ant-input-status-error, .ant-picker-status-error
+)) {
+  background: var(--field-hover-surface);
+  border-color: var(--field-hover-border);
 }
 html textarea.ant-input-outlined { border-radius: var(--radius-floating); }
 html :is(.project-search, .team-search) .ant-input-affix-wrapper.ant-input-outlined { border-radius: 999px; }
@@ -120,17 +127,32 @@ html.shell-light .ant-select-dropdown {
   padding: 5px;
   border-radius: var(--radius-floating);
   background: var(--material-menu);
-  box-shadow: var(--material-menu-shadow);
+  box-shadow: var(--material-floating-shadow);
   backdrop-filter: var(--material-menu-filter);
 }
-html.shell-light .ant-popover .ant-popover-inner {
+html.shell-light .ant-popover .ant-popover-container {
   border-radius: var(--radius-floating);
   background: var(--material-menu);
-  box-shadow: var(--material-menu-shadow);
+  box-shadow: var(--material-floating-shadow);
   backdrop-filter: var(--material-menu-filter);
 }
 html.shell-light .ant-popover .ant-popover-arrow::before {
-  background: rgba(248, 251, 255, 0.88);
+  background: var(--material-menu);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html.shell-light :is(.ant-dropdown .ant-dropdown-menu, .ant-select-dropdown, .ant-popover .ant-popover-container) {
+    background: var(--glass-solid);
+    backdrop-filter: none;
+  }
+  html.shell-light .ant-popover .ant-popover-arrow::before { background: var(--glass-solid); }
+}
+@media (forced-colors: active) {
+  html.shell-light :is(.ant-dropdown .ant-dropdown-menu, .ant-select-dropdown, .ant-popover .ant-popover-container) {
+    border: 1px solid CanvasText;
+    background: Canvas;
+    backdrop-filter: none;
+  }
+  html.shell-light .ant-popover .ant-popover-arrow::before { background: Canvas; }
 }
 html :is(.ant-dropdown-menu-item-disabled, .ant-select-item-option-disabled) { cursor: default; }
 html :is(.ant-pagination-item-link, .ant-modal-close, .ant-drawer-close, .ant-alert-close-icon) {
@@ -376,8 +398,6 @@ html :is([data-action="destructive"], .ant-btn-dangerous, .ant-btn-color-dangero
 
 /* Unified desktop Liquid Glass segmented controls via Glisse tokens. */
 html .lg-segmented {
-  --lg-tab-inset: 3px;
-  --lg-thumb-inset: 0px;
   --lg-lens-grow-x: 0px;
   --lg-lens-grow-y: 0px;
   --lg-tab-height: 32px;
@@ -421,7 +441,10 @@ html :is([data-action], [data-part], .ant-btn, .ant-modal-close, .ant-drawer-clo
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   html :is([data-action="primary"], .ant-btn-primary) { background-color: var(--action-bg); }
-  html [data-action="secondary"] { background: #ffffff; backdrop-filter: none; }
+  html :is([data-action="secondary"]:not(.lg-button), .ant-btn.ant-btn-default) {
+    background-color: var(--material-card);
+    backdrop-filter: none;
+  }
 }
 @media (forced-colors: active) {
   html :is([data-action], .ant-btn) { outline: 1px solid ButtonText; box-shadow: none; }
