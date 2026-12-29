@@ -647,6 +647,8 @@ test('one workspace survives legacy links and interrupted uploads at desktop and
   await page.keyboard.press('Escape')
   await expect(fullName).toBeHidden()
   await expect(navigation).toBeVisible()
+  // Wait for Ant Design's exiting tooltip portal to release its Escape handler.
+  await expect(page.locator('.ant-tooltip').filter({ hasText: longName })).toHaveClass(/\bant-tooltip-hidden\b/)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: '显示侧栏' })).toBeFocused()
 

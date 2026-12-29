@@ -158,7 +158,7 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
   await page.keyboard.press('Escape')
   await expect(row).toBeFocused()
 
-  // Local refraction keeps the toolbar filter on its decorative, non-displacing layer.
+  // Workspace chrome applies its optical filters through its decorative layers.
   await page.setViewportSize({ width: 1440, height: 1000 })
   await expect(page.locator('.sidebar')).toBeVisible()
   const material = await page.locator('.topbar, .sidebar').evaluateAll((surfaces) => surfaces.map((el) => {
@@ -170,13 +170,16 @@ test('typography: tracking, eyebrow, minimum size, truncation tips and copy', as
     expect(surface.edge).toContain('rgba(255, 255, 255, 0.92) 0px 1px 0px 0px inset')
     expect(surface.radius).toBe('22px')
   }
-  expect(material.map((surface) => surface.filter).sort()).toEqual(['blur(18px) saturate(1.55)', 'none'])
+  expect(material.map((surface) => surface.filter)).toEqual(['none', 'none'])
+  await expect(page.locator('.topbar > .material-lens')).toHaveCSS('backdrop-filter', 'blur(10px) brightness(1) saturate(1.55)')
+  await expect(page.locator('.sidebar > .material-lens')).toHaveCSS('backdrop-filter', 'blur(8px) brightness(1) saturate(1.55)')
   const headers = await region.locator('thead th').evaluateAll((cells) => cells.map((el) => {
     const style = getComputedStyle(el)
     return { filter: style.backdropFilter, background: style.backgroundColor, position: style.position, color: style.color }
   }))
   for (const header of headers) {
-    expect(header.filter).toBe('blur(14px) saturate(1.5)')
+    expect(header.filter).toBe('none')
+    expect(header.background).toBe('rgb(244, 247, 250)')
     expect(header.position).toBe('sticky')
     expect(contrast(channels(header.color), channels(header.background))).toBeGreaterThanOrEqual(4.5)
   }
