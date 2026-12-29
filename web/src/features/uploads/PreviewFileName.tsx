@@ -14,7 +14,7 @@ type Preview = { image: string } | { text: string } | { error: MessageKey }
 
 export function PreviewFileName({ projectId, item, children }: { projectId: string; item: UploadItem; children: ReactNode }) {
   const { t } = useI18n()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<boolean>()
   const extension = item.rootName.split('.').at(-1)?.toLowerCase() ?? ''
   const imageType = Object.hasOwn(imageTypes, extension) ? imageTypes[extension] : undefined
   const supported = imageType ? item.byteSize <= maxImage : ['txt', 'log', 'csv'].includes(extension)
@@ -23,8 +23,9 @@ export function PreviewFileName({ projectId, item, children }: { projectId: stri
     <>
       <Action intent="inline" className="link-button preview-file-name" aria-label={t('uploads.previewName', { name: item.rootName })}
         onClick={() => setOpen(true)}>{children}</Action>
-      {open && <FilePreview name={item.rootName} url={downloadUrl(projectId, item.itemId)} imageType={imageType}
-        truncated={!imageType && item.byteSize > maxText} onClose={() => setOpen(false)} />}
+      {open !== undefined && <FilePreview open={open} name={item.rootName} url={downloadUrl(projectId, item.itemId)} imageType={imageType}
+        truncated={!imageType && item.byteSize > maxText} onClose={() => setOpen(false)}
+        afterClose={() => setOpen((current) => current || undefined)} />}
     </>
   )
 }
@@ -50,12 +51,14 @@ async function readPreview(response: Response, limit: number, truncate: boolean)
   }
 }
 
-function FilePreview({ name, url, imageType, truncated, onClose }: {
+function FilePreview({ open, name, url, imageType, truncated, onClose, afterClose }: {
+  open: boolean
   name: string
   url: string
   imageType?: string
   truncated: boolean
   onClose: () => void
+  afterClose: () => void
 }) {
   const { t } = useI18n()
   const [content, setContent] = useState<Preview>()
@@ -87,7 +90,7 @@ function FilePreview({ name, url, imageType, truncated, onClose }: {
     }
   }, [url, imageType, truncated])
   return (
-    <LayerModal open title={name} width={1040} onCancel={onClose}
+    <LayerModal open={open} title={name} width={1040} onCancel={onClose} afterClose={afterClose}
       footer={<DownloadAction href={url} download>{t('uploads.download')}</DownloadAction>}>
       {!content ? <p role="status">{t('uploads.previewLoading')}</p>
         : 'error' in content ? <p role="alert">{t(content.error)}</p>

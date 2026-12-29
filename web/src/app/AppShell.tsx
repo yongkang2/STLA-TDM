@@ -53,7 +53,7 @@ export function AppShell() {
   const collapsed = useSidebarCollapsed()
   const [sidebarWidth, setSidebarWidth] = useState(238)
   const [resizing, setResizing] = useState(false)
-  const [settings, setSettings] = useState<{ open: boolean; pane: SettingsPane }>({ open: false, pane: 'shared' })
+  const [settings, setSettings] = useState<{ open: boolean; pane: SettingsPane }>()
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState<MessageKey>()
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 1023px)').matches)
@@ -227,11 +227,20 @@ export function AppShell() {
     <>
       <div className="prototype-workspace" data-rail={rail || undefined} data-resizing={resizing || undefined}
         style={{ '--workspace-nav-width': `${narrow ? 0 : rail ? 64 : sidebarWidth}px` } as CSSProperties}>
+        <div className="workspace-ambient" aria-hidden="true">
+          <div className="workspace-ambient-dark" />
+        </div>
         {!narrow && (
-          <aside id="sidebar" className="sidebar glass-surface">
-            {navigation}
-            {!rail && <SidebarResize width={sidebarWidth} onResize={setSidebarWidth} onDrag={setResizing} />}
-          </aside>
+          <>
+            <div className="workspace-ambient workspace-ambient-sidebar" data-glisse-backdrop="" aria-hidden="true">
+              <div className="workspace-ambient-dark" />
+            </div>
+            <aside id="sidebar" className="sidebar glass-surface">
+              <Material surface="sidebar" />
+              {navigation}
+              {!rail && <SidebarResize width={sidebarWidth} onResize={setSidebarWidth} onDrag={setResizing} />}
+            </aside>
+          </>
         )}
         <div className="workspace-content">
           <header ref={toolbar} className="topbar glass-surface">
@@ -257,7 +266,7 @@ export function AppShell() {
               <LanguageToggle />
             </div>
           </header>
-          <main data-glisse-backdrop="">
+          <main>
             <div className="page">
               {signOutError && <Alert type="error" role="alert" title={t(signOutError)} closable onClose={() => setSignOutError(undefined)} />}
               {workspace.status === 'ready' && ['disconnected', 'readOnly'].includes(workspace.workspace.state) && (
@@ -285,10 +294,11 @@ export function AppShell() {
           </aside>
         </LayerDrawer>
       )}
-      {approved && settings.open && (
+      {approved && settings && (
         <Suspense fallback={null}>
           <SettingsDialog open={settings.open} initialPane={settings.pane} isAdmin={admin}
-            onClose={() => setSettings((s) => ({ ...s, open: false }))} />
+            onClose={() => setSettings((s) => s && { ...s, open: false })}
+            afterClose={() => setSettings((s) => s?.open ? s : undefined)} />
         </Suspense>
       )}
     </>

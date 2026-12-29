@@ -103,7 +103,7 @@ html.shell-light .ant-dropdown .ant-dropdown-menu {
   background: var(--material-menu);
   border: 0;
   border-radius: var(--radius-floating);
-  box-shadow: var(--material-menu-shadow);
+  box-shadow: var(--material-floating-shadow);
   backdrop-filter: var(--material-menu-filter);
 }
 

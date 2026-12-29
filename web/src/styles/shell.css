@@ -1,8 +1,18 @@
 /* Signed-in workspace shell (FL-007 C: independent fixed backdrop layer replaces background-attachment: fixed). */
+html.shell-light { scroll-padding-block-start: calc(51px + var(--space-sm) * 2); }
+
+@property --workspace-darkness {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
 .prototype-workspace {
   --workspace-gap: clamp(20px, 3vw, 54px);
   --workspace-nav-space: calc(var(--workspace-nav-width, 238px) + 24px);
   --workspace-settle: cubic-bezier(.2, .74, .18, 1);
+  --workspace-darkness: 0;
+  --chrome-wash: calc(.92 * var(--workspace-darkness) * (2 - var(--workspace-darkness)));
   position: relative;
   isolation: isolate;
   min-height: 100svh;
@@ -10,13 +20,53 @@
   overflow-x: clip;
   background: transparent;
 }
-.prototype-workspace::before {
-  content: '';
+.workspace-ambient {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: var(--material-ambient);
+  background: var(--material-ambient-light);
+}
+.workspace-ambient-dark {
+  position: absolute;
+  inset: 0;
+  background: var(--material-ambient-dark);
+  opacity: var(--workspace-darkness);
+}
+.workspace-ambient-sidebar {
+  inset-inline-end: auto;
+  width: var(--workspace-nav-space);
+}
+:is(.workspace-ambient-sidebar, .workspace-ambient-sidebar .workspace-ambient-dark) {
+  background-size: 100vw 100vh;
+  background-repeat: no-repeat;
+}
+html[data-theme="dark"] .prototype-workspace {
+  --workspace-darkness: 1;
+  --chrome-wash: calc(.72 * (1 - var(--workspace-darkness)));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .prototype-workspace { transition: --workspace-darkness 220ms ease-out; }
+}
+
+@media (forced-colors: none) and (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+  /* Keep the new theme's labels over a legible surface while the old background fades. */
+  .prototype-workspace :is(.topbar:has(.material-lens), .sidebar)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: var(--glass-solid);
+    opacity: var(--chrome-wash);
+  }
+}
+
+@media (forced-colors: active) {
+  .workspace-ambient { background: Canvas; }
+  .workspace-ambient-dark, .workspace-ambient-sidebar { display: none; }
 }
 .prototype-workspace .sidebar {
   position: fixed;
@@ -36,7 +86,7 @@
 .account-trigger { display: flex; align-items: center; gap: 11px; width: 100%; height: 46px; padding: 4px 5px 4px 9px; text-align: start; }
 .account-trigger { border-radius: 999px; cursor: default; }
 .account-trigger .navigation-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.account-trigger small { display: block; color: #66798d; font-size: var(--caption-size); }
+.account-trigger small { display: block; color: var(--muted); font-size: var(--caption-size); }
 .account-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: #dae6f5; color: #345987; }
 .account-avatar svg { width: 18px; height: 18px; }
 .workspace-content {
@@ -144,14 +194,12 @@ button.project-actions { display: grid; place-items: center; width: 36px; height
 .ledger-validity[data-validity='invalid'] { background: #f8eae7; color: #923f3d; }
 .ledger-attachment { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
 .ledger-attachment svg { width: 14px; height: 15px; }
-/* Keep the moving panel independent of the live ledger behind it. */
-body:has(.record-drawer [data-moving]) .prototype-workspace :is(.material-lens, .glass-surface, .lg-glass),
+/* Limit the motion performance treatment to glass inside the moving record drawer. */
 .record-drawer [data-moving] .lg-glass {
   backdrop-filter: none !important;
 }
 .record-drawer [data-moving] .ant-drawer-section {
   backdrop-filter: none;
-  background: var(--material-sheen), #f1f6fc;
 }
 .record-drawer .layer-heading { font-size: 24px; font-weight: 670; }
 .record-drawer .ant-drawer-body:has(> .record-view) { display: flex; flex-direction: column; }
@@ -217,7 +265,6 @@ html .lg-segmented :is(.lg-tab, .lg-tab-copy) { font-size: .875rem; font-family:
 .ledger-commands {
   display: inline-flex; align-items: center; padding: 3px; border-radius: 999px;
   background: rgba(232, 241, 253, 0.68);
-  backdrop-filter: blur(10px) saturate(140%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 0 0 0.75px rgba(42, 74, 118, 0.12), 0 2px 6px -2px rgba(24, 48, 82, 0.08);
 }
 html .ledger-commands button[data-action] {
@@ -769,8 +816,8 @@ html .sidebar button.sidebar-toggle[data-action] {
 .sidebar .navigation-label { min-width: 0; overflow: hidden; white-space: nowrap; }
 .sidebar .nav-item { overflow: hidden; }
 
+.prototype-workspace[data-rail] .sidebar { border: 0; }
 .prototype-workspace[data-rail] .sidebar .sidebar-brand { padding-inline: 4px; }
-.prototype-workspace[data-rail] .sidebar .account-trigger { padding-inline: 5px; }
 .prototype-workspace[data-rail] .workspace-navigation .nav-divider { margin: 8px 6px; }
 .prototype-workspace[data-rail] .workspace-navigation :is(.nav-item, .project-group-toggle) { padding-inline: 11px; }
 
@@ -898,8 +945,7 @@ html .sidebar button.sidebar-toggle[data-action] {
   .prototype-workspace .topbar[data-scrolled],
   .workspace-navigation .project-flyout,
   .layer-drawer .ant-drawer-section,
-  .layer-modal .ant-modal-container,
-  html.shell-light .ant-dropdown .ant-dropdown-menu {
+  .layer-modal .ant-modal-container {
     background: var(--glass-solid);
     backdrop-filter: none;
   }
@@ -907,11 +953,11 @@ html .sidebar button.sidebar-toggle[data-action] {
 
 @media (forced-colors: active) {
   .prototype-workspace .topbar.glass-surface,
+  .prototype-workspace .sidebar.glass-surface,
   .prototype-workspace .topbar[data-scrolled],
   .workspace-navigation .project-flyout,
   .layer-drawer .ant-drawer-section,
-  .layer-modal .ant-modal-container,
-  html.shell-light .ant-dropdown .ant-dropdown-menu {
+  .layer-modal .ant-modal-container {
     border: 1px solid CanvasText;
     background: Canvas;
     backdrop-filter: none;

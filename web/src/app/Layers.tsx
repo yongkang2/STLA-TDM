@@ -113,7 +113,11 @@ function animateRecord(panel: HTMLElement, mask: HTMLElement | null, open: boole
     finished = true
     spring.setImmediate(target)
     if (page) page.style.transform = open ? 'scale(.985)' : ''
-    if (!open) panel.style.opacity = '0'
+    if (!open) {
+      panel.style.opacity = '0'
+      // Keep the scrim invisible after the fade is canceled and before React unmounts it.
+      if (mask) mask.style.opacity = '0'
+    }
     cancel()
     if (!open) onClose()
   }
@@ -154,6 +158,7 @@ function useLayerMotion(open: boolean, layerClass: string, panelSelector: string
 
     if (!panel || reducedMotion()) {
       springRef.current?.stop()
+      springRef.current = null
       if (panel) {
         panel.style.transform = ''
         panel.style.opacity = ''
@@ -166,7 +171,8 @@ function useLayerMotion(open: boolean, layerClass: string, panelSelector: string
       return
     }
 
-    const spring = springRef.current ?? new Spring1D(0, { ...physics.openSpring, precision: 0.002 })
+    // A lazy portal can become visible after the opening layout effect has run.
+    const spring = springRef.current ?? new Spring1D(open ? 0 : 1, { ...physics.openSpring, precision: 0.002 })
     springRef.current = spring
     spring.configure(open ? physics.openSpring : physics.closeSpring)
     if (physics.direction && root?.classList.contains('record-drawer') && typeof panel.animate === 'function') {

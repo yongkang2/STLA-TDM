@@ -1,6 +1,6 @@
 # Phase 4 · Material and detail refinement
 
-This is the execution ledger for the original Phase 4 plan. The baseline is the fluidity upgrade in PR #85. Preserve information density, bilingual copy, layout, permissions, workflows and the spring engine. Material Lab C uses CSS and local Glisse optics. Keep the wide toolbar free of displacement. [UI](UI.md) and the [decision register](DESIGN-DECISIONS.md) own confirmed values. Register blocks B12–B14 refer to VD-136–VD-138. They do **not** close Phase 4 batches with the same numbers.
+This is the execution ledger for the original Phase 4 plan. The baseline is the fluidity upgrade in PR #85. Preserve information density, bilingual copy, layout, permissions, workflows and the spring engine. Material Lab C used CSS and local Glisse optics with toolbar displacement off. [Current UI materials](UI.md#overlay-levels) define where toolbar refraction is now used. Register blocks B12–B14 refer to VD-136–VD-138. They do **not** close Phase 4 batches with the same numbers.
 
 ## Progress and gates
 

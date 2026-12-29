@@ -4,18 +4,20 @@ import { LayerModal } from '../../app/Layers.tsx'
 import type { ColumnLayout } from '../../app/preferences.ts'
 import { useI18n } from '../../i18n/useI18n.ts'
 
-export function LedgerColumns({ options, hidden, onApply, onClose }: {
+export function LedgerColumns({ open, options, hidden, onApply, onClose, afterClose }: {
+  open: boolean
   options: { id: string; label: string }[]
   hidden: string[]
   onApply: (layout: ColumnLayout, reset: boolean) => void
   onClose: () => void
+  afterClose: () => void
 }) {
   const { t } = useI18n()
   const [order, setOrder] = useState(options)
   const [invisible, setInvisible] = useState(hidden)
 
   return (
-    <LayerModal open title={t('ledger.columns')} onCancel={onClose} footer={null}>
+    <LayerModal open={open} title={t('ledger.columns')} onCancel={onClose} afterClose={afterClose} footer={null}>
       <ColumnChoices order={order} hidden={invisible} onOrder={setOrder} onHidden={setInvisible} />
       <div className="ledger-filter-actions">
         <Action intent="utility" onClick={() => onApply({ order: [], hidden: [] }, true)}>{t('ledger.defaultColumns')}</Action>

@@ -163,10 +163,11 @@ function ComputerPane() {
 }
 
 // Settings (VD-091): a glass dialog with a left pane list. Language, task options and system-wide options are deliberately not here.
-export function SettingsDialog({ open, initialPane, onClose, isAdmin }: {
+export function SettingsDialog({ open, initialPane, onClose, afterClose, isAdmin }: {
   open: boolean
   initialPane: SettingsPane
   onClose: () => void
+  afterClose: () => void
   isAdmin: boolean
 }) {
   const { t } = useI18n()
@@ -292,7 +293,8 @@ export function SettingsDialog({ open, initialPane, onClose, isAdmin }: {
   }
 
   return (
-    <LayerModal open={open} rootClassName="settings-dialog" title={t('account.settings')} footer={null} width={760} onCancel={onClose}>
+    <LayerModal open={open} rootClassName="settings-dialog" title={t('account.settings')} footer={null} width={760}
+      onCancel={onClose} afterClose={afterClose}>
       <div className="settings-layout">
         <div ref={listRef} role="tablist" aria-orientation="vertical" aria-label={t('settings.panes')} className="settings-panes">
           <span ref={highlightRef} className="settings-pane-highlight" aria-hidden="true" />

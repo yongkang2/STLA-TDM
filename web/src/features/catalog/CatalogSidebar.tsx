@@ -71,7 +71,7 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
   const contextMenu = useContextMenu()
   const navigate = useNavigate()
   const readTips = useReadTips()
-  const [recycle, setRecycle] = useState<RecycleTarget>()
+  const [recycle, setRecycle] = useState<{ target: RecycleTarget; open: boolean }>()
   const storageKey = 'stla-tdm.sidebar-order.' + accountId
   const [order, setOrder] = useState(() => readOrder(storageKey))
   const [groupOpen, setGroupOpen] = useState(true)
@@ -181,7 +181,8 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
   const projectActions = (project: ProjectView) => [
     createAction,
     ...(!project.archived && canManage ? [{ key: 'edit', icon: <MenuIcon action="edit" />, label: t('project.edit') + '…', onClick: () => setDialog(projectEditDialog(project, change)) }] : []),
-    ...(canManage ? [{ key: 'recycle', icon: <MenuIcon action="delete" />, danger: true, label: t('recycle.move') + '…', onClick: () => setRecycle({ projectId: project.id, name: project.name, version: project.version }) }] : []),
+    ...(canManage ? [{ key: 'recycle', icon: <MenuIcon action="delete" />, danger: true, label: t('recycle.move') + '…',
+      onClick: () => setRecycle({ open: true, target: { projectId: project.id, name: project.name, version: project.version } }) }] : []),
   ]
   const showProjectMenu = (event: React.MouseEvent<HTMLElement>, project: ProjectView) => {
     markTipRead('projectMenu')
@@ -240,7 +241,10 @@ export function CatalogSidebar({ accountId, currentProject, rail, onNavigate }: 
   return (
     <div className="catalog-sidebar">
       {contextMenu.popup}
-      {recycle && <RecycleDialog target={recycle} onClose={() => setRecycle(undefined)} onChanged={() => { void refresh() }} />}
+      {recycle && <RecycleDialog key={recycle.target.projectId} open={recycle.open} target={recycle.target}
+        onClose={() => setRecycle((current) => current && { ...current, open: false })}
+        afterClose={() => setRecycle((current) => current?.open ? current : undefined)}
+        onChanged={() => { void refresh() }} />}
       <div className="project-group">
         <div className="project-group-head"
           data-nav-active={focused || onProjectsPage || projects.some(project => project.id === currentProject) || undefined}

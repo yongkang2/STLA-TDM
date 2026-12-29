@@ -98,6 +98,28 @@ for (const interruption of ['connection reset', 'missing response body']) {
   })
 }
 
+test('a single click on the sign-in background replays the orbit', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/login')
+  await expect(username(page)).toBeVisible()
+  const orbit = page.locator('canvas.auth-scene')
+  const picture = () => orbit.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const still = await picture()
+
+  await username(page).click()
+  await page.clock.runFor(32)
+  expect(await picture()).toBe(still)
+
+  for (let replay = 0; replay < 2; replay++) {
+    await page.mouse.click(1, 1)
+    await page.clock.runFor(32)
+    expect((await picture()) !== still, 'The background starts moving after one click').toBe(true)
+    await page.clock.fastForward(2300)
+    expect(await picture()).toBe(still)
+  }
+})
+
 test('glass account forms fit both widths and languages and honor reduced motion', async ({ page }, testInfo) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 })
@@ -173,4 +195,19 @@ test('glass account forms fit both widths and languages and honor reduced motion
     await expect(submit).toHaveCSS('scale', 'none')
     await page.evaluate(() => localStorage.setItem('stla-tdm-locale', 'en-US'))
   }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.evaluate(() => localStorage.setItem('stla-tdm-appearance', '"dark"'))
+  await page.reload()
+  await expect(page.locator('.auth-content')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.locator('.auth-backdrop')).toHaveAttribute('data-glisse-backdrop', '')
+  await expect(page.locator('.auth-backdrop')).toHaveCSS('filter', /url\("#glisse-lens-/)
+  await expect(username(page)).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('sign-in-dark.png') })
+  await button(page, 'Register').click()
+  await expect(page.getByLabel('Name', { exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('register-dark.png') })
+  await page.emulateMedia({ contrast: 'more' })
+  await expect(page.locator('.auth-language')).toHaveCSS('backdrop-filter', 'none')
+  await expect(page.locator('.auth-content')).toHaveCSS('backdrop-filter', 'none')
 })

@@ -15,6 +15,15 @@
 .files-tree .ant-tree-indent-unit:nth-child(n+5) { display: none; }
 .files-tree .ant-tree-node-content-wrapper { min-width: 0; border-radius: var(--radius-inner); padding-block: 3px; }
 .files-tree .ant-tree-switcher { align-self: center; }
+.files-tree .ant-tree-switcher::before {
+  /* Ant Design's hover surface defaults to its uncompressed switcher size. */
+  inset: 50% 0 auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
 .files-tree .ant-tree-node-content-wrapper:hover { background: #2549830d; }
 .resource-path a { color: var(--brand); text-decoration: none; }
 .resource-path a:hover { color: var(--action-fill-hover); }

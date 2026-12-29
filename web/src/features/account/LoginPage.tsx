@@ -237,13 +237,15 @@ export function LoginPage() {
   )
 
   return (
-    <main className="auth-shell" inert={authed} onDoubleClick={replay}>
-      <BrandScene animate replayKey={replayKey} className="auth-scene" />
+    <main className="auth-shell" inert={authed} onClick={replay}>
+      <div className="auth-backdrop" data-glisse-backdrop="" aria-hidden="true">
+        <BrandScene animate replayKey={replayKey} className="auth-scene" />
+      </div>
       <div className="auth-language">
         <LanguageToggle />
       </div>
       {glass ? (
-        <Glass ref={panel} variant="regular" data-theme={theme} data-glisse-refraction="off" className="auth-content">
+        <Glass ref={panel} variant="regular" data-theme={theme} className="auth-content">
           {cardContent}
         </Glass>
       ) : (

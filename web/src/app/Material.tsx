@@ -3,8 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useResolvedAppearance } from './preferences.ts'
 import { useGlass } from './useGlass.ts'
 
-// The full-width toolbar keeps the lit rim without the live displacement filter.
-export function Material({ surface }: { surface: 'toolbar' | 'selection' }) {
+export function Material({ surface }: { surface: 'toolbar' | 'sidebar' | 'selection' }) {
   const glass = useGlass()
   const theme = useResolvedAppearance()
   const lens = useRef<HTMLDivElement>(null)
@@ -29,6 +28,7 @@ export function Material({ surface }: { surface: 'toolbar' | 'selection' }) {
   }, [glass, surface])
   return glass ? (
     <Glass ref={lens} aria-hidden="true" className="material-lens" data-theme={theme}
+      variant={surface === 'toolbar' ? 'regular' : undefined}
       data-glisse-refraction={surface === 'toolbar' ? 'off' : 'on'} />
   ) : null
 }
